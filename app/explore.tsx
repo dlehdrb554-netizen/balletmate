@@ -827,39 +827,19 @@ export default function Home() {
     const subscription=BackHandler.addEventListener("hardwareBackPress",()=>{closeSearchOverlay();return true;});
     return()=>subscription.remove();
   },[searchFocused]);
+  // 입력 중에는 로컬 인덱스만 검색해 결과를 빠르게 갱신합니다.
   useEffect(()=>{
-    const timer=setTimeout(()=>setDebouncedLiveSearch(search),180);
+    const timer=setTimeout(()=>setDebouncedLiveSearch(search),80);
     return()=>clearTimeout(timer);
   },[search]);
-  // 검색어 입력은 180ms 디바운스하고, 학원명/주소/지역은 메모리 인덱스에서 검색합니다.
+  // 수업명 검색은 전체 검색 실행 시에만 요청하고, 입력 중에는 네트워크를 호출하지 않습니다.
   useEffect(()=>{
-    const timer=setTimeout(()=>setDebouncedLiveSearch(search),180);
-    return()=>clearTimeout(timer);
-  },[search]);
-  useEffect(()=>{
-    const requestId=++liveClassSearchRequestId.current;
-    const query=debouncedLiveSearch.trim();
-    setLiveClassSearchIds([]);
-    if(!searchFocused||!supabase||query.length<2){setClassSearchLoading(false);return;}
-    const normalized=query.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-    const hasStudioMatch=mergedStudios.some(studio=>{
-      const searchable=[studio.name,studio.address||"",studio.area].join(" ").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-      return searchable.includes(normalized);
-    });
-    if(hasStudioMatch){setClassSearchLoading(false);return;}
-    setClassSearchLoading(true);
-    const timer=setTimeout(()=>{
-      searchStudioIdsByClassName(query).then(ids=>{
-        if(requestId===liveClassSearchRequestId.current)setLiveClassSearchIds(ids);
-      }).catch(error=>{
-        if(requestId===liveClassSearchRequestId.current)console.warn("Live class search failed:",error);
-      }).finally(()=>{
-        if(requestId===liveClassSearchRequestId.current)setClassSearchLoading(false);
-      });
-    },250);
-    return()=>clearTimeout(timer);
-  },[debouncedLiveSearch,searchFocused,studios,globalSearchStudios]);
-  useEffect(()=>{if(!searchFocused){setClassSearchLoading(false);setLiveClassSearchIds([]);}},[searchFocused]);
+    if(!searchFocused){
+      liveClassSearchRequestId.current++;
+      setClassSearchLoading(false);
+      setLiveClassSearchIds([]);
+    }
+  },[searchFocused]);
   const submitSearch=async(queryOverride?:string)=>{
     if(searchSubmitting)return;
     const requestId=++searchSubmitRequestId.current;
@@ -896,7 +876,7 @@ export default function Home() {
       setSelected(null);
       setAreaLocked(false);
       setMapMoved(false);
-      enterMap();
+      if(view!=="map")enterMap();
       if(valid.length){
         const minLat=Math.min(...valid.map(item=>item.lat));
         const maxLat=Math.max(...valid.map(item=>item.lat));
@@ -913,15 +893,14 @@ export default function Home() {
         setPendingMapTarget(next);
       }
     };
-    if(localMatches.length)applyMapSearchResults(localMatches);
-    else{
+    if(!localMatches.length){
       setSearchMatches([]);
       setGlobalSearchStudios([]);
       setSearchResultsOpen(false);
       setSearchFocused(false);
       setSelected(null);
       setAreaLocked(false);
-      enterMap();
+      if(view!=="map")enterMap();
     }
 
     let remoteRows:any[]=[];
@@ -964,7 +943,7 @@ export default function Home() {
       }
       const target=ordered[0];
       const next={latitude:target.lat,longitude:target.lng,latitudeDelta:0.018,longitudeDelta:0.018};
-      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(false);setMapMoved(false);setSelected(target);enterMap();
+      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(false);setMapMoved(false);setSelected(target);if(view!=="map")enterMap();
       setSearchMatches([target]);setGlobalSearchStudios([target]);setSearchResultsOpen(false);
       setSearchSubmitting(false);
       setSearchFocused(false);
@@ -973,7 +952,7 @@ export default function Home() {
     if(regionKey){
       const point=REGIONAL_SEARCH[regionKey];
       const next={latitude:point.latitude,longitude:point.longitude,latitudeDelta:0.035,longitudeDelta:0.035};
-      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);enterMap();setSearchSubmitting(false);setSearchFocused(false);
+      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);if(view!=="map")enterMap();setSearchSubmitting(false);setSearchFocused(false);
       return;
     }
     try{
@@ -983,7 +962,7 @@ export default function Home() {
       if(requestId!==searchSubmitRequestId.current)return;
       if(geocoded.length){
         const next={latitude:geocoded[0].latitude,longitude:geocoded[0].longitude,latitudeDelta:0.035,longitudeDelta:0.035};
-        setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);enterMap();setSearchSubmitting(false);setSearchFocused(false);
+        setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);if(view!=="map")enterMap();setSearchSubmitting(false);setSearchFocused(false);
         return;
       }
       setSearchFocused(false);
