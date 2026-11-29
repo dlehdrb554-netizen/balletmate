@@ -840,7 +840,7 @@ export default function Home() {
   },[search]);
   useEffect(()=>{
     const requestId=++liveClassSearchRequestId.current;
-    const query=search.trim();
+    const query=debouncedLiveSearch.trim();
     setLiveClassSearchIds([]);
     if(!searchFocused||!supabase||query.length<2){setClassSearchLoading(false);return;}
     const normalized=query.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
@@ -858,9 +858,9 @@ export default function Home() {
       }).finally(()=>{
         if(requestId===liveClassSearchRequestId.current)setClassSearchLoading(false);
       });
-    },300);
+    },250);
     return()=>clearTimeout(timer);
-  },[search,searchFocused,studios,globalSearchStudios]);
+  },[debouncedLiveSearch,searchFocused,studios,globalSearchStudios]);
   useEffect(()=>{if(!searchFocused){setClassSearchLoading(false);setLiveClassSearchIds([]);}},[searchFocused]);
   const submitSearch=async(queryOverride?:string)=>{
     if(searchSubmitting)return;
@@ -884,7 +884,9 @@ export default function Home() {
         const area=studio.area.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
         const tags=(studio.tags||[]).join(" ").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
         return name.includes(normalizedQuery)||address.includes(normalizedQuery)||area.includes(normalizedQuery)||tags.includes(normalizedQuery);
-      }).filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()]\n      .sort((a,b)=>a.name.localeCompare(b.name,"ko")||String(a.address||a.area).localeCompare(String(b.address||b.area),"ko"))\n      .slice(0,10);
+      }).filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()]
+      .sort((a,b)=>a.name.localeCompare(b.name,"ko")||String(a.address||a.area).localeCompare(String(b.address||b.area),"ko"))
+      .slice(0,10);
     // Commit the query to the map immediately: show cached matches before waiting for network search.
     const applyMapSearchResults=(items:Studio[])=>{
       const limitedItems=items.slice(0,10);
