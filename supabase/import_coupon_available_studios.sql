@@ -84,7 +84,7 @@ district_candidates as (
   join public.studios s
     on s.is_active = true
    and regexp_replace(lower(coalesce(s.district, '')), '[[:space:][:punct:]]', '', 'g')
-       like '%' || n.district_norm || '%'
+       = regexp_replace(lower('서울시 ' || n.listed_district), '[[:space:][:punct:]]', '', 'g')
 ),
 exact_candidates as (
   select * from district_candidates
