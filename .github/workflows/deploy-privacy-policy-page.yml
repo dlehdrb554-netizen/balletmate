@@ -6,6 +6,8 @@ on:
     branches:
       - main
     paths:
+      - 'package.json'
+      - 'scripts/generate-open-source-licenses.cjs'
       - 'docs/privacy-policy.html'
       - 'docs/account-deletion.html'
       - 'docs/open-source-licenses.html'
@@ -31,12 +33,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install runtime dependencies
+        run: npm install --omit=dev --no-audit --no-fund
+
+      - name: Collect production dependency licenses
+        run: npx --yes license-checker@25.0.1 --production --json --out /tmp/balletmate-licenses.json
+
+      - name: Generate complete license notice
+        run: node scripts/generate-open-source-licenses.cjs /tmp/balletmate-licenses.json docs/open-source-licenses.html
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
 
-      - name: Upload static privacy policy
+      - name: Upload static policy pages
         uses: actions/upload-pages-artifact@v3
         with:
           path: docs
