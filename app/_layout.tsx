@@ -24,21 +24,22 @@ function BottomNavigation(){
   const [avatarUserId,setAvatarUserId]=useState<string|null>(null);
   useEffect(()=>{
     if(!supabase){setAvatarUserId(null);setAvatarUrl(null);return;}
+    const client=supabase;
     let active=true;
     let requestId=0;
     const loadAvatar=async(userId:string|null)=>{
       const currentRequest=++requestId;
       if(!userId){if(active){setAvatarUserId(null);setAvatarUrl(null);}return;}
-      const {data,error}=await supabase.from("user_profiles").select("avatar_url").eq("user_id",userId).maybeSingle();
+      const {data,error}=await client.from("user_profiles").select("avatar_url").eq("user_id",userId).maybeSingle();
       if(active&&currentRequest===requestId&&!error)setAvatarUrl(data?.avatar_url||null);
     };
-    void supabase.auth.getSession().then(({data})=>{
+    void client.auth.getSession().then(({data})=>{
       if(!active)return;
       const userId=data.session?.user?.id||null;
       setAvatarUserId(userId);
       if(userId)void loadAvatar(userId);else setAvatarUrl(null);
     }).catch(()=>{});
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
+    const {data:{subscription}}=client.auth.onAuthStateChange((_event,session)=>{
       const userId=session?.user?.id||null;
       setAvatarUserId(userId);
       setAvatarUrl(null);
