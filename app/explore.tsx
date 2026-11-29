@@ -1800,7 +1800,7 @@ export default function Home() {
         <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingHorizontal:18,paddingVertical:12,borderBottomWidth:1,borderBottomColor:isDark?"#393342":COLORS.line}}>
           <View style={{flex:1,minWidth:0}}>
             <Text style={{fontSize:20,fontWeight:"900",color:isDark?"#F3EFFA":COLORS.ink}}>학원 비교 결과</Text>
-            <Text style={{fontSize:11,color:isDark?"#B9B1C5":COLORS.muted,marginTop:3}}>선택한 학원의 수업료·체험 쿠폰·수업 정보를 비교합니다 · {compareIds.length}/3</Text>
+            <Text style={{fontSize:11,color:isDark?"#B9B1C5":COLORS.muted,marginTop:3}}>선택한 학원의 정보를 비교합니다{compareIds.length}/3</Text>
           </View>
           <Pressable onPress={()=>setCompareResultOpen(false)} hitSlop={10} style={{width:42,height:42,alignItems:"center",justifyContent:"center"}}>
             <Ionicons name="close" size={25} color={isDark?"#D8D2E0":COLORS.ink}/>
