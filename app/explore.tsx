@@ -1900,8 +1900,8 @@ export default function Home() {
   snapPoints={["65%","92%"]}
   enableDynamicSizing={false}
   enablePanDownToClose
-  // Keep sheet movement on the handle; native ScrollView owns content scrolling.
-  enableContentPanningGesture={false}
+  // Keep BottomSheet scrollable gestures enabled so every detail tab can scroll to its full content.
+  enableContentPanningGesture
   enableHandlePanningGesture
   overDragResistanceFactor={2.5}
   bottomInset={insets.bottom}
