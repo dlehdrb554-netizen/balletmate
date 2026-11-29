@@ -29,6 +29,7 @@ a{color:#5d43bd;overflow-wrap:anywhere}footer{text-align:center;color:#777184;fo
 <tr><td>학원 관리자 신청</td><td>대상 학원, 신청 상태, 인증 방법, 제출한 공식 채널 URL·일회성 확인 코드(해당 방법을 선택한 경우), 심사 기록</td><td>학원 운영 관계 확인과 관리자 권한 관리</td></tr>
 <tr><td>학원 자료 등록</td><td>학원 운영자가 올린 가격표·시간표 이미지, 공지와 수정 이력</td><td>학원 정보 제공과 관리</td></tr>
 <tr><td>알림</td><td>Expo 푸시 토큰, 기기 운영체제 정보, 알림 수신 설정</td><td>공지와 이용자가 선택한 알림 전달</td></tr>
+<tr><td>서비스 이용 분석</td><td>앱 화면 조회, 메뉴 선택, 앱 실행·이용 이벤트, 앱 인스턴스 식별자, 기기·앱 기본 정보</td><td>이용 현황과 기능 사용 패턴 분석, 서비스 품질 개선</td></tr>
 <tr><td>서비스 안정성</td><td>서비스 제공 인프라가 생성하는 IP 주소, 접속 시각, 앱·운영체제 정보, 오류·보안 로그</td><td>장애 분석, 보안, 부정 이용 대응</td></tr>
 </tbody></table></div>
 <p class="small">발레메이트는 회원가입 시 주민등록번호나 결제카드 정보를 요구하지 않습니다. 게시글·댓글에 본인이나 다른 사람의 전화번호, 상세 주소, 비밀번호 등 민감한 정보를 올리지 마세요.</p>
@@ -45,7 +46,8 @@ a{color:#5d43bd;overflow-wrap:anywhere}footer{text-align:center;color:#777184;fo
 </section>
 
 <section class="panel"><h2>3. 정보는 어떤 방법으로 수집하나요?</h2>
-<ul><li>회원가입·프로필 작성 과정에서 이용자가 입력하는 정보</li><li>Google 또는 Kakao 소셜 로그인을 이용할 때 해당 제공자가 전달하는 인증 정보</li><li>리뷰·게시글·댓글·사진·학원 관리 신청 등 기능을 이용하며 직접 등록하는 정보</li><li>위치 권한을 허용한 경우 단말기에서 확인해 로컬 처리하는 현재 위치 좌표(서버 전송·회원 DB 저장 없이 주변 학원 필터링에 사용)</li><li>서비스 운영 인프라와 외부 서비스가 기능 제공 과정에서 자동 생성하는 접속·오류·보안 정보</li></ul>
+<ul><li>회원가입·프로필 작성 과정에서 이용자가 입력하는 정보</li><li>Google 또는 Kakao 소셜 로그인을 이용할 때 해당 제공자가 전달하는 인증 정보</li><li>리뷰·게시글·댓글·사진·학원 관리 신청 등 기능을 이용하며 직접 등록하는 정보</li><li>위치 권한을 허용한 경우 단말기에서 확인해 로컬 처리하는 현재 위치 좌표(서버 전송·회원 DB 저장 없이 주변 학원 필터링에 사용)</li><li>서비스 운영 인프라와 외부 서비스가 기능 제공 과정에서 자동 생성하는 접속·오류·보안 정보</li>
+<li>Firebase Analytics를 통해 수집되는 앱 실행, 화면 조회, 메뉴 이용 등 서비스 이용 이벤트와 앱 인스턴스·기기·앱 정보</li></ul>
 </section>
 
 <section class="panel"><h2>4. 정보를 이용하는 목적과 보유 기간</h2>
@@ -64,6 +66,7 @@ a{color:#5d43bd;overflow-wrap:anywhere}footer{text-align:center;color:#777184;fo
 <div class="table-wrap"><table><thead><tr><th>업체</th><th>이용 목적</th><th>전달되거나 처리되는 정보</th></tr></thead><tbody>
 <tr><td>Google / Kakao</td><td>이용자가 선택한 소셜 로그인 인증</td><td>해당 로그인 제공자가 인증 과정에서 처리하는 계정·인증 정보</td></tr>
 <tr><td>Kakao</td><td>지도 표시·장소 검색</td><td>지도 SDK의 타일 요청에 필요한 대략적인 표시 영역, 이용자가 직접 입력한 장소 검색어. GPS 좌표를 장소 검색 API의 검색 중심 좌표로 보내지 않음</td></tr>
+<tr><td>Google (Firebase Analytics)</td><td>앱 이용 통계, 화면·기능 사용 분석 및 서비스 개선</td><td>앱 실행·화면 조회·메뉴 이용 이벤트, 앱 인스턴스 식별자, 앱·기기 기본 정보</td></tr>
 <tr><td>Apple / Google 푸시 서비스</td><td>기기 알림 전달</td><td>푸시 토큰 및 알림 전달에 필요한 메시지 정보</td></tr>
 </tbody></table></div>
 <p>위 업체는 각자의 서비스 제공자 역할과 약관·개인정보 정책에 따라 정보를 처리할 수 있습니다. 이용자가 공개 게시판이나 리뷰에 올린 내용은 다른 이용자에게 공개될 수 있습니다.</p>
@@ -73,13 +76,14 @@ a{color:#5d43bd;overflow-wrap:anywhere}footer{text-align:center;color:#777184;fo
 <div class="table-wrap"><table><thead><tr><th>수탁 업체</th><th>맡기는 업무</th><th>처리 정보</th></tr></thead><tbody>
 <tr><td>Supabase</td><td>회원 인증, 데이터베이스, 파일 저장, 서버 기능 운영</td><td>계정·프로필·게시물·서비스 데이터와 업로드 파일</td></tr>
 <tr><td>Expo (650 Industries, Inc.)</td><td>푸시 알림 중계</td><td>푸시 토큰과 알림 발송에 필요한 정보</td></tr>
+<tr><td>Google (Firebase)</td><td>앱 이용 분석 및 통계 제공</td><td>앱 이용 이벤트, 앱 인스턴스 식별자, 앱·기기 기본 정보</td></tr>
 </tbody></table></div>
 <p>외부 업체나 맡기는 업무가 변경되면 이 방침을 갱신합니다. Google·Kakao 및 지도·푸시 서비스는 이용자가 선택한 기능에 따라 별도 서비스 제공자로서 정보를 처리할 수 있습니다.</p>
 </section>
 
 <section class="panel"><h2>7. 해외에서 정보가 처리될 수 있나요?</h2>
 <p>Supabase의 핵심 데이터베이스·인증·스토리지는 프로젝트 설정에 지정된 리전에 저장됩니다(현재 설정 기준: Northeast Asia, Seoul). 다만 해외 운영 지원, 서비스 운영 로그, 파일 전송·캐시 등은 해외에서 처리될 수 있습니다. Expo 푸시 중계와 Google·Kakao의 로그인·지도·푸시 인프라도 사업자의 해외 시스템을 거칠 수 있습니다.</p>
-<p>해외 처리의 세부 국가·접근 범위·보유 기간은 각 제공자의 실제 계약 및 서비스 설정에 따라 달라질 수 있으므로, 서비스 구성 변경 시 이 방침을 함께 갱신합니다. 관련 제공자의 정책: <a href="https://supabase.com/privacy" target="_blank" rel="noopener noreferrer">Supabase</a>, <a href="https://expo.dev/privacy" target="_blank" rel="noopener noreferrer">Expo</a>, <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google</a>, <a href="https://www.kakao.com/policy/privacy" target="_blank" rel="noopener noreferrer">Kakao</a>.</p>
+<p>Firebase Analytics 이용 이벤트는 Google의 해외 시스템에서 처리될 수 있습니다. 분석 데이터의 보유 기간과 처리 방식은 Firebase 프로젝트의 Analytics 데이터 보관 설정 및 Google 정책을 따릅니다. 해외 처리의 세부 국가·접근 범위·보유 기간은 각 제공자의 실제 계약 및 서비스 설정에 따라 달라질 수 있으므로, 서비스 구성 변경 시 이 방침을 함께 갱신합니다. 관련 제공자의 정책: <a href="https://supabase.com/privacy" target="_blank" rel="noopener noreferrer">Supabase</a>, <a href="https://expo.dev/privacy" target="_blank" rel="noopener noreferrer">Expo</a>, <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google</a>, <a href="https://www.kakao.com/policy/privacy" target="_blank" rel="noopener noreferrer">Kakao</a>.</p>
 </section>
 
 <section class="panel"><h2>8. 회원 탈퇴와 개인정보 삭제</h2>
