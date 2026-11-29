@@ -141,6 +141,7 @@ export default function Home() {
   const bottomInsetPadding = useBottomPadding(0);
   const locationBtnAnim = useRef(new Animated.Value(5)).current;
   const map = useRef<KakaoMapHandle | null>(null);
+  const pendingGpsNearbySearchRef=useRef<{latitude:number;longitude:number;latitudeDelta:number;longitudeDelta:number}|null>(null);
   const syncLocationPermissionRef=useRef<((requestPermissionOnStartup:boolean)=>Promise<void>)|null>(null);
   const [unreadNotificationCount,setUnreadNotificationCount]=useState(0);
   const refreshUnreadNotificationCount=useCallback(async()=>{
@@ -671,7 +672,35 @@ export default function Home() {
   const handleMapRegionChange=useCallback((next:Region)=>{areaSearchRequestId.current++;searchSubmitRequestId.current++;setSearchSubmitting(false);setRegion(next);setMapMoved(true);},[]);
   const handleMapMarkerPress=useCallback((id:string)=>{const studio=results.find(item=>item.id===id)||globalSearchStudios.find(item=>item.id===id);if(studio)setSelected(studio);},[results,globalSearchStudios]);
   const allListAreas=useMemo(()=>[...new Set([...directoryAreas,...studios.map(studio=>studio.area)].filter(area=>area&&area!=="지역 정보 없음").map(canonicalArea))].sort((a,b)=>a.localeCompare(b,"ko")),[directoryAreas,studios]);
-  useEffect(()=>{let active=true;fetchStudios().then(rows=>{if(active){setDirectoryAreas([...new Set(rows.map(row=>row.district||"").filter(Boolean))]);setDirectoryStudios(rows.map(mapStudioRecord));}}).catch(error=>console.warn("전체 지역 목록 조회 실패:",error));return()=>{active=false;};},[]);
+  useEffect(()=>{
+    let active=true;
+    setBackendState("loading");
+    fetchStudios().then(rows=>{
+      if(!active)return;
+      const mapped=rows.map(mapStudioRecord);
+      setDirectoryAreas([...new Set(rows.map(row=>row.district||"").filter(Boolean))]);
+      setDirectoryStudios(mapped);
+      const pendingRegion=pendingGpsNearbySearchRef.current;
+      if(pendingRegion){
+        pendingGpsNearbySearchRef.current=null;
+        const nearby=mapped.filter(studio=>
+          Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)
+          &&Math.abs(studio.lat-pendingRegion.latitude)<=pendingRegion.latitudeDelta/2
+          &&Math.abs(studio.lng-pendingRegion.longitude)<=pendingRegion.longitudeDelta/2
+          &&!isExcludedStudioSearchResult(studio.name)
+        );
+        setGlobalSearchStudios(nearby);
+        setBackendState(nearby.length?"connected":"empty");
+      }else setBackendState(mapped.length?"connected":"empty");
+    }).catch(error=>{
+      if(active){
+        setBackendState("error");
+        setBackendErrorMessage(getStudioLoadErrorMessage(error));
+        console.warn("전체 학원 데이터 조회 실패:",error);
+      }
+    });
+    return()=>{active=false;};
+  },[]);
   const listDistricts=useMemo(()=>allListAreas.filter(area=>{const parsed=parseArea(area);return PROVINCES.includes(parsed.province)&&(regionProvince==="전체"||parsed.province===regionProvince)&&(regionCity==="전체"||parsed.city===regionCity);}),[allListAreas,regionProvince,regionCity]);
   const regionGroups=useMemo(()=>{
     const groups:{province:string;cities:{city:string;areas:string[]}[]}[]=[];
@@ -1135,14 +1164,23 @@ export default function Home() {
       setSearchFocused(false);
       setSelected(null);
       setHasMapSearchRequested(true);
-      const nearbyStudios=directoryStudios.filter(studio=>
-        Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)
-        &&Math.abs(studio.lat-target.latitude)<=target.latitudeDelta/2
-        &&Math.abs(studio.lng-target.longitude)<=target.longitudeDelta/2
-        &&!isExcludedStudioSearchResult(studio.name)
-      );
-      setGlobalSearchStudios(nearbyStudios);
-      setBackendState(nearbyStudios.length?"connected":"empty");
+      if(directoryStudios.length){
+        pendingGpsNearbySearchRef.current=null;
+        const nearbyStudios=directoryStudios.filter(studio=>
+          Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)
+          &&Math.abs(studio.lat-target.latitude)<=target.latitudeDelta/2
+          &&Math.abs(studio.lng-target.longitude)<=target.longitudeDelta/2
+          &&!isExcludedStudioSearchResult(studio.name)
+        );
+        setGlobalSearchStudios(nearbyStudios);
+        setBackendState(nearbyStudios.length?"connected":"empty");
+      }else{
+        // If GPS is faster than the initial directory request, apply the pending
+        // viewport locally as soon as the already-planned full directory load finishes.
+        pendingGpsNearbySearchRef.current=target;
+        setGlobalSearchStudios([]);
+        setBackendState("loading");
+      }
       setRegion(target);
       setSearchedRegion(target);
       setAreaLocked(false);
