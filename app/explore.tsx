@@ -832,14 +832,25 @@ export default function Home() {
     const timer=setTimeout(()=>setDebouncedLiveSearch(search),80);
     return()=>clearTimeout(timer);
   },[search]);
-  // 수업명 검색은 전체 검색 실행 시에만 요청하고, 입력 중에는 네트워크를 호출하지 않습니다.
+  // 학원명·주소는 로컬에서 찾고, 일치 항목이 없을 때만 수업명을 조회합니다.
+  // 짧은 단일 디바운스 후 바로 요청해 입력 반응을 늦추지 않습니다.
   useEffect(()=>{
-    if(!searchFocused){
-      liveClassSearchRequestId.current++;
-      setClassSearchLoading(false);
-      setLiveClassSearchIds([]);
-    }
-  },[searchFocused]);
+    const requestId=++liveClassSearchRequestId.current;
+    const query=debouncedLiveSearch.trim();
+    setLiveClassSearchIds([]);
+    if(!searchFocused||!supabase||query.length<2){setClassSearchLoading(false);return;}
+    const normalized=query.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+    const hasStudioMatch=searchableStudioIndex.some(entry=>entry.searchable.includes(normalized));
+    if(hasStudioMatch){setClassSearchLoading(false);return;}
+    setClassSearchLoading(true);
+    searchStudioIdsByClassName(query).then(ids=>{
+      if(requestId===liveClassSearchRequestId.current)setLiveClassSearchIds(ids);
+    }).catch(error=>{
+      if(requestId===liveClassSearchRequestId.current)console.warn("Live class search failed:",error);
+    }).finally(()=>{
+      if(requestId===liveClassSearchRequestId.current)setClassSearchLoading(false);
+    });
+  },[debouncedLiveSearch,searchFocused,searchableStudioIndex]);
   const submitSearch=async(queryOverride?:string)=>{
     if(searchSubmitting)return;
     const requestId=++searchSubmitRequestId.current;
