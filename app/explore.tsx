@@ -1135,6 +1135,14 @@ export default function Home() {
       setSearchFocused(false);
       setSelected(null);
       setHasMapSearchRequested(true);
+      const nearbyStudios=directoryStudios.filter(studio=>
+        Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)
+        &&Math.abs(studio.lat-target.latitude)<=target.latitudeDelta/2
+        &&Math.abs(studio.lng-target.longitude)<=target.longitudeDelta/2
+        &&!isExcludedStudioSearchResult(studio.name)
+      );
+      setGlobalSearchStudios(nearbyStudios);
+      setBackendState(nearbyStudios.length?"connected":"empty");
       setRegion(target);
       setSearchedRegion(target);
       setAreaLocked(false);
@@ -1312,22 +1320,21 @@ export default function Home() {
     return()=>{active=false;syncVersion++;subscription.unsubscribe();};
   },[favoritesReady]);
 
-  useEffect(()=>{if(!supabaseConfigured||!hasMapSearchRequested)return;let mounted=true;setBackendState("loading");setBackendErrorMessage("");fetchStudios(searchedRegion).then(rows=>{if(!mounted)return;const mapped:Studio[]=rows.map(mapStudioRecord);setStudios(mapped);setBackendState(mapped.length?"connected":"empty");}).catch((error:any)=>{if(mounted){setStudios([]);setBackendState("error");setBackendErrorMessage(getStudioLoadErrorMessage(error));}});return()=>{mounted=false;};},[searchedRegion,hasMapSearchRequested]);
+  // Map viewport filtering is performed on the already-loaded local academy directory.
   const searchArea=async()=>{
     const requestId=++areaSearchRequestId.current;
     const target=region;
     const queryAtStart=search.trim();
-    const term=queryAtStart.length>=2?queryAtStart:"발레";
-    const normalizedTerm=term.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-    const withinViewport=(studio:Studio)=>Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)
-      &&Math.abs(studio.lat-target.latitude)<=target.latitudeDelta/2
-      &&Math.abs(studio.lng-target.longitude)<=target.longitudeDelta/2;
-    const localPool=[...new Map([...studios,...directoryStudios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()];
-    const immediateMatches=localPool.filter(studio=>{
-      if(!withinViewport(studio))return false;
-      if(queryAtStart.length<2)return true;
-      const searchable=[studio.name,studio.area,studio.address||"",...(studio.tags||[])].join(" ")
-        .toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
+    const normalizedTerm=queryAtStart.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+    const localPool=[...new Map([...directoryStudios,...studios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()];
+    const matches=localPool.filter(studio=>{
+      const withinViewport=Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)
+        &&Math.abs(studio.lat-target.latitude)<=target.latitudeDelta/2
+        &&Math.abs(studio.lng-target.longitude)<=target.longitudeDelta/2;
+      if(!withinViewport)return false;
+      if(!normalizedTerm)return true;
+      const searchable=[studio.name,studio.area,studio.address||"",...(studio.tags||[])]
+        .join(" ").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
       return searchable.includes(normalizedTerm);
     }).filter(studio=>!isExcludedStudioSearchResult(studio.name));
     setHasMapSearchRequested(true);
@@ -1339,29 +1346,12 @@ export default function Home() {
     setSearchSubmitting(true);
     setClassSearchIds([]);
     setClassSearchLoading(false);
-    // Show locally available viewport matches immediately; do not wait for Kakao/Edge Function.
-    setGlobalSearchStudios(immediateMatches);
-    if(immediateMatches.length)setBackendState("connected");
-    try{
-      const rows=await searchStudiosByKakao(term,target);
-      if(requestId!==areaSearchRequestId.current)return;
-      const mapped:Studio[]=rows.map(mapStudioRecord);
-      const merged=[...new Map([...immediateMatches,...mapped].map(studio=>[studio.id,studio])).values()];
-      setGlobalSearchStudios(merged);
-      if(merged.length)setBackendState("connected");
-      else if(!studios.length)setBackendState("empty");
-      if(!merged.length)Alert.alert("검색 결과 없음","현재 지도 범위에서 검색어와 일치하는 발레 학원을 찾지 못했습니다. 지도를 조금 이동하거나 검색어를 바꿔 주세요.");
-    }catch(error:any){
-      if(requestId===areaSearchRequestId.current){
-        console.warn("Viewport Kakao search failed:",error);
-        if(!immediateMatches.length){
-          const userMessage=getKakaoSearchErrorMessage(error);
-          Alert.alert(userMessage.title,getUserErrorMessage(userMessage));
-        }
-      }
-    }finally{
-      if(requestId===areaSearchRequestId.current)setSearchSubmitting(false);
+    setGlobalSearchStudios(matches);
+    setBackendState(matches.length?"connected":"empty");
+    if(!matches.length){
+      Alert.alert("검색 결과 없음","현재 지도 범위에서 검색어와 일치하는 등록 학원을 찾지 못했습니다. 지도를 이동하거나 검색어를 바꿔 주세요.");
     }
+    if(requestId===areaSearchRequestId.current)setSearchSubmitting(false);
   };
   useEffect(()=>{
     if(view!=="map"||!pendingMapTarget)return;
