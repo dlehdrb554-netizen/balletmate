@@ -28,7 +28,7 @@ const sections = packages.map((p) => `
   <dt>저작권자 / 고지</dt><dd>${escapeHtml(p.copyright)}</dd>
   <dt>수정 여부</dt><dd>발레메이트는 해당 패키지의 소스 코드를 직접 수정하지 않고 의존성으로 사용합니다.</dd></dl>
   <details><summary>라이선스 전문 보기</summary><pre>${escapeHtml(p.licenseText || "배포 패키지에서 라이선스 전문 파일을 자동 확인하지 못했습니다. 프로젝트 정보 또는 배포 패키지의 LICENSE 파일을 확인해 주세요.")}</pre></details>
-</article>`).join("\\n");
+</article>`).join("\n");
 
 const html = `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -36,12 +36,12 @@ const html = `<!doctype html>
 <title>발레메이트 오픈소스 라이선스</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f7f6fa;color:#292536;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans KR","Malgun Gothic",sans-serif;line-height:1.65;word-break:break-word}
-main{max-width:920px;margin:auto;padding:22px 14px 50px}header,.package,.notice{background:#fff;border:1px solid #e9e5f0;border-radius:14px;padding:18px;margin-bottom:12px}
-header{border-top:5px solid #7661d8}h1{font-size:23px;margin:4px 0 10px}h2{font-size:17px}h3{font-size:15px;margin:0 0 10px}small,.meta{font-size:12px;color:#716b7d;font-weight:500}
-.package dl{display:grid;grid-template-columns:115px 1fr;gap:6px 10px;font-size:12px;margin:0 0 12px}.package dt{font-weight:800;color:#51466f}.package dd{margin:0;overflow-wrap:anywhere}
-a{color:#5d43bd}details{border-top:1px solid #eee;padding-top:10px}summary{font-size:12px;font-weight:800;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f7f6fa;padding:12px;border-radius:8px;font-size:11px;max-height:480px;overflow:auto}
+main{max-width:920px;margin:auto;padding:18px 12px 36px}header,.package,.notice{background:#fff;border:1px solid #e9e5f0;border-radius:12px;padding:13px 14px;margin-bottom:8px}
+header{border-top:5px solid #7661d8}h1{font-size:21px;margin:2px 0 8px}h2{font-size:16px}h3{font-size:14px;margin:0 0 7px}small,.meta{font-size:12px;color:#716b7d;font-weight:500}
+.package dl{display:grid;grid-template-columns:105px 1fr;gap:4px 8px;font-size:11px;margin:0 0 8px}.package dt{font-weight:800;color:#51466f}.package dd{margin:0;overflow-wrap:anywhere}
+a{color:#5d43bd}details{border-top:1px solid #eee;padding-top:10px}summary{font-size:11px;font-weight:800;cursor:pointer;padding:2px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f7f6fa;padding:9px;border-radius:7px;font-size:10px;line-height:1.5;max-height:360px;overflow:auto}
 .notice{font-size:12px;color:#625e70}footer{text-align:center;font-size:11px;color:#777184;padding:15px}
-@media(max-width:520px){.package dl{grid-template-columns:1fr;gap:2px}.package dd{margin-bottom:7px}}
+@media(max-width:520px){main{padding:12px 10px 28px}.package dl{grid-template-columns:1fr;gap:1px}.package dd{margin-bottom:5px}.package{padding:11px 12px}header,.notice{padding:13px}}
 </style></head><body><main>
 <header><h1>오픈소스 라이선스</h1>
 <p>발레메이트 앱 실행에 포함되는 직접 및 전이 런타임 패키지의 오픈소스 고지입니다.</p>
