@@ -170,6 +170,7 @@ export default function Home() {
   const [region,setRegion]=useState(INITIAL);
   const [mapMoved,setMapMoved]=useState(false);
   const [search,setSearch]=useState("");
+ const [debouncedLiveSearch,setDebouncedLiveSearch]=useState("");
  const [searchFocused,setSearchFocused]=useState(false);
  const [committedSearch,setCommittedSearch]=useState("");
  const [recentSearches,setRecentSearches]=useState<string[]>([]);
@@ -618,7 +619,7 @@ export default function Home() {
       .filter(studio=>!isExcludedStudioSearchResult(studio.name))
       .sort((a,b)=>a.name.localeCompare(b.name,"ko"))
       .slice(0,10);
-  },[normalizedLiveQuery,mergedStudios,liveClassSearchIds]);
+  },[normalizedLiveQuery,searchableStudioIndex,liveClassSearchIds]);
   const normalizedSearch=deferredSearch.trim().toLowerCase();
   const mapSearchFilter=committedSearch.trim().toLowerCase();
   const classSearchIdSet=useMemo(()=>new Set(classSearchIds),[classSearchIds]);
@@ -826,7 +827,7 @@ export default function Home() {
     const subscription=BackHandler.addEventListener("hardwareBackPress",()=>{closeSearchOverlay();return true;});
     return()=>subscription.remove();
   },[searchFocused]);
-  // 학원명/주소/지역은 메모리 병합 데이터에서 즉시 검색하고, 수업명만 300ms 디바운스합니다.
+  // 검색어 입력은 180ms 디바운스하고, 학원명/주소/지역은 메모리 인덱스에서 검색합니다.
   useEffect(()=>{
     const requestId=++liveClassSearchRequestId.current;
     const query=search.trim();
@@ -873,7 +874,7 @@ export default function Home() {
         const area=studio.area.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
         const tags=(studio.tags||[]).join(" ").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
         return name.includes(normalizedQuery)||address.includes(normalizedQuery)||area.includes(normalizedQuery)||tags.includes(normalizedQuery);
-      }).filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()];
+      }).filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()]\n      .sort((a,b)=>a.name.localeCompare(b.name,"ko")||String(a.address||a.area).localeCompare(String(b.address||b.area),"ko"))\n      .slice(0,10);
     // Commit the query to the map immediately: show cached matches before waiting for network search.
     const applyMapSearchResults=(items:Studio[])=>{
       const valid=items.filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&Math.abs(item.lat)<=90&&Math.abs(item.lng)<=180);
@@ -915,7 +916,7 @@ export default function Home() {
     let remoteRows:any[]=[];
     let kakaoSearchFailure:any|null=null;
     if(supabase&&query.length>=2&&!localMatches.length){
-      const dbRows=await searchStudiosByName(query,{limit:30}).catch(error=>{
+      const dbRows=await searchStudiosByName(query,{limit:10}).catch(error=>{
         console.warn("Database studio search failed:",error);
         return [] as any[];
       });
@@ -944,7 +945,7 @@ export default function Home() {
     }
     if(matching.length){
       setAreaLocked(false);
-      const ordered=matching.sort((a,b)=>a.name.localeCompare(b.name,"ko")||String(a.address||a.area).localeCompare(String(b.address||b.area),"ko"));
+      const ordered=matching.sort((a,b)=>a.name.localeCompare(b.name,"ko")||String(a.address||a.area).localeCompare(String(b.address||b.area),"ko")).slice(0,10);
       if(ordered.length>1){
         applyMapSearchResults(ordered);
         setSearchSubmitting(false);
