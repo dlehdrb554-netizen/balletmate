@@ -615,11 +615,11 @@ export default function Home() {
     const localMatches=searchableStudioIndex.filter(entry=>entry.searchable.includes(normalizedLiveQuery)).map(entry=>entry.studio);
     const classIds=new Set(liveClassSearchIds);
     const classMatches=classIds.size?mergedStudios.filter(studio=>classIds.has(studio.id)):[];
-    return [...new Map([...localMatches,...classMatches].map(studio=>[studio.id,studio])).values()]
+    return [...new Map([...localMatches,...liveRemoteStudios,...classMatches].map(studio=>[studio.id,studio])).values()]
       .filter(studio=>!isExcludedStudioSearchResult(studio.name))
       .sort((a,b)=>a.name.localeCompare(b.name,"ko"))
       .slice(0,10);
-  },[normalizedLiveQuery,searchableStudioIndex,mergedStudios,liveClassSearchIds]);
+  },[normalizedLiveQuery,searchableStudioIndex,mergedStudios,liveRemoteStudios,liveClassSearchIds]);
   const normalizedSearch=deferredSearch.trim().toLowerCase();
   const mapSearchFilter=committedSearch.trim().toLowerCase();
   const classSearchIdSet=useMemo(()=>new Set(classSearchIds),[classSearchIds]);
@@ -829,27 +829,48 @@ export default function Home() {
   },[searchFocused]);
   // 입력 중에는 로컬 인덱스만 검색해 결과를 빠르게 갱신합니다.
   useEffect(()=>{
-    const timer=setTimeout(()=>setDebouncedLiveSearch(search),80);
+    const timer=setTimeout(()=>setDebouncedLiveSearch(search),220);
     return()=>clearTimeout(timer);
   },[search]);
-  // 학원명·주소는 로컬에서 찾고, 일치 항목이 없을 때만 수업명을 조회합니다.
-  // 짧은 단일 디바운스 후 바로 요청해 입력 반응을 늦추지 않습니다.
+  // 입력 중 로컬 인덱스와 서버 학원 검색을 병행하고, 학원 결과가 없을 때 수업명까지 조회합니다.
   useEffect(()=>{
     const requestId=++liveClassSearchRequestId.current;
     const query=debouncedLiveSearch.trim();
+    const normalized=query.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+    setLiveRemoteStudios([]);
     setLiveClassSearchIds([]);
-    if(!searchFocused||!supabase||query.length<2){setClassSearchLoading(false);return;}
-    const normalized=query.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-    const hasStudioMatch=searchableStudioIndex.some(entry=>entry.searchable.includes(normalized));
-    if(hasStudioMatch){setClassSearchLoading(false);return;}
-    setClassSearchLoading(true);
-    searchStudioIdsByClassName(query).then(ids=>{
-      if(requestId===liveClassSearchRequestId.current)setLiveClassSearchIds(ids);
-    }).catch(error=>{
-      if(requestId===liveClassSearchRequestId.current)console.warn("Live class search failed:",error);
-    }).finally(()=>{
-      if(requestId===liveClassSearchRequestId.current)setClassSearchLoading(false);
-    });
+    if(!searchFocused||!supabase||query.length<2){
+      setLiveSearchLoading(false);
+      setClassSearchLoading(false);
+      return;
+    }
+    let active=true;
+    const isCurrent=()=>active&&requestId===liveClassSearchRequestId.current;
+    setLiveSearchLoading(true);
+    setClassSearchLoading(false);
+    void (async()=>{
+      try{
+        const rows=await searchStudiosByName(query,{limit:10});
+        if(!isCurrent())return;
+        const remote=rows.filter(row=>!isExcludedStudioSearchResult(row.name)).map(mapStudioRecord);
+        setLiveRemoteStudios(remote);
+        const hasLocalOrRemote=searchableStudioIndex.some(entry=>entry.searchable.includes(normalized))||remote.length>0;
+        if(!hasLocalOrRemote){
+          setClassSearchLoading(true);
+          const ids=await searchStudioIdsByClassName(query);
+          if(!isCurrent())return;
+          setLiveClassSearchIds(ids);
+        }
+      }catch(error){
+        if(isCurrent())console.warn("Live academy search failed:",error);
+      }finally{
+        if(isCurrent()){
+          setLiveSearchLoading(false);
+          setClassSearchLoading(false);
+        }
+      }
+    })();
+    return()=>{active=false;};
   },[debouncedLiveSearch,searchFocused,searchableStudioIndex]);
   const submitSearch=async(queryOverride?:string)=>{
     if(searchSubmitting)return;
