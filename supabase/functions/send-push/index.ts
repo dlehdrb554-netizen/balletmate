@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
       if (!studioId) return json({ error: "Missing studio_id" }, 400);
       const { data: favorites, error: favoriteError } = await db.from("user_favorites").select("user_id").eq("studio_id", studioId);
       if (favoriteError) throw favoriteError;
-      userIds = [...new Set((favorites || []).map((row: any) => String(row.user_id)))];
+      userIds = Array.from(new Set<string>((favorites || []).map((row: any): string => String(row.user_id))));
     } else if (scope === "users") {
       const requested = (Array.isArray(payload?.user_ids) ? payload.user_ids : []) as unknown[];
       const validUserIds: string[] = requested.map((id: unknown) => String(id)).filter((id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
@@ -40,29 +40,33 @@ Deno.serve(async (req) => {
     } else if (scope === "admins") {
       const { data: admins, error: adminError } = await db.from("admin_users").select("user_id");
       if (adminError) throw adminError;
-      userIds = [...new Set((admins || []).map((row: any) => String(row.user_id)))];
+      userIds = Array.from(new Set<string>((admins || []).map((row: any): string => String(row.user_id))));
     } else {
       const { data: registered, error: registeredError } = await db.from("user_push_tokens").select("user_id");
       if (registeredError) throw registeredError;
-      userIds = [...new Set((registered || []).map((row: any) => String(row.user_id)))];
+      userIds = Array.from(new Set<string>((registered || []).map((row: any): string => String(row.user_id))));
     }
     if (!userIds.length) return json({ ok: true, recipients: 0, sent: 0 });
 
     const { data: prefRows, error: prefError } = await db.from("user_notification_preferences")
       .select("user_id,preferences").in("user_id", userIds);
     if (prefError) throw prefError;
-    const preferenceByUser = new Map<string, Record<string, unknown>>(
-      (prefRows || []).map((row: any) => [
-        String(row.user_id),
-        (row.preferences && typeof row.preferences === "object" ? row.preferences : {}) as Record<string, unknown>,
-      ] as const),
-    );
+    type NotificationPreferences = { pushEnabled?: boolean; [key: string]: unknown };
+    const preferenceByUser = new Map<string, NotificationPreferences>();
+    for (const row of prefRows || []) {
+      const rawPreferences: unknown = (row as any).preferences;
+      const preferences: NotificationPreferences =
+        rawPreferences !== null && typeof rawPreferences === "object"
+          ? (rawPreferences as NotificationPreferences)
+          : {};
+      preferenceByUser.set(String((row as any).user_id), preferences);
+    }
     const defaultEnabled = preference !== "replies";
-    userIds = userIds.filter((id: string) => {
+    userIds = userIds.filter((id: string): boolean => {
       const preferences = preferenceByUser.get(id);
       // The master switch suppresses every push category, independently of
       // each category's saved preference. Missing preference rows stay enabled.
-      if (preferences?.["pushEnabled"] === false) return false;
+      if (preferences?.pushEnabled === false) return false;
       return preferences ? preferences[preference] !== false : defaultEnabled;
     });
     if (!userIds.length) return json({ ok: true, recipients: 0, sent: 0 });
