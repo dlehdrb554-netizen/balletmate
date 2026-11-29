@@ -10,6 +10,7 @@
     "icon": "./assets/icon.png",
     "plugins": [
       "expo-router",
+      "@react-native-firebase/app",
       [
         "expo-location",
         {
@@ -27,6 +28,7 @@
     ],
     "android": {
       "package": "com.dlehdrb554.balletmate",
+      "googleServicesFile": "./google-services.json",
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
