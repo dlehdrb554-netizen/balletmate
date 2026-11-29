@@ -2,6 +2,7 @@ import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo
 import { StyleSheet, View } from "react-native";
 import WebView, { WebViewMessageEvent } from "react-native-webview";
 import Constants from "expo-constants";
+import { useFocusEffect } from "expo-router";
 
 export type MapRegion = {
   latitude: number;
@@ -100,6 +101,8 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
         markerMeta[item.id]={latitude:item.latitude,longitude:item.longitude,name:item.name,state:markerState(item.id,selectedId,currentSearched,currentCompared)};
       }else{
         var marker=markers[item.id], meta=markerMeta[item.id]||{};
+        // Android may detach Kakao overlays while the native screen is covered.
+        if(typeof marker.getMap==='function'&&marker.getMap()!==map)marker.setMap(map);
         if(meta.latitude!==item.latitude||meta.longitude!==item.longitude)marker.setPosition(pos);
         // Keep studio pins above map tiles and ordinary map overlays after theme changes.
         if(typeof marker.setZIndex==='function')marker.setZIndex(100);
@@ -116,7 +119,10 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
     if(location && location.latitude!=null && location.longitude!=null){
       var here=new kakao.maps.LatLng(location.latitude,location.longitude);
       if(!currentMarker){var locationSvg='<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="#ffffff" stroke="#3478F6" stroke-width="3"/><circle cx="18" cy="18" r="7" fill="#3478F6"/><circle cx="18" cy="18" r="3" fill="#ffffff"/></svg>';currentMarker=new kakao.maps.Marker({position:here,image:new kakao.maps.MarkerImage('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(locationSvg),new kakao.maps.Size(36,36),{offset:new kakao.maps.Point(18,18)}),zIndex:1000});currentMarker.setMap(map);}
-      else if(!currentLocationMeta||currentLocationMeta.latitude!==location.latitude||currentLocationMeta.longitude!==location.longitude)currentMarker.setPosition(here);
+      else {
+        if(typeof currentMarker.getMap==='function'&&currentMarker.getMap()!==map)currentMarker.setMap(map);
+        if(!currentLocationMeta||currentLocationMeta.latitude!==location.latitude||currentLocationMeta.longitude!==location.longitude)currentMarker.setPosition(here);
+      }
       currentLocationMeta={latitude:location.latitude,longitude:location.longitude};
     }else if(currentMarker){currentMarker.setMap(null);currentMarker=null;currentLocationMeta=null;}
   }
@@ -170,11 +176,24 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
     // Marker state is refreshed only by updateMarkers().
 
   }
+  function resumeMap(){
+    if(!map)return;
+    var center=map.getCenter();
+    Object.keys(markers).forEach(function(id){
+      var marker=markers[id];
+      if(marker&&typeof marker.getMap==='function'&&marker.getMap()!==map)marker.setMap(map);
+    });
+    if(currentMarker&&typeof currentMarker.getMap==='function'&&currentMarker.getMap()!==map)currentMarker.setMap(map);
+    kakao.maps.event.trigger(map,'resize');
+    if(typeof map.relayout==='function')map.relayout();
+    if(center)map.setCenter(center);
+  }
   function apply(message){
     if(!map){pending.push(message);return;}
     if(message.type==='markers')updateMarkers(message.markers,message.selectedId,message.searchedIds,message.compareIds,message.currentLocation);
     if(message.type==='animate')moveTo(message.region,message.duration);
     if(message.type==='setTheme')setDarkMode(!!message.isDark);
+    if(message.type==='resume')resumeMap();
   }
   // Do not detach map markers on pagehide. Android WebView can emit pagehide
   // while the app navigates between native screens; the page may remain alive,
@@ -264,6 +283,22 @@ const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
     }
     webRef.current?.postMessage(serialized);
   }, []);
+  const syncMapOnFocus = useCallback(() => {
+    sendToMap({ type: "resume" });
+    sendToMap({
+      type: "markers",
+      markers,
+      selectedId: selectedId ?? null,
+      searchedIds: searchedIds ?? [],
+      compareIds: compareIds ?? [],
+      currentLocation: currentLocation ?? null,
+    });
+    sendToMap({ type: "setTheme", isDark: darkMode });
+  }, [sendToMap, markers, selectedId, searchedIds, compareIds, currentLocation, darkMode]);
+  // Restore the current marker snapshot when returning from any native screen.
+  useFocusEffect(useCallback(() => {
+    syncMapOnFocus();
+  }, [syncMapOnFocus]));
   useImperativeHandle(ref, () => ({
     animateToRegion: (region, duration = 400) => {
       lastRegionRef.current = region;
