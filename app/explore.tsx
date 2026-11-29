@@ -387,6 +387,7 @@ export default function Home() {
     finally{studioOwnerNoticesLoadingRef.current=false;setStudioOwnerNoticesLoading(false);}
   };
   const [compareResultOpen,setCompareResultOpen]=useState(false);
+  useEffect(()=>{if(compareResultOpen)void trackEvent("comparison_view");},[compareResultOpen]);
   useEffect(()=>{
     if(routeParams.view==="favorites")setView("favorites");
     else if(routeParams.view==="map"&&viewRef.current!=="map")enterMap();
@@ -858,6 +859,7 @@ export default function Home() {
     setCommittedSearch(query);
     if(queryOverride!==undefined)setSearch(query);
     if(!query){setAreaLocked(false);setSelected(null);setGlobalSearchStudios([]);setSearchSubmitting(false);setSearchFocused(false);return;}
+    void trackEvent("academy_search_submit",{query_length:Math.min(query.length,100)});
     void saveRecentSearch(query).catch(error=>console.warn("Recent search save failed:",error));
 
     const q=query.toLowerCase();
@@ -1395,6 +1397,7 @@ export default function Home() {
   const toggleCompare=useCallback((studio:Studio)=>{
     const currentIds=compareIdsRef.current;
     if(currentIds.includes(studio.id)){
+      void trackEvent("comparison_remove");
       const nextIds=currentIds.filter(id=>id!==studio.id);
       compareIdsRef.current=nextIds;
       setCompareIds(nextIds);
@@ -1410,6 +1413,7 @@ export default function Home() {
       Alert.alert("비교 제한","학원은 최대 3곳까지 비교할 수 있어요. 먼저 비교 목록에서 한 곳을 제외해 주세요.");
       return;
     }
+    void trackEvent("comparison_add");
     const nextIds=[...currentIds,studio.id];
     compareIdsRef.current=nextIds;
     setCompareIds(nextIds);
@@ -1418,6 +1422,7 @@ export default function Home() {
   },[router]);
   const toggleFavorite=useCallback((studio:Studio)=>{
     const removing=favoriteIds.includes(studio.id);
+    void trackEvent(removing?"favorite_remove":"favorite_add");
     const nextIds=removing?favoriteIds.filter(i=>i!==studio.id):[...favoriteIds,studio.id];
     const nextStudios=removing?favoriteStudios.filter(x=>x.id!==studio.id):[studio,...favoriteStudios.filter(x=>x.id!==studio.id)];
     setFavoriteIds(nextIds);
@@ -1486,6 +1491,7 @@ export default function Home() {
     }
   };
   const openDetail=async(s:Studio)=>{
+    void trackEvent("academy_detail_view");
     if(supabase)supabase.rpc("record_studio_detail_view",{p_studio_id:s.id}).then(({error})=>{if(error)console.warn("Studio view metric unavailable:",error.message);});
     const requestId=++detailRequestId.current;
     setDetailTab("home");
