@@ -603,23 +603,25 @@ export default function Home() {
 
   const globalSearchIdSet=useMemo(()=>new Set(globalSearchStudios.map(studio=>studio.id)),[globalSearchStudios]);
   const deferredSearch=useDeferredValue(search);
-  const normalizedLiveQuery=search.trim().toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
+  const normalizedLiveQuery=debouncedLiveSearch.trim().toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
   const liveSearchRequestId=useRef(0);
   const mergedStudios=useMemo(()=>[...new Map([...studios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()],[studios,globalSearchStudios]);
+  const searchableStudioIndex=useMemo(()=>mergedStudios.map(studio=>({
+    studio,
+    searchable:[studio.name,studio.address||"",studio.area].join(" ").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"")
+  })),[mergedStudios]);
   const liveClassSearchRequestId=useRef(0);
   const [liveClassSearchIds,setLiveClassSearchIds]=useState<string[]>([]);
   const liveSearchMatches=useMemo(()=>{
     if(!normalizedLiveQuery)return [];
-    const localMatches=mergedStudios.filter(studio=>{
-      const searchable=[studio.name,studio.address||"",studio.area].join(" ").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-      return searchable.includes(normalizedLiveQuery);
-    });
-    const classMatches=liveClassSearchIds.length?mergedStudios.filter(studio=>liveClassSearchIds.includes(studio.id)):[];
+    const localMatches=searchableStudioIndex.filter(entry=>entry.searchable.includes(normalizedLiveQuery)).map(entry=>entry.studio);
+    const classIds=new Set(liveClassSearchIds);
+    const classMatches=classIds.size?mergedStudios.filter(studio=>classIds.has(studio.id)):[];
     return [...new Map([...localMatches,...classMatches].map(studio=>[studio.id,studio])).values()]
       .filter(studio=>!isExcludedStudioSearchResult(studio.name))
       .sort((a,b)=>a.name.localeCompare(b.name,"ko"))
       .slice(0,10);
-  },[normalizedLiveQuery,searchableStudioIndex,liveClassSearchIds]);
+  },[normalizedLiveQuery,searchableStudioIndex,mergedStudios,liveClassSearchIds]);
   const normalizedSearch=deferredSearch.trim().toLowerCase();
   const mapSearchFilter=committedSearch.trim().toLowerCase();
   const classSearchIdSet=useMemo(()=>new Set(classSearchIds),[classSearchIds]);
@@ -827,6 +829,10 @@ export default function Home() {
     const subscription=BackHandler.addEventListener("hardwareBackPress",()=>{closeSearchOverlay();return true;});
     return()=>subscription.remove();
   },[searchFocused]);
+  useEffect(()=>{
+    const timer=setTimeout(()=>setDebouncedLiveSearch(search),180);
+    return()=>clearTimeout(timer);
+  },[search]);
   // 검색어 입력은 180ms 디바운스하고, 학원명/주소/지역은 메모리 인덱스에서 검색합니다.
   useEffect(()=>{
     const requestId=++liveClassSearchRequestId.current;
