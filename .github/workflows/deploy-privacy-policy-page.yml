@@ -8,6 +8,7 @@ on:
     paths:
       - 'docs/privacy-policy.html'
       - 'docs/account-deletion.html'
+      - 'docs/open-source-licenses.html'
       - '.github/workflows/deploy-privacy-policy-page.yml'
 
 permissions:
