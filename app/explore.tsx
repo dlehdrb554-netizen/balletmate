@@ -51,7 +51,7 @@ const hydrateAcademySearchCache=()=>{
   return academySearchCacheHydration;
 };
 const cacheAcademySearchResults=(query:string,items:Studio[])=>{
-  const key=query.trim().toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+  const key=query.trim().toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
   if(!key||!items.length)return;
   academySearchCache[key]=items.slice(0,10);
   academySearchCache=Object.fromEntries(Object.entries(academySearchCache).slice(-40));
