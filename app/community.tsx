@@ -697,34 +697,45 @@ export default function Community(){
    </View></View>
   </Modal>
 
-  <Modal visible={!!editingPost} transparent={false} animationType="fade" statusBarTranslucent onRequestClose={()=>{Keyboard.dismiss();setEditingPost(null);}}>
-   <KeyboardAvoidingView style={[s.shade,{flex:1,backgroundColor:isDark?"#17151D":"#FAF9FC",paddingTop:insets.top,paddingBottom:insets.bottom}]} behavior={Platform.OS==="ios"?"padding":"height"} keyboardVerticalOffset={Platform.OS==="ios"?insets.top:0}>
-    <View style={[s.modal,{width:"100%",maxHeight:keyboardVisible?"74%":"88%",flexShrink:1,paddingBottom:Math.max(24,insets.bottom+16)}]}>
-     <View style={s.composerHeader}><Pressable onPress={()=>setEditingPost(null)} style={s.composerClose}><Text style={s.close}>×</Text></Pressable><Text style={s.modalTitle}>게시글 수정</Text><Pressable style={[s.composerSubmit,submitting&&{opacity:.5}]} disabled={submitting} onPress={savePostEdit}><Text style={s.composerSubmitText}>{submitting?"저장 중…":"저장"}</Text></Pressable></View>
-     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:12}}>
-      <Text style={s.label}>게시판 선택</Text><View style={s.categoryChoices}>{(["학원 추천","발레복 추천","자유"] as const).map(item=><Pressable key={item} onPress={()=>setEditPostCategory(item)} style={[s.filter,editPostCategory===item&&s.filterActive]}><Text style={[s.filterText,editPostCategory===item&&s.filterTextActive]}>{item}</Text></Pressable>)}</View>
-      <Text style={s.label}>제목</Text><TextInput value={editPostTitle} onChangeText={setEditPostTitle} maxLength={80} style={s.titleInput}/>
-      <Text style={s.label}>내용</Text><TextInput value={editPostBody} onChangeText={setEditPostBody} multiline maxLength={5000} textAlignVertical="top" style={[s.bodyInput,{minHeight:180}]}/>
-      <Text style={s.label}>사진 {editPostPhotos.length}/4</Text>
-      <View style={{gap:10}}>
-       {editPostPhotos.map((photo,index)=><View key={photo.existingUrl||photo.uri+"-"+index} style={{flexDirection:"row",alignItems:"center",gap:10,borderWidth:1,borderColor:C.line,borderRadius:11,padding:9}}>
-        <Image source={{uri:photo.uri}} style={{width:76,height:76,borderRadius:8,backgroundColor:"#EEEAF4"}}/>
-        <View style={{flex:1,minWidth:0,gap:6}}>
-         <Text style={{fontSize:11,fontWeight:"800",color:C.ink}}>사진 {index+1}</Text>
-         <View style={{flexDirection:"row",gap:8}}>
-          <Pressable onPress={()=>pickEditPostPhotos(index)} disabled={submitting} style={{paddingHorizontal:10,paddingVertical:8,borderRadius:8,backgroundColor:C.pale}}><Text style={{fontSize:11,fontWeight:"800",color:C.purple}}>교체</Text></Pressable>
-          <Pressable onPress={()=>setEditPostPhotos(current=>current.filter((_,i)=>i!==index))} disabled={submitting} style={{paddingHorizontal:10,paddingVertical:8,borderRadius:8,backgroundColor:"#FFF0F0"}}><Text style={{fontSize:11,fontWeight:"800",color:C.red}}>삭제</Text></Pressable>
-         </View>
-        </View>
-       </View>)}
-       {editPostPhotos.length<4&&<Pressable onPress={()=>pickEditPostPhotos()} disabled={submitting} style={[s.addPhotoButton,{alignSelf:"flex-start"}]}><Ionicons name="images-outline" size={17} color={C.purple}/><Text style={s.addPhotoText}>사진 추가</Text></Pressable>}
+  <Modal visible={!!editingPost} transparent={false} animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>{Keyboard.dismiss();setEditingPost(null);}}>
+    <KeyboardAvoidingView style={{flex:1,backgroundColor:isDark?"#17151D":"#FAF9FC",paddingTop:insets.top+10,paddingBottom:Math.max(insets.bottom,16),paddingHorizontal:14}} behavior={Platform.OS==="ios"?"padding":"height"} keyboardVerticalOffset={0}>
+     <View style={{flex:1,minHeight:0,width:"100%",backgroundColor:isDark?"#24212B":"#FFFFFF",borderRadius:20,paddingHorizontal:16,paddingTop:12,paddingBottom:8,borderWidth:1,borderColor:isDark?"#40394B":C.line}}>
+      <View style={[s.composerHeader,{minHeight:52,marginBottom:4}]}>
+       <Pressable onPress={()=>{Keyboard.dismiss();setEditingPost(null);}} style={[s.composerClose,{width:44,height:44,borderRadius:12,backgroundColor:isDark?"#332D3D":"#F4F1F8"}]} accessibilityRole="button" accessibilityLabel="게시글 수정 닫기"><Text style={s.close}>×</Text></Pressable>
+       <Text style={[s.modalTitle,{color:isDark?"#F3EFFA":C.ink,fontSize:18}]} numberOfLines={1}>게시글 수정</Text>
+       <Pressable style={[s.composerSubmit,{minWidth:68,minHeight:44,opacity:submitting?0.5:1}]} disabled={submitting} onPress={savePostEdit}><Text style={s.composerSubmitText}>{submitting?"저장 중…":"저장"}</Text></Pressable>
       </View>
-      <Text style={s.editorHint}>사진은 최대 4장까지 추가·교체·삭제할 수 있습니다. 저장하면 게시글에 반영됩니다.</Text>
-     </ScrollView>
-    </View>
-   </KeyboardAvoidingView>
-  </Modal>
-  <Modal visible={composer} transparent animationType="none" onRequestClose={closeComposer}>
+      <ScrollView style={{flex:1,minHeight:0}} contentContainerStyle={{paddingTop:8,paddingBottom:28}} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator>
+       <Text style={[s.label,{marginTop:8,color:isDark?"#F3EFFA":C.ink}]}>게시판 선택</Text>
+       <View style={s.categoryChoices}>{(["학원 추천","발레복 추천","자유"] as const).map(item=><Pressable key={item} onPress={()=>setEditPostCategory(item)} style={[s.filter,editPostCategory===item&&s.filterActive]}><Text style={[s.filterText,editPostCategory===item&&s.filterTextActive]}>{item}</Text></Pressable>)}</View>
+       <Text style={[s.label,{color:isDark?"#F3EFFA":C.ink}]}>제목</Text>
+       <TextInput value={editPostTitle} onChangeText={setEditPostTitle} maxLength={80} placeholder="제목을 입력해 주세요" placeholderTextColor={isDark?"#A9A2B5":"#9691A0"} style={[s.titleInput,{backgroundColor:isDark?"#1D1B24":"#FFFFFF",color:isDark?"#F3EFFA":C.ink,borderColor:isDark?"#51485E":C.line}]}/>
+       <Text style={[s.label,{color:isDark?"#F3EFFA":C.ink}]}>내용</Text>
+       <TextInput value={editPostBody} onChangeText={setEditPostBody} multiline maxLength={5000} textAlignVertical="top" placeholder="게시글 내용을 입력해 주세요" placeholderTextColor={isDark?"#A9A2B5":"#9691A0"} style={[s.bodyInput,{minHeight:180,maxHeight:280,backgroundColor:isDark?"#1D1B24":"#FFFFFF",color:isDark?"#F3EFFA":C.ink,borderColor:isDark?"#51485E":C.line}]}/>
+       <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginTop:20,marginBottom:10}}>
+        <Text style={{fontSize:13,fontWeight:"900",color:isDark?"#F3EFFA":C.ink}}>첨부 사진</Text>
+        <Text style={{fontSize:11,fontWeight:"800",color:isDark?"#C9B8E8":C.muted}}>{editPostPhotos.length}/4장</Text>
+       </View>
+       <View style={{gap:12}}>
+        {editPostPhotos.map((photo,index)=><View key={photo.existingUrl||photo.uri+"-"+index} style={{padding:10,borderWidth:1,borderColor:isDark?"#51485E":C.line,borderRadius:13,backgroundColor:isDark?"#1D1B24":"#FAF9FC"}}>
+         <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:9}}>
+          <Text style={{fontSize:12,fontWeight:"900",color:isDark?"#E6D9FF":C.purple}}>사진 {index+1}</Text>
+          <View style={{flexDirection:"row",gap:7}}>
+           <Pressable onPress={()=>pickEditPostPhotos(index)} disabled={submitting} style={{minHeight:36,paddingHorizontal:12,borderRadius:9,backgroundColor:isDark?"#352A48":C.pale,alignItems:"center",justifyContent:"center"}}><Text style={{fontSize:11,fontWeight:"800",color:isDark?"#E6D9FF":C.purple}}>교체</Text></Pressable>
+           <Pressable onPress={()=>setEditPostPhotos(current=>current.filter((_,i)=>i!==index))} disabled={submitting} style={{minHeight:36,paddingHorizontal:12,borderRadius:9,backgroundColor:isDark?"#482A30":"#FFF0F0",alignItems:"center",justifyContent:"center"}}><Text style={{fontSize:11,fontWeight:"800",color:C.red}}>삭제</Text></Pressable>
+          </View>
+         </View>
+         <Image source={{uri:photo.uri}} style={{width:"100%",height:170,borderRadius:9,backgroundColor:isDark?"#302B38":"#EEEAF4"}} resizeMode="cover"/>
+        </View>)}
+        {editPostPhotos.length<4&&<Pressable onPress={()=>pickEditPostPhotos()} disabled={submitting} style={[s.addPhotoButton,{alignSelf:"stretch",minHeight:50,marginTop:2,borderColor:isDark?"#B99AFF":C.purple,backgroundColor:isDark?"#292333":"#F8F5FF"}]}><Ionicons name="images-outline" size={18} color={isDark?"#D8C6FF":C.purple}/><Text style={[s.addPhotoText,{fontSize:12,color:isDark?"#D8C6FF":C.purple}]}>사진 추가</Text></Pressable>}
+       </View>
+       <Text style={[s.editorHint,{color:isDark?"#B9B1C5":C.muted,marginTop:12}]}>사진은 최대 4장까지 추가·교체·삭제할 수 있습니다. 저장하면 게시글에 반영됩니다.</Text>
+      </ScrollView>
+     </View>
+    </KeyboardAvoidingView>
+   </Modal>
+  
+<Modal visible={composer} transparent animationType="none" onRequestClose={closeComposer}>
    <KeyboardAvoidingView style={[s.shade,{paddingBottom:insets.bottom}]} behavior={Platform.OS==="ios"?"padding":"height"} keyboardVerticalOffset={0}>
     <View style={[s.modal,{maxHeight:"90%",paddingBottom:Math.max(24,insets.bottom+16)}]}>
      <View style={s.composerHeader}><Pressable onPress={closeComposer} accessibilityRole="button" accessibilityLabel="글쓰기 닫기" style={s.composerClose}><Text style={s.close}>×</Text></Pressable><Text style={s.modalTitle}>새 게시글</Text><Pressable style={[s.composerSubmit,submitting&&{opacity:.5}]} disabled={submitting} onPress={submitPost} accessibilityRole="button" accessibilityLabel="게시글 등록"><Text style={s.composerSubmitText}>{submitting?"등록 중…":"등록"}</Text></Pressable></View>
