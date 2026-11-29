@@ -8,7 +8,7 @@ import {useLocalSearchParams,useRouter} from "expo-router";
 import {TERMS_SECTIONS} from "./terms";
 
 export const SIGNUP_CONSENT_STORAGE_KEY="balletmate.signupConsent.v1";
-export const TERMS_VERSION="2026-11-29";
+export const TERMS_VERSION="2026-11-29-v2";
 export const PRIVACY_VERSION="2026-11-29";
 const PRIVACY_URL="https://dlehdrb554-netizen.github.io/balletmate/privacy-policy.html";
 const C={purple:"#653BB7",ink:"#252238",muted:"#625E70",line:"#EAE7F0",pale:"#F3F0FF"};
