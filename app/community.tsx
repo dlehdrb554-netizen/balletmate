@@ -268,6 +268,7 @@ export default function Community(){
   const requestId=++commentRequestId.current;
   selectedPostIdRef.current=post.id;
   setSelected(post);
+  if(supabase)void resolveCommunityAvatars([post.author_id],supabase,value=>setAuthorAvatars(current=>({...current,...value}))).catch(error=>console.warn("Community post avatar unavailable:",error));
   setComments([]);
   setVisibleCommentCount(5);
   await loadComments(post.id,requestId);
