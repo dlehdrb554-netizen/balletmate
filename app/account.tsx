@@ -171,7 +171,7 @@ export default function Account(){
        <Text style={s.connectedTitle}>소셜 계정 연결</Text>
        <View style={s.socialRow}>
         <Pressable style={[s.googleConnectButton,isDark&&s.googleLoginButtonDark]} disabled={!!loadingProvider||connected("google")} onPress={()=>linkSocial("google")} accessibilityRole="button" accessibilityLabel="Google 계정 연결">
-         <View style={s.googleLogoWrap}><Image source={{uri:"https://developers.google.com/static/identity/images/g-logo.png"}} contentFit="contain" style={s.googleLogo}/></View>
+         <MaterialCommunityIcons name="google" size={20} color="#4285F4"/>
          <Text style={[s.googleLoginText,isDark&&s.googleLoginTextDark]}>{connected("google")?"Google 연결됨":loadingProvider==="google"?"연결 중…":"Google 계정 연결"}</Text>
         </Pressable>
         <Pressable style={s.kakaoConnectButton} disabled={!!loadingProvider||connected("kakao")} onPress={()=>linkSocial("kakao")} accessibilityRole="button" accessibilityLabel="카카오 계정 연결">
@@ -188,7 +188,7 @@ export default function Account(){
        <Text style={s.legacyTitle}>소셜 계정으로 계속하기</Text>
        <View style={s.socialRow}>
         <Pressable style={[s.googleLoginButton,isDark&&s.googleLoginButtonDark]} disabled={!!loadingProvider} onPress={()=>signInSocial("google")} accessibilityRole="button" accessibilityLabel="Google 계정으로 계속">
-         <View style={s.googleLogoWrap}><Image source={{uri:"https://developers.google.com/static/identity/images/g-logo.png"}} contentFit="contain" style={s.googleLogo}/></View>
+         <MaterialCommunityIcons name="google" size={20} color="#4285F4"/>
          <Text style={[s.googleLoginText,isDark&&s.googleLoginTextDark]}>{loadingProvider==="google"?"연결 중…":"Google 계정으로 계속"}</Text>
         </Pressable>
         <Pressable style={s.kakaoLoginButton} disabled={!!loadingProvider} onPress={()=>signInSocial("kakao")} accessibilityRole="button" accessibilityLabel={loadingProvider==="kakao"?"카카오 계정 연결 중":"카카오 계정으로 계속"}>
@@ -231,8 +231,6 @@ const createS = (dark:boolean) => StyleSheet.create(themeStyles({
  googleLoginButton:{width:"100%",height:52,minHeight:52,maxHeight:52,paddingHorizontal:14,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:10,backgroundColor:"#FFFFFF",borderWidth:1,borderColor:"#747775",borderRadius:12},
  googleConnectButton:{width:"100%",height:52,minHeight:52,maxHeight:52,paddingHorizontal:12,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:10,backgroundColor:"#FFFFFF",borderWidth:1,borderColor:"#747775",borderRadius:12},
  googleLoginButtonDark:{backgroundColor:"#131314",borderColor:"#8E918F"},
- googleLogoWrap:{width:24,height:24,borderRadius:12,backgroundColor:"#FFFFFF",alignItems:"center",justifyContent:"center"},
- googleLogo:{width:20,height:20},
  googleLoginText:{flexShrink:1,fontSize:14,lineHeight:20,fontWeight:"600",color:"#1F1F1F",textAlign:"center"},
  googleLoginTextDark:{color:"#E3E3E3"},
  kakaoLoginButton:{width:"100%",height:52,minHeight:52,maxHeight:52,justifyContent:"center",alignItems:"center",backgroundColor:"#FEE500",borderRadius:12,overflow:"hidden"},
