@@ -96,7 +96,7 @@ Deno.serve(async (req) => {
     const notificationByUser = new Map<string, string>();
     for (const row of createdNotifications || []) notificationByUser.set(String(row.user_id), String(row.id));
 
-    const messages = (tokens || []).filter((row: any) => /^ExpoPushToken\[.+\]$/.test(row.expo_push_token))
+    const messages = (tokens || []).filter((row: any) => /^(?:ExpoPushToken|ExponentPushToken)\[.+\]$/.test(row.expo_push_token))
       .map((row: any) => ({
         to: row.expo_push_token,
         sound: "default",
