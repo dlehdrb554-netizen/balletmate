@@ -188,7 +188,7 @@ export default function Home() {
   const [selected,setSelected]=useState<Studio|null>(null);
   const [selectedCardHeight,setSelectedCardHeight]=useState(190);
   useEffect(()=>{
-    Animated.spring(locationBtnAnim,{toValue:selected?selectedCardHeight+16:5,useNativeDriver:false,damping:22,stiffness:180}).start();
+    Animated.spring(locationBtnAnim,{toValue:selected?selectedCardHeight+22:14,useNativeDriver:false,damping:22,stiffness:180}).start();
   },[selected?.id,selectedCardHeight,locationBtnAnim]);
 
   const [view,setView]=useState<"map"|"list"|"favorites">("map");
@@ -1101,6 +1101,23 @@ export default function Home() {
       const latitude=position.coords.latitude;
       const longitude=position.coords.longitude;
       const target={latitude,longitude,latitudeDelta:0.018,longitudeDelta:0.018};
+      // GPS starts a fresh nearby search; do not carry over the previous text query.
+      searchSubmitRequestId.current++;
+      areaSearchRequestId.current++;
+      liveClassSearchRequestId.current++;
+      Keyboard.dismiss();
+      setSearch("");
+      setCommittedSearch("");
+      setClassSearchIds([]);
+      setGlobalSearchStudios([]);
+      setSearchMatches([]);
+      setLiveRemoteStudios([]);
+      setLiveSearchLoading(false);
+      setClassSearchLoading(false);
+      setSearchSubmitting(false);
+      setSearchResultsOpen(false);
+      setSearchFocused(false);
+      setSelected(null);
       setHasMapSearchRequested(true);
       setRegion(target);
       setSearchedRegion(target);
@@ -1549,7 +1566,7 @@ export default function Home() {
         {view==="map"&&<>
         {(!hasMapSearchRequested||mapMoved&&isAreaChanged)&&<Pressable style={styles.areaSearch} disabled={backendState==="loading"||searchSubmitting} onPress={searchArea}><View style={{flexDirection:"row",alignItems:"center",gap:6}}><Ionicons name="search-outline" size={15} color={COLORS.ink}/><Text style={styles.areaSearchText}>{searchSubmitting?"검색 중…":hasMapSearchRequested?"이 지역에서 재검색":"현재 지역 학원 검색"}</Text></View></Pressable>}
         <Animated.View style={[styles.locateButton,{bottom:locationBtnAnim}]}><Pressable style={{width:44,height:44,alignItems:"center",justifyContent:"center"}} accessibilityRole="button" accessibilityLabel="현재 위치로 이동" onPress={()=>{void locate();}}><Ionicons name={locationLoading?"sync-outline":"locate-outline"} size={22} color={COLORS.purple} /></Pressable></Animated.View>
-        <Pressable style={[styles.mapCount,{bottom:selected?selectedCardHeight+16:5}]} onPress={()=>{if(backendState==="error"){Alert.alert("학원 정보",backendErrorMessage);return;}const rows=results;if(rows.length){setSearchMatches(rows);setSearchResultsOpen(true);}}}><Text style={styles.mapCountText}>{search.trim()?"검색 결과 ":"주변 학원 "}<Text style={{color:COLORS.purple,fontWeight:"800"}}>{results.length}곳</Text>{results.length>1?" · 목록 보기":backendState==="loading"?" · 불러오는 중":backendState==="error"?(backendErrorMessage.includes("한도")?" · 검색 한도":" · 연결 오류"):backendState==="empty"?" · 등록된 학원 없음":""}</Text></Pressable>
+        <Pressable style={[styles.mapCount,{bottom:selected?selectedCardHeight+22:14}]} onPress={()=>{if(backendState==="error"){Alert.alert("학원 정보",backendErrorMessage);return;}const rows=results;if(rows.length){setSearchMatches(rows);setSearchResultsOpen(true);}}}><Text style={styles.mapCountText}>{search.trim()?"검색 결과 ":"주변 학원 "}<Text style={{color:COLORS.purple,fontWeight:"800"}}>{results.length}곳</Text>{results.length>1?" · 목록 보기":backendState==="loading"?" · 불러오는 중":backendState==="error"?(backendErrorMessage.includes("한도")?" · 검색 한도":" · 연결 오류"):backendState==="empty"?" · 등록된 학원 없음":""}</Text></Pressable>
         {selected&&<GestureDetector gesture={selectedCardGesture}><View style={styles.selectedCard} onLayout={event=>{const height=event.nativeEvent.layout.height;setSelectedCardHeight(current=>Math.abs(current-height)>1?height:current);}}>{studioCard(selected,true)}</View></GestureDetector>}
         </>}
       </View>
@@ -1576,7 +1593,7 @@ export default function Home() {
 </View>}<FlatList data={visibleListRows} keyExtractor={i=>i.id} renderItem={renderStudioListItem} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled" initialNumToRender={25} maxToRenderPerBatch={25} windowSize={7} onEndReached={loadMoreListRows} onEndReachedThreshold={0.45} ListFooterComponent={listRows.length>visibleListRows.length?<Pressable onPress={loadMoreListRows} style={{padding:16,alignItems:"center"}}><Text style={{fontSize:12,fontWeight:"800",color:COLORS.purple}}>학원 더 불러오기 · {visibleListRows.length}/{listRows.length}</Text></Pressable>:listRows.length>0?<Text style={{padding:16,textAlign:"center",fontSize:11,color:COLORS.muted}}>모든 학원을 확인했습니다.</Text>:null} ListEmptyComponent={<View style={{alignItems:"center",paddingHorizontal:24,paddingVertical:30,gap:9}}><Ionicons name="search-outline" size={28} color={COLORS.muted}/><Text style={styles.empty}>{view==="favorites"?"찜한 학원이 아직 없어요.":backendState==="error"?"학원 정보를 불러올 수 없습니다.":"조건에 맞는 학원이 없어요."}</Text>{view==="list"&&<>{backendState==="error"?<Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>서버 연결 상태를 확인한 뒤 다시 시도해 주세요.</Text>:<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>지역이나 수업 필터 때문에 결과가 없을 수 있어요.</Text><Pressable onPress={resetListFilters} style={{marginTop:4,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.pale}}><Text style={{fontSize:12,fontWeight:"900",color:COLORS.purple}}>지역·검색·필터 초기화</Text></Pressable></>}</>}</View>}/></View>}
     </View>
     
-    <Modal visible={searchResultsOpen} transparent animationType="none" onRequestClose={()=>setSearchResultsOpen(false)}>
+    <Modal visible={searchResultsOpen} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setSearchResultsOpen(false)}>
       <View style={[styles.modalShade,{paddingBottom:bottomInsetPadding+62}]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={()=>setSearchResultsOpen(false)} />
         <View style={[styles.modal,{width:"100%",maxHeight:"82%",padding:16,paddingBottom:Math.max(24,insets.bottom+12)}]}>
@@ -1607,7 +1624,7 @@ export default function Home() {
     <Modal visible={menuOpen} transparent animationType="none" onRequestClose={()=>setMenuOpen(false)}>
       <View style={styles.drawerShade}>
         <Pressable style={StyleSheet.absoluteFill} onPress={()=>setMenuOpen(false)} accessibilityLabel="메뉴 닫기"/>
-        <View style={[styles.drawerPanel,{paddingBottom:Math.max(16,insets.bottom+12)}]}>
+        <View style={[styles.drawerPanel,{paddingBottom:Math.max(24,modalBottomInset+12)}]}>
           <View style={styles.drawerHeader}><View><Text style={styles.drawerBrand}>balletmate ✦</Text><Text style={styles.drawerSubtitle}>발레 생활을 더 편리하게</Text></View><Pressable onPress={()=>setMenuOpen(false)} style={styles.drawerClose}><Ionicons name="close" size={22} color={COLORS.muted} /></Pressable></View>
           <Text style={styles.drawerSection}>탐색</Text>
           <Pressable style={styles.drawerItem} onPress={()=>{enterMap();setMenuOpen(false);}}><Ionicons name="map-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>지도에서 찾기</Text>{view==="map"&&<Text style={styles.drawerCurrent}>현재</Text>}</Pressable>
@@ -1957,7 +1974,7 @@ export default function Home() {
         </View>
       </View>
     </Modal>
-    <Modal visible={searchFocused} transparent animationType="none" statusBarTranslucent onRequestClose={closeSearchOverlay}>
+    <Modal visible={searchFocused} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={closeSearchOverlay}>
       <View style={styles.searchSheetShade}>
         <Pressable style={StyleSheet.absoluteFill} onPress={closeSearchOverlay}/>
         <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={styles.searchSheetKeyboard}>
