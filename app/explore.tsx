@@ -350,15 +350,18 @@ export default function Home() {
   };
   const cancelStudioReviewEdit=()=>{setEditingReviewId(null);setReviewRating(5);setReviewText("");};
   const deleteStudioReview=(item:any)=>{
-    if(!supabase||!reviewUserId||String(item.user_id)!==reviewUserId)return;
+    const client=supabase;
+    const ownerId=reviewUserId;
+    const studioId=detailStudio?.id;
+    if(!client||!ownerId||!studioId||String(item.user_id)!==ownerId)return;
     Alert.alert("리뷰 삭제","작성한 리뷰를 삭제할까요? 삭제 후 복구할 수 없습니다.",[
       {text:"취소",style:"cancel"},
       {text:"삭제",style:"destructive",onPress:async()=>{
         setReviewSubmitting(true);
         try{
-          const {data:{session}}=await supabase.auth.getSession();
-          if(!session||session.user.id!==reviewUserId)throw new Error("로그인 상태를 확인해 주세요.");
-          const {error}=await supabase.from("studio_reviews").delete().eq("id",item.id).eq("studio_id",detailStudio!.id).eq("user_id",session.user.id);
+          const {data:{session}}=await client.auth.getSession();
+          if(!session||session.user.id!==ownerId)throw new Error("로그인 상태를 확인해 주세요.");
+          const {error}=await client.from("studio_reviews").delete().eq("id",item.id).eq("studio_id",studioId).eq("user_id",session.user.id);
           if(error)throw error;
           setStudioReviews(rows=>rows.filter(row=>String(row.id)!==String(item.id)));
           if(editingReviewId===String(item.id))cancelStudioReviewEdit();
