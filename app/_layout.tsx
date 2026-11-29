@@ -10,7 +10,7 @@ import { supabase } from "../lib/supabase";
 import * as Notifications from "expo-notifications";
 import { trackEvent, trackScreenView } from "../lib/analytics";
 
-Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAlert:true,shouldPlaySound:true,shouldShowBanner:true,shouldShowList:true})});
+Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAlert:true,shouldPlaySound:true,shouldShowBanner:true,shouldShowList:true,shouldSetBadge:false})});
 
 
 function BottomNavigation(){
