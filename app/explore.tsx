@@ -827,7 +827,7 @@ export default function Home() {
     const subscription=BackHandler.addEventListener("hardwareBackPress",()=>{closeSearchOverlay();return true;});
     return()=>subscription.remove();
   },[searchFocused]);
-  // 입력 중에는 로컬 인덱스만 검색해 결과를 빠르게 갱신합니다.
+  // 짧은 디바운스로 입력 요청을 묶고 로컬 결과는 즉시 표시합니다.
   useEffect(()=>{
     const timer=setTimeout(()=>setDebouncedLiveSearch(search),220);
     return()=>clearTimeout(timer);
