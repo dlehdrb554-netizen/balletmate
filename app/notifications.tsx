@@ -26,7 +26,7 @@ export default function NotificationsScreen(){
     if(error){setLoadError(error.message.includes("user_notifications")?"알림함 데이터베이스 설정이 필요합니다. 관리자에게 문의해 주세요.":"알림을 불러오지 못했습니다.");}
     else {
       setItems((data||[]) as NotificationItem[]);
-      const {count}=await supabase.from("user_notifications").select("id",{count:"exact",head:true}).is("dismissed_at",null);
+      const {count}=await supabase.from("user_notifications").select("id",{count:"exact",head:true}).is("read_at",null).is("dismissed_at",null);
       await Notifications.setBadgeCountAsync(count||0).catch(()=>{});
     }
     setLoading(false);
@@ -42,7 +42,7 @@ export default function NotificationsScreen(){
     if(undoTimer.current)clearTimeout(undoTimer.current);
     setUndoItem(item);
     undoTimer.current=setTimeout(()=>setUndoItem(null),5000);
-    const {count}=await supabase.from("user_notifications").select("id",{count:"exact",head:true}).is("dismissed_at",null);
+    const {count}=await supabase.from("user_notifications").select("id",{count:"exact",head:true}).is("read_at",null).is("dismissed_at",null);
     await Notifications.setBadgeCountAsync(count||0).catch(()=>{});
   };
   const undoRemove=async()=>{
@@ -53,7 +53,7 @@ export default function NotificationsScreen(){
     const {error}=await supabase.from("user_notifications").update({dismissed_at:null}).eq("id",item.id);
     if(error){Alert.alert("복구 실패","알림을 복구하지 못했습니다.");return;}
     setItems(current=>[item,...current].sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime()));
-    const {count}=await supabase.from("user_notifications").select("id",{count:"exact",head:true}).is("dismissed_at",null);
+    const {count}=await supabase.from("user_notifications").select("id",{count:"exact",head:true}).is("read_at",null).is("dismissed_at",null);
     await Notifications.setBadgeCountAsync(count||0).catch(()=>{});
   };
   const clearAll=()=>{
@@ -72,10 +72,12 @@ export default function NotificationsScreen(){
     ]);
   };
   const openItem=async(item:NotificationItem)=>{
+    if(!supabase)return;
+    if(!item.read_at){const {error}=await supabase.from("user_notifications").update({read_at:new Date().toISOString()}).eq("id",item.id).is("read_at",null);if(error){Alert.alert("알림 처리 실패","읽음 상태를 변경하지 못했습니다.");return;}setItems(current=>current.map(x=>x.id===item.id?{...x,read_at:new Date().toISOString()}:x));const {count}=await supabase.from("user_notifications").select("id",{count:"exact",head:true}).is("read_at",null).is("dismissed_at",null);await Notifications.setBadgeCountAsync(count||0).catch(()=>{});}
     const data=item.data||{};
     if(data.studioId)router.push({pathname:"/",params:{studioId:String(data.studioId),studioTab:"notices"}});
     else if(data.postId)router.push({pathname:"/community",params:{postId:String(data.postId)}});
-    else if(data.noticeId)router.push("/mypage?open=notices");
+    else if(data.noticeId)router.push({pathname:"/mypage",params:{open:"notices",noticeId:String(data.noticeId)}});
   };
   const formatDate=(value:string)=>{const date=new Date(value);return Number.isNaN(date.getTime())?"":date.toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});};
   return <SafeAreaView edges={["top","bottom"]} style={[s.safe,{backgroundColor:colors.bg}]}>
