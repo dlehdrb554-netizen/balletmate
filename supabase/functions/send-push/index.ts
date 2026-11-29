@@ -111,6 +111,7 @@ Deno.serve(async (req) => {
       }));
     let sent = 0;
     const invalidTokens: string[] = [];
+    const pushErrors: Array<{ status: string; message?: string; code?: string }> = [];
     for (let i = 0; i < messages.length; i += 100) {
       const batch = messages.slice(i, i + 100);
       const response = await fetch("https://exp.host/--/api/v2/push/send", {
@@ -123,11 +124,19 @@ Deno.serve(async (req) => {
       for (let j = 0; j < (result.data || []).length; j++) {
         const ticket = result.data[j];
         if (ticket.status === "ok") sent++;
-        else if (ticket.details?.error === "DeviceNotRegistered") invalidTokens.push(batch[j].to);
+        else {
+          const code = typeof ticket.details?.error === "string" ? ticket.details.error : undefined;
+          pushErrors.push({
+            status: String(ticket.status || "unknown"),
+            message: typeof ticket.message === "string" ? ticket.message.slice(0, 300) : undefined,
+            code,
+          });
+          if (code === "DeviceNotRegistered") invalidTokens.push(batch[j].to);
+        }
       }
     }
     if (invalidTokens.length) await db.from("user_push_tokens").delete().in("expo_push_token", invalidTokens);
-    return json({ ok: true, recipients: userIds.length, devices: messages.length, sent, removedInvalidTokens: invalidTokens.length });
+    return json({ ok: true, recipients: userIds.length, devices: messages.length, sent, failed: pushErrors.length, errors: pushErrors, removedInvalidTokens: invalidTokens.length });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Push dispatch failed" }, 500);
   }
