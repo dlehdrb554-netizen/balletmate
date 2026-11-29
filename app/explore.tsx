@@ -603,12 +603,12 @@ export default function Home() {
 
   const globalSearchIdSet=useMemo(()=>new Set(globalSearchStudios.map(studio=>studio.id)),[globalSearchStudios]);
   const deferredSearch=useDeferredValue(search);
-  const normalizedLiveQuery=debouncedLiveSearch.trim().toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+  const normalizedLiveQuery=debouncedLiveSearch.trim().toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
   const liveSearchRequestId=useRef(0);
   const mergedStudios=useMemo(()=>[...new Map([...studios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()],[studios,globalSearchStudios]);
   const searchableStudioIndex=useMemo(()=>mergedStudios.map(studio=>({
     studio,
-    searchable:[studio.name,studio.address||"",studio.area].join(" ").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"")
+    searchable:[studio.name,studio.address||"",studio.area].join(" ").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"")
   })),[mergedStudios]);
   const liveClassSearchRequestId=useRef(0);
   const [liveClassSearchIds,setLiveClassSearchIds]=useState<string[]>([]);
@@ -887,9 +887,10 @@ export default function Home() {
       }).filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()]\n      .sort((a,b)=>a.name.localeCompare(b.name,"ko")||String(a.address||a.area).localeCompare(String(b.address||b.area),"ko"))\n      .slice(0,10);
     // Commit the query to the map immediately: show cached matches before waiting for network search.
     const applyMapSearchResults=(items:Studio[])=>{
-      const valid=items.filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&Math.abs(item.lat)<=90&&Math.abs(item.lng)<=180);
-      setSearchMatches(items);
-      setGlobalSearchStudios(items);
+      const limitedItems=items.slice(0,10);
+      const valid=limitedItems.filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&Math.abs(item.lat)<=90&&Math.abs(item.lng)<=180);
+      setSearchMatches(limitedItems);
+      setGlobalSearchStudios(limitedItems);
       setSearchResultsOpen(false);
       setSearchFocused(false);
       setSelected(null);
@@ -1345,7 +1346,7 @@ export default function Home() {
     const requestId=++areaSearchRequestId.current;
     const target=region;
     const queryAtStart=search.trim();
-    const normalizedTerm=queryAtStart.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+    const normalizedTerm=queryAtStart.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
     const localPool=[...new Map([...directoryStudios,...studios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()];
     const matches=localPool.filter(studio=>{
       const withinViewport=Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)
@@ -1354,7 +1355,7 @@ export default function Home() {
       if(!withinViewport)return false;
       if(!normalizedTerm)return true;
       const searchable=[studio.name,studio.area,studio.address||"",...(studio.tags||[])]
-        .join(" ").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+        .join(" ").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
       return searchable.includes(normalizedTerm);
     }).filter(studio=>!isExcludedStudioSearchResult(studio.name));
     setHasMapSearchRequested(true);
