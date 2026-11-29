@@ -1083,11 +1083,11 @@ export default function Home() {
 
   // Returning from any stacked route refreshes location without recreating the map WebView.
   useFocusEffect(useCallback(()=>{
-    if(viewRef.current!=="map")return;
+    if(view!=="map")return;
     void syncLocationPermissionRef.current?.(false).catch(error=>{
       console.warn("Map focus location refresh failed:",error);
     });
-  },[]));
+  },[view]));
 
   // Request permission on startup when absent; re-read OS state on every app resume.
   useEffect(()=>{
