@@ -193,18 +193,18 @@ export default function Home() {
     Animated.spring(locationBtnAnim,{toValue:selected?selectedCardHeight+22:14,useNativeDriver:false,damping:22,stiffness:180}).start();
   },[selected?.id,selectedCardHeight,locationBtnAnim]);
 
-  const [view,setView]=useState<"map"|"list"|"favorites">("map");
-  const viewRef=useRef<"map"|"list"|"favorites">("map");
-  viewRef.current=view;
+  // The route parameter is the single source of truth for map/list/favorites.
+  // Do not mirror it in useState: mirrored state can leave the tab highlight and content out of sync.
+  const view: "map"|"list"|"favorites" = routeParams.view==="favorites" ? "favorites" : routeParams.view==="list" ? "list" : "map";
+  const setView = useCallback((next: "map"|"list"|"favorites")=>{
+    router.setParams({view:next,openCompare:undefined});
+  },[router]);
   const enterMap=useCallback(()=>{
     setView("map");
-    // Keep map/favorites as local view state on the existing route; clear stale tab params
-    // so the bottom navigation cannot remain selected after Android back.
-    router.setParams({view:"map",openCompare:undefined});
     void syncLocationPermissionRef.current?.(false).catch(error=>{
       console.warn("Map activation location refresh failed:",error);
     });
-  },[router]);
+  },[router,setView]);
 
   const [selectedListRegion,setSelectedListRegion]=useState("전체");
   const [rankMode,setRankMode]=useState<"views"|"favorites">("views");
@@ -392,14 +392,12 @@ export default function Home() {
   const [compareResultOpen,setCompareResultOpen]=useState(false);
   useEffect(()=>{if(compareResultOpen)void trackEvent("comparison_view");},[compareResultOpen]);
   useEffect(()=>{
-    if(routeParams.view==="favorites")setView("favorites");
-    else if(routeParams.view==="map"&&viewRef.current!=="map")enterMap();
     // Wait until Expo Router has mounted the root navigator before consuming URL actions.
     if(routeParams.openCompare==="1"&&rootNavigationState?.key){
       setCompareResultOpen(true);
       router.setParams({openCompare:undefined});
     }
-  },[routeParams.view,routeParams.openCompare,rootNavigationState?.key,router,enterMap]);
+  },[routeParams.openCompare,rootNavigationState?.key,router]);
   const [favoriteIds,setFavoriteIds]=useState<string[]>([]);
   const [favoriteStudios,setFavoriteStudios]=useState<Studio[]>([]);
   const [favoritesReady,setFavoritesReady]=useState(false);
