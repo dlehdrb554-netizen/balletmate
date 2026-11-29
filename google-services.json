@@ -1,0 +1,28 @@
+{
+  "project_info": {
+    "project_number": "764274755199",
+    "project_id": "ballet-mate",
+    "storage_bucket": "ballet-mate.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:764274755199:android:583121f7635abf6b0ca14a",
+        "android_client_info": {
+          "package_name": "com.dlehdrb554.balletmate"
+        }
+      },
+      "api_key": [
+        {
+          "current_key": "AIzaSyCAq08699miA-uiZuw8GzPHc_D2Kp1YhG0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
