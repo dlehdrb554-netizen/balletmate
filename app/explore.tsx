@@ -1577,19 +1577,20 @@ export default function Home() {
     let active=true;
     reviewPromptInFlight=true;
     const prompt=async()=>{
-      const key="balletmate.reviewPrompt.lastShown.v1";
+      const dismissedKey="balletmate.reviewPrompt.dismissed.v2";
+      const legacyKey="balletmate.reviewPrompt.lastShown.v1";
       try{
-        const stored=await AsyncStorage.getItem(key);
-        const last=stored?Number(stored):0;
-        if(Number.isFinite(last)&&last>0&&Date.now()-last<30*24*60*60*1000)return;
+        const dismissed=await AsyncStorage.getItem(dismissedKey);
+        const legacyShown=await AsyncStorage.getItem(legacyKey);
+        if(dismissed==="1"||legacyShown){
+          if(legacyShown&&dismissed!=="1")await AsyncStorage.setItem(dismissedKey,"1");
+          return;
+        }
         await new Promise(resolve=>setTimeout(resolve,45000));
         if(!active)return;
-        const shownAt=String(Date.now());
-        await AsyncStorage.setItem(key,shownAt);
-        if(!active)return;
         Alert.alert("Balletmate 이용 경험","발레 생활을 더 편리하게 이용하고 계신가요? Play 스토어에서 솔직한 의견을 들려주세요.",[
-          {text:"나중에",style:"cancel",onPress:()=>{void AsyncStorage.setItem(key,String(Date.now())).catch(()=>{});}},
-          {text:"평가하기",onPress:()=>{void AsyncStorage.setItem(key,String(Date.now())).catch(()=>{});void Linking.openURL("https://play.google.com/store/apps/details?id=com.dlehdrb554.balletmate").catch(()=>Alert.alert("스토어 연결","Play 스토어에서 Balletmate를 검색해 주세요."));}}
+          {text:"나중에",style:"cancel",onPress:()=>{void AsyncStorage.setItem(dismissedKey,"1").catch(()=>{});}},
+          {text:"평가하기",onPress:()=>{void AsyncStorage.setItem(dismissedKey,"1").catch(()=>{});void Linking.openURL("https://play.google.com/store/apps/details?id=com.dlehdrb554.balletmate").catch(()=>Alert.alert("스토어 연결","Play 스토어에서 Balletmate를 검색해 주세요."));}}
         ]);
       }catch{}
       finally{reviewPromptInFlight=false;}
