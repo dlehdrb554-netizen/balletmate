@@ -31,6 +31,33 @@ type Studio = {
   level: string[]; days: string[]; time: string; duration: number; rating: number;
   description: string; address?: string; phone?: string; websiteUrl?: string; representativeImageUrl?: string; sourceUrl?: string; sourceName?: string; sourceStatus?: string; verifiedAt?: string; classDurations?: number[];
 };
+const ACADEMY_SEARCH_CACHE_KEY="balletmate.academy-search-cache.v1";
+let academySearchCache:Record<string,Studio[]>={};
+let academySearchCacheHydration:Promise<void>|null=null;
+const hydrateAcademySearchCache=()=>{
+  if(!academySearchCacheHydration){
+    academySearchCacheHydration=(async()=>{
+      try{
+        const raw=await AsyncStorage.getItem(ACADEMY_SEARCH_CACHE_KEY);
+        const parsed=raw?JSON.parse(raw):{};
+        if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed)){
+          Object.entries(parsed).forEach(([key,value])=>{
+            if(!academySearchCache[key]&&Array.isArray(value))academySearchCache[key]=value as Studio[];
+          });
+        }
+      }catch(error){console.warn("Academy search cache load failed:",error);}
+    })();
+  }
+  return academySearchCacheHydration;
+};
+const cacheAcademySearchResults=(query:string,items:Studio[])=>{
+  const key=query.trim().toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+  if(!key||!items.length)return;
+  academySearchCache[key]=items.slice(0,10);
+  academySearchCache=Object.fromEntries(Object.entries(academySearchCache).slice(-40));
+  void AsyncStorage.setItem(ACADEMY_SEARCH_CACHE_KEY,JSON.stringify(academySearchCache))
+    .catch(error=>console.warn("Academy search cache save failed:",error));
+};
 const cleanPublicText=(value:string|null|undefined)=>String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").split(" ").filter(Boolean).join(" ");
 const getKakaoSearchErrorMessage=(error:any)=>{
   const status=Number(error?.context?.status??error?.status);
@@ -162,6 +189,7 @@ export default function Home() {
     });
     return()=>subscription.remove();
   },[refreshUnreadNotificationCount]);
+  useEffect(()=>{void hydrateAcademySearchCache();},[]);
   const [studios,setStudios]=useState<Studio[]>([]);
   const [backendState,setBackendState]=useState<"loading"|"connected"|"empty"|"error">(supabaseConfigured?"empty":"error");
   const [hasMapSearchRequested,setHasMapSearchRequested]=useState(false);
@@ -891,10 +919,13 @@ export default function Home() {
     void trackEvent("academy_search_submit",{query_length:Math.min(query.length,100)});
     void saveRecentSearch(query).catch(error=>console.warn("Recent search save failed:",error));
 
+    await hydrateAcademySearchCache();
+    if(requestId!==searchSubmitRequestId.current)return;
     const q=query.toLowerCase();
     const regionKey=Object.keys(REGIONAL_SEARCH).sort((a,b)=>b.length-a.length).find(key=>q.includes(key));
     const normalizedQuery=query.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-    const localMatches=[...new Map([...studios,...directoryStudios,...globalSearchStudios]
+    const cachedMatches=academySearchCache[normalizedQuery];
+    const localMatches=cachedMatches??[...new Map([...studios,...directoryStudios,...globalSearchStudios]
       .filter(studio=>{
         const name=studio.name.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
         const address=String(studio.address||"").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
@@ -965,6 +996,10 @@ export default function Home() {
     if(!mapped.length&&!localMatches.length&&supabase&&query.length>=2){try{matchingClassIds=await searchStudioIdsByClassName(query);}catch{matchingClassIds=classSearchIds;}if(requestId!==searchSubmitRequestId.current)return;setClassSearchIds(matchingClassIds);}
     if(requestId!==searchSubmitRequestId.current)return;
     const matching=[...new Map([...mapped,...localMatches,...studios.filter(studio=>matchingClassIds.includes(studio.id)),...directoryStudios.filter(studio=>matchingClassIds.includes(studio.id))].filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()];
+    if(matching.length){
+      const cacheOrdered=[...matching].sort((a,b)=>a.name.localeCompare(b.name,"ko")||String(a.address||a.area).localeCompare(String(b.address||b.area),"ko")).slice(0,10);
+      cacheAcademySearchResults(query,cacheOrdered);
+    }
     if(!matching.length&&kakaoSearchFailure&&!regionKey){
       const userMessage=getKakaoSearchErrorMessage(kakaoSearchFailure);
       Alert.alert(userMessage.title,userMessage.message);
@@ -994,20 +1029,9 @@ export default function Home() {
       setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);enterMap();setSearchSubmitting(false);setSearchFocused(false);
       return;
     }
-    try{
-      let geocoded:Location.LocationGeocodedLocation[]=[];
-      const candidates=[query+" 대한민국",query+" 아파트 대한민국",query+"역 대한민국",query+" 사거리 대한민국",query+" 서울시 대한민국",query+" 경기도 대한민국",query+" 서울 대한민국",query+" 강북구 서울 대한민국"];
-      for(const candidate of candidates){try{geocoded=await Location.geocodeAsync(candidate);if(requestId!==searchSubmitRequestId.current)return;if(geocoded.length)break;}catch{}}
-      if(requestId!==searchSubmitRequestId.current)return;
-      if(geocoded.length){
-        const next={latitude:geocoded[0].latitude,longitude:geocoded[0].longitude,latitudeDelta:0.035,longitudeDelta:0.035};
-        setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);enterMap();setSearchSubmitting(false);setSearchFocused(false);
-        return;
-      }
-      setSearchFocused(false);
-      Alert.alert("검색 결과 없음","입력한 학원명·역명·아파트명을 지도 위치 검색으로 찾지 못했습니다. 역명은 '미아사거리역'처럼, 아파트는 구·동을 함께 입력하면 정확도가 높아집니다.");
-    }catch(error){if(requestId===searchSubmitRequestId.current){setSearchFocused(false);console.warn("Search location geocoding failed:",error);Alert.alert("지역 검색","지역 위치를 확인하지 못했습니다. 잠시 후 다시 시도해주세요.");}}
-    finally{if(requestId===searchSubmitRequestId.current)setSearchSubmitting(false);}
+    setSearchFocused(false);
+    setSearchSubmitting(false);
+    Alert.alert("검색 결과 없음","학원명이나 지원하는 지역명을 입력해 주세요.");
   };
   const submitSearchRef=useRef(submitSearch);submitSearchRef.current=submitSearch;
   useFocusEffect(useCallback(()=>{
