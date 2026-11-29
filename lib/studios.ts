@@ -1,6 +1,5 @@
 import { supabase } from "./supabase";
 
-export type SearchBounds = { latitude: number; longitude: number; latitudeDelta: number; longitudeDelta: number };
 export type StudioRecord = {
   id: string;
   name: string;
@@ -49,11 +48,9 @@ export function isExcludedStudioSearchResult(name: string): boolean {
 }
 const networkSearchQuota = ((globalThis as any).__balletmateNetworkSearchQuota ||= { count: 0 }) as { count: number };
 
-async function fetchStudiosInternal(bounds?: SearchBounds): Promise<StudioRecord[]> {
+async function fetchStudiosInternal(): Promise<StudioRecord[]> {
   if (!supabase) return [];
-  const key = bounds
-    ? [bounds.latitude.toFixed(4), bounds.longitude.toFixed(4), bounds.latitudeDelta.toFixed(3), bounds.longitudeDelta.toFixed(3)].join(":")
-    : "all";
+  const key = "all";
   const cached = studioCache.get(key);
   if (cached && Date.now() - cached.savedAt < CACHE_MS) {
     // Refresh insertion order so frequently revisited areas stay in the bounded cache.
@@ -64,27 +61,18 @@ async function fetchStudiosInternal(bounds?: SearchBounds): Promise<StudioRecord
   if (networkSearchQuota.count >= MAX_NETWORK_SEARCHES_PER_APP_SESSION) throw new Error("이번 앱 실행 중 지도 검색 한도(40회)에 도달했습니다. 잠시 후 앱을 다시 실행해 주세요.");
   networkSearchQuota.count += 1;
 
-  const applyBounds = (query: any) => {
-    if (!bounds) return query;
-    return query
-      .gte("latitude", bounds.latitude - bounds.latitudeDelta / 2)
-      .lte("latitude", bounds.latitude + bounds.latitudeDelta / 2)
-      .gte("longitude", bounds.longitude - bounds.longitudeDelta / 2)
-      .lte("longitude", bounds.longitude + bounds.longitudeDelta / 2);
-  };
-
   const selectColumns = "id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at,source_status";
   const searchColumns = "search_days,search_time_slots,search_levels,search_class_durations,search_adult,search_kids";
   const readPages=async(query:any)=>{const collected:any[]=[];for(let offset=0;;offset+=300){const page=await query.range(offset,offset+299);if(page.error) return {data:null,error:page.error};const values=page.data||[];collected.push(...values);if(values.length<300)break;}return {data:collected,error:null};};
-  const result = await readPages(applyBounds(supabase.from("studio_map_search_app_with_source").select(selectColumns+","+searchColumns).order("name")));
+  const result = await readPages(supabase.from("studio_map_search_app_with_source").select(selectColumns+","+searchColumns).order("name"));
 
   let rows: StudioRecord[];
   if (result.error) {
     logStudioFallback("map-view-to-studios", result.error);
-    const fallback = await readPages(applyBounds(supabase.from("studios").select(selectColumns).eq("is_active",true).order("name")));
+    const fallback = await readPages(supabase.from("studios").select(selectColumns).eq("is_active",true).order("name"));
     if (fallback.error) {
       logStudioFallback("studios-to-legacy-columns", fallback.error);
-      const legacy = await readPages(applyBounds(supabase.from("studios").select("id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at").eq("is_active",true).order("name")));
+      const legacy = await readPages(supabase.from("studios").select("id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at").eq("is_active",true).order("name"));
       if(legacy.error) {
         logStudioFallback("legacy-query-failed", legacy.error);
         throw legacy.error;
@@ -184,14 +172,11 @@ const kakaoStudioSearchCache = new Map<string, { expiresAt: number; rows: Studio
 const kakaoStudioSearchInFlight = new Map<string, Promise<StudioRecord[]>>();
 const KAKAO_STUDIO_SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
 
-export async function searchStudiosByKakao(query: string, bounds?: SearchBounds): Promise<StudioRecord[]> {
+export async function searchStudiosByKakao(query: string): Promise<StudioRecord[]> {
   if (!supabase) return [];
   const term = query.trim().replace(/\s+/g, " ");
   if (term.length < 2) return [];
-  const radiusKmLat = bounds ? bounds.latitudeDelta * 111 / 2 : 0;
-  const radiusKmLng = bounds ? bounds.longitudeDelta * 111 * Math.cos(bounds.latitude * Math.PI / 180) / 2 : 0;
-  const radius = bounds ? Math.min(20000, Math.max(1000, Math.ceil(Math.sqrt(radiusKmLat ** 2 + radiusKmLng ** 2) * 1000))) : undefined;
-  const key = [term.toLocaleLowerCase("ko-KR"), bounds?.latitude.toFixed(3) ?? "all", bounds?.longitude.toFixed(3) ?? "all", radius ?? 0].join(":");
+  const key = term.toLocaleLowerCase("ko-KR");
   const cached = kakaoStudioSearchCache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.rows;
   if (cached) kakaoStudioSearchCache.delete(key);
@@ -202,9 +187,7 @@ export async function searchStudiosByKakao(query: string, bounds?: SearchBounds)
     // Keep Kakao fallback bounded: two 15-item Kakao pages at most.
     const resultLimit=30;
     const { data, error } = await supabase!.functions.invoke("search-studios-kakao", {
-      body: bounds
-        ? { query: term, latitude: bounds.latitude, longitude: bounds.longitude, radius, limit: resultLimit }
-        : { query: term, limit: resultLimit },
+      body: { query: term, limit: resultLimit },
     });
     if (error) throw error;
     const rows = Array.isArray(data?.studios) ? data.studios : [];
@@ -230,15 +213,13 @@ export async function searchStudiosByKakao(query: string, bounds?: SearchBounds)
 
 const inFlightStudioSearches = new Map<string, Promise<StudioRecord[]>>();
 
-export function fetchStudios(bounds?: SearchBounds): Promise<StudioRecord[]> {
-  const key = bounds
-    ? [bounds.latitude.toFixed(4), bounds.longitude.toFixed(4), bounds.latitudeDelta.toFixed(3), bounds.longitudeDelta.toFixed(3)].join(":")
-    : "all";
+export function fetchStudios(): Promise<StudioRecord[]> {
+  const key = "all";
   const existing = inFlightStudioSearches.get(key);
   if (existing) return existing;
 
   const requestsBeforeStart = networkSearchQuota.count;
-  const pendingRequest = fetchStudiosInternal(bounds);
+  const pendingRequest = fetchStudiosInternal();
   // The async function reserves its quota synchronously before its first await.
   const reservedQuota = networkSearchQuota.count > requestsBeforeStart;
   const request = pendingRequest
