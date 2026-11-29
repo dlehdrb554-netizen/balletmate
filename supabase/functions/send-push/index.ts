@@ -85,14 +85,6 @@ Deno.serve(async (req) => {
     const { data: createdNotifications, error: notificationError } = await db
       .from("user_notifications").insert(notificationRows).select("id,user_id");
     if (notificationError) throw notificationError;
-    const { data: unreadRows, error: unreadError } = await db
-      .from("user_notifications").select("id,user_id").in("user_id", userIds).is("read_at", null).is("dismissed_at", null);
-    if (unreadError) throw unreadError;
-    const unreadByUser = new Map<string, number>();
-    for (const row of unreadRows || []) {
-      const id = String(row.user_id);
-      unreadByUser.set(id, (unreadByUser.get(id) || 0) + 1);
-    }
     const notificationByUser = new Map<string, string>();
     for (const row of createdNotifications || []) notificationByUser.set(String(row.user_id), String(row.id));
 
@@ -102,7 +94,6 @@ Deno.serve(async (req) => {
         sound: "default",
         title: String(payload.title || "발레메이트 알림").slice(0, 80),
         body: String(payload.body || "").slice(0, 180),
-        badge: unreadByUser.get(String(row.user_id)) || 0,
         data: {
           ...(payload.data && typeof payload.data === "object" ? payload.data : {}),
           notificationId: notificationByUser.get(String(row.user_id)),
