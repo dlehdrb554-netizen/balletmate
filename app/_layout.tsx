@@ -102,7 +102,7 @@ export default function RootLayout() {
       const notificationId=String(data?.notificationId||"");
       if(notificationId&&supabase){
         const {data:{user}}=await supabase.auth.getUser();
-        if(user)await supabase.from("user_notifications").update({read_at:new Date().toISOString()}).eq("id",notificationId).eq("user_id",user.id).is("read_at",null);
+        if(user)await supabase.from("user_notifications").update({read_at:new Date().toISOString()}).eq("id",notificationId).eq("user_id",user.id).is("dismissed_at",null);
       }
       if(!active)return;
       if(data?.studioId)router.navigate({pathname:"/",params:{studioId:String(data.studioId)}});
