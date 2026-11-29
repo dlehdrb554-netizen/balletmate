@@ -9,6 +9,7 @@ on:
       - 'docs/privacy-policy.html'
       - 'docs/account-deletion.html'
       - 'docs/open-source-licenses.html'
+      - 'docs/location-based-service-terms.html'
       - '.github/workflows/deploy-privacy-policy-page.yml'
 
 permissions:
