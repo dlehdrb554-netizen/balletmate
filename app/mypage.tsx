@@ -124,7 +124,7 @@ export default function MyPage(){
    if(modeOpen){setModeOpen(false);return true;}
    if(menu==="notifications"){if(notificationFromSettings){setMenu("settings");setNotificationFromSettings(false);}else if(routeParams.returnTo){router.dismissTo({pathname:"/",params:{view:"map"}});}else if(routeParams.open==="settings"){setMenu(null);router.dismissTo({pathname:"/",params:{view:"map"}});}else router.dismissTo({pathname:"/",params:{view:"map"}});return true;}
    if(menu){setMenu(null);return true;}
-   if(router.canGoBack())router.back();else router.dismissTo({pathname:"/",params:{view:"map"}});return true;
+   router.dismissTo({pathname:"/",params:{view:"map"}});return true;
   });
   return()=>subscription.remove();
  },[profileOpen,modeOpen,menu,notificationFromSettings,routeParams.open,routeParams.returnTo,router]));
