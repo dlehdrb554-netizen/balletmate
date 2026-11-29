@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
       .from("user_notifications").insert(notificationRows).select("id,user_id");
     if (notificationError) throw notificationError;
     const { data: unreadRows, error: unreadError } = await db
-      .from("user_notifications").select("id,user_id").in("user_id", userIds).is("read_at", null);
+      .from("user_notifications").select("id,user_id").in("user_id", userIds).is("dismissed_at", null);
     if (unreadError) throw unreadError;
     const unreadByUser = new Map<string, number>();
     for (const row of unreadRows || []) {
