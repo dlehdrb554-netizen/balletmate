@@ -30,4 +30,4 @@ jobs:
             echo "::error::GitHub Actions secret SUPABASE_ACCESS_TOKEN is not configured."
             exit 1
           fi
-          supabase functions deploy send-push --project-ref ykxvcqgdvifogahbbbwr
+          supabase functions deploy send-push --project-ref ykxvcqgdvifogahbbbwr --yes
