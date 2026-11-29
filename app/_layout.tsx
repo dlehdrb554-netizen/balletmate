@@ -107,7 +107,7 @@ export default function RootLayout() {
       if(!active)return;
       if(data?.studioId)router.navigate({pathname:"/",params:{studioId:String(data.studioId)}});
       else if(data?.postId)router.push({pathname:"/community",params:{postId:String(data.postId)}});
-      else if(data?.noticeId)router.push("/mypage?open=notices");
+      else if(data?.noticeId)router.push({pathname:"/mypage",params:{open:"notices",noticeId:String(data.noticeId)}});
       else router.push("/notifications");
       void Notifications.clearLastNotificationResponseAsync().catch(()=>{});
     };
