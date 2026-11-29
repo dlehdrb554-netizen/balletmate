@@ -973,7 +973,7 @@ export default function Home() {
       if(requestId!==searchSubmitRequestId.current)return;
       if(geocoded.length){
         const next={latitude:geocoded[0].latitude,longitude:geocoded[0].longitude,latitudeDelta:0.035,longitudeDelta:0.035};
-        setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);if(view!=="map")enterMap();setSearchSubmitting(false);setSearchFocused(false);
+        setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);enterMap();setSearchSubmitting(false);setSearchFocused(false);
         return;
       }
       setSearchFocused(false);
