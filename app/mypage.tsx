@@ -124,7 +124,7 @@ export default function MyPage(){
    if(modeOpen){setModeOpen(false);return true;}
    if(menu==="notifications"){if(notificationFromSettings){setMenu("settings");setNotificationFromSettings(false);}else if(routeParams.returnTo){if(router.canGoBack())router.back();else router.replace("/");}else if(routeParams.open==="settings"){setMenu(null);router.replace("/");}else if(router.canGoBack())router.back();else router.replace("/");return true;}
    if(menu){setMenu(null);return true;}
-   router.replace("/");return true;
+   if(router.canGoBack())router.back();else router.replace("/");return true;
   });
   return()=>subscription.remove();
  },[profileOpen,modeOpen,menu,notificationFromSettings,routeParams.open,routeParams.returnTo,router]));
