@@ -188,6 +188,7 @@ export default function Home() {
   const [pendingMapTarget,setPendingMapTarget]=useState<Region|null>(null);
   const [classSearchLoading,setClassSearchLoading]=useState(false);
   const [selected,setSelected]=useState<Studio|null>(null);
+  const searchOverlayCardBackRef=useRef(false);
   const [selectedCardHeight,setSelectedCardHeight]=useState(190);
 
   // The route parameter is the single source of truth for map/list/favorites.
@@ -423,7 +424,16 @@ export default function Home() {
       if(regionPickerOpen){if(expandedCity){setExpandedCity(null);return true;}if(expandedProvince){setExpandedProvince(null);return true;}setRegionPickerOpen(false);return true;}
       if(filterOpen){setFilterOpen(false);return true;}
       if(detailStudio){detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);return true;}
-      if(selected){setSelected(null);return true;}
+      if(selected){
+        setSelected(null);
+        if(searchOverlayCardBackRef.current){
+          searchOverlayCardBackRef.current=false;
+          setSearch("");
+          setSearchResultsOpen(false);
+          setSearchFocused(true);
+        }
+        return true;
+      }
       if(view!=="map"){enterMap();return true;}
       if(Platform.OS==="android"){
         const now=Date.now();
@@ -816,6 +826,7 @@ export default function Home() {
   };
   const closeSearchOverlay=()=>{
     Keyboard.dismiss();
+    searchOverlayCardBackRef.current=false;
     setSearchFocused(false);
   };
   useEffect(()=>{
@@ -971,7 +982,7 @@ export default function Home() {
       }
       const target=ordered[0];
       const next={latitude:target.lat,longitude:target.lng,latitudeDelta:0.018,longitudeDelta:0.018};
-      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(false);setMapMoved(false);setSelected(target);enterMap();
+      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(false);setMapMoved(false);searchOverlayCardBackRef.current=searchFocused;setSelected(target);enterMap();
       setSearchMatches([target]);setGlobalSearchStudios([target]);setSearchResultsOpen(false);
       setSearchSubmitting(false);
       setSearchFocused(false);
@@ -2031,7 +2042,7 @@ export default function Home() {
               </View>
               <FlatList data={liveSearchMatches} keyExtractor={item=>item.id} keyboardShouldPersistTaps="handled" style={{flexGrow:0,flexShrink:1,maxHeight:Math.min(windowHeight*0.52,440)}} contentContainerStyle={{paddingHorizontal:16,paddingBottom:0}} ItemSeparatorComponent={()=><View style={{height:1,backgroundColor:isDark?"#393342":COLORS.line}}/>} ListEmptyComponent={<Text style={{paddingHorizontal:20,paddingVertical:20,fontSize:12,color:isDark?"#B9B1C5":COLORS.muted}}>{searchSubmitting||liveSearchLoading?"학원 정보를 검색하고 있어요.":"일치하는 학원이 없습니다. 전체 검색으로 더 찾아볼 수 있어요."}</Text>} renderItem={({item})=><Pressable style={styles.liveSearchRow} onPress={()=>{
                 const next={latitude:item.lat,longitude:item.lng,latitudeDelta:0.009,longitudeDelta:0.009};
-                setGlobalSearchStudios(liveSearchMatches);setSearchMatches(liveSearchMatches);setSearchResultsOpen(false);setSearchFocused(false);Keyboard.dismiss();setSelected(item);setAreaLocked(false);setMapMoved(false);setSearchedRegion(next);setRegion(next);setPendingMapTarget(next);enterMap();
+                setGlobalSearchStudios(liveSearchMatches);setSearchMatches(liveSearchMatches);setSearchResultsOpen(false);searchOverlayCardBackRef.current=true;setSearchFocused(false);Keyboard.dismiss();setSelected(item);setAreaLocked(false);setMapMoved(false);setSearchedRegion(next);setRegion(next);setPendingMapTarget(next);enterMap();
               }}>
                 <View style={styles.liveSearchIcon}><Ionicons name="location-outline" size={18} color={COLORS.purple}/></View>
                 <View style={{flex:1,minWidth:0}}>
