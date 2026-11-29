@@ -152,7 +152,7 @@ export default function Home() {
  const styles=useMemo(()=>createStyles(isDark),[isDark]);
   const router = useRouter();
   const rootNavigationState = useRootNavigationState();
-  const routeParams = useLocalSearchParams<{studioId?:string;searchQuery?:string;view?:string;openCompare?:string;compareCount?:string}>();
+  const routeParams = useLocalSearchParams<{studioId?:string;studioTab?:string;searchQuery?:string;view?:string;openCompare?:string;compareCount?:string}>();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const modalBottomInset = Math.max(insets.bottom, Platform.OS === "android" ? 24 : 0);
@@ -1632,7 +1632,7 @@ export default function Home() {
   </Pressable>,[studios,favoriteIds,compareIds,toggleFavorite,toggleCompare,router,styles,selected,searchMatches ,isDark,handleStudioCardPress]);
   const renderStudioListItem=useCallback(({item}:{item:Studio})=>studioCard(item),[studioCard]);
 
-  useEffect(()=>{const id=String(routeParams.studioId||"");if(!id||!supabaseConfigured)return;let active=true;fetchStudioById(id).then(row=>{if(active&&row)openDetail(mapStudioRecord(row));}).catch(error=>console.warn("Review destination lookup failed:",error));return()=>{active=false;};},[routeParams.studioId]);
+  useEffect(()=>{const id=String(routeParams.studioId||"");if(!id||!supabaseConfigured)return;let active=true;fetchStudioById(id).then(row=>{if(active&&row){openDetail(mapStudioRecord(row));if(routeParams.studioTab==="notices")setDetailTab("notices");}}).catch(error=>console.warn("Review destination lookup failed:",error));return()=>{active=false;};},[routeParams.studioId]);
   useEffect(()=>{
     if(Platform.OS!=="android"||reviewPromptInFlight)return;
     let active=true;
