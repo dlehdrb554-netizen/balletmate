@@ -84,7 +84,7 @@ export default function Community(){
  const [bookmarkedIds,setBookmarkedIds]=useState<string[]>([]);
  const [posts,setPosts]=useState<Post[]>([]);
  const [authorAvatars,setAuthorAvatars]=useState<Record<string,string|null>>({});
- useEffect(()=>{const subscription=DeviceEventEmitter.addListener("balletmate:profile-avatar-changed",(url:string|null)=>{if(!userId||!url)return;avatarMemoryCache[userId]=url;setAuthorAvatars(current=>({...current,[userId]:url}));void AsyncStorage.setItem(AVATAR_CACHE_KEY,JSON.stringify(avatarMemoryCache)).catch(()=>{});});return()=>subscription.remove();},[userId]);
+ ;
  const [postMetrics,setPostMetrics]=useState<Record<string,{likes:number;comments:number;liked:boolean}>>({});
  const [sortMode,setSortMode]=useState<"latest"|"likes"|"comments">("latest");
  const [sortMenuOpen,setSortMenuOpen]=useState(false);
@@ -128,6 +128,7 @@ export default function Community(){
  const [viewerIndex,setViewerIndex]=useState<number|null>(null);
  const [editingPhoto,setEditingPhoto]=useState(false);
  const [userId,setUserId]=useState<string|null>(null);
+  useEffect(()=>{const subscription=DeviceEventEmitter.addListener("balletmate:profile-avatar-changed",(url:string|null)=>{if(!userId||!url)return;avatarMemoryCache[userId]=url;setAuthorAvatars(current=>({...current,[userId]:url}));void AsyncStorage.setItem(AVATAR_CACHE_KEY,JSON.stringify(avatarMemoryCache)).catch(()=>{});});return()=>subscription.remove();},[userId])
   const [isAdmin,setIsAdmin]=useState(false);
  const [authorName,setAuthorName]=useState("발레메이트 회원");
  const [blockedUserIds,setBlockedUserIds]=useState<string[]>([]);
