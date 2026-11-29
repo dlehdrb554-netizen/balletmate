@@ -20,6 +20,33 @@ function BottomNavigation(){
   const insets=useSafeAreaInsets();
   const dark=useColorScheme()==="dark";
   const [compareCount,setCompareCount]=useState(0);
+  const [avatarUrl,setAvatarUrl]=useState<string|null>(null);
+  const [avatarUserId,setAvatarUserId]=useState<string|null>(null);
+  useEffect(()=>{
+    if(!supabase){setAvatarUserId(null);setAvatarUrl(null);return;}
+    let active=true;
+    let requestId=0;
+    const loadAvatar=async(userId:string|null)=>{
+      const currentRequest=++requestId;
+      if(!userId){if(active){setAvatarUserId(null);setAvatarUrl(null);}return;}
+      const {data,error}=await supabase.from("user_profiles").select("avatar_url").eq("user_id",userId).maybeSingle();
+      if(active&&currentRequest===requestId&&!error)setAvatarUrl(data?.avatar_url||null);
+    };
+    void supabase.auth.getSession().then(({data})=>{
+      if(!active)return;
+      const userId=data.session?.user?.id||null;
+      setAvatarUserId(userId);
+      if(userId)void loadAvatar(userId);else setAvatarUrl(null);
+    }).catch(()=>{});
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
+      const userId=session?.user?.id||null;
+      setAvatarUserId(userId);
+      setAvatarUrl(null);
+      if(userId)void loadAvatar(userId);
+    });
+    const avatarListener=DeviceEventEmitter.addListener("balletmate:profile-avatar-changed",(url:string|null)=>setAvatarUrl(url||null));
+    return()=>{active=false;subscription.unsubscribe();avatarListener.remove();};
+  },[]);
   useEffect(()=>{
     AsyncStorage.getItem("balletmate.compare.v1").then(raw=>{
       if(!raw)return;
@@ -43,7 +70,7 @@ function BottomNavigation(){
     <View style={styles.bottomNav}>
       {items.map(item=><Pressable key={item.key} accessibilityRole="button" accessibilityLabel={item.label} accessibilityState={{selected:item.active}} onPress={()=>{void trackEvent("tab_open",{tab_name:item.key});item.onPress();}} style={styles.navItem}>
         <View style={styles.navIconWrap}>
-          <Ionicons name={item.active&&item.key==="favorites"?"heart":item.active&&item.key==="map"?"map":item.icon} size={21} color={item.active?"#653BB7":dark?"#AAA3B5":"#8F899B"}/>
+          {item.key==="mypage"&&avatarUserId&&avatarUrl?<Image source={{uri:avatarUrl}} style={styles.navAvatar} onError={()=>setAvatarUrl(null)}/>:<Ionicons name={item.active&&item.key==="favorites"?"heart":item.active&&item.key==="map"?"map":item.icon} size={21} color={item.active?"#653BB7":dark?"#AAA3B5":"#8F899B"}/>}
           {item.key==="compare"&&compareCount>0&&<View style={styles.navBadge}><Text style={styles.navBadgeText}>{compareCount}</Text></View>}
         </View>
         <Text style={[styles.navLabel,{color:item.active?"#653BB7":dark?"#AAA3B5":"#8F899B"},item.active&&{fontWeight:"900"}]}>{item.label}</Text>
@@ -135,6 +162,7 @@ const styles=StyleSheet.create({
   bottomNav:{height:62,flexDirection:"row",alignItems:"center",justifyContent:"space-around"},
   navItem:{flex:1,height:58,alignItems:"center",justifyContent:"center",gap:3},
   navIconWrap:{width:30,height:26,alignItems:"center",justifyContent:"center"},
+  navAvatar:{width:25,height:25,borderRadius:13,borderWidth:1.5,borderColor:"#653BB7"},
   navLabel:{fontSize:10,fontWeight:"700"},
   navBadge:{position:"absolute",top:-4,right:-7,minWidth:16,height:16,paddingHorizontal:4,borderRadius:9,backgroundColor:"#E64B72",alignItems:"center",justifyContent:"center",borderWidth:1.5,borderColor:"#FFFFFF"},
   navBadgeText:{fontSize:9,fontWeight:"900",color:"#FFFFFF"},
