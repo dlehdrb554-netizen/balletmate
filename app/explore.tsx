@@ -839,7 +839,7 @@ export default function Home() {
     const query=debouncedLiveSearch.trim();
     setLiveClassSearchIds([]);
     if(!searchFocused||!supabase||query.length<2){setClassSearchLoading(false);return;}
-    const normalized=query.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+    const normalized=query.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
     const hasStudioMatch=searchableStudioIndex.some(entry=>entry.searchable.includes(normalized));
     if(hasStudioMatch){setClassSearchLoading(false);return;}
     setClassSearchLoading(true);
