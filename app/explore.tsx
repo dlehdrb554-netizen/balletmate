@@ -1091,7 +1091,7 @@ export default function Home() {
   syncLocationPermissionRef.current=syncLocationPermission;
   useEffect(()=>{
     let active=true;
-    void AsyncStorage.getItem("balletmate.locationDisclosureAccepted.v1").then(value=>{
+    void AsyncStorage.getItem("balletmate.locationDisclosureAccepted.v2").then(value=>{
       if(!active||value!=="1")return;
       locationDisclosureAcceptedRef.current=true;
       void syncLocationPermissionRef.current?.(false).catch(error=>console.warn("Location permission refresh failed:",error));
@@ -1198,12 +1198,12 @@ export default function Home() {
         setLocationLoading(false);
         Alert.alert(
           "위치정보 이용 안내",
-          "발레메이트는 지도에서 현재 위치를 표시하고 주변 발레 학원을 검색하기 위해 앱 사용 중 기기의 위치(위도·경도)를 확인합니다. 주변 검색을 실행하면 검색어·위치 좌표·검색 범위가 카카오 장소 검색 서비스로 전달될 수 있습니다. 백그라운드에서 위치를 추적하지 않으며, 발레메이트 회원 데이터베이스에 현재 위치를 별도로 저장하지 않습니다. 동의하지 않아도 지역을 직접 입력해 검색할 수 있습니다.",
+          "발레메이트는 지도에 현재 위치를 표시하고 주변 발레 학원을 찾기 위해 앱 사용 중 기기의 위치(위도·경도)를 확인합니다. GPS 좌표와 주변 검색 범위는 단말기 안에서 기존 학원 데이터와 비교하며 Supabase 서버나 카카오 장소 검색 API에 GPS 좌표로 전송하지 않습니다. 다만 카카오 지도 SDK가 지도 타일을 요청하는 과정에서 현재 지도에 표시되는 대략적인 영역이 카카오에 전달될 수 있고, 직접 입력한 검색어는 장소 검색 서비스로 전달됩니다. 백그라운드에서 위치를 추적하지 않으며 회원 데이터베이스에 현재 위치를 별도로 저장하지 않습니다. 동의하지 않아도 지역을 직접 입력해 검색할 수 있습니다.",
           [
             {text:"취소",style:"cancel"},
             {text:"동의하고 계속",onPress:()=>{
               locationDisclosureAcceptedRef.current=true;
-              void AsyncStorage.setItem("balletmate.locationDisclosureAccepted.v1","1").catch(()=>{});
+              void AsyncStorage.setItem("balletmate.locationDisclosureAccepted.v2","1").catch(()=>{});
               void locate();
             }}
           ]
