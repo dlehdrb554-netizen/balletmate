@@ -887,7 +887,7 @@ export default function Home() {
       setSelected(null);
       setAreaLocked(false);
       setMapMoved(false);
-      if(view!=="map")enterMap();
+      enterMap();
       if(valid.length){
         const minLat=Math.min(...valid.map(item=>item.lat));
         const maxLat=Math.max(...valid.map(item=>item.lat));
@@ -911,7 +911,7 @@ export default function Home() {
       setSearchFocused(false);
       setSelected(null);
       setAreaLocked(false);
-      if(view!=="map")enterMap();
+      enterMap();
     }
 
     let remoteRows:any[]=[];
@@ -954,7 +954,7 @@ export default function Home() {
       }
       const target=ordered[0];
       const next={latitude:target.lat,longitude:target.lng,latitudeDelta:0.018,longitudeDelta:0.018};
-      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(false);setMapMoved(false);setSelected(target);if(view!=="map")enterMap();
+      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(false);setMapMoved(false);setSelected(target);enterMap();
       setSearchMatches([target]);setGlobalSearchStudios([target]);setSearchResultsOpen(false);
       setSearchSubmitting(false);
       setSearchFocused(false);
@@ -963,7 +963,7 @@ export default function Home() {
     if(regionKey){
       const point=REGIONAL_SEARCH[regionKey];
       const next={latitude:point.latitude,longitude:point.longitude,latitudeDelta:0.035,longitudeDelta:0.035};
-      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);if(view!=="map")enterMap();setSearchSubmitting(false);setSearchFocused(false);
+      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);enterMap();setSearchSubmitting(false);setSearchFocused(false);
       return;
     }
     try{
@@ -1675,7 +1675,7 @@ export default function Home() {
             renderItem={({item})=><Pressable style={styles.searchResultRow} onPress={()=>{
               // A selected search result should jump directly to that studio, not first to a broad area.
               const next={latitude:item.lat,longitude:item.lng,latitudeDelta:0.009,longitudeDelta:0.009};
-              setGlobalSearchStudios(searchMatches);setSearchResultsOpen(false);setSelected(item);setAreaLocked(false);setMapMoved(false);setSearchedRegion(next);setRegion(next);setPendingMapTarget(next);if(view!=="map")enterMap();
+              setGlobalSearchStudios(searchMatches);setSearchResultsOpen(false);setSelected(item);setAreaLocked(false);setMapMoved(false);setSearchedRegion(next);setRegion(next);setPendingMapTarget(next);enterMap();
             }}>
               
               <View style={{flex:1,minWidth:0}}>
@@ -2014,7 +2014,7 @@ export default function Home() {
               </View>
               <FlatList data={liveSearchMatches} keyExtractor={item=>item.id} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:16,paddingBottom:10}} ItemSeparatorComponent={()=><View style={{height:1,backgroundColor:isDark?"#393342":COLORS.line}}/>} ListEmptyComponent={<Text style={{paddingHorizontal:20,paddingVertical:20,fontSize:12,color:isDark?"#B9B1C5":COLORS.muted}}>{searchSubmitting||liveSearchLoading?"학원 정보를 검색하고 있어요.":"일치하는 학원이 없습니다. 전체 검색으로 더 찾아볼 수 있어요."}</Text>} renderItem={({item})=><Pressable style={styles.liveSearchRow} onPress={()=>{
                 const next={latitude:item.lat,longitude:item.lng,latitudeDelta:0.009,longitudeDelta:0.009};
-                setGlobalSearchStudios(liveSearchMatches);setSearchMatches(liveSearchMatches);setSearchResultsOpen(false);setSearchFocused(false);Keyboard.dismiss();setSelected(item);setAreaLocked(false);setMapMoved(false);setSearchedRegion(next);setRegion(next);setPendingMapTarget(next);if(view!=="map")enterMap();
+                setGlobalSearchStudios(liveSearchMatches);setSearchMatches(liveSearchMatches);setSearchResultsOpen(false);setSearchFocused(false);Keyboard.dismiss();setSelected(item);setAreaLocked(false);setMapMoved(false);setSearchedRegion(next);setRegion(next);setPendingMapTarget(next);enterMap();
               }}>
                 <View style={styles.liveSearchIcon}><Ionicons name="location-outline" size={18} color={COLORS.purple}/></View>
                 <View style={{flex:1,minWidth:0}}>
