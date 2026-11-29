@@ -260,8 +260,6 @@ export default function Home() {
   const [studioOwnerNoticesLoading,setStudioOwnerNoticesLoading]=useState(false);
   const studioOwnerNoticesOffset=useRef(0);
   const studioOwnerNoticesLoadingRef=useRef(false);
-  const [studioCoupons,setStudioCoupons]=useState<StudioCoupon[]>([]);
-  const [couponLoadState,setCouponLoadState]=useState<"idle"|"loading"|"available"|"none"|"unverified">("idle");
   const detailRequestId=useRef(0);
   const [detailExpanded,setDetailExpanded]=useState(false);
   const [detailContentError,setDetailContentError]=useState<string|null>(null);
@@ -1520,8 +1518,6 @@ export default function Home() {
     setStudioPublicPrices([]);
     setStudioPublicSchedules([]);
     setStudioOwnerNotices([]);
-    setStudioCoupons([]);
-    setCouponLoadState(supabaseConfigured?"loading":"unverified");
     if(supabaseConfigured){
       setClassesLoading(true);
       retryDetailRequest(()=>fetchStudioById(s.id)).then(row=>{
@@ -1541,8 +1537,6 @@ export default function Home() {
         .catch(error=>{console.warn("Approved studio prices unavailable:",error);if(requestId===detailRequestId.current){setStudioPublicPrices([]);setDetailContentError("가격표 자료를 불러오지 못했습니다.");}});
       retryDetailRequest(()=>fetchStudioPublicSchedules(s.id)).then(rows=>{if(requestId===detailRequestId.current)setStudioPublicSchedules(rows);})
         .catch(error=>{console.warn("Approved studio schedules unavailable:",error);if(requestId===detailRequestId.current){setStudioPublicSchedules([]);setDetailContentError("시간표 자료를 불러오지 못했습니다.");}});
-      retryDetailRequest(()=>fetchCouponsForStudio(s.id)).then(rows=>{if(requestId===detailRequestId.current){setStudioCoupons(rows);setCouponLoadState(rows.length?"available":"none");}})
-        .catch(error=>{console.warn("Studio coupons unavailable:",error);if(requestId===detailRequestId.current){setStudioCoupons([]);setCouponLoadState("unverified");}});
     }
   };
   openDetailAction.current=openDetail;
@@ -1897,19 +1891,15 @@ export default function Home() {
      <View style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:6,marginTop:8}}>
        <Text style={{fontSize:11,fontWeight:"800",color:isDark?"#E6D9FF":COLORS.purple}}>{detailStudio.rating>0?"★ "+detailStudio.rating.toFixed(1):"평점 미등록"}</Text>
        {!!detailStudio.area&&<Text style={{fontSize:11,color:isDark?"#B9B9C2":COLORS.muted}}>· {detailStudio.area}</Text>}
-       {detailStudio.coupon&&<View style={{paddingHorizontal:8,paddingVertical:4,borderRadius:8,backgroundColor:isDark?"#49391F":"#FFF1D9"}}><Text style={{fontSize:10,fontWeight:"800",color:isDark?"#F4D59C":"#A96A13"}}>쿠폰 제공</Text></View>}
        {detailStudio.adult&&<Text style={{fontSize:10,color:isDark?"#D0D0D8":"#66636F"}}>성인반</Text>}
        {detailStudio.kids&&<Text style={{fontSize:10,color:isDark?"#D0D0D8":"#66636F"}}>키즈반</Text>}
      </View>
    </View>
    <View style={{marginHorizontal:0,marginTop:12,padding:14,borderRadius:14,backgroundColor:isDark?"#29292F":"#E9E9ED",borderWidth:1,borderColor:isDark?"#3B3B44":"#DEDEE4"}}>
-     <View style={{flexDirection:"row",alignItems:"center",gap:7,marginBottom:couponLoadState==="available"?8:0}}><Ionicons name="ticket-outline" size={19} color={isDark?"#F2F2F5":"#454550"}/><Text style={{fontSize:14,fontWeight:"900",color:isDark?"#F2F2F5":"#34343D"}}>쿠폰 혜택</Text></View>
-     {couponLoadState==="available"&&studioCoupons.slice(0,2).map(coupon=><View key={"top-coupon-"+coupon.id} style={{paddingVertical:8,borderTopWidth:1,borderTopColor:isDark?"#45454D":"#D7D7DE"}}><Text style={{fontSize:13,fontWeight:"800",color:isDark?"#F2F2F5":"#34343D"}}>{coupon.title}</Text>{!!coupon.discount_text&&<Text style={{fontSize:12,fontWeight:"800",color:isDark?"#D8D8E0":"#555560",marginTop:3}}>{coupon.discount_text}</Text>}{!!coupon.description&&<Text style={{fontSize:11,color:isDark?"#C1C1CA":"#666671",marginTop:3}}>{coupon.description}</Text>}</View>)}
-     {couponLoadState==="available"&&studioCoupons.length>2&&<Text style={{fontSize:11,color:isDark?"#C1C1CA":"#666671",marginTop:5}}>외 {studioCoupons.length-2}개 쿠폰</Text>}
-     {couponLoadState==="loading"&&<Text style={{fontSize:12,color:isDark?"#C1C1CA":"#666671"}}>쿠폰 정보를 확인하고 있습니다.</Text>}
-     {couponLoadState==="none"&&<Text style={{fontSize:12,color:isDark?"#C1C1CA":"#666671"}}>현재 제공 중인 쿠폰이 확인되지 않았습니다.</Text>}
-     {couponLoadState==="unverified"&&<Text style={{fontSize:12,color:isDark?"#C1C1CA":"#666671"}}>쿠폰 등록 여부를 확인할 수 없습니다. 학원에 문의해 주세요.</Text>}
-     {couponLoadState==="idle"&&<Text style={{fontSize:12,color:isDark?"#C1C1CA":"#666671"}}>쿠폰 정보를 아직 확인하지 않았습니다.</Text>}
+     <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}>
+       <View style={{flexDirection:"row",alignItems:"center",gap:7}}><Ionicons name="ticket-outline" size={19} color={isDark?"#F2F2F5":"#454550"}/><Text style={{fontSize:14,fontWeight:"900",color:isDark?"#F2F2F5":"#34343D"}}>1회 쿠폰 여부</Text></View>
+       <View style={{paddingHorizontal:10,paddingVertical:5,borderRadius:8,backgroundColor:detailStudio.coupon?(isDark?"#214536":"#E4F5EB"):(isDark?"#38383F":"#EEEEF1")}}><Text style={{fontSize:12,fontWeight:"800",color:detailStudio.coupon?(isDark?"#8FE0B0":"#18794E"):(isDark?"#B9B9C2":"#777783")}}>{detailStudio.coupon?"제공":"미제공"}</Text></View>
+     </View>
    </View>
    {(()=>{const durations=Array.from(new Set([...studioClasses.map(item=>Number(item.duration_minutes||0)),...(detailStudio.classDurations||[]).map(Number),Number(detailStudio.duration||0)].filter(value=>value>0))).sort((a,b)=>a-b);const classPrices=studioClasses.map(item=>Number(item.price||0)).filter(value=>value>0);const publicPrices=studioPublicPrices.map(item=>Number(item.amount_krw||0)).filter(value=>value>0);const amounts=classPrices.length?classPrices:publicPrices;const priceLabel=amounts.length?(amounts.length===1?"₩"+amounts[0].toLocaleString("ko-KR"):"₩"+Math.min(...amounts).toLocaleString("ko-KR")+" ~ ₩"+Math.max(...amounts).toLocaleString("ko-KR")):"가격표 확인 필요";const pricePeriod=classPrices.length?"수업 등록 가격":(studioPublicPrices.find(item=>Number(item.amount_krw||0)>0)?.price_period||"등록된 가격표");return <View style={{marginHorizontal:0,marginTop:14}}>
      <Text style={{fontSize:15,fontWeight:"900",color:isDark?"#F4F0FA":COLORS.ink,marginBottom:9}}>등록 전 핵심 정보</Text>
