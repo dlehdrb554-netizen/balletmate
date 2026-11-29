@@ -3,7 +3,7 @@ import { Stack, useGlobalSearchParams, usePathname, useRouter } from "expo-route
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
-import { View, Text, Pressable, StyleSheet, Appearance, Image, useColorScheme, DeviceEventEmitter, Platform } from "react-native";
+import { View, Text, Pressable, StyleSheet, Appearance, Image, useColorScheme, DeviceEventEmitter, Platform, AppState } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "../lib/supabase";
@@ -121,12 +121,13 @@ export default function RootLayout() {
       if(!supabase){await Notifications.setBadgeCountAsync(0).catch(()=>{});return;}
       const {data:{user}}=await supabase.auth.getUser();
       if(!user){await Notifications.setBadgeCountAsync(0).catch(()=>{});return;}
-      const {count,error}=await supabase.from("user_notifications").select("id",{count:"exact",head:true}).eq("user_id",user.id).is("read_at",null);
+      const {count,error}=await supabase.from("user_notifications").select("id",{count:"exact",head:true}).eq("user_id",user.id).is("read_at",null).is("dismissed_at",null);
       if(active&&!error)await Notifications.setBadgeCountAsync(count||0).catch(()=>{});
     };
     void syncBadge();
     const channel=supabase?.channel("root-unread-badge").on("postgres_changes",{event:"*",schema:"public",table:"user_notifications"},()=>{DeviceEventEmitter.emit("balletmate:user-notifications-changed");void syncBadge();}).subscribe();
-    return()=>{active=false;if(channel&&supabase)void supabase.removeChannel(channel);};
+    const appState=AppState.addEventListener("change",state=>{if(state==="active")void syncBadge();});
+    return()=>{active=false;appState.remove();if(channel&&supabase)void supabase.removeChannel(channel);};
   },[]);
   useEffect(()=>{
     AsyncStorage.getItem("balletmate.screen_lock").then(enabled=>{
