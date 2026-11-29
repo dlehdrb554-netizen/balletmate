@@ -835,6 +835,10 @@ export default function Home() {
   },[search]);
   // 검색어 입력은 180ms 디바운스하고, 학원명/주소/지역은 메모리 인덱스에서 검색합니다.
   useEffect(()=>{
+    const timer=setTimeout(()=>setDebouncedLiveSearch(search),180);
+    return()=>clearTimeout(timer);
+  },[search]);
+  useEffect(()=>{
     const requestId=++liveClassSearchRequestId.current;
     const query=search.trim();
     setLiveClassSearchIds([]);
