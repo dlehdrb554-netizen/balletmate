@@ -3,7 +3,7 @@ import { Stack, useGlobalSearchParams, usePathname, useRouter } from "expo-route
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
-import { View, Text, Pressable, StyleSheet, Appearance, Image, useColorScheme, DeviceEventEmitter, Platform, AppState } from "react-native";
+import { View, Text, Pressable, StyleSheet, Appearance, Image, useColorScheme, DeviceEventEmitter, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "../lib/supabase";
