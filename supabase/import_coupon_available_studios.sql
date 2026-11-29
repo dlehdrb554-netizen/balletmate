@@ -61,7 +61,7 @@ with requested(requested_name, target_name, listed_district) as (
     ('SJ발레아카데미', 'SJ발레아카데미', '용산구'),
     ('마임발레학원', '마임발레학원', '종로구'),
     ('발레웨스트', '발레웨스트학원', '종로구'),
-    ('한양발레 서대문점', '한양발레 서대문점', '중구')
+    ('한양발레 서대문점', '한양발레 서대문점', '종로구')
 ),
 normalized as (
   select
