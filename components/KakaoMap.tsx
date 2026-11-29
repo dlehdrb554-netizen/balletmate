@@ -176,7 +176,10 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
     if(message.type==='animate')moveTo(message.region,message.duration);
     if(message.type==='setTheme')setDarkMode(!!message.isDark);
   }
-  window.addEventListener('pagehide',function(){if(regionTimer)clearTimeout(regionTimer);if(clusterer)clusterer.clear();Object.keys(markers).forEach(function(id){kakao.maps.event.removeListener(markers[id],'click',markerListeners[id]);markers[id].setMap(null);});if(currentMarker)currentMarker.setMap(null);});
+  // Do not detach map markers on pagehide. Android WebView can emit pagehide
+  // while the app navigates between native screens; the page may remain alive,
+  // and no React prop change is guaranteed when the screen regains focus.
+  // Removing overlays here caused markers to disappear until the next map update.
   window.addEventListener('message',function(event){try{apply(JSON.parse(event.data));}catch(e){}});
   document.addEventListener('message',function(event){try{apply(JSON.parse(event.data));}catch(e){}});
   function fail(reason){
