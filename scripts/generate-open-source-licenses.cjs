@@ -26,7 +26,6 @@ const sections = packages.map((p) => `
   <h3>${escapeHtml(p.name)} <small>v${escapeHtml(p.version)}</small></h3>
   <dl><dt>라이선스</dt><dd>${escapeHtml(p.license)}</dd>
   <dt>저작권자 / 고지</dt><dd>${escapeHtml(p.copyright)}</dd>
-  <dt>프로젝트 정보</dt><dd>${p.repository ? `<a rel="noopener noreferrer" target="_blank" href="${escapeHtml(p.repository)}">${escapeHtml(p.repository)}</a>` : "패키지 메타데이터에 저장소 정보가 없습니다."}</dd>
   <dt>수정 여부</dt><dd>발레메이트는 해당 패키지의 소스 코드를 직접 수정하지 않고 의존성으로 사용합니다.</dd></dl>
   <details><summary>라이선스 전문 보기</summary><pre>${escapeHtml(p.licenseText || "배포 패키지에서 라이선스 전문 파일을 자동 확인하지 못했습니다. 프로젝트 정보 또는 배포 패키지의 LICENSE 파일을 확인해 주세요.")}</pre></details>
 </article>`).join("\\n");
