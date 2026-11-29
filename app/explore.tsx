@@ -198,10 +198,13 @@ export default function Home() {
   viewRef.current=view;
   const enterMap=useCallback(()=>{
     setView("map");
+    // Keep map/favorites as local view state on the existing route; clear stale tab params
+    // so the bottom navigation cannot remain selected after Android back.
+    router.setParams({view:"map",openCompare:undefined});
     void syncLocationPermissionRef.current?.(false).catch(error=>{
       console.warn("Map activation location refresh failed:",error);
     });
-  },[]);
+  },[router]);
 
   const [selectedListRegion,setSelectedListRegion]=useState("전체");
   const [rankMode,setRankMode]=useState<"views"|"favorites">("views");
