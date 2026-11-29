@@ -505,6 +505,7 @@ export default function Home() {
   const locationRequestId=useRef(0);
   const locationPermissionSyncId=useRef(0);
   const locationDisclosureAcceptedRef=useRef(false);
+  const [locationDisclosureOpen,setLocationDisclosureOpen]=useState(false);
   const locationWarmupGeneration=useRef(0);
   const warmedLocationRef=useRef<Location.LocationObject|null>(null);
   const locationWarmupRef=useRef<Promise<Location.LocationObject|null>|null>(null);
@@ -1196,18 +1197,7 @@ export default function Home() {
       if(requestId!==locationRequestId.current)return;
       if(!locationDisclosureAcceptedRef.current){
         setLocationLoading(false);
-        Alert.alert(
-          "위치정보 이용 안내",
-          "발레메이트는 지도에 현재 위치를 표시하고 주변 발레 학원을 찾기 위해 앱 사용 중 기기의 위치(위도·경도)를 확인합니다. GPS 좌표와 주변 검색 범위는 단말기 안에서 기존 학원 데이터와 비교하며 Supabase 서버나 카카오 장소 검색 API에 GPS 좌표로 전송하지 않습니다. 다만 카카오 지도 SDK가 지도 타일을 요청하는 과정에서 현재 지도에 표시되는 대략적인 영역이 카카오에 전달될 수 있고, 직접 입력한 검색어는 장소 검색 서비스로 전달됩니다. 백그라운드에서 위치를 추적하지 않으며 회원 데이터베이스에 현재 위치를 별도로 저장하지 않습니다. 동의하지 않아도 지역을 직접 입력해 검색할 수 있습니다. 위치정보 처리의 자세한 조건은 설정 > 서비스 약관 > 위치기반서비스 이용약관에서 확인할 수 있습니다.",
-          [
-            {text:"취소",style:"cancel"},
-            {text:"동의하고 계속",onPress:()=>{
-              locationDisclosureAcceptedRef.current=true;
-              void AsyncStorage.setItem("balletmate.locationDisclosureAccepted.v3","1").catch(()=>{});
-              void locate();
-            }}
-          ]
-        );
+        setLocationDisclosureOpen(true);
         return;
       }
       if(!permission.granted){
@@ -1653,6 +1643,39 @@ export default function Home() {
 </View>}<FlatList data={visibleListRows} keyExtractor={i=>i.id} renderItem={renderStudioListItem} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled" initialNumToRender={25} maxToRenderPerBatch={25} windowSize={7} onEndReached={loadMoreListRows} onEndReachedThreshold={0.45} ListFooterComponent={listRows.length>visibleListRows.length?<Pressable onPress={loadMoreListRows} style={{padding:16,alignItems:"center"}}><Text style={{fontSize:12,fontWeight:"800",color:COLORS.purple}}>학원 더 불러오기 · {visibleListRows.length}/{listRows.length}</Text></Pressable>:listRows.length>0?<Text style={{padding:16,textAlign:"center",fontSize:11,color:COLORS.muted}}>모든 학원을 확인했습니다.</Text>:null} ListEmptyComponent={<View style={{alignItems:"center",paddingHorizontal:24,paddingVertical:30,gap:9}}><Ionicons name="search-outline" size={28} color={COLORS.muted}/><Text style={styles.empty}>{view==="favorites"?"찜한 학원이 아직 없어요.":backendState==="error"?"학원 정보를 불러올 수 없습니다.":"조건에 맞는 학원이 없어요."}</Text>{view==="list"&&<>{backendState==="error"?<Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>서버 연결 상태를 확인한 뒤 다시 시도해 주세요.</Text>:<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>지역이나 수업 필터 때문에 결과가 없을 수 있어요.</Text><Pressable onPress={resetListFilters} style={{marginTop:4,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.pale}}><Text style={{fontSize:12,fontWeight:"900",color:COLORS.purple}}>지역·검색·필터 초기화</Text></Pressable></>}</>}</View>}/></View>}
     </View>
     
+    <Modal visible={locationDisclosureOpen} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setLocationDisclosureOpen(false)}>
+      <View style={[styles.modalShade,{justifyContent:"center",paddingHorizontal:18,paddingBottom:bottomInsetPadding}]}>
+        <View style={{width:"100%",maxWidth:480,maxHeight:"88%",borderRadius:22,backgroundColor:isDark?"#211D29":"#FFFFFF",padding:20,borderWidth:1,borderColor:isDark?"#514568":"#E9E2F2"}}>
+          <View style={{flexDirection:"row",alignItems:"center",gap:10,marginBottom:8}}>
+            <View style={{width:42,height:42,borderRadius:14,backgroundColor:isDark?"#3A2D50":"#F2ECFF",alignItems:"center",justifyContent:"center"}}><Ionicons name="location" size={22} color="#8B68D7"/></View>
+            <View style={{flex:1}}><Text style={{fontSize:18,fontWeight:"900",color:isDark?"#F5F1FA":COLORS.ink}}>위치정보 이용 안내</Text><Text style={{fontSize:11,color:isDark?"#C2B9D0":COLORS.muted,marginTop:2}}>GPS 사용 전에 처리 방식을 확인해 주세요</Text></View>
+          </View>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom:8}}>
+            <View style={{padding:13,borderRadius:13,backgroundColor:isDark?"#30283D":"#F7F3FF",marginTop:8}}>
+              <Text style={{fontSize:12,fontWeight:"900",color:isDark?"#E0D1FF":COLORS.purple,marginBottom:5}}>위치정보 이용 목적</Text>
+              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>현재 위치를 지도에 표시하고 주변 발레학원을 찾는 데 사용합니다. 위치 확인은 사용자가 GPS 기능을 실행할 때 진행됩니다.</Text>
+            </View>
+            <View style={{padding:13,borderRadius:13,backgroundColor:isDark?"#24212C":"#FAF9FC",marginTop:9}}>
+              <Text style={{fontSize:12,fontWeight:"900",color:isDark?"#E0D1FF":COLORS.purple,marginBottom:5}}>단말기 내부 처리</Text>
+              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>GPS 좌표와 검색 범위는 기기에 저장된 학원 좌표와 단말기 안에서 비교합니다. GPS 좌표를 Supabase 서버나 카카오 장소 검색 API로 전송하거나 회원 DB에 저장하지 않습니다.</Text>
+            </View>
+            <View style={{padding:13,borderRadius:13,backgroundColor:isDark?"#30283D":"#F7F3FF",marginTop:9}}>
+              <Text style={{fontSize:12,fontWeight:"900",color:isDark?"#E0D1FF":COLORS.purple,marginBottom:5}}>카카오 지도 관련 안내</Text>
+              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>카카오 지도 SDK의 지도 타일 요청 과정에서 현재 화면에 표시되는 대략적인 지도 영역이 카카오에 전달될 수 있습니다. 직접 입력한 검색어도 장소 검색 서비스로 전달됩니다.</Text>
+            </View>
+            <View style={{flexDirection:"row",gap:8,marginTop:10}}>
+              <View style={{flex:1,padding:11,borderRadius:12,backgroundColor:isDark?"#24212C":"#FAF9FC"}}><Ionicons name="ban-outline" size={17} color={isDark?"#D7C9F2":COLORS.purple}/><Text style={{fontSize:11,fontWeight:"900",color:isDark?"#F0ECF6":COLORS.ink,marginTop:5}}>백그라운드 추적 없음</Text></View>
+              <View style={{flex:1,padding:11,borderRadius:12,backgroundColor:isDark?"#24212C":"#FAF9FC"}}><Ionicons name="shield-checkmark-outline" size={17} color={isDark?"#D7C9F2":COLORS.purple}/><Text style={{fontSize:11,fontWeight:"900",color:isDark?"#F0ECF6":COLORS.ink,marginTop:5}}>위치정보 별도 저장 없음</Text></View>
+            </View>
+            <Text style={{fontSize:11,lineHeight:17,color:isDark?"#BEB6CA":COLORS.muted,marginTop:12}}>동의하지 않아도 지역을 직접 입력해 학원을 검색할 수 있습니다. 자세한 내용은 설정 › 서비스 약관 › 위치기반서비스 이용약관에서 확인할 수 있습니다.</Text>
+          </ScrollView>
+          <View style={{flexDirection:"row",gap:9,marginTop:14}}>
+            <Pressable onPress={()=>setLocationDisclosureOpen(false)} style={{flex:1,minHeight:48,borderRadius:12,alignItems:"center",justifyContent:"center",backgroundColor:isDark?"#37313F":"#F1EEF5"}}><Text style={{fontSize:13,fontWeight:"800",color:isDark?"#E6E0ED":COLORS.ink}}>취소</Text></Pressable>
+            <Pressable onPress={()=>{setLocationDisclosureOpen(false);locationDisclosureAcceptedRef.current=true;void AsyncStorage.setItem("balletmate.locationDisclosureAccepted.v3","1").catch(()=>{});void locate();}} style={{flex:1.35,minHeight:48,borderRadius:12,alignItems:"center",justifyContent:"center",backgroundColor:COLORS.purple}}><Text style={{fontSize:13,fontWeight:"900",color:"#FFFFFF"}}>동의하고 계속</Text></Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
     <Modal visible={searchResultsOpen} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setSearchResultsOpen(false)}>
       <View style={[styles.modalShade,{paddingBottom:bottomInsetPadding+62}]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={()=>setSearchResultsOpen(false)} />
