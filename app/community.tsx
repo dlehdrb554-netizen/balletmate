@@ -82,6 +82,7 @@ export default function Community(){
  const params=useLocalSearchParams<{postId?:string;returnTo?:string}>();
  const [bookmarkedIds,setBookmarkedIds]=useState<string[]>([]);
  const [posts,setPosts]=useState<Post[]>([]);
+ const [authorAvatars,setAuthorAvatars]=useState<Record<string,string|null>>({});
  const [postMetrics,setPostMetrics]=useState<Record<string,{likes:number;comments:number;liked:boolean}>>({});
  const [sortMode,setSortMode]=useState<"latest"|"likes"|"comments">("latest");
  const [sortMenuOpen,setSortMenuOpen]=useState(false);
