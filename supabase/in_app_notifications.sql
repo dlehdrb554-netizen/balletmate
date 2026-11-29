@@ -9,6 +9,8 @@ create table if not exists public.user_notifications (
   read_at timestamptz,
   created_at timestamptz not null default now()
 );
+alter table public.user_notifications add column if not exists dismissed_at timestamptz;
+create index if not exists user_notifications_active_idx on public.user_notifications(user_id, created_at desc) where dismissed_at is null;
 create index if not exists user_notifications_unread_idx
   on public.user_notifications(user_id, created_at desc) where read_at is null;
 create index if not exists user_notifications_user_created_idx
