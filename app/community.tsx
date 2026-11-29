@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState, useMemo} from "react";
 import { getUserErrorMessage } from "../lib/error-utils";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {themeStyles } from "../lib/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { ActivityIndicator, Alert, BackHandler, FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, Keyboard, Linking, useColorScheme, useWindowDimensions} from "react-native";
@@ -18,6 +19,21 @@ type ComposerBlock={id:string;type:"text"|"image";value?:string;photoIndex?:numb
 type RenderBlock={type:"text"|"image";value?:string;photoIndex?:number};
 type EditPostPhoto={uri:string;existingUrl?:string;asset?:ImagePicker.ImagePickerAsset;originalIndex?:number;caption?:string};
 const C={bg:"#FAF9FC",ink:"#252238",muted:"#625E70",purple:"#653BB7",pale:"#F3F0FF",line:"#EAE7F0",red:"#D04444",green:"#18875B"};
+const AVATAR_CACHE_KEY="balletmate.community.avatars.v1";
+const avatarMemoryCache:Record<string,string|null>={};
+let avatarCacheLoad:Promise<void>|null=null;
+const resolveCommunityAvatars=async(ids:string[],client:NonNullable<typeof supabase>,onUpdate:(value:Record<string,string|null>)=>void)=>{
+ const unique=[...new Set(ids.filter(Boolean))];if(!unique.length)return;
+ if(!avatarCacheLoad)avatarCacheLoad=AsyncStorage.getItem(AVATAR_CACHE_KEY).then(raw=>{if(raw){const saved=JSON.parse(raw);if(saved&&typeof saved==="object")Object.assign(avatarMemoryCache,saved);}}).catch(()=>{});
+ await avatarCacheLoad;
+ const cached:Record<string,string|null>={};for(const id of unique)if(Object.prototype.hasOwnProperty.call(avatarMemoryCache,id))cached[id]=avatarMemoryCache[id];
+ if(Object.keys(cached).length)onUpdate(cached);
+ const missing=unique.filter(id=>!Object.prototype.hasOwnProperty.call(avatarMemoryCache,id));if(!missing.length)return;
+ const {data,error}=await client.rpc("get_public_member_profiles",{p_user_ids:missing});if(error)throw error;
+ const fetched:Record<string,string|null>={};for(const row of (data||[]) as {user_id:string;avatar_url:string|null}[])fetched[row.user_id]=row.avatar_url||null;
+ for(const id of missing)if(!Object.prototype.hasOwnProperty.call(fetched,id))fetched[id]=null;
+ Object.assign(avatarMemoryCache,fetched);onUpdate(fetched);void AsyncStorage.setItem(AVATAR_CACHE_KEY,JSON.stringify(avatarMemoryCache)).catch(()=>{});
+};
 const categories:Category[]=["전체","학원 추천","발레복 추천","자유"];
 const timeLabel=(value:string)=>{const date=new Date(value);return Number.isNaN(date.getTime())?"":date.toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});};
 const postDateLabel=(value:string)=>{const date=new Date(value);if(Number.isNaN(date.getTime()))return "";const now=new Date();if(date.getFullYear()===now.getFullYear()&&date.getMonth()===now.getMonth()&&date.getDate()===now.getDate())return "오늘 "+date.toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",hour12:false});if(date.getFullYear()===now.getFullYear())return date.toLocaleDateString("ko-KR",{month:"numeric",day:"numeric"});return date.toLocaleDateString("ko-KR",{year:"numeric",month:"2-digit",day:"2-digit"});};
