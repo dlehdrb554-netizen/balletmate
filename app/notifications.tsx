@@ -1,9 +1,8 @@
 import React,{useCallback,useEffect,useRef,useState} from "react";
-import {ActivityIndicator,Alert,FlatList,Pressable,StyleSheet,Text,View,useColorScheme} from "react-native";
+import {ActivityIndicator,Alert,DeviceEventEmitter,FlatList,Pressable,StyleSheet,Text,View,useColorScheme} from "react-native";
 import {SafeAreaView} from "react-native-safe-area-context";
 import {Ionicons} from "@expo/vector-icons";
 import {Swipeable} from "react-native-gesture-handler";
-import * as Notifications from "expo-notifications";
 import {useFocusEffect,useRouter} from "expo-router";
 import {supabase} from "../lib/supabase";
 
@@ -26,8 +25,6 @@ export default function NotificationsScreen(){
     if(error){setLoadError(error.message.includes("user_notifications")?"알림함 데이터베이스 설정이 필요합니다. 관리자에게 문의해 주세요.":"알림을 불러오지 못했습니다.");}
     else {
       setItems((data||[]) as NotificationItem[]);
-      const {count}=await supabase.from("user_notifications").select("id",{count:"exact",head:true}).is("read_at",null).is("dismissed_at",null);
-      await Notifications.setBadgeCountAsync(count||0).catch(()=>{});
     }
     setLoading(false);
   },[]);
@@ -42,8 +39,7 @@ export default function NotificationsScreen(){
     if(undoTimer.current)clearTimeout(undoTimer.current);
     setUndoItem(item);
     undoTimer.current=setTimeout(()=>setUndoItem(null),5000);
-    const {count}=await supabase.from("user_notifications").select("id",{count:"exact",head:true}).is("read_at",null).is("dismissed_at",null);
-    await Notifications.setBadgeCountAsync(count||0).catch(()=>{});
+    DeviceEventEmitter.emit("balletmate:user-notifications-changed");
   };
   const undoRemove=async()=>{
     const item=undoItem;
@@ -53,8 +49,7 @@ export default function NotificationsScreen(){
     const {error}=await supabase.from("user_notifications").update({dismissed_at:null}).eq("id",item.id);
     if(error){Alert.alert("복구 실패","알림을 복구하지 못했습니다.");return;}
     setItems(current=>[item,...current].sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime()));
-    const {count}=await supabase.from("user_notifications").select("id",{count:"exact",head:true}).is("read_at",null).is("dismissed_at",null);
-    await Notifications.setBadgeCountAsync(count||0).catch(()=>{});
+    DeviceEventEmitter.emit("balletmate:user-notifications-changed");
   };
   const clearAll=()=>{
     if(!supabase||busy||items.length===0)return;
@@ -67,13 +62,13 @@ export default function NotificationsScreen(){
         if(error){Alert.alert("삭제 실패","알림을 모두 삭제하지 못했습니다.");return;}
         setItems([]);setUndoItem(null);
         if(undoTimer.current)clearTimeout(undoTimer.current);
-        await Notifications.setBadgeCountAsync(0).catch(()=>{});
+        DeviceEventEmitter.emit("balletmate:user-notifications-changed");
       }}
     ]);
   };
   const openItem=async(item:NotificationItem)=>{
     if(!supabase)return;
-    if(!item.read_at){const {error}=await supabase.from("user_notifications").update({read_at:new Date().toISOString()}).eq("id",item.id).is("read_at",null);if(error){Alert.alert("알림 처리 실패","읽음 상태를 변경하지 못했습니다.");return;}setItems(current=>current.map(x=>x.id===item.id?{...x,read_at:new Date().toISOString()}:x));const {count}=await supabase.from("user_notifications").select("id",{count:"exact",head:true}).is("read_at",null).is("dismissed_at",null);await Notifications.setBadgeCountAsync(count||0).catch(()=>{});}
+    if(!item.read_at){const {error}=await supabase.from("user_notifications").update({read_at:new Date().toISOString()}).eq("id",item.id).is("read_at",null);if(error){Alert.alert("알림 처리 실패","읽음 상태를 변경하지 못했습니다.");return;}setItems(current=>current.map(x=>x.id===item.id?{...x,read_at:new Date().toISOString()}:x));DeviceEventEmitter.emit("balletmate:user-notifications-changed");}
     const data=item.data||{};
     if(data.studioId)router.push({pathname:"/",params:{studioId:String(data.studioId),studioTab:"notices"}});
     else if(data.postId)router.push({pathname:"/community",params:{postId:String(data.postId)}});
