@@ -8,6 +8,7 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "../lib/supabase";
 import * as Notifications from "expo-notifications";
+import { trackEvent, trackScreenView } from "../lib/analytics";
 
 Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAlert:true,shouldPlaySound:true,shouldSetBadge:true,shouldShowBanner:true,shouldShowList:true})});
 
@@ -40,7 +41,7 @@ function BottomNavigation(){
   const bottomInset=Math.max(insets.bottom,Platform.OS==="android"?24:0);
   return <View style={{backgroundColor:dark?"#17151D":"#FFFFFF",paddingBottom:bottomInset,borderTopWidth:1,borderTopColor:dark?"#393342":"#EAE7F0"}}>
     <View style={styles.bottomNav}>
-      {items.map(item=><Pressable key={item.key} accessibilityRole="button" accessibilityLabel={item.label} accessibilityState={{selected:item.active}} onPress={item.onPress} style={styles.navItem}>
+      {items.map(item=><Pressable key={item.key} accessibilityRole="button" accessibilityLabel={item.label} accessibilityState={{selected:item.active}} onPress={()=>{void trackEvent("tab_open",{tab_name:item.key});item.onPress();}} style={styles.navItem}>
         <View style={styles.navIconWrap}>
           <Ionicons name={item.active&&item.key==="favorites"?"heart":item.active&&item.key==="map"?"map":item.icon} size={21} color={item.active?"#653BB7":dark?"#AAA3B5":"#8F899B"}/>
           {item.key==="compare"&&compareCount>0&&<View style={styles.navBadge}><Text style={styles.navBadgeText}>{compareCount}</Text></View>}
@@ -54,7 +55,14 @@ function BottomNavigation(){
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const router=useRouter();
+  const pathname=usePathname();
   const [showSplash,setShowSplash]=useState(true);
+  useEffect(()=>{
+    void trackScreenView(pathname);
+  },[pathname]);
+  useEffect(()=>{
+    void trackEvent("app_start");
+  },[]);
   useEffect(()=>{
     const timer=setTimeout(()=>setShowSplash(false),1600);
     return()=>clearTimeout(timer);
@@ -92,38 +100,38 @@ export default function RootLayout() {
     const channel=supabase?.channel("root-unread-badge").on("postgres_changes",{event:"*",schema:"public",table:"user_notifications"},()=>{DeviceEventEmitter.emit("balletmate:user-notifications-changed");void syncBadge();}).subscribe();
     return()=>{active=false;if(channel&&supabase)void supabase.removeChannel(channel);};
   },[]);
-  useEffect(() => {
-    AsyncStorage.getItem("balletmate.screen_lock").then(enabled => {
-      if (enabled === "1" && supabase) return supabase.auth.signOut({ scope: "local" });
+  useEffect(()=>{
+    AsyncStorage.getItem("balletmate.screen_lock").then(enabled=>{
+      if(enabled==="1"&&supabase)return supabase.auth.signOut({scope:"local"});
       return undefined;
-    }).catch(() => {});
-    AsyncStorage.getItem("balletmate.theme.mode").then(mode => {
-      Appearance.setColorScheme(mode === "dark" ? "dark" : mode === "light" ? "light" : null);
-    }).catch(() => {});
-  }, []);
+    }).catch(()=>{});
+    AsyncStorage.getItem("balletmate.theme.mode").then(mode=>{
+      Appearance.setColorScheme(mode==="dark"?"dark":mode==="light"?"light":null);
+    }).catch(()=>{});
+  },[]);
   return (
     <GestureHandlerRootView style={{flex:1}}>
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      <StatusBar style={showSplash || colorScheme === "dark" ? "light" : "dark"} />
-      <View style={{flex:1}}><Stack initialRouteName="index" screenOptions={{ headerShown: false, animation: "none", freezeOnBlur: false, contentStyle: { backgroundColor: colorScheme === "dark" ? "#101010" : "#FAF9FC" } }}><Stack.Screen name="studio-manager" options={{animation:"none",presentation:"modal",contentStyle:{backgroundColor:colorScheme==="dark"?"#101010":"#FAF9FC"}}} /></Stack><BottomNavigation /></View>
+      <StatusBar style={showSplash||colorScheme==="dark"?"light":"dark"}/>
+      <View style={{flex:1}}><Stack initialRouteName="index" screenOptions={{headerShown:false,animation:"none",freezeOnBlur:false,contentStyle:{backgroundColor:colorScheme==="dark"?"#101010":"#FAF9FC"}}}><Stack.Screen name="studio-manager" options={{animation:"none",presentation:"modal",contentStyle:{backgroundColor:colorScheme==="dark"?"#101010":"#FAF9FC"}}}/></Stack><BottomNavigation/></View>
       {showSplash&&<View style={styles.splash}><Image source={require("../assets/icon.png")} style={styles.splashLogo} resizeMode="contain"/><Text style={styles.splashTagline}>발레 생활을 더 편리하게</Text><Text style={styles.splashBrand}>Balletmate</Text></View>}
     </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
-export function ErrorBoundary({ error, retry }: any) {
-  const dark = useColorScheme() === "dark";
+export function ErrorBoundary({error,retry}:any){
+  const dark=useColorScheme()==="dark";
   return (
     <View style={[styles.crashFallback,dark&&{backgroundColor:"#101010"}]}>
       <Text style={[styles.title,dark&&{color:"#FFFFFF"}]}>앱 화면을 불러오지 못했습니다</Text>
-      <Text style={[styles.message,dark&&{color:"#C2BDCC"}]}>{String(error?.message || error || "알 수 없는 오류")}</Text>
+      <Text style={[styles.message,dark&&{color:"#C2BDCC"}]}>{String(error?.message||error||"알 수 없는 오류")}</Text>
       <Pressable style={styles.button} onPress={retry}>
         <Text style={styles.buttonText}>다시 시도</Text>
       </Pressable>
     </View>
   );
 }
-const styles = StyleSheet.create({
+const styles=StyleSheet.create({
   bottomNav:{height:62,flexDirection:"row",alignItems:"center",justifyContent:"space-around"},
   navItem:{flex:1,height:58,alignItems:"center",justifyContent:"center",gap:3},
   navIconWrap:{width:30,height:26,alignItems:"center",justifyContent:"center"},
@@ -134,9 +142,9 @@ const styles = StyleSheet.create({
   splashLogo:{width:112,height:112,marginBottom:24},
   splashTagline:{fontSize:15,fontWeight:"600",color:"#F5EAF2",letterSpacing:0.3},
   splashBrand:{fontSize:30,fontWeight:"900",color:"#FFFFFF",letterSpacing:1.2,marginTop:8},
-  crashFallback: { flex: 1, backgroundColor: "#FAF9FC", justifyContent: "center", padding: 24, gap: 14 },
-  title: { fontSize: 20, fontWeight: "800", color: "#252238" },
-  message: { fontSize: 13, color: "#625E70" },
-  button: { backgroundColor: "#653BB7", borderRadius: 12, padding: 14, alignItems: "center" },
-  buttonText: { color: "#fff", fontWeight: "800" },
+  crashFallback:{flex:1,backgroundColor:"#FAF9FC",justifyContent:"center",padding:24,gap:14},
+  title:{fontSize:20,fontWeight:"800",color:"#252238"},
+  message:{fontSize:13,color:"#625E70"},
+  button:{backgroundColor:"#653BB7",borderRadius:12,padding:14,alignItems:"center"},
+  buttonText:{color:"#fff",fontWeight:"800"}
 });
