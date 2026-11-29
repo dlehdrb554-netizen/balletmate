@@ -385,35 +385,13 @@ export default function Home() {
     }catch(error){console.warn("Older studio notices could not be loaded:",error);}
     finally{studioOwnerNoticesLoadingRef.current=false;setStudioOwnerNoticesLoading(false);}
   };
-  const [compareOpen,setCompareOpen]=useState(false);
   const [compareResultOpen,setCompareResultOpen]=useState(false);
-  const compareResultTransitionRef=useRef<ReturnType<typeof setTimeout>|null>(null);
-  const compareSheetTranslateY=useRef(new Animated.Value(0)).current;
-  const compareHandlePanResponder=useMemo(()=>PanResponder.create({
-    onStartShouldSetPanResponder:()=>true,
-    onMoveShouldSetPanResponder:(_,gesture)=>Math.abs(gesture.dy)>4&&Math.abs(gesture.dy)>Math.abs(gesture.dx),
-    onPanResponderGrant:()=>compareSheetTranslateY.stopAnimation(),
-    onPanResponderMove:(_,gesture)=>compareSheetTranslateY.setValue(Math.max(0,gesture.dy)),
-    onPanResponderRelease:(_,gesture)=>{
-      if(gesture.dy>90||gesture.vy>0.8){
-        Animated.timing(compareSheetTranslateY,{toValue:560,duration:180,useNativeDriver:true}).start(({finished})=>{
-          if(finished){setCompareOpen(false);compareSheetTranslateY.setValue(0);}
-        });
-      }else{
-        Animated.spring(compareSheetTranslateY,{toValue:0,useNativeDriver:true,bounciness:3,speed:18}).start();
-      }
-    },
-    onPanResponderTerminate:()=>Animated.spring(compareSheetTranslateY,{toValue:0,useNativeDriver:true}).start(),
-    onShouldBlockNativeResponder:()=>true,
-  }),[compareSheetTranslateY]);
-  useEffect(()=>{if(compareOpen)compareSheetTranslateY.setValue(0);},[compareOpen,compareSheetTranslateY]);
-  useEffect(()=>()=>{if(compareResultTransitionRef.current)clearTimeout(compareResultTransitionRef.current);},[]);
   useEffect(()=>{
     if(routeParams.view==="favorites")setView("favorites");
     else if(routeParams.view==="map"&&viewRef.current!=="map")enterMap();
     // Wait until Expo Router has mounted the root navigator before consuming URL actions.
     if(routeParams.openCompare==="1"&&rootNavigationState?.key){
-      setCompareOpen(true);
+      setCompareResultOpen(true);
       router.setParams({openCompare:undefined});
     }
   },[routeParams.view,routeParams.openCompare,rootNavigationState?.key,router,enterMap]);
@@ -444,7 +422,6 @@ export default function Home() {
       if(mapSettingsOpen){setMapSettingsOpen(false);setPendingDirectionsStudio(null);return true;}
       if(menuOpen){setMenuOpen(false);return true;}
       if(compareResultOpen){setCompareResultOpen(false);return true;}
-      if(compareOpen){setCompareOpen(false);compareSheetTranslateY.setValue(0);return true;}
       if(regionPickerOpen){if(expandedCity){setExpandedCity(null);return true;}if(expandedProvince){setExpandedProvince(null);return true;}setRegionPickerOpen(false);return true;}
       if(filterOpen){setFilterOpen(false);return true;}
       if(detailStudio){detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);return true;}
@@ -460,9 +437,9 @@ export default function Home() {
       return false;
     });
     return()=>subscription.remove();
-  },[mapSettingsOpen,menuOpen,compareOpen,compareResultOpen,compareSheetTranslateY,regionPickerOpen,expandedProvince,expandedCity,filterOpen,detailStudio,selected,view,enterMap]));
+  },[mapSettingsOpen,menuOpen,compareResultOpen,regionPickerOpen,expandedProvince,expandedCity,filterOpen,detailStudio,selected,view,enterMap]));
   useEffect(()=>{
-    if((!compareOpen&&!compareResultOpen)||compareIds.length<2){setCompareMaterialError(null);setCompareClassLoading(false);return;}
+    if(!compareResultOpen||compareIds.length<2){setCompareMaterialError(null);setCompareClassLoading(false);return;}
     let active=true;
     setCompareMaterialError(null);
     setCompareClassLoading(true);
@@ -487,7 +464,7 @@ export default function Home() {
     })
       .finally(()=>{if(active)setCompareClassLoading(false);});
     return()=>{active=false;};
-  },[compareOpen,compareResultOpen,compareIds]);
+  },[compareResultOpen,compareIds]);
   const [adult,setAdult]=useState(false);
   const [kids,setKids]=useState(false);
   const [coupon,setCoupon]=useState(false);
@@ -1714,7 +1691,7 @@ export default function Home() {
           <Pressable style={styles.drawerItem} onPress={()=>{enterMap();setMenuOpen(false);}}><Ionicons name="map-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>지도에서 찾기</Text>{view==="map"&&<Text style={styles.drawerCurrent}>현재</Text>}</Pressable>
           <Pressable style={styles.drawerItem} onPress={()=>{setView("list");setMenuOpen(false);}}><Ionicons name="list-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>학원 목록</Text>{view==="list"&&<Text style={styles.drawerCurrent}>현재</Text>}</Pressable>
           <Pressable style={styles.drawerItem} onPress={()=>{setView("favorites");setMenuOpen(false);}}><Ionicons name="heart-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>찜한 학원</Text>{view==="favorites"&&<Text style={styles.drawerCurrent}>현재</Text>}</Pressable>
-          <Pressable style={styles.drawerItem} onPress={()=>{setMenuOpen(false);setCompareOpen(true);}}><Ionicons name="swap-horizontal" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>학원 비교</Text><Text style={styles.drawerCount}>{compareIds.length}/3</Text></Pressable>
+          <Pressable style={styles.drawerItem} onPress={()=>{setMenuOpen(false);setCompareResultOpen(true);}}><Ionicons name="swap-horizontal" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>학원 비교</Text><Text style={styles.drawerCount}>{compareIds.length}/3</Text></Pressable>
           <View style={styles.drawerDivider}/>
           <Text style={styles.drawerSection}>커뮤니티 및 계정</Text>
           <Pressable style={styles.drawerItem} onPress={()=>{setMenuOpen(false);router.push("/community");}}><Ionicons name="chatbubbles-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>발레 커뮤니티</Text></Pressable>
@@ -1733,59 +1710,6 @@ export default function Home() {
         <Pressable style={[styles.mapProviderOption,mapProvider==="google"&&styles.mapProviderSelected]} onPress={()=>selectMapProvider("google")}><Ionicons name="map-outline" size={22} color={COLORS.purple}/><View style={{flex:1}}><Text style={styles.mapProviderTitle}>Google 지도</Text><Text style={styles.mapProviderSub}>구글 지도에서 길찾기</Text></View><Text style={styles.mapProviderCheck}>{mapProvider==="google"?"기본":"선택"}</Text></Pressable>
         <Pressable style={[styles.mapProviderOption,mapProvider==="kakao"&&styles.mapProviderSelected]} onPress={()=>selectMapProvider("kakao")}><Ionicons name="navigate-outline" size={22} color={COLORS.purple}/><View style={{flex:1}}><Text style={styles.mapProviderTitle}>카카오맵</Text><Text style={styles.mapProviderSub}>카카오맵 앱 우선, 미설치 시 웹 지도</Text></View><Text style={styles.mapProviderCheck}>{mapProvider==="kakao"?"기본":"선택"}</Text></Pressable>
       </View></View>
-    </Modal>
-    <Modal visible={compareOpen} animationType="none" transparent onRequestClose={()=>setCompareOpen(false)}>
-      <View style={[styles.modalShade,{paddingBottom:bottomInsetPadding}]}>
-        <Animated.View style={[styles.modal,{maxHeight:"72%",paddingTop:0,paddingBottom:Math.max(24,insets.bottom+14),transform:[{translateY:compareSheetTranslateY}]}]}>
-          <View {...compareHandlePanResponder.panHandlers} accessibilityRole="adjustable" accessibilityLabel="비교 창을 아래로 끌어 닫기" style={{alignItems:"center",justifyContent:"center",paddingTop:0,paddingBottom:0,width:"100%",height:20}}>
-            <View pointerEvents="none" style={{width:46,height:5,borderRadius:3,backgroundColor:isDark?"#77717F":"#A8A3B0"}}/>
-          </View>
-          <View style={[styles.modalHead,{gap:10,marginTop:5}]}>
-            <Text style={styles.modalTitle}>학원 비교</Text>
-            <View style={{flexDirection:"row",alignItems:"center",gap:12}}>
-              <Pressable accessibilityRole="button" accessibilityLabel="비교 목록 전체 초기화" disabled={compareIds.length===0} onPress={()=>{compareIdsRef.current=[];setCompareIds([]);setCompareCache([]);setCompareClassData({});setComparePriceData({});setCompareScheduleData({});setCompareCouponStates({});router.setParams({compareCount:"0"});}} style={{minWidth:76,alignItems:"center",opacity:compareIds.length===0?0.35:1}}>
-                <Text style={styles.removeCompare}>전체 초기화</Text>
-              </Pressable>
-              <Pressable onPress={()=>setCompareOpen(false)}><Text style={styles.dismissText}>×</Text></Pressable>
-            </View>
-          </View>
-          <Text style={[styles.filterHint,{marginTop:8,marginBottom:10}]}>최대 3곳까지 선택할 수 있어요. 비교할 학원을 확인해 주세요.</Text>
-          <ScrollView style={{flex:1,minHeight:0,width:"100%"}} contentContainerStyle={{paddingBottom:8}} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
-            {compareIds.length===0?<View style={{paddingVertical:30,alignItems:"center",gap:8}}>
-              <Ionicons name="swap-horizontal-outline" size={30} color={COLORS.muted}/>
-              <Text style={{fontSize:13,fontWeight:"800",color:COLORS.ink}}>비교 목록이 비어 있어요.</Text>
-              <Text style={{fontSize:11,color:COLORS.muted}}>학원 카드에서 비교를 추가해 주세요.</Text>
-            </View>:compareIds.map(id=>{
-              const studio=studios.find(x=>x.id===id)||favoriteStudios.find(x=>x.id===id)||compareCache.find(x=>x.id===id);
-              return <View key={id} style={{flexDirection:"row",alignItems:"center",gap:10,padding:12,marginBottom:7,borderRadius:12,borderWidth:1,borderColor:isDark?"#3A3544":COLORS.line,backgroundColor:isDark?"#24212B":"#FFFFFF"}}>
-                <View style={{width:34,height:34,borderRadius:10,alignItems:"center",justifyContent:"center",backgroundColor:isDark?"#352A48":COLORS.pale}}>
-                  <Ionicons name="business-outline" size={18} color={COLORS.purple}/>
-                </View>
-                <View style={{flex:1,minWidth:0}}>
-                  <Text numberOfLines={1} style={{fontSize:13,fontWeight:"800",color:isDark?"#F3EFFA":COLORS.ink}}>{studio?.name||"학원 정보 불러오는 중"}</Text>
-                  <Text numberOfLines={1} style={{fontSize:10,color:isDark?"#B9B1C5":COLORS.muted,marginTop:3}}>{studio?.area||" "}</Text>
-                </View>
-                <Pressable hitSlop={8} onPress={()=>removeCompareStudio(id)} accessibilityRole="button" accessibilityLabel="비교 목록에서 제외">
-                  <Ionicons name="close-circle" size={21} color={COLORS.muted}/>
-                </Pressable>
-              </View>;
-            })}
-          </ScrollView>
-          <Pressable accessibilityRole="button" accessibilityLabel={compareIds.length<2?"학원 더 추가하기":"비교 결과 확인"} disabled={compareIds.length>=2&&compareClassLoading} style={[styles.applyButton,{flex:0,width:"100%",minHeight:50,alignSelf:"stretch",paddingVertical:13,marginTop:8,opacity:compareIds.length>=2&&compareClassLoading?0.6:1}]} onPress={()=>{
-            if(compareIds.length<2){setCompareOpen(false);enterMap();return;}
-            setCompareOpen(false);
-            if(compareResultTransitionRef.current)clearTimeout(compareResultTransitionRef.current);
-            // Android cannot reliably present a second native Modal in the same frame
-            // that the first Modal is being dismissed.
-            compareResultTransitionRef.current=setTimeout(()=>{
-              setCompareResultOpen(true);
-              compareResultTransitionRef.current=null;
-            },250);
-          }}>
-            <Text allowFontScaling={false} style={[styles.applyText,{fontSize:14,lineHeight:20,textAlign:"center",includeFontPadding:false}]}>{compareIds.length<2?"학원 더 추가하기":compareClassLoading?"비교 정보 준비 중…":"비교 결과 확인"}</Text>
-          </Pressable>
-        </Animated.View>
-      </View>
     </Modal>
     <Modal visible={compareResultOpen} animationType="slide" onRequestClose={()=>setCompareResultOpen(false)}>
       <SafeAreaView edges={["top","bottom"]} style={{flex:1,backgroundColor:isDark?"#17151D":"#FAF9FC"}}>
