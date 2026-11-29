@@ -503,6 +503,7 @@ export default function Home() {
   const [locationLoading,setLocationLoading]=useState(false);
   const locationRequestId=useRef(0);
   const locationPermissionSyncId=useRef(0);
+  const locationDisclosureAcceptedRef=useRef(false);
   const locationWarmupGeneration=useRef(0);
   const warmedLocationRef=useRef<Location.LocationObject|null>(null);
   const locationWarmupRef=useRef<Promise<Location.LocationObject|null>|null>(null);
@@ -1022,6 +1023,12 @@ export default function Home() {
     const syncId=++locationPermissionSyncId.current;
     let permission=await readLocationPermission();
     if(syncId!==locationPermissionSyncId.current)return;
+    // Do not access location until the in-app disclosure has been accepted.
+    if(!locationDisclosureAcceptedRef.current){
+      setLocationGranted(false);
+      setCurrentLocation(null);
+      return;
+    }
     if(!permission.granted&&requestPermissionOnStartup){
       try{await requestLocationPermission();}
       catch(error){console.warn("Startup location permission request failed:",error);}
@@ -1053,6 +1060,15 @@ export default function Home() {
     });
   };
   syncLocationPermissionRef.current=syncLocationPermission;
+  useEffect(()=>{
+    let active=true;
+    void AsyncStorage.getItem("balletmate.locationDisclosureAccepted.v1").then(value=>{
+      if(!active||value!=="1")return;
+      locationDisclosureAcceptedRef.current=true;
+      void syncLocationPermissionRef.current?.(false).catch(error=>console.warn("Location permission refresh failed:",error));
+    }).catch(()=>{});
+    return()=>{active=false;};
+  },[]);
 
   // Returning from any stacked route refreshes location without recreating the map WebView.
   useFocusEffect(useCallback(()=>{
@@ -1065,7 +1081,7 @@ export default function Home() {
   // Request permission on startup when absent; re-read OS state on every app resume.
   useEffect(()=>{
     let active=true;
-    void syncLocationPermission(true).catch(error=>{
+    void syncLocationPermission(false).catch(error=>{
       if(active)console.warn("Initial location permission sync failed:",error);
     });
     return()=>{
@@ -1132,6 +1148,22 @@ export default function Home() {
       // when startup or a previous session has already granted location access.
       let permission=await readLocationPermission();
       if(requestId!==locationRequestId.current)return;
+      if(!locationDisclosureAcceptedRef.current){
+        setLocationLoading(false);
+        Alert.alert(
+          "위치정보 이용 안내",
+          "발레메이트는 지도에서 현재 위치를 표시하고 주변 발레 학원을 검색하기 위해 앱 사용 중 기기의 위치(위도·경도)를 확인합니다. 주변 검색을 실행하면 검색어·위치 좌표·검색 범위가 카카오 장소 검색 서비스로 전달될 수 있습니다. 백그라운드에서 위치를 추적하지 않으며, 발레메이트 회원 데이터베이스에 현재 위치를 별도로 저장하지 않습니다. 동의하지 않아도 지역을 직접 입력해 검색할 수 있습니다.",
+          [
+            {text:"취소",style:"cancel"},
+            {text:"동의하고 계속",onPress:()=>{
+              locationDisclosureAcceptedRef.current=true;
+              void AsyncStorage.setItem("balletmate.locationDisclosureAccepted.v1","1").catch(()=>{});
+              void locate();
+            }}
+          ]
+        );
+        return;
+      }
       if(!permission.granted){
         if(Platform.OS==="android"){
           // Reconcile Android's runtime permission state directly. This also repairs
