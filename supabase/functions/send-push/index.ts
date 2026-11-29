@@ -51,13 +51,18 @@ Deno.serve(async (req) => {
     const { data: prefRows, error: prefError } = await db.from("user_notification_preferences")
       .select("user_id,preferences").in("user_id", userIds);
     if (prefError) throw prefError;
-    const preferenceByUser = new Map((prefRows || []).map((row: any) => [String(row.user_id), row.preferences || {}]));
+    const preferenceByUser = new Map<string, Record<string, unknown>>(
+      (prefRows || []).map((row: any) => [
+        String(row.user_id),
+        (row.preferences && typeof row.preferences === "object" ? row.preferences : {}) as Record<string, unknown>,
+      ] as const),
+    );
     const defaultEnabled = preference !== "replies";
-    userIds = userIds.filter(id => {
+    userIds = userIds.filter((id: string) => {
       const preferences = preferenceByUser.get(id);
       // The master switch suppresses every push category, independently of
       // each category's saved preference. Missing preference rows stay enabled.
-      if (preferences && preferences.pushEnabled === false) return false;
+      if (preferences?.["pushEnabled"] === false) return false;
       return preferences ? preferences[preference] !== false : defaultEnabled;
     });
     if (!userIds.length) return json({ ok: true, recipients: 0, sent: 0 });
