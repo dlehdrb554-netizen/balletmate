@@ -21,7 +21,6 @@ import { fetchCouponsForStudio } from "../lib/coupons";
 import { fetchStudioPublicPrices, StudioPublicPrice, fetchStudioPublicSchedules, StudioPublicSchedule } from "../lib/studio-public-materials";
 import { supabase, supabaseConfigured } from "../lib/supabase";
 import * as Location from "expo-location";
-import * as Notifications from "expo-notifications";
 import KakaoMap, { KakaoMapHandle } from "../components/KakaoMap";
 import { trackEvent } from "../lib/analytics";
 
@@ -175,12 +174,8 @@ export default function Home() {
     if(!supabase){setUnreadNotificationCount(0);return;}
     const {data:{user}}=await supabase.auth.getUser();
     if(!user){setUnreadNotificationCount(0);return;}
-    const {count,error}=await supabase.from("user_notifications").select("id",{count:"exact",head:true}).eq("user_id",user.id).is("read_at",null);
-    if(!error){
-      const next=count||0;
-      setUnreadNotificationCount(next);
-      void Notifications.setBadgeCountAsync(next).catch(()=>{});
-    }
+    const {count,error}=await supabase.from("user_notifications").select("id",{count:"exact",head:true}).eq("user_id",user.id).is("read_at",null).is("dismissed_at",null);
+    if(!error)setUnreadNotificationCount(count||0);
   },[]);
   useFocusEffect(useCallback(()=>{void refreshUnreadNotificationCount();},[refreshUnreadNotificationCount]));
   useEffect(()=>{
