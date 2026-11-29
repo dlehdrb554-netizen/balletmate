@@ -171,7 +171,7 @@ export default function Account(){
        <Text style={s.connectedTitle}>소셜 계정 연결</Text>
        <View style={s.socialRow}>
         <Pressable style={[s.googleConnectButton,isDark&&s.googleLoginButtonDark]} disabled={!!loadingProvider||connected("google")} onPress={()=>linkSocial("google")} accessibilityRole="button" accessibilityLabel="Google 계정 연결">
-         <MaterialCommunityIcons name="google" size={20} color="#4285F4"/>
+         <Image source={{uri:"https://developers.google.com/static/identity/images/g-logo.png"}} contentFit="contain" cachePolicy="memory-disk" style={{width:20,height:20}}/>
          <Text style={[s.googleLoginText,isDark&&s.googleLoginTextDark]}>{connected("google")?"Google 연결됨":loadingProvider==="google"?"연결 중…":"Google 계정 연결"}</Text>
         </Pressable>
         <Pressable style={s.kakaoConnectButton} disabled={!!loadingProvider||connected("kakao")} onPress={()=>linkSocial("kakao")} accessibilityRole="button" accessibilityLabel="카카오 계정 연결">
@@ -188,7 +188,7 @@ export default function Account(){
        <Text style={s.legacyTitle}>소셜 계정으로 계속하기</Text>
        <View style={s.socialRow}>
         <Pressable style={[s.googleLoginButton,isDark&&s.googleLoginButtonDark]} disabled={!!loadingProvider} onPress={()=>signInSocial("google")} accessibilityRole="button" accessibilityLabel="Google 계정으로 계속">
-         <MaterialCommunityIcons name="google" size={20} color="#4285F4"/>
+         <Image source={{uri:"https://developers.google.com/static/identity/images/g-logo.png"}} contentFit="contain" cachePolicy="memory-disk" style={{width:20,height:20}}/>
          <Text style={[s.googleLoginText,isDark&&s.googleLoginTextDark]}>{loadingProvider==="google"?"연결 중…":"Google 계정으로 계속"}</Text>
         </Pressable>
         <Pressable style={s.kakaoLoginButton} disabled={!!loadingProvider} onPress={()=>signInSocial("kakao")} accessibilityRole="button" accessibilityLabel={loadingProvider==="kakao"?"카카오 계정 연결 중":"카카오 계정으로 계속"}>
