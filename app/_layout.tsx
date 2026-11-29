@@ -10,7 +10,7 @@ import { supabase } from "../lib/supabase";
 import * as Notifications from "expo-notifications";
 import { trackEvent, trackScreenView } from "../lib/analytics";
 
-Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAlert:true,shouldPlaySound:true,shouldSetBadge:true,shouldShowBanner:true,shouldShowList:true})});
+Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAlert:true,shouldPlaySound:true,shouldSetBadge:false,shouldShowBanner:true,shouldShowList:true})});
 
 
 function BottomNavigation(){
@@ -102,7 +102,10 @@ export default function RootLayout() {
       const notificationId=String(data?.notificationId||"");
       if(notificationId&&supabase){
         const {data:{user}}=await supabase.auth.getUser();
-        if(user)await supabase.from("user_notifications").update({read_at:new Date().toISOString()}).eq("id",notificationId).eq("user_id",user.id).is("dismissed_at",null);
+        if(user){
+          const {error}=await supabase.from("user_notifications").update({read_at:new Date().toISOString()}).eq("id",notificationId).eq("user_id",user.id).is("dismissed_at",null);
+          if(!error)DeviceEventEmitter.emit("balletmate:user-notifications-changed");
+        }
       }
       if(!active)return;
       if(data?.studioId)router.navigate({pathname:"/",params:{studioId:String(data.studioId)}});
@@ -116,18 +119,10 @@ export default function RootLayout() {
     return()=>{active=false;subscription.remove();};
   },[router]);
   useEffect(()=>{
-    let active=true;
-    const syncBadge=async()=>{
-      if(!supabase){await Notifications.setBadgeCountAsync(0).catch(()=>{});return;}
-      const {data:{user}}=await supabase.auth.getUser();
-      if(!user){await Notifications.setBadgeCountAsync(0).catch(()=>{});return;}
-      const {count,error}=await supabase.from("user_notifications").select("id",{count:"exact",head:true}).eq("user_id",user.id).is("read_at",null).is("dismissed_at",null);
-      if(active&&!error)await Notifications.setBadgeCountAsync(count||0).catch(()=>{});
-    };
-    void syncBadge();
-    const channel=supabase?.channel("root-unread-badge").on("postgres_changes",{event:"*",schema:"public",table:"user_notifications"},()=>{DeviceEventEmitter.emit("balletmate:user-notifications-changed");void syncBadge();}).subscribe();
-    const appState=AppState.addEventListener("change",state=>{if(state==="active")void syncBadge();});
-    return()=>{active=false;appState.remove();if(channel&&supabase)void supabase.removeChannel(channel);};
+    const channel=supabase?.channel("root-user-notifications").on("postgres_changes",{event:"*",schema:"public",table:"user_notifications"},()=>{
+      DeviceEventEmitter.emit("balletmate:user-notifications-changed");
+    }).subscribe();
+    return()=>{if(channel&&supabase)void supabase.removeChannel(channel);};
   },[]);
   useEffect(()=>{
     AsyncStorage.getItem("balletmate.screen_lock").then(enabled=>{
