@@ -903,7 +903,7 @@ export default function Home() {
   useEffect(()=>{
     const requestId=++liveClassSearchRequestId.current;
     const query=debouncedLiveSearch.trim();
-    const normalized=query.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+    const normalized=query.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
     setLiveRemoteStudios([]);
     setLiveClassSearchIds([]);
     if(!searchFocused||!supabase||query.length<2){
@@ -972,12 +972,12 @@ export default function Home() {
     const regionSource=[...new Map([...studios,...directoryStudios,...globalSearchStudios]
       .filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&Math.abs(item.lat)<=90&&Math.abs(item.lng)<=180)
       .map(item=>[item.id,item])).values()];
-    const regionQuery=query.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+    const regionQuery=(query.trim().split(/\s+/).pop()||query).toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
     const regionGroups=new Map<string,{label:string;studios:Studio[]}>();
     if(regionQuery.length>=2){
       for(const item of regionSource){
-        const address=String(item.address||item.area||"").replace(/,/g," ").split(/\\s+/).filter(Boolean);
-        const matchedIndex=address.findIndex(token=>token.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"").includes(regionQuery));
+        const address=String(item.address||item.area||"").replace(/,/g," ").split(/\s+/).filter(Boolean);
+        const matchedIndex=address.findIndex(token=>token.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"").includes(regionQuery));
         if(matchedIndex<0)continue;
         const matchedToken=address[matchedIndex];
         const isDistrict=/(구|군)$/.test(matchedToken);
@@ -988,7 +988,7 @@ export default function Home() {
         const shortProvince=provinceToken?.replace(/특별시|광역시|특별자치시/g,"")||"";
         const labelParts=isNeighborhood?prefix.slice(-3):[shortProvince||prefix[0],matchedToken];
         const label=labelParts.filter(Boolean).join(" ");
-        const key=label.replace(/\\s/g,"");
+        const key=label.replace(/\s/g,"");
         const group=regionGroups.get(key)||{label,studios:[]};
         group.studios.push(item);
         regionGroups.set(key,group);
