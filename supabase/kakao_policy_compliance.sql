@@ -1,44 +1,23 @@
--- Kakao Local policy compliance (safe, batched rollout).
--- This script does NOT delete or modify rows in public.studios.
--- It preserves all NEIS source fields and Kakao place ID/URL for map linking.
--- Re-run this script until kakao_response_fields_remaining reaches 0.
+-- Kakao Local API policy compliance and historical data cleanup.
+-- Safe to rerun. This removes Kakao API response-derived data from persistent storage.
+-- Only Kakao place ID / place URL are retained for linking to Kakao Map.
+-- NEIS fields remain because they come from an independent government source.
 
 begin;
 
--- Stop Kakao-driven scheduled collection/verification jobs.
+-- Stop scheduled Kakao discovery / verification jobs.
 select cron.unschedule(jobid)
 from cron.job
-where jobname in (
-  'balletmate-kakao-studio-discovery',
-  'balletmate-neis-kakao-verification',
-  'balletmate-neis-kakao-verification-worker'
-);
+where jobname ilike '%kakao%'
+   or jobname = 'balletmate-studio-discovery';
 
--- Prevent stale discovery workers from inserting Kakao response data into studios.
+-- Prevent the old discovery RPC from writing Kakao response data to studios.
 revoke all on function public.register_discovered_studio(
   text, double precision, double precision, text, text, text, text
 ) from public, anon, authenticated, service_role;
 
--- Clear at most 50 staged NEIS candidate rows per execution.
--- Keep kakao_place_id and kakao_place_url only; clear names, addresses,
--- phone numbers, coordinates and derived matching metadata.
-with target as (
-  select id
-  from public.neis_ballet_academy_candidates
-  where kakao_name is not null
-     or kakao_address is not null
-     or kakao_phone is not null
-     or kakao_latitude is not null
-     or kakao_longitude is not null
-     or kakao_match_score is not null
-     or kakao_match_reason is not null
-     or kakao_checked_at is not null
-     or kakao_status <> 'pending'
-  order by id
-  limit 50
-  for update
-)
-update public.neis_ballet_academy_candidates as c
+-- Remove API-derived fields from NEIS staging. Keep only place ID and place URL.
+update public.neis_ballet_academy_candidates
 set kakao_name = null,
     kakao_address = null,
     kakao_phone = null,
@@ -49,14 +28,6 @@ set kakao_name = null,
     kakao_checked_at = null,
     kakao_status = 'pending',
     updated_at = now()
-from target
-where c.id = target.id;
-
-commit;
-
--- Progress check. Re-run this script if response_fields_remaining > 0.
-select count(*) as kakao_response_fields_remaining
-from public.neis_ballet_academy_candidates
 where kakao_name is not null
    or kakao_address is not null
    or kakao_phone is not null
@@ -67,20 +38,131 @@ where kakao_name is not null
    or kakao_checked_at is not null
    or kakao_status <> 'pending';
 
--- Audit studio records separately. No studio rows are changed by this script.
--- 'both' records are intentionally excluded from any future Kakao-only cleanup.
-select
-  source_status,
-  count(*) as row_count,
-  count(*) filter (where verified_at is not null) as verified_count,
-  count(*) filter (where source_url is not null) as place_url_count
-from public.studios
-where source_name = 'Kakao Local Search 자동 발견'
-group by source_status
-order by source_status;
+-- Verification logs contain API result counts, scores and match explanations.
+-- The permitted place ID/URL are already kept on the candidate row.
+delete from public.neis_ballet_kakao_verification_runs;
 
-select id, source_status, created_at, updated_at
-from public.studios
-where source_name = 'Kakao Local Search 자동 발견'
-  and source_status = 'kakao_only'
-order by created_at;
+-- Discovery run logs contain result/insert/duplicate counts derived from API calls.
+delete from public.studio_discovery_runs;
+
+-- Do not let studio edit-history triggers copy the soon-to-be-erased Kakao
+-- values into another persistent table during this one-time cleanup.
+do $$
+declare trigger_row record;
+begin
+  for trigger_row in
+    select t.tgname
+    from pg_trigger t
+    join pg_proc p on p.oid = t.tgfoid
+    where t.tgrelid = 'public.studios'::regclass
+      and not t.tgisinternal
+      and (p.proname = 'record_studio_owner_edit_history'
+           or t.tgname ilike '%audit%'
+           or t.tgname ilike '%history%')
+  loop
+    execute format('alter table public.studios disable trigger %I', trigger_row.tgname);
+  end loop;
+end $$;
+
+-- If a Kakao-discovered row was independently matched to NEIS, replace its
+-- Kakao name/address/phone with the independent NEIS source. Kakao coordinates
+-- are never retained; the row is unpublished until independently geocoded.
+update public.studios s
+set name = coalesce(nullif(trim(c.academy_name), ''), '정보 미제공 학원'),
+    latitude = 0,
+    longitude = 0,
+    district = nullif(trim(c.district_name), ''),
+    address = nullif(trim(c.address), ''),
+    phone = nullif(trim(c.academy_phone), ''),
+    tags = array[]::text[],
+    description = null,
+    website_url = case
+      when s.website_url ilike '%place.map.kakao.com/%' then null
+      else s.website_url
+    end,
+    source_name = 'NEIS 독립 출처',
+    verified_at = null,
+    is_active = false,
+    source_status = 'neis_only',
+    updated_at = now()
+from public.neis_ballet_academy_candidates c
+where c.matched_studio_id = s.id
+  and c.eligible = true
+  and c.is_open = true
+  and (
+    s.source_name ilike '%kakao%'
+    or s.source_url ilike '%place.map.kakao.com/%'
+    or s.source_status = 'both'
+  );
+
+-- Kakao-only studios have no independent source record. Keep their UUIDs so
+-- existing reviews/classes/bookmarks/owner relations are not cascade-deleted,
+-- but remove all API-derived content and unpublish them.
+update public.studios s
+set name = '정보 미제공 학원',
+    latitude = 0,
+    longitude = 0,
+    district = null,
+    address = null,
+    tags = array[]::text[],
+    description = null,
+    phone = null,
+    website_url = case
+      when s.website_url ilike '%place.map.kakao.com/%' then null
+      else s.website_url
+    end,
+    source_name = null,
+    verified_at = null,
+    is_active = false,
+    updated_at = now()
+where s.source_status = 'kakao_only'
+   or s.source_name ilike '%kakao%'
+   or s.source_url ilike '%place.map.kakao.com/%';
+
+-- Restore the triggers disabled above.
+do $$
+declare trigger_row record;
+begin
+  for trigger_row in
+    select t.tgname
+    from pg_trigger t
+    join pg_proc p on p.oid = t.tgfoid
+    where t.tgrelid = 'public.studios'::regclass
+      and not t.tgisinternal
+      and (p.proname = 'record_studio_owner_edit_history'
+           or t.tgname ilike '%audit%'
+           or t.tgname ilike '%history%')
+      and not t.tgenabled = 'D'
+  loop
+    execute format('alter table public.studios enable trigger %I', trigger_row.tgname);
+  end loop;
+end $$;
+
+-- Remove earlier snapshots of Kakao-origin studio fields from edit history.
+delete from public.studio_owner_edit_history h
+where h.entity = 'studios'
+  and h.studio_id in (
+    select s.id
+    from public.studios s
+    where s.name = '정보 미제공 학원'
+       or s.source_name = 'NEIS 독립 출처'
+  );
+
+commit;
+
+-- Audit: only the allowed Kakao place URL/ID fields should remain.
+select
+  (select count(*) from public.neis_ballet_academy_candidates
+   where kakao_name is not null
+      or kakao_address is not null
+      or kakao_phone is not null
+      or kakao_latitude is not null
+      or kakao_longitude is not null
+      or kakao_match_score is not null
+      or kakao_match_reason is not null
+      or kakao_checked_at is not null) as neis_kakao_response_fields_remaining,
+  (select count(*) from public.neis_ballet_kakao_verification_runs) as verification_logs_remaining,
+  (select count(*) from public.studio_discovery_runs) as discovery_logs_remaining;
+
+-- Kakao place URL/ID are intentionally retained. Kakao live search results
+-- continue to be shown only in the active response/session and are not persisted.
