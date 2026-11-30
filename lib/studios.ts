@@ -179,12 +179,12 @@ export function mergeKakaoSearchResults(
     [key:string]:any;
   }>,
 ): StudioRecord[] {
-  const normalizeMatch=(value:unknown)=>String(value??"").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_./-]/g,"");
+  const normalizeMatch=(value:unknown)=>String(value??"").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"");
   const nameCompatible=(left:unknown,right:unknown)=>{
     const a=normalizeMatch(left),b=normalizeMatch(right);
     return !!a&&!!b&&(a===b||((a.length>=4&&b.startsWith(a))||(b.length>=4&&a.startsWith(b))));
   };
-  const addressTokens=(value:unknown)=>String(value??"").split(/[\\s,]+/).map(normalizeMatch).filter(token=>
+  const addressTokens=(value:unknown)=>String(value??"").split(/[\s,]+/).map(normalizeMatch).filter(token=>
     token.length>=2&&!/^(대한민국|한국|서울|서울시|서울특별시|경기|경기도|인천|인천시|부산|부산시|대구|대구시|광주|광주시|대전|대전시|울산|울산시|세종|세종시)$/.test(token)
   );
   const addressScore=(left:unknown,right:unknown)=>{
@@ -194,17 +194,17 @@ export function mergeKakaoSearchResults(
     const rightTokens=new Set(addressTokens(right));
     const shared=addressTokens(left).filter(token=>rightTokens.has(token));
     if(!shared.length)return 0;
-    const distinctive=shared.some(token=>/(동|읍|면|리|로|길)$/.test(token)||/^\\d+(?:-\\d+)?$/.test(token));
+    const distinctive=shared.some(token=>/(동|읍|면|리|로|길)$/.test(token)||/^\d+(?:-\d+)?$/.test(token));
     return shared.length>=2?90:distinctive?78:0;
   };
   const uniqueCandidates=[...new Map(databaseRows.filter(row=>row?.id&&row?.name).map(row=>[String(row.id),row])).values()];
   const output=new Map<string,StudioRecord>();
   for(const kakao of kakaoRows){
     const kakaoAddress=kakao.address||"";
-    const kakaoPhone=String(kakao.phone||"").replace(/\\D/g,"");
+    const kakaoPhone=String(kakao.phone||"").replace(/\D/g,"");
     const ranked=uniqueCandidates.filter(row=>nameCompatible(row.name,kakao.name)).map(row=>{
       const rowAddress=(row as any).address||(row as any).area||(row as any).district||"";
-      const rowPhone=String((row as any).phone||"").replace(/\\D/g,"");
+      const rowPhone=String((row as any).phone||"").replace(/\D/g,"");
       const phoneMatch=!!kakaoPhone&&kakaoPhone.length>=8&&rowPhone===kakaoPhone;
       const locationScore=addressScore(rowAddress,kakaoAddress);
       return {row,score:phoneMatch?120+locationScore:locationScore};
