@@ -50,6 +50,7 @@ export default function StudioManager(){
  const [profilePhone,setProfilePhone]=useState("");
  const [profileWebsite,setProfileWebsite]=useState("");
  const [profileDescription,setProfileDescription]=useState("");
+ const [profileCouponAvailable,setProfileCouponAvailable]=useState(false);
  const [scheduleImage,setScheduleImage]=useState<ImagePicker.ImagePickerAsset|null>(null);
  const [priceImage,setPriceImage]=useState<ImagePicker.ImagePickerAsset|null>(null);
  const [representativeImagePath,setRepresentativeImagePath]=useState<string|null>(null);
@@ -102,12 +103,12 @@ export default function StudioManager(){
   const [ownerResult,appResult,studioResult]=await Promise.all([
    supabase.from("studio_owners").select("studio_id").eq("studio_id",studioId).eq("user_id",current.user.id).maybeSingle(),
    supabase.from("studio_owner_applications").select("id,status,auto_match_status,auto_match_details,review_note,created_at,verification_url,verification_code,verification_method").eq("studio_id",studioId).eq("user_id",current.user.id).order("created_at",{ascending:false}).limit(1).maybeSingle(),
-   supabase.from("studios").select("name,district,address,phone,website_url,description,representative_image_path").eq("id",studioId).maybeSingle()
+   supabase.from("studios").select("name,district,address,phone,website_url,description,representative_image_path,coupon_available").eq("id",studioId).maybeSingle()
   ]);
   setOwner(!!ownerResult.data);
   setApplication(appResult.data||null);
   if(appResult.data){setBlogUrl(appResult.data.verification_url||"");setBlogVerificationCode(appResult.data.verification_code||"");setVerificationMethod(appResult.data.verification_method||"phone");}
-  if(studioResult.data){setProfileName(studioResult.data.name||studioName);setProfileDistrict(studioResult.data.district||"");setProfileAddress(studioResult.data.address||"");setProfilePhone(studioResult.data.phone||"");setProfileWebsite(studioResult.data.website_url||"");setProfileDescription(studioResult.data.description||"");setRepresentativeImagePath(studioResult.data.representative_image_path||null);}
+  if(studioResult.data){setProfileName(studioResult.data.name||studioName);setProfileDistrict(studioResult.data.district||"");setProfileAddress(studioResult.data.address||"");setProfilePhone(studioResult.data.phone||"");setProfileWebsite(studioResult.data.website_url||"");setProfileDescription(studioResult.data.description||"");setProfileCouponAvailable(!!studioResult.data.coupon_available);setRepresentativeImagePath(studioResult.data.representative_image_path||null);}
   if(ownerResult.data){
    const [scheduleResult,priceResult,noticeResult,historyResult,classResult,couponResult,galleryResult]=await Promise.all([
     supabase.from("studio_public_schedules").select("id,schedule_text,image_path,is_active,published_at").eq("studio_id",studioId).not("image_path","is",null).order("published_at",{ascending:false}).limit(20),
@@ -149,7 +150,7 @@ export default function StudioManager(){
   try{
    const {error}=await supabase.rpc("owner_update_studio_profile",{
     p_studio_id:studioId,p_name:profileName,p_district:profileDistrict,p_address:profileAddress,
-    p_phone:profilePhone,p_website_url:profileWebsite,p_description:profileDescription
+    p_phone:profilePhone,p_website_url:profileWebsite,p_description:profileDescription,p_coupon_available:profileCouponAvailable
    });
    if(error)throw error;
    Alert.alert("학원 정보 저장 완료","수정한 기본 정보가 학원 상세 페이지에 반영됩니다.");await load();
@@ -577,7 +578,7 @@ export default function StudioManager(){
     
     <View style={{paddingVertical:7,paddingHorizontal:3}}><Text style={s.body}>{activeTab==="profile"?"학원 기본 정보와 운영 변경 이력을 관리합니다.":activeTab==="photos"?"대표 사진과 갤러리 사진을 한곳에서 관리합니다.":activeTab==="classes"?"시간표·가격표, 수업, 혜택과 수강 인증을 관리합니다.":"공지 목록을 확인하고 작성·수정·공개 여부를 관리합니다."}</Text></View>
     {activeTab==="profile"&&<>
-     <View style={s.card}><Text style={s.cardTitle}>학원 기본 정보</Text>{field("학원명",profileName,setProfileName,"학원명")}{field("지역/구",profileDistrict,setProfileDistrict,"예: 서울 강남구")}{field("주소",profileAddress,setProfileAddress,"사업장 주소")}{field("전화번호",profilePhone,setProfilePhone,"연락처","phone-pad")}{field("대표 홈페이지 URL",profileWebsite,setProfileWebsite,"일반 홈페이지·네이버 블로그·인스타그램 URL (https://)")}<TextInput value={profileDescription} onChangeText={setProfileDescription} placeholder="학원 소개를 입력하세요." multiline style={[s.input,{height:110,textAlignVertical:"top",paddingTop:12,marginTop:12}]}/>{button("기본 정보 저장",saveProfile,saving)}</View>
+     <View style={s.card}><Text style={s.cardTitle}>학원 기본 정보</Text>{field("학원명",profileName,setProfileName,"학원명")}{field("지역/구",profileDistrict,setProfileDistrict,"예: 서울 강남구")}{field("주소",profileAddress,setProfileAddress,"사업장 주소")}{field("전화번호",profilePhone,setProfilePhone,"연락처","phone-pad")}{field("대표 홈페이지 URL",profileWebsite,setProfileWebsite,"일반 홈페이지·네이버 블로그·인스타그램 URL (https://)")}<TextInput value={profileDescription} onChangeText={setProfileDescription} placeholder="학원 소개를 입력하세요." multiline style={[s.input,{height:110,textAlignVertical:"top",paddingTop:12,marginTop:12}]}/><View style={{marginTop:16,padding:13,borderRadius:12,borderWidth:1,borderColor:C.line,backgroundColor:isDark?"#292633":"#FFFFFF"}}><Text style={s.itemTitle}>1회 쿠폰 제공 여부</Text><Text style={[s.body,{marginTop:4}]}>학원 상세 정보와 검색 카드에 표시되는 1회 쿠폰 제공 여부입니다. 할인·혜택 등록과는 별도로 관리됩니다.</Text><View style={{flexDirection:"row",gap:8,marginTop:12}}><Pressable onPress={()=>setProfileCouponAvailable(true)} style={{flex:1,paddingVertical:11,borderRadius:9,alignItems:"center",backgroundColor:profileCouponAvailable?C.purple:(isDark?"#383342":"#F2F0F6")}}><Text style={{fontWeight:"800",color:profileCouponAvailable?"#FFFFFF":C.ink}}>제공</Text></Pressable><Pressable onPress={()=>setProfileCouponAvailable(false)} style={{flex:1,paddingVertical:11,borderRadius:9,alignItems:"center",backgroundColor:!profileCouponAvailable?C.purple:(isDark?"#383342":"#F2F0F6")}}><Text style={{fontWeight:"800",color:!profileCouponAvailable?"#FFFFFF":C.ink}}>미제공</Text></Pressable></View></View>{button("기본 정보 저장",saveProfile,saving)}</View>
      <View style={s.card}><Text style={s.cardTitle}>최근 수정 이력</Text>{editHistory.length?editHistory.map(item=><View key={item.id} style={s.item}><Text style={s.itemTitle}>{item.entity==="studios"?"학원 기본 정보":item.entity==="studio_public_prices"?"가격표":item.entity==="studio_public_schedules"?"시간표":"공지사항"} · {item.action==="insert"?"등록":item.action==="delete"?"삭제":"수정"}</Text><Text style={s.body}>{new Date(item.created_at).toLocaleString("ko-KR")} · {(item.changed_fields||[]).map((field:string)=>(({name:"학원명",district:"지역",address:"주소",phone:"전화번호",website_url:"홈페이지",description:"소개",schedule_text:"시간표",amount_krw:"가격",price_period:"가격 기간",frequency_per_week:"주당 횟수",title:"공지 제목",body:"공지 내용",is_active:"공개 상태",expires_at:"만료일"} as Record<string,string>)[field]||field)).join(", ")||"변경 내용"}</Text></View>):<Text style={s.body}>수정 이력이 없습니다.</Text>}</View>
     </>}
     {activeTab==="photos"&&<View style={s.card}><Text style={s.cardTitle}>대표 사진</Text>{representativeImagePath?<Image source={{uri:supabase?.storage.from("studio-representative-images").getPublicUrl(representativeImagePath).data.publicUrl}} style={{width:"100%",height:205,borderRadius:12,marginTop:8,backgroundColor:isDark?"#292633":"#F2F0F6"}} resizeMode="cover"/>:<View style={{height:150,borderRadius:12,marginTop:8,backgroundColor:isDark?"#292633":"#F2F0F6",alignItems:"center",justifyContent:"center"}}><Text style={s.body}>대표 사진이 등록되지 않았습니다.</Text></View>}{button("대표 사진 변경",pickRepresentativeImage,saving)}
