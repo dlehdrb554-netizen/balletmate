@@ -1,6 +1,6 @@
 -- Kakao Local API policy compliance and historical data cleanup.
 -- Safe to rerun. This removes Kakao API response-derived data from persistent storage.
--- Only Kakao place ID / place URL are retained for linking to Kakao Map.
+-- No Local API response fields, including place ID / place URL, are retained.
 -- NEIS fields remain because they come from an independent government source.
 
 begin;
@@ -16,7 +16,7 @@ revoke all on function public.register_discovered_studio(
   text, double precision, double precision, text, text, text, text
 ) from public, anon, authenticated, service_role;
 
--- Remove API-derived fields from NEIS staging. Keep only place ID and place URL.
+-- Remove every Kakao Local API response-derived field from NEIS staging.
 update public.neis_ballet_academy_candidates
 set kakao_name = null,
     kakao_address = null,
@@ -26,6 +26,8 @@ set kakao_name = null,
     kakao_match_score = null,
     kakao_match_reason = null,
     kakao_checked_at = null,
+    kakao_place_id = null,
+    kakao_place_url = null,
     kakao_status = 'pending',
     updated_at = now()
 where kakao_name is not null
@@ -36,6 +38,8 @@ where kakao_name is not null
    or kakao_match_score is not null
    or kakao_match_reason is not null
    or kakao_checked_at is not null
+   or kakao_place_id is not null
+   or kakao_place_url is not null
    or kakao_status <> 'pending';
 
 -- Verification logs contain API result counts, scores and match explanations.
@@ -56,9 +60,12 @@ begin
     join pg_proc p on p.oid = t.tgfoid
     where t.tgrelid = 'public.studios'::regclass
       and not t.tgisinternal
-      and (p.proname = 'record_studio_owner_edit_history'
+      and (p.proname in ('record_studio_owner_edit_history','record_studio_representative_image_history',
+                          'log_studio_information_change','notify_admin_of_studio_owner_change')
            or t.tgname ilike '%audit%'
-           or t.tgname ilike '%history%')
+           or t.tgname ilike '%history%'
+           or t.tgname ilike '%information_change%'
+           or t.tgname ilike '%profile_change%')
   loop
     execute format('alter table public.studios disable trigger %I', trigger_row.tgname);
   end loop;
@@ -80,6 +87,7 @@ set name = coalesce(nullif(trim(c.academy_name), ''), '정보 미제공 학원')
       when s.website_url ilike '%place.map.kakao.com/%' then null
       else s.website_url
     end,
+    source_url = case when s.source_url ilike '%place.map.kakao.com/%' then null else s.source_url end,
     source_name = 'NEIS 독립 출처',
     verified_at = null,
     is_active = false,
@@ -111,6 +119,7 @@ set name = '정보 미제공 학원',
       when s.website_url ilike '%place.map.kakao.com/%' then null
       else s.website_url
     end,
+    source_url = case when s.source_url ilike '%place.map.kakao.com/%' then null else s.source_url end,
     source_name = null,
     verified_at = null,
     is_active = false,
@@ -169,7 +178,9 @@ select
       or kakao_longitude is not null
       or kakao_match_score is not null
       or kakao_match_reason is not null
-      or kakao_checked_at is not null) as neis_kakao_response_fields_remaining,
+      or kakao_checked_at is not null
+      or kakao_place_id is not null
+      or kakao_place_url is not null) as neis_kakao_response_fields_remaining,
   (select count(*) from public.neis_ballet_kakao_verification_runs) as verification_logs_remaining,
   (select count(*) from public.studio_discovery_runs) as discovery_logs_remaining;
 
@@ -186,7 +197,8 @@ where (source_status = 'kakao_only' or source_name ilike '%kakao%')
     or cardinality(tags) > 0
     or description is not null
     or website_url ilike '%place.map.kakao.com/%'
+    or source_url ilike '%place.map.kakao.com/%'
   );
 
--- Kakao place URL/ID are intentionally retained. Kakao live search results
--- continue to be shown only in the active response/session and are not persisted.
+-- All Kakao Local API response fields are removed from persistent records.
+-- Live search remains available; response data is used only to render the current search UI.
