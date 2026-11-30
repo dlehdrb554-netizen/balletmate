@@ -63,9 +63,9 @@ function BottomNavigation(){
   const isMapHome=pathname==="/"&&params.view!=="favorites"&&params.view!=="list";
   const items=[
     {key:"map",label:"홈",icon:TAB_ICONS.home,activeIcon:TAB_ICONS.homeActive,active:pathname==="/"&&params.view!=="favorites",onPress:()=>pathname==="/"?router.setParams({view:"map",openCompare:undefined}):router.navigate({pathname:"/",params:{view:"map"}})},
-    {key:"favorites",label:"저장",icon:TAB_ICONS.saved,active:pathname==="/"&&params.view==="favorites",onPress:()=>pathname==="/"?router.setParams({view:"favorites",openCompare:undefined}):router.navigate({pathname:"/",params:{view:"favorites"}})},
+    {key:"favorites",label:"저장",icon:TAB_ICONS.saved,activeIcon:TAB_ICONS.savedActive,active:pathname==="/"&&params.view==="favorites",onPress:()=>pathname==="/"?router.setParams({view:"favorites",openCompare:undefined}):router.navigate({pathname:"/",params:{view:"favorites"}})},
     {key:"compare",label:"비교",icon:TAB_ICONS.compare,active:false,onPress:()=>pathname==="/"?router.setParams({openCompare:"1"}):router.navigate("/?openCompare=1")},
-    {key:"community",label:"커뮤니티",icon:TAB_ICONS.community,active:pathname==="/community",onPress:()=>router.navigate("/community")},
+    {key:"community",label:"커뮤니티",icon:TAB_ICONS.community,activeIcon:TAB_ICONS.communityActive,active:pathname==="/community",onPress:()=>router.navigate("/community")},
     {key:"mypage",label:"마이",icon:TAB_ICONS.my,active:pathname==="/mypage",onPress:()=>router.navigate("/mypage")},
   ] as {key:string;label:string;icon:ImageSourcePropType;activeIcon?:ImageSourcePropType;active:boolean;onPress:()=>void}[];
   const activeColor="#7A5CF8";
@@ -74,8 +74,8 @@ function BottomNavigation(){
   const pill=<View style={[styles.navPill,isMapHome?{backgroundColor:dark?"rgba(36,33,44,0.82)":"rgba(255,255,255,0.6)",elevation:0 /* Android draws elevation through translucent fills */}:{backgroundColor:dark?"#24212C":"#FFFFFF"}]}>
     {items.map(item=>{
       const iconSource=item.active&&item.activeIcon?item.activeIcon:item.icon;
-      // Assets keep their Figma colors; tint only when the state has no dedicated asset, or in dark mode.
-      const tint=item.active?(item.activeIcon?undefined:activeColor):dark?"#AAA3B5":undefined;
+      // Active: Figma's filled "active" variant in brand purple. Inactive: outline asset as exported (tinted in dark mode).
+      const tint=item.active?activeColor:dark?"#AAA3B5":undefined;
       return <Pressable key={item.key} accessibilityRole="button" accessibilityLabel={item.label} accessibilityState={{selected:item.active}} onPress={()=>{void trackEvent("tab_open",{tab_name:item.key});item.onPress();}} style={styles.navItem}>
         <View style={styles.navIconWrap}>
           {item.key==="mypage"&&avatarUserId&&avatarUrl?<Image source={{uri:avatarUrl}} style={[styles.navAvatar,item.active&&{borderColor:activeColor}]} onError={()=>setAvatarUrl(null)}/>:<Image source={iconSource} style={[styles.navIcon,tint?{tintColor:tint}:null]}/>}
@@ -93,8 +93,10 @@ const TAB_ICONS={
   home:require("../assets/ui/tab-home.png"),
   homeActive:require("../assets/ui/tab-home-active.png"),
   saved:require("../assets/ui/tab-saved.png"),
+  savedActive:require("../assets/ui/tab-saved-active.png"),
   compare:require("../assets/ui/tab-compare.png"),
   community:require("../assets/ui/tab-community.png"),
+  communityActive:require("../assets/ui/tab-community-active.png"),
   my:require("../assets/ui/tab-my.png"),
 };
 
