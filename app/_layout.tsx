@@ -71,7 +71,7 @@ function BottomNavigation(){
   const activeColor="#7A5CF8";
   const inactiveLabel=dark?"#AAA3B5":"#747678";
   const bottom=floatingNavBottom(insets.bottom);
-  const pill=<View style={[styles.navPill,isMapHome?{backgroundColor:dark?"rgba(36,33,44,0.82)":"rgba(255,255,255,0.6)",elevation:0 /* Android draws elevation through translucent fills */}:{backgroundColor:dark?"#24212C":"#FFFFFF"}]}>
+  const pill=<View style={[styles.navPill,isMapHome?{backgroundColor:dark?"rgba(36,33,44,0.9)":"rgba(255,255,255,0.9)",borderWidth:StyleSheet.hairlineWidth,borderColor:dark?"rgba(255,255,255,0.14)":"rgba(17,17,17,0.08)",elevation:0 /* frosted look without a native blur view; Android draws elevation through translucent fills */}:{backgroundColor:dark?"#24212C":"#FFFFFF"}]}>
     {items.map(item=>{
       const iconSource=item.active&&item.activeIcon?item.activeIcon:item.icon;
       // Active: Figma's filled "active" variant in brand purple. Inactive: outline asset as exported (tinted in dark mode).
