@@ -18,7 +18,9 @@ revoke all on function public.register_discovered_studio(
 
 -- Remove every Kakao Local API response-derived field from NEIS staging.
 update public.neis_ballet_academy_candidates
-set kakao_name = null,
+set kakao_place_id = null,
+    kakao_place_url = null,
+    kakao_name = null,
     kakao_address = null,
     kakao_phone = null,
     kakao_latitude = null,
@@ -28,7 +30,9 @@ set kakao_name = null,
     kakao_checked_at = null,
     kakao_status = 'pending',
     updated_at = now()
-where kakao_name is not null
+where kakao_place_id is not null
+   or kakao_place_url is not null
+   or kakao_name is not null
    or kakao_address is not null
    or kakao_phone is not null
    or kakao_latitude is not null
@@ -168,7 +172,9 @@ commit;
 -- Audits: each count must be zero for the relevant Kakao-derived storage.
 select
   (select count(*) from public.neis_ballet_academy_candidates
-   where kakao_name is not null
+   where kakao_place_id is not null
+      or kakao_place_url is not null
+      or kakao_name is not null
       or kakao_address is not null
       or kakao_phone is not null
       or kakao_latitude is not null
