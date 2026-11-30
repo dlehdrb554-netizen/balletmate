@@ -378,7 +378,7 @@ COMMENT ON TABLE public.studio_owner_applications IS
     name=trim(p_name),
     district=nullif(trim(coalesce(p_district,'')),''),
     address=nullif(trim(coalesce(p_address,'')),''),
-    phone=nullif(trim(p_phone,'') ,''),
+    phone=nullif(trim(coalesce(p_phone,'')),''),
     website_url=nullif(trim(coalesce(p_website_url,'')),''),
     description=nullif(trim(coalesce(p_description,'')),''),
     coupon_available=coalesce(p_coupon_available,false),
