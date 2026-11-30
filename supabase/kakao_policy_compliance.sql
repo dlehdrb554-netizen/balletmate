@@ -67,6 +67,21 @@ begin
   end loop;
 end $balletmate$;
 
+-- Snapshot only the studio IDs that this cleanup is about to change, so the
+-- history cleanup below cannot accidentally remove history for unrelated NEIS studios.
+create temp table balletmate_kakao_affected_studios(studio_id uuid primary key) on commit drop;
+insert into balletmate_kakao_affected_studios(studio_id)
+select s.id
+from public.studios s
+where (
+    s.source_status = 'kakao_only'
+    or s.source_name ilike '%kakao%'
+    or s.kakao_place_id is not null
+    or s.kakao_place_url is not null
+    or s.source_url ilike '%place.map.kakao.com%'
+    or s.website_url ilike '%place.map.kakao.com%'
+  );
+
 -- Replace Kakao-derived fields with independent NEIS fields where a valid
 -- independent NEIS match exists. Never retain Kakao coordinates or identifiers.
 update public.studios s
@@ -155,10 +170,7 @@ end $balletmate$;
 delete from public.studio_owner_edit_history h
 where h.entity = 'studios'
   and h.studio_id in (
-    select s.id
-    from public.studios s
-    where s.source_status = 'kakao_only'
-       or s.source_name = 'NEIS 독립 출처'
+    select studio_id from balletmate_kakao_affected_studios
   );
 
 commit;
