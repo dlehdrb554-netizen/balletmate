@@ -984,9 +984,9 @@ export default function Home() {
         const isNeighborhood=/(동|읍|면|리)$/.test(matchedToken);
         if(!isDistrict&&!isNeighborhood)continue;
         const prefix=address.slice(0,matchedIndex+1);
-        const provinceToken=prefix.find(token=>/^(서울|서울특별시|부산|부산광역시|인천|인천광역시|대구|대구광역시|광주|광주광역시|대전|대전광역시|울산|울산광역시|세종|세종특별자치시)$/.test(token));
+        const provinceToken=prefix.find(token=>/^(서울|서울시|서울특별시|부산|부산시|부산광역시|인천|인천시|인천광역시|대구|대구시|대구광역시|광주|광주시|광주광역시|대전|대전시|대전광역시|울산|울산시|울산광역시|세종|세종시|세종특별자치시)$/.test(token));
         const shortProvince=provinceToken?.replace(/특별시|광역시|특별자치시/g,"")||"";
-        const labelParts=isNeighborhood?prefix.slice(-3):[shortProvince||prefix[0],matchedToken];
+        const labelParts=isNeighborhood?prefix.slice(-3):[shortProvince||(prefix[0]===matchedToken?"":prefix[0]),matchedToken];
         const label=labelParts.filter(Boolean).join(" ");
         const key=label.replace(/\s/g,"");
         const group=regionGroups.get(key)||{label,studios:[]};
