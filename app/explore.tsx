@@ -356,8 +356,9 @@ export default function Home() {
         try{
           const {data:{session}}=await client.auth.getSession();
           if(!session||session.user.id!==ownerId)throw new Error("로그인 상태를 확인해 주세요.");
-          const {error}=await client.from("studio_reviews").delete().eq("id",item.id).eq("studio_id",studioId).eq("user_id",session.user.id);
+          const {data:deletedRows,error}=await client.from("studio_reviews").delete().eq("id",item.id).eq("studio_id",studioId).eq("user_id",session.user.id).select("id");
           if(error)throw error;
+          if(!deletedRows||deletedRows.length!==1)throw new Error("DB에서 리뷰가 삭제되지 않았습니다. 리뷰 삭제 권한을 확인해 주세요.");
           setStudioReviews(rows=>rows.filter(row=>String(row.id)!==String(item.id)));
           if(editingReviewId===String(item.id))cancelStudioReviewEdit();
           Alert.alert("삭제 완료","리뷰가 삭제되었습니다.");
