@@ -114,6 +114,7 @@ set name = '정보 미제공 학원',
     source_name = null,
     verified_at = null,
     is_active = false,
+    source_status = 'kakao_only',
     updated_at = now()
 where (
     s.source_status = 'kakao_only'
