@@ -1,7 +1,7 @@
 import React, {useMemo, useState} from "react";
 import {ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme} from "react-native";
 import {SafeAreaView, useSafeAreaInsets} from "react-native-safe-area-context";
-import {useRouter} from "expo-router";
+import {useLocalSearchParams, useRouter} from "expo-router";
 import {supabase} from "../lib/supabase";
 
 const C={ink:"#252238",muted:"#625E70",purple:"#653BB7",pale:"#F2ECFF",line:"#E9E2F2",bg:"#FBF9FF"};
@@ -9,9 +9,10 @@ const PROVINCES=["서울시","경기도","인천시","부산시","대구시","�
 
 export default function StudioReportScreen(){
  const router=useRouter();
+ const params=useLocalSearchParams<{academyName?:string}>();
  const insets=useSafeAreaInsets();
  const dark=useColorScheme()==="dark";
- const [name,setName]=useState("");
+ const [name,setName]=useState(String(params.academyName||""));
  const [province,setProvince]=useState("서울시");
  const [district,setDistrict]=useState("");
  const [neighborhood,setNeighborhood]=useState("");
