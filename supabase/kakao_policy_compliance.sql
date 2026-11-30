@@ -115,9 +115,18 @@ set name = '정보 미제공 학원',
     verified_at = null,
     is_active = false,
     updated_at = now()
-where s.source_status = 'kakao_only'
-   or s.source_name ilike '%kakao%'
-   or s.source_url ilike '%place.map.kakao.com/%';
+where (
+    s.source_status = 'kakao_only'
+    or s.source_name ilike '%kakao%'
+    or s.source_url ilike '%place.map.kakao.com/%'
+  )
+  and not exists (
+    select 1
+    from public.neis_ballet_academy_candidates c
+    where c.matched_studio_id = s.id
+      and c.eligible = true
+      and c.is_open = true
+  );
 
 -- Restore the triggers disabled above.
 do $$
@@ -132,7 +141,6 @@ begin
       and (p.proname = 'record_studio_owner_edit_history'
            or t.tgname ilike '%audit%'
            or t.tgname ilike '%history%')
-      and not t.tgenabled = 'D'
   loop
     execute format('alter table public.studios enable trigger %I', trigger_row.tgname);
   end loop;
