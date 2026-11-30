@@ -26,7 +26,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomPadding } from "../hooks/useBottomPadding";
 type Region = {latitude:number;longitude:number;latitudeDelta:number;longitudeDelta:number};
-import { fetchStudios, fetchStudioById, searchStudiosByName, searchStudiosByKakao, isExcludedStudioSearchResult, StudioRecord } from "../lib/studios";
+import { fetchStudios, fetchStudioById, searchStudiosByName, searchStudiosByKakao, mergeKakaoSearchResults, isExcludedStudioSearchResult, StudioRecord } from "../lib/studios";
 import { fetchClassesForStudio, StudioClass } from "../lib/classes";
 import { searchStudiosByClassFilters, searchStudioIdsByClassName } from "../lib/class-search";
 // Prevent duplicate review prompts across Explore remounts.
@@ -1098,19 +1098,33 @@ export default function Home() {
 
     let remoteRows:any[]=[];
     let kakaoSearchFailure:any|null=null;
-    if(supabase&&query.length>=2&&!localMatches.length){
-      const dbRows=await searchStudiosByName(query,{limit:10}).catch(error=>{
-        console.warn("Database studio search failed:",error);
-        return [] as any[];
-      });
+    if(supabase&&query.length>=2){
+      // Run indexed DB and live Kakao lookups concurrently so their latencies overlap.
+      // Kakao supplies coordinates only; no Kakao ID/URL is stored.
+      const [dbResult,kakaoResult]=await Promise.all([
+        searchStudiosByName(query,{limit:20}).then(rows=>({rows,error:null as any})).catch(error=>{
+          console.warn("Database studio search failed:",error);
+          return {rows:[] as any[],error};
+        }),
+        searchStudiosByKakao(query).then(rows=>({rows,error:null as any})).catch(error=>{
+          console.warn("Kakao studio search failed:",error);
+          return {rows:[] as any[],error};
+        }),
+      ]);
       if(requestId!==searchSubmitRequestId.current)return;
-      let kakaoRows:any[]=[];
-      if(!dbRows.length){
-        try{kakaoRows=await searchStudiosByKakao(query);}
-        catch(error){kakaoSearchFailure=error;console.warn("Kakao studio search failed:",error);}
-      }
+      kakaoSearchFailure=kakaoResult.error;
+      const localCandidates=localMatches.map(item=>({
+        id:item.id,name:item.name,latitude:item.lat,longitude:item.lng,
+        district:item.area,address:item.address||null,phone:item.phone||null,
+        tags:item.tags,coupon_available:item.coupon,adult_classes:item.adult,kids_classes:item.kids,
+        levels:item.level,days:item.days,time_slots:item.time.split(" · ").filter(Boolean),
+        duration_minutes:item.duration,rating:item.rating,description:item.description,
+        website_url:item.websiteUrl||null,source_url:item.sourceUrl||null,source_name:item.sourceName||null,
+        source_status:item.sourceStatus||null,verified_at:item.verifiedAt||null,
+      }));
+      const mergedRows=mergeKakaoSearchResults(kakaoResult.rows,[...dbResult.rows,...localCandidates]);
       const byId=new Map<string,any>();
-      [...dbRows,...kakaoRows].forEach(row=>{if(row?.id)byId.set(String(row.id),row);});
+      [...dbResult.rows,...mergedRows].forEach(row=>{if(row?.id)byId.set(String(row.id),row);});
       remoteRows=[...byId.values()];
       if(requestId!==searchSubmitRequestId.current)return;
     }
@@ -1118,7 +1132,7 @@ export default function Home() {
     let matchingClassIds=classSearchIds;
     if(!mapped.length&&!localMatches.length&&supabase&&query.length>=2){try{matchingClassIds=await searchStudioIdsByClassName(query);}catch{matchingClassIds=classSearchIds;}if(requestId!==searchSubmitRequestId.current)return;setClassSearchIds(matchingClassIds);}
     if(requestId!==searchSubmitRequestId.current)return;
-    const matching=[...new Map([...mapped,...localMatches,...studios.filter(studio=>matchingClassIds.includes(studio.id)),...directoryStudios.filter(studio=>matchingClassIds.includes(studio.id))].filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()];
+    const matching=[...new Map([...localMatches,...mapped,...studios.filter(studio=>matchingClassIds.includes(studio.id)),...directoryStudios.filter(studio=>matchingClassIds.includes(studio.id))].filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()];
     if(!matching.length&&kakaoSearchFailure&&!regionKey){
       const userMessage=getKakaoSearchErrorMessage(kakaoSearchFailure);
       Alert.alert(userMessage.title,userMessage.message);
