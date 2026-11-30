@@ -65,6 +65,11 @@ CREATE POLICY "Members update own studio reviews"
   USING (user_id=auth.uid()) WITH CHECK (user_id=auth.uid());
 GRANT SELECT ON public.studio_reviews TO anon, authenticated;
 GRANT INSERT, UPDATE ON public.studio_reviews TO authenticated;
+GRANT DELETE ON public.studio_reviews TO authenticated;
+DROP POLICY IF EXISTS "Members delete own studio reviews" ON public.studio_reviews;
+CREATE POLICY "Members delete own studio reviews"
+  ON public.studio_reviews FOR DELETE TO authenticated
+  USING (user_id=auth.uid());
 
 -- Reports are unique per reporter/review. Three independent reports hide a review
 -- pending admin review; reports never delete review history.
