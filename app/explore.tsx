@@ -205,6 +205,8 @@ export default function Home() {
    const [liveRemoteStudios,setLiveRemoteStudios]=useState<Studio[]>([]);
    const [liveSearchLoading,setLiveSearchLoading]=useState(false);
   const [searchResultsOpen,setSearchResultsOpen]=useState(false);
+  const [regionSearchCandidates,setRegionSearchCandidates]=useState<{key:string;label:string;studios:Studio[];center:Region}[]>([]);
+  const [regionSearchOpen,setRegionSearchOpen]=useState(false);
   const [searchSubmitting,setSearchSubmitting]=useState(false);
   const areaSearchRequestId=useRef(0);
   const searchSubmitRequestId=useRef(0);
@@ -965,6 +967,53 @@ export default function Home() {
       }).filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()]
       .sort((a,b)=>a.name.localeCompare(b.name,"ko")||String(a.address||a.area).localeCompare(String(b.address||b.area),"ko"))
       .slice(0,10);
+    // Resolve region names only from academy addresses/coordinates already stored on-device.
+    // This intentionally avoids geocoding and any map remount or SDK reinitialization.
+    const regionSource=[...new Map([...studios,...directoryStudios,...globalSearchStudios]
+      .filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&Math.abs(item.lat)<=90&&Math.abs(item.lng)<=180)
+      .map(item=>[item.id,item])).values()];
+    const regionQuery=query.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+    const regionGroups=new Map<string,{label:string;studios:Studio[]}>();
+    if(regionQuery.length>=2){
+      for(const item of regionSource){
+        const address=String(item.address||item.area||"").replace(/,/g," ").split(/\\s+/).filter(Boolean);
+        const matchedIndex=address.findIndex(token=>token.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"").includes(regionQuery));
+        if(matchedIndex<0)continue;
+        const matchedToken=address[matchedIndex];
+        const isDistrict=/(구|군)$/.test(matchedToken);
+        const isNeighborhood=/(동|읍|면|리)$/.test(matchedToken);
+        if(!isDistrict&&!isNeighborhood)continue;
+        const prefix=address.slice(0,matchedIndex+1);
+        const provinceToken=prefix.find(token=>/^(서울|서울특별시|부산|부산광역시|인천|인천광역시|대구|대구광역시|광주|광주광역시|대전|대전광역시|울산|울산광역시|세종|세종특별자치시)$/.test(token));
+        const shortProvince=provinceToken?.replace(/특별시|광역시|특별자치시/g,"")||"";
+        const labelParts=isNeighborhood?prefix.slice(-3):[shortProvince||prefix[0],matchedToken];
+        const label=labelParts.filter(Boolean).join(" ");
+        const key=label.replace(/\\s/g,"");
+        const group=regionGroups.get(key)||{label,studios:[]};
+        group.studios.push(item);
+        regionGroups.set(key,group);
+      }
+    }
+    const candidates=[...regionGroups.entries()].map(([key,group])=>{
+      const latitudes=group.studios.map(item=>item.lat),longitudes=group.studios.map(item=>item.lng);
+      const minLat=Math.min(...latitudes),maxLat=Math.max(...latitudes),minLng=Math.min(...longitudes),maxLng=Math.max(...longitudes);
+      return {key,label:group.label,studios:group.studios,center:{latitude:(minLat+maxLat)/2,longitude:(minLng+maxLng)/2,latitudeDelta:Math.max(0.009,Math.min(0.12,(maxLat-minLat)*1.6+0.012)),longitudeDelta:Math.max(0.009,Math.min(0.12,(maxLng-minLng)*1.6+0.012))}};
+    }).sort((a,b)=>Number(!a.label.startsWith("서울"))-Number(!b.label.startsWith("서울"))||a.label.localeCompare(b.label,"ko"));
+    const selectRegionCandidate=(candidate:typeof candidates[number])=>{
+      setRegionSearchOpen(false);setRegionSearchCandidates([]);
+      setSearchMatches(candidate.studios);setGlobalSearchStudios(candidate.studios);
+      setSearchResultsOpen(false);setSearchFocused(false);setSelected(null);setAreaLocked(false);setMapMoved(false);
+      setSearchedRegion(candidate.center);setRegion(candidate.center);setPendingMapTarget(candidate.center);
+      setSearchSubmitting(false);enterMap();
+    };
+    if(candidates.length>1){
+      setRegionSearchCandidates(candidates);setRegionSearchOpen(true);setSearchSubmitting(false);setSearchFocused(false);
+      return;
+    }
+    if(candidates.length===1){
+      selectRegionCandidate(candidates[0]);
+      return;
+    }
     // Commit the query to the map immediately: show cached matches before waiting for network search.
     const applyMapSearchResults=(items:Studio[])=>{
       const limitedItems=items.slice(0,10);
@@ -1739,6 +1788,28 @@ export default function Home() {
             <Pressable onPress={()=>setLocationDisclosureOpen(false)} style={{flex:1,minHeight:48,borderRadius:12,alignItems:"center",justifyContent:"center",backgroundColor:isDark?"#37313F":"#F1EEF5"}}><Text style={{fontSize:13,fontWeight:"800",color:isDark?"#E6E0ED":COLORS.ink}}>취소</Text></Pressable>
             <Pressable onPress={()=>{setLocationDisclosureOpen(false);locationDisclosureAcceptedRef.current=true;void AsyncStorage.setItem("balletmate.locationDisclosureAccepted.v3","1").catch(()=>{});void locate();}} style={{flex:1.35,minHeight:48,borderRadius:12,alignItems:"center",justifyContent:"center",backgroundColor:COLORS.purple}}><Text style={{fontSize:13,fontWeight:"900",color:"#FFFFFF"}}>동의하고 계속</Text></Pressable>
           </View>
+        </View>
+      </View>
+    </Modal>
+    <Modal visible={regionSearchOpen} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setRegionSearchOpen(false)}>
+      <View style={[styles.modalShade,{justifyContent:"center",paddingHorizontal:18,paddingBottom:bottomInsetPadding}]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={()=>setRegionSearchOpen(false)}/>
+        <View style={{width:"100%",maxWidth:480,maxHeight:"78%",borderRadius:22,backgroundColor:isDark?"#211D29":"#FFFFFF",padding:18,borderWidth:1,borderColor:isDark?"#514568":COLORS.line}}>
+          <View style={styles.modalHead}>
+            <View style={{flex:1}}>
+              <Text style={[styles.modalTitle,{color:isDark?"#F5F1FA":COLORS.ink}]}>지역을 선택해 주세요</Text>
+              <Text style={[styles.searchResultSub,{color:isDark?"#BEB6CA":COLORS.muted}]}>서울 지역을 먼저 표시했어요 · 저장된 학원 위치 기준</Text>
+            </View>
+            <Pressable onPress={()=>setRegionSearchOpen(false)} style={styles.drawerClose}><Ionicons name="close" size={21} color={COLORS.muted}/></Pressable>
+          </View>
+          <FlatList data={regionSearchCandidates} keyExtractor={item=>item.key} style={{marginTop:12}} keyboardShouldPersistTaps="handled" renderItem={({item})=><Pressable style={styles.searchResultRow} onPress={()=>selectRegionCandidate(item)}>
+            <View style={{width:34,height:34,borderRadius:11,backgroundColor:isDark?"#49336B":COLORS.pale,alignItems:"center",justifyContent:"center"}}><Ionicons name="location" size={17} color={COLORS.purple}/></View>
+            <View style={{flex:1,minWidth:0}}>
+              <Text style={[styles.searchResultName,{color:isDark?"#F5F1FA":COLORS.ink}]}>{item.label}</Text>
+              <Text style={[styles.searchResultAddress,{color:isDark?"#BEB6CA":COLORS.muted}]}>등록된 학원 {item.studios.length}곳</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.muted}/>
+          </Pressable>}/>
         </View>
       </View>
     </Modal>
