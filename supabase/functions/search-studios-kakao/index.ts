@@ -11,10 +11,7 @@ const json = (body: unknown, status = 200, extraHeaders: Record<string, string> 
     headers: { "Content-Type": "application/json", ...CORS_HEADERS, ...extraHeaders },
   });
 
-type SearchCacheEntry = { expiresAt: number; payload: unknown };
 const MAX_KAKAO_RESULTS = 30;
-const SEARCH_CACHE = new Map<string, SearchCacheEntry>();
-const SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
 
 async function hashClientAddress(address: string, secret: string): Promise<string> {
   const encoder = new TextEncoder();
@@ -81,10 +78,6 @@ Deno.serve(async (req) => {
     "";
   if (!clientAddress) return json({ error: "요청 정보를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요." }, 503);
 
-  const cacheKey = [normalize(query), resultLimit].join(":");
-  const cached = SEARCH_CACHE.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) return json(cached.payload);
-  if (cached) SEARCH_CACHE.delete(cacheKey);
 
   try {
     const clientHash = await hashClientAddress(clientAddress, serviceKey);
@@ -165,41 +158,41 @@ Deno.serve(async (req) => {
     }
   }
 
-  // Keep canonical IDs, but avoid serial RPC latency for each discovered studio.
-  const registrations = await Promise.all([...found.values()].slice(0, resultLimit).map(async item => {
-    const name = String(item.place_name).trim();
-    const lat = Number(item.y), lng = Number(item.x);
-    const address = String(item.road_address_name || item.address_name || "").trim() || null;
-    const region = address ? address.split(/\\s+/).slice(0, 3).join(" ") : "카카오 검색";
-    const { data, error } = await db.rpc("register_discovered_studio", {
-      p_name: name, p_latitude: lat, p_longitude: lng, p_address: address,
-      p_phone: item.phone || null, p_place_url: item.place_url || null, p_region: region,
-    });
-    if (error) return { name, studioId: null, error };
-    return { name, studioId: data?.[0]?.studio_id ?? null, error: null };
-  }));
-  const registered: string[] = [];
-  for (const result of registrations) {
-    if (result.error) errors.push("학원 등록 실패(" + result.name + "): " + result.error.message.slice(0, 100));
-    else if (result.studioId) registered.push(result.studioId);
-  }
-  const ids = [...new Set(registered)];
-  let studios: any[] = [];
-  if (ids.length) {
-    const { data, error } = await db.from("studios")
-      .select("id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at,source_status")
-      .in("id", ids).eq("is_active", true);
-    if (error) errors.push("검색 결과 조회 실패: " + error.message.slice(0, 120));
-    else studios = data ?? [];
-  }
-  const responseBody = { query, limit: resultLimit, queries, requestCount, found: found.size, registered: ids.length, studios, errors: errors.slice(0, 5) };
-  if (!errors.length) {
-    if (SEARCH_CACHE.size >= 500) {
-      const now = Date.now();
-      for (const [key, value] of SEARCH_CACHE) if (value.expiresAt <= now) SEARCH_CACHE.delete(key);
-      if (SEARCH_CACHE.size >= 500) SEARCH_CACHE.delete(SEARCH_CACHE.keys().next().value!);
-    }
-    SEARCH_CACHE.set(cacheKey, { expiresAt: Date.now() + SEARCH_CACHE_TTL_MS, payload: responseBody });
-  }
+  // Kakao Local results are returned only for this live response.
+  // Never register API response fields in the Balletmate database or shared cache.
+  const studios = [...found.entries()].slice(0, resultLimit).map(([placeId, item]) => {
+    const address = String(item.road_address_name || item.address_name || "").trim();
+    const latitude = Number(item.y);
+    const longitude = Number(item.x);
+    return {
+      id: "kakao:" + placeId,
+      name: String(item.place_name || "").trim(),
+      latitude,
+      longitude,
+      district: address.split(/\\s+/).slice(0, 2).join(" ") || null,
+      address: address || null,
+      tags: [],
+      coupon_available: false,
+      adult_classes: false,
+      kids_classes: false,
+      levels: [],
+      days: [],
+      time_slots: [],
+      duration_minutes: null,
+      rating: null,
+      description: "",
+      phone: String(item.phone || "").trim() || null,
+      website_url: null,
+      source_url: String(item.place_url || "").trim() || null,
+      source_name: "Kakao Local Search (live)",
+      verified_at: null,
+      source_status: "kakao_live",
+    };
+  }).filter(item => item.name && Number.isFinite(item.latitude) && Number.isFinite(item.longitude));
+
+  const responseBody = {
+    query, limit: resultLimit, queries, requestCount, found: found.size,
+    registered: 0, studios, errors: errors.slice(0, 5),
+  };
   return json(responseBody);
 });
