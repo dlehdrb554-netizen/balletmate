@@ -113,6 +113,8 @@ export default function Admin() {
   const [discoveryErrorRows,setDiscoveryErrorRows]=useState<any[]>([]);
   const [discoveryDuplicateTotal,setDiscoveryDuplicateTotal]=useState(0);
   const [reportRows,setReportRows]=useState<any[]>([]);
+  const [registrationReportRows,setRegistrationReportRows]=useState<any[]>([]);
+  const [registrationReportsBusy,setRegistrationReportsBusy]=useState(false);
   const [reportsBusy,setReportsBusy]=useState(false);
   const [reportsError,setReportsError]=useState<string|null>(null);
   const [reportEditingId,setReportEditingId]=useState<number|null>(null);
@@ -147,6 +149,22 @@ export default function Admin() {
   }
   setReportsBusy(false);
  },[authorized]);
+ const loadRegistrationReports=useCallback(async()=>{
+  if(!supabase||!authorized)return;
+  setRegistrationReportsBusy(true);
+  const {data,error}=await supabase.rpc("admin_list_studio_registration_reports");
+  if(error){Alert.alert("학원 등록 제보 조회 실패",getUserErrorMessage(error));setRegistrationReportRows([]);}
+  else setRegistrationReportRows(Array.isArray(data)?data:[]);
+  setRegistrationReportsBusy(false);
+ },[authorized]);
+ const updateRegistrationReport=async(id:string,status:"in_review"|"approved"|"rejected")=>{
+  if(!supabase)return;
+  const note=status==="approved"?"등록 검토 승인 — 학원 관리 화면에서 독립 정보 확인 및 좌표 입력 후 공개 처리":status==="rejected"?"등록 요건 확인 불가":"운영팀 검토 중";
+  const {error}=await supabase.rpc("admin_update_studio_registration_report",{p_report_id:id,p_status:status,p_admin_note:note});
+  if(error)Alert.alert("제보 상태 변경 실패",getUserErrorMessage(error));
+  else await loadRegistrationReports();
+ };
+ useEffect(()=>{if(authorized&&adminTab==="registrationReports")void loadRegistrationReports();},[authorized,adminTab,loadRegistrationReports]);
  const loadStudioChangeAlerts=useCallback(async()=>{if(!supabase||!authorized)return;setStudioChangeBusy(true);const {data,error}=await supabase.from("studio_admin_change_alerts").select("id,studio_id,studio_name,change_type,summary,created_at,read_at").order("created_at",{ascending:false}).limit(100);if(error){Alert.alert("학원 변경 알림 조회 실패",getUserErrorMessage(error));setStudioChangeAlerts([]);}else setStudioChangeAlerts(data||[]);setStudioChangeBusy(false);},[authorized]);
  const markStudioChangeRead=async(id:number)=>{if(!supabase)return;const {error}=await supabase.from("studio_admin_change_alerts").update({read_at:new Date().toISOString()}).eq("id",id);if(error)Alert.alert("읽음 처리 실패",getUserErrorMessage(error));else setStudioChangeAlerts(items=>items.map(item=>item.id===id?{...item,read_at:new Date().toISOString()}:item));};
  useEffect(()=>{if(authorized)void loadStudioChangeAlerts();},[authorized,loadStudioChangeAlerts]);
@@ -512,7 +530,25 @@ export default function Admin() {
 
   return <SafeAreaView style={styles.safe}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":"height"}><ScrollView ref={node=>{adminScrollRef.current=node;}} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
     <View style={styles.header}><View><Text style={styles.brand}>Balletmate 관리자</Text><Text style={styles.hint}>학원 데이터 관리 · {rows.length.toLocaleString("ko-KR")}개</Text></View><Pressable onPress={logout}><Text style={styles.logout}>로그아웃</Text></Pressable></View>
-    <View style={styles.adminTabs}>{([{key:"overview",label:"현황"},{key:"studios",label:"학원 관리"},{key:"owners",label:"원장 심사"},{key:"approvedOwners",label:"승인 원장"},{key:"community",label:"커뮤니티 신고"},{key:"reviewReports",label:"리뷰 신고"},{key:"notices",label:"공지사항"},{key:"studioChanges",label:"학원 변경 알림"+(studioChangeAlerts.some(item=>!item.read_at)?" · 새 알림":"")}] as const).map(item=><Pressable key={item.key} onPress={()=>setAdminTab(item.key)} style={[styles.adminTab,adminTab===item.key&&styles.adminTabActive]}><Text style={[styles.adminTabText,adminTab===item.key&&styles.adminTabTextActive]}>{item.label}</Text></Pressable>)}</View>
+    <View style={styles.adminTabs}>{([{key:"overview",label:"현황"},{key:"studios",label:"학원 관리"},{key:"registrationReports",label:"학원 등록 제보"},{key:"owners",label:"원장 심사"},{key:"approvedOwners",label:"승인 원장"},{key:"community",label:"커뮤니티 신고"},{key:"reviewReports",label:"리뷰 신고"},{key:"notices",label:"공지사항"},{key:"studioChanges",label:"학원 변경 알림"+(studioChangeAlerts.some(item=>!item.read_at)?" · 새 알림":"")}] as const).map(item=><Pressable key={item.key} onPress={()=>setAdminTab(item.key)} style={[styles.adminTab,adminTab===item.key&&styles.adminTabActive]}><Text style={[styles.adminTabText,adminTab===item.key&&styles.adminTabTextActive]}>{item.label}</Text></Pressable>)}</View>
+        {adminTab==="registrationReports"&&<View style={styles.panel}>
+          <View style={styles.listHead}><Text style={styles.heading}>신규 학원 등록 제보 ({registrationReportRows.filter((row:any)=>row.status==="pending"||row.status==="in_review").length})</Text><Pressable onPress={loadRegistrationReports} disabled={registrationReportsBusy}><Text style={styles.refresh}>{registrationReportsBusy?"조회 중…":"새로고침"}</Text></Pressable></View>
+          <Text style={styles.hint}>제보자가 직접 입력한 정보만 표시합니다. 승인 후에는 학원 관리에서 정확한 위치 좌표를 별도로 확인하고 등록해야 지도에 노출됩니다.</Text>
+          {registrationReportsBusy&&!registrationReportRows.length?<ActivityIndicator color={c.purple}/>:registrationReportRows.length?registrationReportRows.map((item:any)=><View key={item.id} style={styles.evidenceCard}>
+            <Text style={styles.evidenceStudio}>{item.academy_name}</Text>
+            <Text style={styles.evidenceText}>{[item.province,item.district,item.neighborhood,item.address_detail].filter(Boolean).join(" · ")}</Text>
+            {!!item.phone&&<Text style={styles.rowMeta}>전화: {item.phone}</Text>}
+            {!!item.website_url&&<Text style={styles.rowMeta}>홈페이지: {item.website_url}</Text>}
+            {!!item.description&&<Text style={styles.evidenceText}>{item.description}</Text>}
+            <Text style={styles.rowMeta}>접수: {item.created_at?new Date(item.created_at).toLocaleString("ko-KR"):"-" } · 상태: {item.status==="pending"?"대기":item.status==="in_review"?"검토 중":item.status==="approved"?"승인":"반려"}</Text>
+            {!!item.admin_note&&<Text style={styles.hint}>메모: {item.admin_note}</Text>}
+            {(item.status==="pending"||item.status==="in_review")&&<View style={styles.rowActions}>
+              <Pressable onPress={()=>updateRegistrationReport(item.id,"in_review")}><Text style={styles.action}>검토 중</Text></Pressable>
+              <Pressable onPress={()=>updateRegistrationReport(item.id,"approved")}><Text style={styles.action}>등록 승인</Text></Pressable>
+              <Pressable onPress={()=>updateRegistrationReport(item.id,"rejected")}><Text style={styles.reject}>반려</Text></Pressable>
+            </View>}
+          </View>):<Text style={styles.hint}>접수된 신규 학원 제보가 없습니다.</Text>}
+        </View>}
         {adminTab==="community"&&<View style={styles.panel}><AdminCommunityReports /></View>}
         {adminTab==="reviewReports"&&<View style={styles.panel}><AdminStudioReviewReports /></View>}
         {adminTab==="notices"&&<View style={styles.panel}><AdminAppNotices /></View>}
