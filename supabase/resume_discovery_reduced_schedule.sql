@@ -7,7 +7,7 @@ create extension if not exists supabase_vault with schema vault;
 select cron.unschedule(jobid)
 from cron.job
 where jobname ilike '%kakao%'
-   or jobname in ('balletmate-studio-discovery');
+   or jobname in ('balletmate-studio-discovery', 'balletmate-neis-academy-discovery');
 
 -- One NEIS office batch every 6 hours.
 select cron.schedule('balletmate-neis-academy-discovery','0 */6 * * *',$$
