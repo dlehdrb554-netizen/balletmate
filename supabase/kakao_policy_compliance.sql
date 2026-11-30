@@ -87,7 +87,6 @@ set name = coalesce(nullif(trim(c.academy_name), ''), '정보 미제공 학원')
       when s.website_url ilike '%place.map.kakao.com/%' then null
       else s.website_url
     end,
-    source_url = case when s.source_url ilike '%place.map.kakao.com/%' then null else s.source_url end,
     source_name = 'NEIS 독립 출처',
     verified_at = null,
     is_active = false,
@@ -99,7 +98,6 @@ where c.matched_studio_id = s.id
   and c.is_open = true
   and (
     s.source_name ilike '%kakao%'
-    or s.source_url ilike '%place.map.kakao.com/%'
     or s.source_status = 'both'
   );
 
@@ -119,7 +117,6 @@ set name = '정보 미제공 학원',
       when s.website_url ilike '%place.map.kakao.com/%' then null
       else s.website_url
     end,
-    source_url = case when s.source_url ilike '%place.map.kakao.com/%' then null else s.source_url end,
     source_name = null,
     verified_at = null,
     is_active = false,
@@ -128,7 +125,6 @@ set name = '정보 미제공 학원',
 where (
     s.source_status = 'kakao_only'
     or s.source_name ilike '%kakao%'
-    or s.source_url ilike '%place.map.kakao.com/%'
   )
   and not exists (
     select 1
@@ -188,7 +184,6 @@ where (source_status = 'kakao_only' or source_name ilike '%kakao%')
     or cardinality(tags) > 0
     or description is not null
     or website_url ilike '%place.map.kakao.com/%'
-    or source_url ilike '%place.map.kakao.com/%'
   );
 
 -- API-derived name/address/phone/coordinates/scores/logs are removed.
