@@ -1372,21 +1372,25 @@ export default function Home() {
     AsyncStorage.getItem("balletmate.compare.v1").then(raw=>{
       if(!raw)return;
       const parsed=JSON.parse(raw);
-      if(!parsed||!Array.isArray(parsed.ids)||!Array.isArray(parsed.studios))return;
-      const studios:Studio[]=parsed.studios.filter((x:any)=>x&&typeof x.id==="string");
-      const validIds: string[]=[...new Set<string>((parsed.ids as unknown[]).filter((id): id is string=>typeof id==="string"))].slice(0,3);
-      const available=new Set(studios.map(x=>x.id));
-      const restoredIds=validIds.filter(id=>available.has(id));
+      if(!parsed||!Array.isArray(parsed.ids))return;
+      const restoredIds=[...new Set<string>((parsed.ids as unknown[]).filter((id): id is string=>typeof id==="string"))].slice(0,3);
       compareIdsRef.current=restoredIds;
       setCompareIds(restoredIds);
-      setCompareCache(studios.filter(x=>restoredIds.includes(x.id)));
+      // Purge legacy persisted studio snapshots; only independent record IDs remain on-device.
+      setCompareCache([]);
     }).catch(()=>{}).finally(()=>setCompareReady(true));
   },[]);
   useEffect(()=>{
     if(compareReady){
-      AsyncStorage.setItem("balletmate.compare.v1",JSON.stringify({ids:compareIds,studios:compareCache})).catch(()=>{});
+      AsyncStorage.setItem("balletmate.compare.v1",JSON.stringify({ids:compareIds})).catch(()=>{});
     }
-  },[compareIds,compareCache,compareReady]);
+  },[compareIds,compareReady]);
+  useEffect(()=>{
+    if(compareReady&&directoryStudios.length){
+      const byId=new Map(directoryStudios.map(studio=>[studio.id,studio]));
+      setCompareCache(compareIds.map(id=>byId.get(id)).filter((studio):studio is Studio=>!!studio));
+    }
+  },[compareIds,compareReady,directoryStudios]);
   const favoriteSyncUser=useRef<string|null>(null);
   useEffect(()=>{if(!favoritesReady||!directoryStudios.length)return;setFavoriteStudios(current=>{const byId=new Map([...current,...directoryStudios].map(studio=>[studio.id,studio]));const next=favoriteIds.map(id=>byId.get(id)).filter((studio):studio is Studio=>!!studio);if(!favoriteSyncUser.current)guestFavoritesRef.current={ids:favoriteIds,studios:next};return next;});},[directoryStudios,favoriteIds,favoritesReady]);
   useEffect(()=>{
