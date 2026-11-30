@@ -16,3 +16,11 @@ CREATE POLICY "Members update own studio reviews"
 
 GRANT SELECT ON public.studio_reviews TO anon, authenticated;
 GRANT INSERT, UPDATE ON public.studio_reviews TO authenticated;
+
+-- Allow members to permanently delete only their own studio reviews.
+DROP POLICY IF EXISTS "Members delete own studio reviews" ON public.studio_reviews;
+CREATE POLICY "Members delete own studio reviews"
+  ON public.studio_reviews FOR DELETE TO authenticated
+  USING (user_id=auth.uid());
+
+GRANT DELETE ON public.studio_reviews TO authenticated;
