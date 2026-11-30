@@ -66,7 +66,7 @@ function BottomNavigation(){
     {key:"favorites",label:"저장",icon:TAB_ICONS.saved,activeIcon:TAB_ICONS.savedActive,active:pathname==="/"&&params.view==="favorites",onPress:()=>pathname==="/"?router.setParams({view:"favorites",openCompare:undefined}):router.navigate({pathname:"/",params:{view:"favorites"}})},
     {key:"compare",label:"비교",icon:TAB_ICONS.compare,active:false,onPress:()=>pathname==="/"?router.setParams({openCompare:"1"}):router.navigate("/?openCompare=1")},
     {key:"community",label:"커뮤니티",icon:TAB_ICONS.community,activeIcon:TAB_ICONS.communityActive,active:pathname==="/community",onPress:()=>router.navigate("/community")},
-    {key:"mypage",label:"마이",icon:TAB_ICONS.my,activeIcon:TAB_ICONS.myActive,active:pathname==="/mypage",onPress:()=>router.navigate("/mypage")},
+    {key:"mypage",label:"마이",icon:TAB_ICONS.my,activeIcon:TAB_ICONS.myActive,active:pathname==="/mypage"||pathname==="/account" /* 비로그인 시 마이 → 로그인 화면 */,onPress:()=>router.navigate("/mypage")},
   ] as {key:string;label:string;icon:ImageSourcePropType;activeIcon?:ImageSourcePropType;active:boolean;onPress:()=>void}[];
   const activeColor="#7A5CF8";
   const inactiveLabel=dark?"#AAA3B5":"#747678";
