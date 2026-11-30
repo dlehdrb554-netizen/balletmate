@@ -90,9 +90,11 @@ Deno.serve(async(req)=>{
    }
   }
 
-  const update={kakao_status:status,kakao_place_id:chosen?String(chosen.id):null,kakao_name:chosen?.place_name||null,
-   kakao_address:chosen?(chosen.road_address_name||chosen.address_name||null):null,kakao_phone:chosen?.phone||null,
-   kakao_latitude:chosen?Number(chosen.y):null,kakao_longitude:chosen?Number(chosen.x):null,
+  // Persist only Kakao place ID/URL (permitted for linking) and match workflow metadata.
+  // Response name, address, phone and coordinates are transient and explicitly cleared
+  // from legacy rows so they are not retained beyond this verification run.
+  const update={kakao_status:status,kakao_place_id:chosen?String(chosen.id):null,kakao_name:null,
+   kakao_address:null,kakao_phone:null,kakao_latitude:null,kakao_longitude:null,
    kakao_place_url:chosen?.place_url||null,kakao_match_score:score,kakao_match_reason:reason,
    kakao_checked_at:new Date().toISOString(),updated_at:new Date().toISOString()};
   const {error:updateError}=await db.from("neis_ballet_academy_candidates").update(update).eq("id",c.id);
