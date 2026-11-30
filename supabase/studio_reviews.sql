@@ -267,58 +267,18 @@ GRANT EXECUTE ON FUNCTION public.admin_list_studio_review_reports() TO authentic
 GRANT EXECUTE ON FUNCTION public.admin_resolve_studio_review_report(bigint,text,text) TO authenticated;
 
 
--- Keep the review trust badge synchronized with the canonical verification table.
--- A stale studio_reviews.verified_at value must never make an ordinary review
--- appear in the verified-only list. The verification table is the source of truth.
-CREATE OR REPLACE FUNCTION public.sync_studio_review_verification_badge()
-RETURNS trigger
-LANGUAGE plpgsql
+-- Publicly expose only attendance-verification badges, not verification notes.
+-- The verification table remains the single source of truth for the UI.
+CREATE OR REPLACE FUNCTION public.list_studio_review_verification_badges(p_studio_id uuid)
+RETURNS TABLE(user_id uuid, verified_at timestamptz)
+LANGUAGE sql
+STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-DECLARE
-  v_studio_id uuid;
-  v_user_id uuid;
-  v_verified_at timestamptz;
-BEGIN
-  IF TG_OP = 'DELETE' THEN
-    v_studio_id := OLD.studio_id;
-    v_user_id := OLD.user_id;
-  ELSE
-    v_studio_id := NEW.studio_id;
-    v_user_id := NEW.user_id;
-  END IF;
-
-  SELECT verified_at INTO v_verified_at
-  FROM public.studio_review_verifications
-  WHERE studio_id = v_studio_id AND user_id = v_user_id;
-
-  UPDATE public.studio_reviews
-  SET verified_at = v_verified_at
-  WHERE studio_id = v_studio_id AND user_id = v_user_id
-    AND verified_at IS DISTINCT FROM v_verified_at;
-
-  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
-END;
+  SELECT v.user_id, v.verified_at
+  FROM public.studio_review_verifications v
+  WHERE v.studio_id = p_studio_id;
 $$;
-REVOKE ALL ON FUNCTION public.sync_studio_review_verification_badge() FROM PUBLIC, anon, authenticated;
-DROP TRIGGER IF EXISTS studio_review_verification_badge_sync ON public.studio_review_verifications;
-CREATE TRIGGER studio_review_verification_badge_sync
-AFTER INSERT OR UPDATE OF verified_at, studio_id, user_id OR DELETE
-ON public.studio_review_verifications
-FOR EACH ROW EXECUTE FUNCTION public.sync_studio_review_verification_badge();
-
--- Repair existing rows that may contain an old or manually assigned badge.
-UPDATE public.studio_reviews r
-SET verified_at = v.verified_at
-FROM public.studio_review_verifications v
-WHERE r.studio_id = v.studio_id AND r.user_id = v.user_id
-  AND r.verified_at IS DISTINCT FROM v.verified_at;
-
-UPDATE public.studio_reviews r
-SET verified_at = NULL
-WHERE r.verified_at IS NOT NULL
-  AND NOT EXISTS (
-    SELECT 1 FROM public.studio_review_verifications v
-    WHERE v.studio_id = r.studio_id AND v.user_id = r.user_id
-  );
+REVOKE ALL ON FUNCTION public.list_studio_review_verification_badges(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.list_studio_review_verification_badges(uuid) TO anon, authenticated;
