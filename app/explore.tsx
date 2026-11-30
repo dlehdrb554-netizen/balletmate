@@ -65,7 +65,7 @@ const getStudioLoadErrorMessage=(error:any)=>{
   return "학원 정보를 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.";
 };
 const mapStudioRecord = (r: StudioRecord): Studio => ({
-  id:r.id,name:r.name,lat:Number(r.latitude),lng:Number(r.longitude),area:r.district||"지역 정보 없음",
+  id:r.id,name:r.name,lat:r.latitude===null||r.latitude===undefined?NaN:Number(r.latitude),lng:r.longitude===null||r.longitude===undefined?NaN:Number(r.longitude),area:r.district||"지역 정보 없음",
   address:r.address||undefined,tags:r.tags||[],coupon:!!r.coupon_available,
   adult:!!r.adult_classes,kids:!!r.kids_classes,level:r.levels||[],days:r.days||[],
   time:(r.time_slots||[]).join(" · "),duration:r.duration_minutes||0,rating:Number(r.rating||0),
@@ -1935,7 +1935,7 @@ export default function Home() {
             <Pressable onPress={()=>setSearchResultsOpen(false)} style={styles.drawerClose}><Ionicons name="close" size={21} color={COLORS.muted}/></Pressable>
           </View>
           <FlatList data={searchMatches} keyExtractor={item=>item.id} style={{marginTop:10,width:"100%"}} contentContainerStyle={{paddingHorizontal:0,paddingBottom:8}} showsVerticalScrollIndicator keyboardShouldPersistTaps="handled"
-            renderItem={({item})=><Pressable style={styles.searchResultRow} onPress={()=>{
+            renderItem={({item})=>{const normalizedName=item.name.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_./-]/g,"");const sameNameCount=searchMatches.filter(candidate=>candidate.name.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_./-]/g,"")===normalizedName).length;const branchLabel=sameNameCount>1?String(item.address||item.area||"").split(/\\s+/).filter(Boolean).slice(1,3).join(" "):"";return <Pressable style={styles.searchResultRow} onPress={()=>{
               // A selected search result should jump directly to that studio, not first to a broad area.
               if(item.sourceStatus==="kakao_live"){
                 setSearchResultsOpen(false);
@@ -1947,11 +1947,11 @@ export default function Home() {
             }}>
               
               <View style={{flex:1,minWidth:0}}>
-                <Text style={styles.searchResultName} numberOfLines={1}>{item.name}</Text>
+                <Text style={styles.searchResultName} numberOfLines={1}>{item.name}{branchLabel?` · ${branchLabel}`:""}</Text>
                 <Text style={styles.searchResultAddress} numberOfLines={2}>{item.address||item.area||"주소 정보 없음"}</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={COLORS.muted}/>
-            </Pressable>}
+            </Pressable>}}
           />
         </View>
       </View>
