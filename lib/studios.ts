@@ -172,7 +172,7 @@ const kakaoStudioSearchInFlight = new Map<string, Promise<StudioRecord[]>>();
 
 export async function searchStudiosByKakao(query: string): Promise<StudioRecord[]> {
   if (!supabase) return [];
-  const term = query.trim().replace(/\\s+/g, " ");
+  const term = query.trim().replace(/\s+/g, " ");
   if (term.length < 2) return [];
   const key = term.toLocaleLowerCase("ko-KR");
   const pending = kakaoStudioSearchInFlight.get(key);
