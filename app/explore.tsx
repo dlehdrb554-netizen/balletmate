@@ -1366,7 +1366,7 @@ export default function Home() {
     }
   };
   // Location permissions and GPS are requested only after the user taps the location button.
-  useEffect(()=>{Promise.all([AsyncStorage.getItem("balletmate.favorites.v1"),AsyncStorage.getItem("balletmate.favoriteStudios.v1")]).then(([ids,legacyCache])=>{let savedIds:string[]=[];let legacyStudios:Studio[]=[];if(ids){const parsed=JSON.parse(ids);if(Array.isArray(parsed))savedIds=[...new Set(parsed.filter(x=>typeof x==="string"))];}if(legacyCache){const parsed=JSON.parse(legacyCache);if(Array.isArray(parsed))legacyStudios=parsed.filter((x:any)=>x&&typeof x.id==="string");}guestFavoritesRef.current={ids:savedIds,studios:legacyStudios.filter(studio=>savedIds.includes(studio.id))};setFavoriteIds(savedIds);setFavoriteStudios(guestFavoritesRef.current.studios);}).catch(()=>{}).finally(()=>setFavoritesReady(true));},[]);
+  useEffect(()=>{AsyncStorage.getItem("balletmate.favorites.v1").then(ids=>{let savedIds:string[]=[];if(ids){const parsed=JSON.parse(ids);if(Array.isArray(parsed))savedIds=[...new Set(parsed.filter(x=>typeof x==="string"))];}guestFavoritesRef.current={ids:savedIds,studios:[]};setFavoriteIds(savedIds);setFavoriteStudios([]);}).catch(()=>{}).finally(()=>{AsyncStorage.removeItem("balletmate.favoriteStudios.v1").catch(()=>{});setFavoritesReady(true);});},[]);
   useEffect(()=>{if(favoritesReady){AsyncStorage.setItem("balletmate.favorites.v1",JSON.stringify(favoriteIds)).catch(()=>{});AsyncStorage.removeItem("balletmate.favoriteStudios.v1").catch(()=>{});}},[favoriteIds,favoriteStudios,favoritesReady]);
   useEffect(()=>{
     AsyncStorage.getItem("balletmate.compare.v1").then(raw=>{
