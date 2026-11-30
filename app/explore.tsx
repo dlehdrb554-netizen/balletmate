@@ -330,11 +330,14 @@ export default function Home() {
       if(error)throw error;
       setReviewText("");
       setEditingReviewId(null);
-      const {data,error:loadError}=await client.from("studio_reviews").select("id,studio_id,user_id,rating,content,created_at,updated_at,verified_at").eq("studio_id",detailStudio!.id).order("created_at",{ascending:false}).limit(100);
+      const {data,error:loadError}=await client.from("studio_reviews").select("id,studio_id,user_id,rating,content,created_at,updated_at").eq("studio_id",detailStudio!.id).order("created_at",{ascending:false}).limit(100);
       if(loadError)throw loadError;
+      const {data:verificationRows,error:verificationLoadError}=await client.rpc("list_studio_review_verification_badges",{p_studio_id:detailStudio!.id});
+      if(verificationLoadError)throw verificationLoadError;
+      const verifiedAtByUser=new Map((verificationRows||[]).map((row:any)=>[String(row.user_id),row.verified_at]));
       const {data:blocks}=await client.from("community_user_blocks").select("blocked_user_id").eq("blocker_id",session.user.id);
       const blockedIds=(blocks||[]).map((row:any)=>String(row.blocked_user_id));
-      setStudioReviews((data||[]).filter((row:any)=>!blockedIds.includes(String(row.user_id))).sort((a:any,b:any)=>Number(!!b.verified_at)-Number(!!a.verified_at)));
+      setStudioReviews((data||[]).filter((row:any)=>!blockedIds.includes(String(row.user_id))).map((row:any)=>({...row,verified_at:verifiedAtByUser.get(String(row.user_id))||null})).sort((a:any,b:any)=>Number(!!b.verified_at)-Number(!!a.verified_at)));
       Alert.alert(editingReviewId?"리뷰 수정 완료":"리뷰 등록 완료",editingReviewId?"리뷰가 수정되었습니다.":"학원 리뷰가 등록되었습니다.");
     }catch(error:any){Alert.alert("리뷰 등록 실패",getUserErrorMessage(error,"잠시 후 다시 시도해 주세요."));}
     finally{setReviewSubmitting(false);}
@@ -607,15 +610,17 @@ export default function Home() {
           const {data:blocks,error:blockError}=await client.from("community_user_blocks").select("blocked_user_id").eq("blocker_id",userId);
           if(blockError)throw blockError;
           blockedIds=(blocks||[]).map((row:any)=>String(row.blocked_user_id));
-          const {data:verification,error:verificationError}=await client.from("studio_review_verifications").select("verified_at").eq("studio_id",studioId).eq("user_id",userId).maybeSingle();
-          if(active)setReviewVerified(!verificationError&&!!verification?.verified_at);
         }else if(active)setReviewVerified(false);
         const {data,error}=await client.from("studio_reviews")
-          .select("id,studio_id,user_id,rating,content,created_at,updated_at,verified_at")
+          .select("id,studio_id,user_id,rating,content,created_at,updated_at")
           .eq("studio_id",studioId).order("created_at",{ascending:false}).limit(100);
         if(!active)return;
         if(error)throw error;
-        const rows=(data||[]).filter((row:any)=>!blockedIds.includes(String(row.user_id)));
+        const {data:verificationRows,error:verificationLoadError}=await client.rpc("list_studio_review_verification_badges",{p_studio_id:studioId});
+        if(verificationLoadError)throw verificationLoadError;
+        const verifiedAtByUser=new Map((verificationRows||[]).map((row:any)=>[String(row.user_id),row.verified_at]));
+        if(active)setReviewVerified(!!verifiedAtByUser.get(String(userId||"")));
+        const rows=(data||[]).filter((row:any)=>!blockedIds.includes(String(row.user_id))).map((row:any)=>({...row,verified_at:verifiedAtByUser.get(String(row.user_id))||null}));
         setStudioReviews(rows.sort((a:any,b:any)=>Number(!!b.verified_at)-Number(!!a.verified_at)));
         const mine=rows.find((row:any)=>row.user_id===userId);
         if(mine){setReviewRating(Number(mine.rating));setReviewText(mine.content||"");}
