@@ -168,47 +168,25 @@ export function searchStudiosByName(query:string, options?:{limit?:number}):Prom
  * Search Kakao Local only when the database name search has no result.
  * The Kakao REST key stays in the Edge Function, never in the mobile bundle.
  */
-const kakaoStudioSearchCache = new Map<string, { expiresAt: number; rows: StudioRecord[] }>();
 const kakaoStudioSearchInFlight = new Map<string, Promise<StudioRecord[]>>();
-const KAKAO_STUDIO_SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
 
 export async function searchStudiosByKakao(query: string): Promise<StudioRecord[]> {
   if (!supabase) return [];
-  const term = query.trim().replace(/\s+/g, " ");
+  const term = query.trim().replace(/\\s+/g, " ");
   if (term.length < 2) return [];
   const key = term.toLocaleLowerCase("ko-KR");
-  const cached = kakaoStudioSearchCache.get(key);
-  if (cached && cached.expiresAt > Date.now()) return cached.rows;
-  if (cached) kakaoStudioSearchCache.delete(key);
   const pending = kakaoStudioSearchInFlight.get(key);
   if (pending) return pending;
-
   const request = (async () => {
-    // Keep Kakao fallback bounded: two 15-item Kakao pages at most.
-    const resultLimit=30;
-    const { data, error } = await supabase!.functions.invoke("search-studios-kakao", {
-      body: { query: term, limit: resultLimit },
-    });
+    const { data, error } = await supabase!.functions.invoke("search-studios-kakao", { body: { query: term, limit: 30 } });
     if (error) throw error;
     const rows = Array.isArray(data?.studios) ? data.studios : [];
-    if (!rows.length && Array.isArray(data?.errors) && data.errors.length) {
-      throw new Error(data.errors.join(" · ").slice(0, 240));
-    }
-    const filtered = rows.filter((row:any)=>!isExcludedStudioSearchResult(row?.name)).slice(0,resultLimit) as StudioRecord[];
-    if (kakaoStudioSearchCache.size >= 100) {
-      const now = Date.now();
-      for (const [cacheKey, value] of kakaoStudioSearchCache) if (value.expiresAt <= now) kakaoStudioSearchCache.delete(cacheKey);
-      if (kakaoStudioSearchCache.size >= 100) kakaoStudioSearchCache.delete(kakaoStudioSearchCache.keys().next().value!);
-    }
-    kakaoStudioSearchCache.set(key, { expiresAt: Date.now() + KAKAO_STUDIO_SEARCH_CACHE_TTL_MS, rows: filtered });
-    return filtered;
+    if (!rows.length && Array.isArray(data?.errors) && data.errors.length) throw new Error(data.errors.join(" · ").slice(0, 240));
+    return rows.filter((row: any) => !isExcludedStudioSearchResult(row?.name)).slice(0, 30) as StudioRecord[];
   })();
   kakaoStudioSearchInFlight.set(key, request);
-  try {
-    return await request;
-  } finally {
-    if (kakaoStudioSearchInFlight.get(key) === request) kakaoStudioSearchInFlight.delete(key);
-  }
+  try { return await request; }
+  finally { if (kakaoStudioSearchInFlight.get(key) === request) kakaoStudioSearchInFlight.delete(key); }
 }
 
 const inFlightStudioSearches = new Map<string, Promise<StudioRecord[]>>();
