@@ -1,6 +1,7 @@
 -- Kakao Local API policy compliance and historical data cleanup.
 -- Safe to rerun. This removes Kakao API response-derived data from persistent storage.
--- No Local API response fields, including place ID / place URL, are retained.
+-- Place ID and landing URL are permitted to persist; this cleanup preserves them.
+-- All other Local API response fields, including coordinates, are removed.
 -- NEIS fields remain because they come from an independent government source.
 
 begin;
@@ -26,8 +27,6 @@ set kakao_name = null,
     kakao_match_score = null,
     kakao_match_reason = null,
     kakao_checked_at = null,
-    kakao_place_id = null,
-    kakao_place_url = null,
     kakao_status = 'pending',
     updated_at = now()
 where kakao_name is not null
@@ -38,8 +37,6 @@ where kakao_name is not null
    or kakao_match_score is not null
    or kakao_match_reason is not null
    or kakao_checked_at is not null
-   or kakao_place_id is not null
-   or kakao_place_url is not null
    or kakao_status <> 'pending';
 
 -- Verification logs contain API result counts, scores and match explanations.
@@ -49,26 +46,30 @@ delete from public.neis_ballet_kakao_verification_runs;
 delete from public.studio_discovery_runs;
 
 -- Do not let studio edit-history triggers copy the soon-to-be-erased Kakao
--- values into another persistent table during this one-time cleanup.
-do $$
+-- values into another persistent table during this one-time cleanup. Restore
+-- exactly the triggers that were enabled before cleanup (not every matching trigger).
+create temp table balletmate_cleanup_disabled_triggers(trigger_name text primary key) on commit drop;
+insert into balletmate_cleanup_disabled_triggers(trigger_name)
+select t.tgname
+from pg_trigger t
+join pg_proc p on p.oid = t.tgfoid
+where t.tgrelid = 'public.studios'::regclass
+  and not t.tgisinternal
+  and t.tgenabled <> 'D'
+  and (p.proname in ('record_studio_owner_edit_history','record_studio_representative_image_history',
+                      'log_studio_information_change','notify_admin_of_studio_owner_change')
+       or t.tgname ilike '%audit%'
+       or t.tgname ilike '%history%'
+       or t.tgname ilike '%information_change%'
+       or t.tgname ilike '%profile_change%');
+do $
 declare trigger_row record;
 begin
-  for trigger_row in
-    select t.tgname
-    from pg_trigger t
-    join pg_proc p on p.oid = t.tgfoid
-    where t.tgrelid = 'public.studios'::regclass
-      and not t.tgisinternal
-      and (p.proname in ('record_studio_owner_edit_history','record_studio_representative_image_history',
-                          'log_studio_information_change','notify_admin_of_studio_owner_change')
-           or t.tgname ilike '%audit%'
-           or t.tgname ilike '%history%'
-           or t.tgname ilike '%information_change%'
-           or t.tgname ilike '%profile_change%')
+  for trigger_row in select trigger_name from balletmate_cleanup_disabled_triggers
   loop
-    execute format('alter table public.studios disable trigger %I', trigger_row.tgname);
+    execute format('alter table public.studios disable trigger %I', trigger_row.trigger_name);
   end loop;
-end $$;
+end $;
 
 -- If a Kakao-discovered row was independently matched to NEIS, replace its
 -- Kakao name/address/phone with the independent NEIS source. Kakao coordinates
@@ -137,23 +138,15 @@ where (
       and c.is_open = true
   );
 
--- Restore the triggers disabled above.
-do $$
+-- Restore only the triggers disabled above.
+do $
 declare trigger_row record;
 begin
-  for trigger_row in
-    select t.tgname
-    from pg_trigger t
-    join pg_proc p on p.oid = t.tgfoid
-    where t.tgrelid = 'public.studios'::regclass
-      and not t.tgisinternal
-      and (p.proname = 'record_studio_owner_edit_history'
-           or t.tgname ilike '%audit%'
-           or t.tgname ilike '%history%')
+  for trigger_row in select trigger_name from balletmate_cleanup_disabled_triggers
   loop
-    execute format('alter table public.studios enable trigger %I', trigger_row.tgname);
+    execute format('alter table public.studios enable trigger %I', trigger_row.trigger_name);
   end loop;
-end $$;
+end $;
 
 -- Remove earlier snapshots of Kakao-origin studio fields from edit history.
 delete from public.studio_owner_edit_history h
@@ -178,8 +171,7 @@ select
       or kakao_match_score is not null
       or kakao_match_reason is not null
       or kakao_checked_at is not null
-      or kakao_place_id is not null
-      or kakao_place_url is not null) as neis_kakao_response_fields_remaining,
+) as neis_kakao_response_fields_remaining,
   (select count(*) from public.neis_ballet_kakao_verification_runs) as verification_logs_remaining,
   (select count(*) from public.studio_discovery_runs) as discovery_logs_remaining;
 
@@ -199,5 +191,6 @@ where (source_status = 'kakao_only' or source_name ilike '%kakao%')
     or source_url ilike '%place.map.kakao.com/%'
   );
 
--- All Kakao Local API response fields are removed from persistent records.
+-- API-derived name/address/phone/coordinates/scores/logs are removed.
+-- Permitted place IDs and landing URLs remain available if needed by future flows.
 -- Live search remains available; response data is used only to render the current search UI.
