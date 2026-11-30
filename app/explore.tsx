@@ -30,32 +30,12 @@ type Studio = {
   level: string[]; days: string[]; time: string; duration: number; rating: number;
   description: string; address?: string; phone?: string; websiteUrl?: string; representativeImageUrl?: string; sourceUrl?: string; sourceName?: string; sourceStatus?: string; verifiedAt?: string; classDurations?: number[];
 };
-const ACADEMY_SEARCH_CACHE_KEY="balletmate.academy-search-cache.v1";
-let academySearchCache:Record<string,Studio[]>={};
-let academySearchCacheHydration:Promise<void>|null=null;
-const hydrateAcademySearchCache=()=>{
-  if(!academySearchCacheHydration){
-    academySearchCacheHydration=(async()=>{
-      try{
-        const raw=await AsyncStorage.getItem(ACADEMY_SEARCH_CACHE_KEY);
-        const parsed=raw?JSON.parse(raw):{};
-        if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed)){
-          Object.entries(parsed).forEach(([key,value])=>{
-            if(!academySearchCache[key]&&Array.isArray(value))academySearchCache[key]=value as Studio[];
-          });
-        }
-      }catch(error){console.warn("Academy search cache load failed:",error);}
-    })();
-  }
-  return academySearchCacheHydration;
-};
-const cacheAcademySearchResults=(query:string,items:Studio[])=>{
-  const key=query.trim().toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-  if(!key||!items.length)return;
-  academySearchCache[key]=items.slice(0,10);
-  academySearchCache=Object.fromEntries(Object.entries(academySearchCache).slice(-40));
-  void AsyncStorage.setItem(ACADEMY_SEARCH_CACHE_KEY,JSON.stringify(academySearchCache))
-    .catch(error=>console.warn("Academy search cache save failed:",error));
+const LEGACY_ACADEMY_SEARCH_CACHE_KEY="balletmate.academy-search-cache.v1";
+let legacySearchCacheCleanup:Promise<void>|null=null;
+const clearLegacyAcademySearchCache=()=>{
+  if(!legacySearchCacheCleanup)legacySearchCacheCleanup=AsyncStorage.removeItem(LEGACY_ACADEMY_SEARCH_CACHE_KEY)
+    .catch(error=>console.warn("Legacy academy search cache cleanup failed:",error));
+  return legacySearchCacheCleanup;
 };
 const cleanPublicText=(value:string|null|undefined)=>String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").split(" ").filter(Boolean).join(" ");
 const getKakaoSearchErrorMessage=(error:any)=>{
@@ -184,7 +164,7 @@ export default function Home() {
     });
     return()=>subscription.remove();
   },[refreshUnreadNotificationCount]);
-  useEffect(()=>{void hydrateAcademySearchCache();},[]);
+  useEffect(()=>{void clearLegacyAcademySearchCache();},[]);
   const [studios,setStudios]=useState<Studio[]>([]);
   const [backendState,setBackendState]=useState<"loading"|"connected"|"empty"|"error">(supabaseConfigured?"empty":"error");
   const [hasMapSearchRequested,setHasMapSearchRequested]=useState(false);
@@ -725,7 +705,15 @@ export default function Home() {
   },[results,selected]);
   const searchedStudioIds=useMemo(()=>searchMatches.map(item=>item.id),[searchMatches]);
   const handleMapRegionChange=useCallback((next:Region)=>{areaSearchRequestId.current++;searchSubmitRequestId.current++;setSearchSubmitting(false);setRegion(next);setMapMoved(true);},[]);
-  const handleMapMarkerPress=useCallback((id:string)=>{const studio=results.find(item=>item.id===id)||globalSearchStudios.find(item=>item.id===id);if(studio)setSelected(studio);},[results,globalSearchStudios]);
+  const handleMapMarkerPress=useCallback((id:string)=>{
+    const studio=results.find(item=>item.id===id)||globalSearchStudios.find(item=>item.id===id);
+    if(!studio)return;
+    if(studio.sourceStatus==="kakao_live"){
+      if(studio.sourceUrl)void Linking.openURL(studio.sourceUrl).catch(()=>Alert.alert("카카오맵 연결","장소 페이지를 열 수 없습니다."));
+      return;
+    }
+    setSelected(studio);
+  },[results,globalSearchStudios]);
   const allListAreas=useMemo(()=>[...new Set([...directoryAreas,...studios.map(studio=>studio.area)].filter(area=>area&&area!=="지역 정보 없음").map(canonicalArea))].sort((a,b)=>a.localeCompare(b,"ko")),[directoryAreas,studios]);
   useEffect(()=>{
     let active=true;
@@ -958,13 +946,12 @@ export default function Home() {
     void trackEvent("academy_search_submit",{query_length:Math.min(query.length,100)});
     void saveRecentSearch(query).catch(error=>console.warn("Recent search save failed:",error));
 
-    await hydrateAcademySearchCache();
+    await clearLegacyAcademySearchCache();
     if(requestId!==searchSubmitRequestId.current)return;
     const q=query.toLowerCase();
     const regionKey=Object.keys(REGIONAL_SEARCH).sort((a,b)=>b.length-a.length).find(key=>q.includes(key));
     const normalizedQuery=query.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-    const cachedMatches=academySearchCache[normalizedQuery];
-    const localMatches=cachedMatches??[...new Map([...studios,...directoryStudios,...globalSearchStudios]
+    const localMatches=[...new Map([...studios,...directoryStudios,...globalSearchStudios]
       .filter(studio=>{
         const name=studio.name.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
         const address=String(studio.address||"").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
@@ -1075,10 +1062,6 @@ export default function Home() {
     if(!mapped.length&&!localMatches.length&&supabase&&query.length>=2){try{matchingClassIds=await searchStudioIdsByClassName(query);}catch{matchingClassIds=classSearchIds;}if(requestId!==searchSubmitRequestId.current)return;setClassSearchIds(matchingClassIds);}
     if(requestId!==searchSubmitRequestId.current)return;
     const matching=[...new Map([...mapped,...localMatches,...studios.filter(studio=>matchingClassIds.includes(studio.id)),...directoryStudios.filter(studio=>matchingClassIds.includes(studio.id))].filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()];
-    if(matching.length){
-      const cacheOrdered=[...matching].sort((a,b)=>a.name.localeCompare(b.name,"ko")||String(a.address||a.area).localeCompare(String(b.address||b.area),"ko")).slice(0,10);
-      cacheAcademySearchResults(query,cacheOrdered);
-    }
     if(!matching.length&&kakaoSearchFailure&&!regionKey){
       const userMessage=getKakaoSearchErrorMessage(kakaoSearchFailure);
       Alert.alert(userMessage.title,userMessage.message);
@@ -1095,6 +1078,11 @@ export default function Home() {
         return;
       }
       const target=ordered[0];
+      if(target.sourceStatus==="kakao_live"){
+        applyMapSearchResults([target]);
+        setSearchSubmitting(false);
+        return;
+      }
       const next={latitude:target.lat,longitude:target.lng,latitudeDelta:0.018,longitudeDelta:0.018};
       setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(false);setMapMoved(false);searchOverlayCardBackRef.current=searchFocused;setSelected(target);enterMap();
       setSearchMatches([target]);setGlobalSearchStudios([target]);setSearchResultsOpen(false);
@@ -1827,6 +1815,11 @@ export default function Home() {
           <FlatList data={searchMatches} keyExtractor={item=>item.id} style={{marginTop:10,width:"100%"}} contentContainerStyle={{paddingHorizontal:0,paddingBottom:8}} showsVerticalScrollIndicator keyboardShouldPersistTaps="handled"
             renderItem={({item})=><Pressable style={styles.searchResultRow} onPress={()=>{
               // A selected search result should jump directly to that studio, not first to a broad area.
+              if(item.sourceStatus==="kakao_live"){
+                setSearchResultsOpen(false);
+                if(item.sourceUrl)void Linking.openURL(item.sourceUrl).catch(()=>Alert.alert("카카오맵 연결","장소 페이지를 열 수 없습니다."));
+                return;
+              }
               const next={latitude:item.lat,longitude:item.lng,latitudeDelta:0.009,longitudeDelta:0.009};
               setGlobalSearchStudios(searchMatches);setSearchResultsOpen(false);setSelected(item);setAreaLocked(false);setMapMoved(false);setSearchedRegion(next);setRegion(next);setPendingMapTarget(next);enterMap();
             }}>
