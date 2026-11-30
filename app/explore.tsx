@@ -2173,6 +2173,7 @@ export default function Home() {
                 </View>
                 <Ionicons name="chevron-forward" size={17} color={isDark?"#A9A2B5":COLORS.muted}/>
               </Pressable>}/>
+              <Pressable onPress={()=>{closeSearchOverlay();router.push({pathname:"/studio-report",params:{academyName:search.trim()}});}} style={{alignSelf:"center",paddingVertical:9,paddingHorizontal:12}}><Text style={{fontSize:11,fontWeight:"800",color:isDark?"#C7AEFF":COLORS.purple}}>찾는 학원이 없나요? 신규 학원 제보</Text></Pressable>
               <Pressable disabled={searchSubmitting} style={[styles.searchSheetSubmit,{backgroundColor:isDark?"#49336B":COLORS.purple,opacity:searchSubmitting?0.75:1}]} onPress={()=>{const q=search.trim();void submitSearch(q);}}>
                 {searchSubmitting?<ActivityIndicator size="small" color="#FFFFFF"/>:<Ionicons name="search" size={17} color="#FFFFFF"/>}<Text style={styles.searchSheetSubmitText}>{searchSubmitting?"검색 중입니다…":`‘${search.trim()}’ 전체 검색`}</Text>
               </Pressable>
