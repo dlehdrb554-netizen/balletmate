@@ -39,6 +39,7 @@ export default function StudioManager(){
  const [studioSearchResults,setStudioSearchResults]=useState<any[]>([]);
  const [studioSearchBusy,setStudioSearchBusy]=useState(false);
  const [owner,setOwner]=useState(false);
+ const [isAdmin,setIsAdmin]=useState(false);
  const [ownedStudios,setOwnedStudios]=useState<any[]>([]);
  const [application,setApplication]=useState<any>(null);
  const [verificationMethod,setVerificationMethod]=useState<"phone"|"blog"|"instagram"|"manual">("phone");
@@ -88,8 +89,18 @@ export default function StudioManager(){
   const {data:auth}=await supabase.auth.getSession();
   const current=auth.session;
   setSession(current);
-  if(!current){setOwner(false);setApplication(null);setOwnedStudios([]);setLoading(false);return;}
+  if(!current){setOwner(false);setIsAdmin(false);setApplication(null);setOwnedStudios([]);setLoading(false);return;}
+  const {data:adminData,error:adminError}=await supabase.rpc("is_balletmate_admin");
+  const admin= !adminError && adminData===true;
+  setIsAdmin(admin);
   if(!studioId){
+   if(admin){
+    const {data:allStudios,error:allStudiosError}=await supabase.from("studios").select("id,name,district,address").order("name");
+    if(allStudiosError){setOwnedStudios([]);Alert.alert("전체 학원 조회 실패",getUserErrorMessage(allStudiosError));}
+    else setOwnedStudios(allStudios||[]);
+    setOwner(true);
+    setLoading(false);return;
+   }
    const {data:ownerRows,error:ownerListError}=await supabase.from("studio_owners").select("studio_id").eq("user_id",current.user.id);
    if(ownerListError){setOwnedStudios([]);Alert.alert("관리 학원 조회 실패",getUserErrorMessage(ownerListError));}
    else if(ownerRows?.length){
@@ -105,11 +116,11 @@ export default function StudioManager(){
    supabase.from("studio_owner_applications").select("id,status,auto_match_status,auto_match_details,review_note,created_at,verification_url,verification_code,verification_method").eq("studio_id",studioId).eq("user_id",current.user.id).order("created_at",{ascending:false}).limit(1).maybeSingle(),
    supabase.from("studios").select("name,district,address,phone,website_url,description,representative_image_path,coupon_available").eq("id",studioId).maybeSingle()
   ]);
-  setOwner(!!ownerResult.data);
+  setOwner(admin||!!ownerResult.data);
   setApplication(appResult.data||null);
   if(appResult.data){setBlogUrl(appResult.data.verification_url||"");setBlogVerificationCode(appResult.data.verification_code||"");setVerificationMethod(appResult.data.verification_method||"phone");}
   if(studioResult.data){setProfileName(studioResult.data.name||studioName);setProfileDistrict(studioResult.data.district||"");setProfileAddress(studioResult.data.address||"");setProfilePhone(studioResult.data.phone||"");setProfileWebsite(studioResult.data.website_url||"");setProfileDescription(studioResult.data.description||"");setProfileCouponAvailable(!!studioResult.data.coupon_available);setRepresentativeImagePath(studioResult.data.representative_image_path||null);}
-  if(ownerResult.data){
+  if(admin||ownerResult.data){
    const [scheduleResult,priceResult,noticeResult,historyResult,classResult,couponResult,galleryResult]=await Promise.all([
     supabase.from("studio_public_schedules").select("id,schedule_text,image_path,is_active,published_at").eq("studio_id",studioId).not("image_path","is",null).order("published_at",{ascending:false}).limit(20),
     supabase.from("studio_public_prices").select("id,amount_krw,price_period,image_path,is_active,published_at").eq("studio_id",studioId).not("image_path","is",null).order("published_at",{ascending:false}).limit(20),
@@ -561,7 +572,7 @@ export default function StudioManager(){
    <View style={s.card}><Text style={s.body}>학원 관리 권한을 신청하거나 관리 기능을 사용하려면 먼저 로그인해 주세요.</Text>{button("로그인하기",()=>router.push({pathname:"/account",params:{returnTo:"studio-manager",studioId,studioName}}))}</View>
   :!studioId?
    ownedStudios.length?
-    <View style={s.card}><Text style={s.cardTitle}>승인된 학원 관리</Text><Text style={s.body}>승인된 학원 관리자 계정입니다. 관리할 학원을 선택하세요.</Text>{ownedStudios.map(item=><View key={item.id} style={s.item}><Text style={s.itemTitle}>{item.name}</Text><Text style={s.body}>{[item.district,item.address].filter(Boolean).join(" · ")||"주소 정보 없음"}</Text>{button("학원 관리 열기",()=>router.push({pathname:"/studio-manager",params:{studioId:item.id,studioName:item.name}}))}</View>)}</View>
+    <View style={s.card}><Text style={s.cardTitle}>{isAdmin?"전체 학원 관리":"승인된 학원 관리"}</Text><Text style={s.body}>{isAdmin?"서비스 관리자 권한으로 모든 학원을 관리할 수 있습니다.":"승인된 학원 관리자 계정입니다. 관리할 학원을 선택하세요."}</Text>{ownedStudios.map(item=><View key={item.id} style={s.item}><Text style={s.itemTitle}>{item.name}</Text><Text style={s.body}>{[item.district,item.address].filter(Boolean).join(" · ")||"주소 정보 없음"}</Text>{button("학원 관리 열기",()=>router.push({pathname:"/studio-manager",params:{studioId:item.id,studioName:item.name}}))}</View>)}</View>
     :<View style={s.card}>
      <Text style={s.cardTitle}>관리할 학원 검색</Text>
      <Text style={s.body}>학원명을 검색한 뒤 해당 학원을 선택하면 관리자 권한 신청서를 작성할 수 있습니다.</Text>
