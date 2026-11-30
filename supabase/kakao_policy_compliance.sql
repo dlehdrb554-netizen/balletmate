@@ -1,7 +1,6 @@
 -- Kakao Local API policy compliance and historical data cleanup.
 -- Safe to rerun. This removes Kakao API response-derived data from persistent storage.
--- Place ID and landing URL are permitted to persist; this cleanup preserves them.
--- All other Local API response fields, including coordinates, are removed.
+-- This app elects to remove all Kakao-derived values, including the otherwise-permitted place ID and landing URL.
 -- NEIS fields remain because they come from an independent government source.
 
 begin;
@@ -87,6 +86,8 @@ set name = coalesce(nullif(trim(c.academy_name), ''), '정보 미제공 학원')
       when s.website_url ilike '%place.map.kakao.com/%' then null
       else s.website_url
     end,
+    kakao_place_id = null,
+    kakao_place_url = null,
     source_name = 'NEIS 독립 출처',
     verified_at = null,
     is_active = false,
@@ -187,5 +188,5 @@ where (source_status = 'kakao_only' or source_name ilike '%kakao%')
   );
 
 -- API-derived name/address/phone/coordinates/scores/logs are removed.
--- Permitted place IDs and landing URLs remain available if needed by future flows.
+-- This cleanup intentionally removes even the otherwise-permitted place IDs and landing URLs.
 -- Live search remains available; response data is used only to render the current search UI.
