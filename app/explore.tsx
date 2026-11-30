@@ -228,6 +228,13 @@ export default function Home() {
       console.warn("Map activation location refresh failed:",error);
     });
   },[router,setView]);
+  const selectRegionCandidate=(candidate:(typeof regionSearchCandidates)[number])=>{
+    setRegionSearchOpen(false);setRegionSearchCandidates([]);
+    setSearchMatches(candidate.studios);setGlobalSearchStudios(candidate.studios);
+    setSearchResultsOpen(false);setSearchFocused(false);setSelected(null);setAreaLocked(false);setMapMoved(false);
+    setSearchedRegion(candidate.center);setRegion(candidate.center);setPendingMapTarget(candidate.center);
+    setSearchSubmitting(false);enterMap();
+  };
 
   const [selectedListRegion,setSelectedListRegion]=useState("전체");
   const [rankMode,setRankMode]=useState<"views"|"favorites">("views");
@@ -999,13 +1006,6 @@ export default function Home() {
       const minLat=Math.min(...latitudes),maxLat=Math.max(...latitudes),minLng=Math.min(...longitudes),maxLng=Math.max(...longitudes);
       return {key,label:group.label,studios:group.studios,center:{latitude:(minLat+maxLat)/2,longitude:(minLng+maxLng)/2,latitudeDelta:Math.max(0.009,Math.min(0.12,(maxLat-minLat)*1.6+0.012)),longitudeDelta:Math.max(0.009,Math.min(0.12,(maxLng-minLng)*1.6+0.012))}};
     }).sort((a,b)=>Number(!a.label.startsWith("서울"))-Number(!b.label.startsWith("서울"))||a.label.localeCompare(b.label,"ko"));
-    const selectRegionCandidate=(candidate:typeof candidates[number])=>{
-      setRegionSearchOpen(false);setRegionSearchCandidates([]);
-      setSearchMatches(candidate.studios);setGlobalSearchStudios(candidate.studios);
-      setSearchResultsOpen(false);setSearchFocused(false);setSelected(null);setAreaLocked(false);setMapMoved(false);
-      setSearchedRegion(candidate.center);setRegion(candidate.center);setPendingMapTarget(candidate.center);
-      setSearchSubmitting(false);enterMap();
-    };
     if(candidates.length>1){
       setRegionSearchCandidates(candidates);setRegionSearchOpen(true);setSearchSubmitting(false);setSearchFocused(false);
       return;
