@@ -1,7 +1,7 @@
 -- Kakao Local API policy compliance and historical data cleanup.
--- Safe to rerun. This removes Kakao API response-derived data from persistent storage.
--- This app elects to remove all Kakao-derived values, including the otherwise-permitted place ID and landing URL.
--- NEIS fields remain because they come from an independent government source.
+-- Safe to rerun. Removes Kakao API response-derived data from persistent storage.
+-- This app elects to remove all Kakao-derived values, including place ID and landing URL.
+-- NEIS and independently user-entered data remain. Related user content is preserved.
 
 begin;
 
@@ -38,15 +38,11 @@ where kakao_name is not null
    or kakao_checked_at is not null
    or kakao_status <> 'pending';
 
--- Verification logs contain API result counts, scores and match explanations.
+-- Verification/discovery logs contain API-derived counts and match results.
 delete from public.neis_ballet_kakao_verification_runs;
-
--- Discovery run logs contain result/insert/duplicate counts derived from API calls.
 delete from public.studio_discovery_runs;
 
--- Do not let studio edit-history triggers copy the soon-to-be-erased Kakao
--- values into another persistent table during this one-time cleanup. Restore
--- exactly the triggers that were enabled before cleanup (not every matching trigger).
+-- Prevent history/audit triggers from copying values being erased.
 create temp table balletmate_cleanup_disabled_triggers(trigger_name text primary key) on commit drop;
 insert into balletmate_cleanup_disabled_triggers(trigger_name)
 select t.tgname
@@ -61,6 +57,7 @@ where t.tgrelid = 'public.studios'::regclass
        or t.tgname ilike '%history%'
        or t.tgname ilike '%information_change%'
        or t.tgname ilike '%profile_change%');
+
 do $balletmate$
 declare trigger_row record;
 begin
@@ -70,9 +67,8 @@ begin
   end loop;
 end $balletmate$;
 
--- If a Kakao-discovered row was independently matched to NEIS, replace its
--- Kakao name/address/phone with the independent NEIS source. Kakao coordinates
--- are never retained; the row is unpublished until independently geocoded.
+-- Replace Kakao-derived fields with independent NEIS fields where a valid
+-- independent NEIS match exists. Never retain Kakao coordinates or identifiers.
 update public.studios s
 set name = coalesce(nullif(trim(c.academy_name), ''), '정보 미제공 학원'),
     latitude = 0,
@@ -83,12 +79,12 @@ set name = coalesce(nullif(trim(c.academy_name), ''), '정보 미제공 학원')
     tags = array[]::text[],
     description = null,
     website_url = case
-      when s.website_url ilike '%place.map.kakao.com/%' then null
+      when s.website_url ilike '%place.map.kakao.com%' then null
       else s.website_url
     end,
     kakao_place_id = null,
     kakao_place_url = null,
-    source_url = case when source_url ilike '%place.map.kakao.com/%' then null else source_url end,
+    source_url = case when s.source_url ilike '%place.map.kakao.com%' then null else s.source_url end,
     source_name = 'NEIS 독립 출처',
     verified_at = null,
     is_active = false,
@@ -100,12 +96,13 @@ where c.matched_studio_id = s.id
   and c.is_open = true
   and (
     s.source_name ilike '%kakao%'
-    or s.source_status = 'both'
+    or s.source_status in ('both', 'kakao_only')
+    or s.kakao_place_id is not null
+    or s.kakao_place_url is not null
   );
 
--- Kakao-only studios have no independent source record. Keep their UUIDs so
--- existing reviews/classes/bookmarks/owner relations are not cascade-deleted,
--- but remove all API-derived content and unpublish them.
+-- Kakao-only studios have no independent source record. Preserve their UUIDs
+-- and foreign-key relationships, but erase every Kakao-derived value and unpublish.
 update public.studios s
 set name = '정보 미제공 학원',
     latitude = 0,
@@ -116,9 +113,12 @@ set name = '정보 미제공 학원',
     description = null,
     phone = null,
     website_url = case
-      when s.website_url ilike '%place.map.kakao.com/%' then null
+      when s.website_url ilike '%place.map.kakao.com%' then null
       else s.website_url
     end,
+    kakao_place_id = null,
+    kakao_place_url = null,
+    source_url = case when s.source_url ilike '%place.map.kakao.com%' then null else s.source_url end,
     source_name = null,
     verified_at = null,
     is_active = false,
@@ -127,6 +127,10 @@ set name = '정보 미제공 학원',
 where (
     s.source_status = 'kakao_only'
     or s.source_name ilike '%kakao%'
+    or s.kakao_place_id is not null
+    or s.kakao_place_url is not null
+    or s.source_url ilike '%place.map.kakao.com%'
+    or s.website_url ilike '%place.map.kakao.com%'
   )
   and not exists (
     select 1
@@ -136,7 +140,7 @@ where (
       and c.is_open = true
   );
 
--- Restore only the triggers disabled above.
+-- Restore only triggers that were enabled before this cleanup.
 do $balletmate$
 declare trigger_row record;
 begin
@@ -146,19 +150,20 @@ begin
   end loop;
 end $balletmate$;
 
--- Remove earlier snapshots of Kakao-origin studio fields from edit history.
+-- Remove historical snapshots for studios identified as Kakao-origin by the
+-- cleanup result. This intentionally does not delete reviews/classes/bookmarks.
 delete from public.studio_owner_edit_history h
 where h.entity = 'studios'
   and h.studio_id in (
     select s.id
     from public.studios s
-    where s.name = '정보 미제공 학원'
+    where s.source_status = 'kakao_only'
        or s.source_name = 'NEIS 독립 출처'
   );
 
 commit;
 
--- Audit: no Kakao Local API response fields should remain.
+-- Audits: each count must be zero for the relevant Kakao-derived storage.
 select
   (select count(*) from public.neis_ballet_academy_candidates
    where kakao_name is not null
@@ -169,14 +174,18 @@ select
       or kakao_match_score is not null
       or kakao_match_reason is not null
       or kakao_checked_at is not null
-) as neis_kakao_response_fields_remaining,
+      or kakao_status <> 'pending'
+  ) as neis_kakao_fields_remaining,
   (select count(*) from public.neis_ballet_kakao_verification_runs) as verification_logs_remaining,
   (select count(*) from public.studio_discovery_runs) as discovery_logs_remaining;
 
-select count(*) as studio_kakao_response_fields_remaining
-from public.studios
-where (source_status = 'kakao_only' or source_name ilike '%kakao%')
-  and (
+-- Audit all studio rows, not only rows whose source labels still say Kakao.
+select
+  count(*) filter (where kakao_place_id is not null) as kakao_place_ids_remaining,
+  count(*) filter (where kakao_place_url is not null) as kakao_place_urls_remaining,
+  count(*) filter (where source_url ilike '%place.map.kakao.com%') as kakao_source_urls_remaining,
+  count(*) filter (where website_url ilike '%place.map.kakao.com%') as kakao_website_urls_remaining,
+  count(*) filter (where source_status = 'kakao_only' and (
     name <> '정보 미제공 학원'
     or latitude <> 0
     or longitude <> 0
@@ -185,9 +194,9 @@ where (source_status = 'kakao_only' or source_name ilike '%kakao%')
     or phone is not null
     or cardinality(tags) > 0
     or description is not null
-    or website_url ilike '%place.map.kakao.com/%'
-  );
+  )) as kakao_only_profile_fields_remaining
+from public.studios;
 
--- API-derived name/address/phone/coordinates/scores/logs are removed.
--- This cleanup intentionally removes even the otherwise-permitted place IDs and landing URLs.
--- Live search remains available; response data is used only to render the current search UI.
+-- Note: this script does not delete the studios rows themselves, so existing
+-- foreign-key relationships and user-generated reviews/classes/bookmarks remain.
+-- Live Kakao search may still render response fields transiently without storing them.
