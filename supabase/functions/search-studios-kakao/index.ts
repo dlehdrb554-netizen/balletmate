@@ -169,7 +169,7 @@ Deno.serve(async (req) => {
       name: String(item.place_name || "").trim(),
       latitude,
       longitude,
-      district: address.split(/\\s+/).slice(0, 2).join(" ") || null,
+      district: address.split(/\s+/).slice(0, 2).join(" ") || null,
       address: address || null,
       tags: [],
       coupon_available: false,
