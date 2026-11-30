@@ -77,7 +77,7 @@ const dedupeStudioRows=(input:any[])=>{
 export default function Admin() {
  const isDark=useColorScheme()==="dark";
  const styles=useMemo(()=>createStyles(isDark),[isDark]);
-  const [adminTab,setAdminTab]=useState<"overview"|"studios"|"owners"|"approvedOwners"|"community"|"reviewReports"|"notices"|"studioChanges">("overview");
+  const [adminTab,setAdminTab]=useState<"overview"|"studios"|"registrationReports"|"owners"|"approvedOwners"|"community"|"reviewReports"|"notices"|"studioChanges">("overview");
   const [adminScrollRef]=useState<{current:ScrollView|null}>({current:null});
   const [studioEditPanelY]=useState<{current:number}>({current:0});
   const [studioActionId,setStudioActionId]=useState<string|null>(null);
