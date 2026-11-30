@@ -114,7 +114,9 @@ create or replace function public.admin_update_studio_registration_report(
 as $update_report$
 begin
   if not public.is_balletmate_admin() then raise exception '관리자 권한이 필요합니다.'; end if;
-  if p_status not in ('in_review','approved','rejected') then raise exception '잘못된 심사 상태입니다.'; end if;
+  -- Approval is only possible through admin_link_studio_registration_report,
+  -- which requires a newly created canonical studio row.
+  if p_status not in ('in_review','rejected') then raise exception '승인은 학원 정보 연결 절차로만 처리할 수 있습니다.'; end if;
   update public.studio_registration_reports
   set status = p_status, admin_note = nullif(trim(coalesce(p_admin_note,'')), ''),
       reviewed_by = auth.uid(), reviewed_at = now(), updated_at = now()
@@ -129,14 +131,27 @@ create or replace function public.admin_link_studio_registration_report(
 as $link_report$
 begin
   if not public.is_balletmate_admin() then raise exception '관리자 권한이 필요합니다.'; end if;
-  if not exists(select 1 from public.studios where id = p_studio_id) then
-    raise exception '등록된 학원 정보를 찾을 수 없습니다.';
+  -- Only link the independently entered report to the new row created from
+  -- this workflow; never approve an unrelated existing studio by arbitrary ID.
+  if not exists(
+    select 1
+    from public.studios s
+    join public.studio_registration_reports r on r.id = p_report_id
+    where s.id = p_studio_id
+      and s.name = r.academy_name
+      and s.source_name = '사용자 직접 제보'
+      and coalesce(s.source_url, '') = ''
+      and r.status in ('pending','in_review')
+      and r.created_studio_id is null
+  ) then
+    raise exception '제보 내용으로 새로 등록한 학원 정보만 연결할 수 있습니다.';
   end if;
   update public.studio_registration_reports
   set status = 'approved', created_studio_id = p_studio_id,
       admin_note = '학원 정보 등록 완료', reviewed_by = auth.uid(),
       reviewed_at = now(), updated_at = now()
-  where id = p_report_id and status in ('pending','in_review');
+  where id = p_report_id and status in ('pending','in_review')
+    and created_studio_id is null;
   return found;
 end;
 $link_report$;
