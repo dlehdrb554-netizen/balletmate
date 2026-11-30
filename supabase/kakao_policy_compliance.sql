@@ -76,8 +76,6 @@ from public.studios s
 where (
     s.source_status = 'kakao_only'
     or s.source_name ilike '%kakao%'
-    or s.kakao_place_id is not null
-    or s.kakao_place_url is not null
     or s.source_url ilike '%place.map.kakao.com%'
     or s.website_url ilike '%place.map.kakao.com%'
   );
@@ -97,8 +95,6 @@ set name = coalesce(nullif(trim(c.academy_name), ''), '정보 미제공 학원')
       when s.website_url ilike '%place.map.kakao.com%' then null
       else s.website_url
     end,
-    kakao_place_id = null,
-    kakao_place_url = null,
     source_url = case when s.source_url ilike '%place.map.kakao.com%' then null else s.source_url end,
     source_name = 'NEIS 독립 출처',
     verified_at = null,
@@ -112,8 +108,6 @@ where c.matched_studio_id = s.id
   and (
     s.source_name ilike '%kakao%'
     or s.source_status in ('both', 'kakao_only')
-    or s.kakao_place_id is not null
-    or s.kakao_place_url is not null
   );
 
 -- Kakao-only studios have no independent source record. Preserve their UUIDs
@@ -131,8 +125,6 @@ set name = '정보 미제공 학원',
       when s.website_url ilike '%place.map.kakao.com%' then null
       else s.website_url
     end,
-    kakao_place_id = null,
-    kakao_place_url = null,
     source_url = case when s.source_url ilike '%place.map.kakao.com%' then null else s.source_url end,
     source_name = null,
     verified_at = null,
@@ -142,8 +134,6 @@ set name = '정보 미제공 학원',
 where (
     s.source_status = 'kakao_only'
     or s.source_name ilike '%kakao%'
-    or s.kakao_place_id is not null
-    or s.kakao_place_url is not null
     or s.source_url ilike '%place.map.kakao.com%'
     or s.website_url ilike '%place.map.kakao.com%'
   )
@@ -193,8 +183,6 @@ select
 
 -- Audit all studio rows, not only rows whose source labels still say Kakao.
 select
-  count(*) filter (where kakao_place_id is not null) as kakao_place_ids_remaining,
-  count(*) filter (where kakao_place_url is not null) as kakao_place_urls_remaining,
   count(*) filter (where source_url ilike '%place.map.kakao.com%') as kakao_source_urls_remaining,
   count(*) filter (where website_url ilike '%place.map.kakao.com%') as kakao_website_urls_remaining,
   count(*) filter (where source_status = 'kakao_only' and (
