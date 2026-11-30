@@ -43,3 +43,42 @@ export async function fetchCouponsForStudio(studioId: string): Promise<StudioCou
   inFlight.set(studioId, request);
   return request;
 }
+
+const isRunning = (coupon: { starts_at: string | null; ends_at: string | null }, now: number) => {
+  const start = coupon.starts_at ? new Date(coupon.starts_at).getTime() : null;
+  const end = coupon.ends_at ? new Date(coupon.ends_at).getTime() : null;
+  return (start === null || (Number.isFinite(start) && start <= now)) &&
+    (end === null || (Number.isFinite(end) && end >= now));
+};
+
+let eventIdsCache: { savedAt: number; ids: Set<string> } | null = null;
+let eventIdsInFlight: Promise<Set<string>> | null = null;
+
+/** Studios that currently run at least one active 할인·혜택 entry (shown to users as "이벤트"). */
+export async function fetchActiveEventStudioIds(): Promise<Set<string>> {
+  if (!supabase) return new Set();
+  if (eventIdsCache && Date.now() - eventIdsCache.savedAt < CACHE_MS) return eventIdsCache.ids;
+  if (eventIdsInFlight) return eventIdsInFlight;
+  const client = supabase;
+  eventIdsInFlight = (async () => {
+    const ids = new Set<string>();
+    const now = Date.now();
+    const pageSize = 1000;
+    for (let from = 0; from < 20000; from += pageSize) {
+      const { data, error } = await client
+        .from("coupons")
+        .select("studio_id,starts_at,ends_at")
+        .eq("is_active", true)
+        .order("id")
+        .range(from, from + pageSize - 1);
+      if (error) throw error;
+      for (const row of (data || []) as { studio_id: string; starts_at: string | null; ends_at: string | null }[]) {
+        if (isRunning(row, now)) ids.add(row.studio_id);
+      }
+      if (!data || data.length < pageSize) break;
+    }
+    eventIdsCache = { savedAt: now, ids };
+    return ids;
+  })().finally(() => { eventIdsInFlight = null; });
+  return eventIdsInFlight;
+}

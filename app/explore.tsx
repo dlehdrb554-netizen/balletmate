@@ -29,7 +29,7 @@ import { fetchClassesForStudio, StudioClass } from "../lib/classes";
 import { searchStudiosByClassFilters, searchStudioIdsByClassName } from "../lib/class-search";
 // Prevent duplicate review prompts across Explore remounts.
 let reviewPromptInFlight = false;
-import { fetchCouponsForStudio } from "../lib/coupons";
+import { fetchActiveEventStudioIds, fetchCouponsForStudio, type StudioCoupon } from "../lib/coupons";
 import { fetchStudioPublicPrices, StudioPublicPrice, fetchStudioPublicSchedules, StudioPublicSchedule } from "../lib/studio-public-materials";
 import { supabase, supabaseConfigured } from "../lib/supabase";
 import * as Location from "expo-location";
@@ -534,6 +534,15 @@ export default function Home() {
   const [adult,setAdult]=useState(false);
   const [kids,setKids]=useState(false);
   const [coupon,setCoupon]=useState(false);
+  const [eventOnly,setEventOnly]=useState(false);
+  const [eventStudioIds,setEventStudioIds]=useState<Set<string>>(()=>new Set());
+  const [detailEvents,setDetailEvents]=useState<StudioCoupon[]>([]);
+  useEffect(()=>{
+    if(!eventOnly)return;
+    let active=true;
+    fetchActiveEventStudioIds().then(ids=>{if(active)setEventStudioIds(ids);}).catch(error=>{console.warn("Event studios unavailable:",error?.message||error);});
+    return()=>{active=false;};
+  },[eventOnly]);
   const [level,setLevel]=useState<string|null>(null);
   const [dayFilter,setDayFilter]=useState<string|null>(null);
   const [timeFilter,setTimeFilter]=useState<string|null>(null);
@@ -694,6 +703,7 @@ export default function Home() {
     if(mapSearchFilter && !globalSearchIdSet.has(s.id) && !s.name.toLowerCase().includes(mapSearchFilter) && !s.area.toLowerCase().includes(mapSearchFilter) && !s.tags.some(t=>t.toLowerCase().includes(mapSearchFilter)) && !classSearchIdSet.has(s.id)) return false;
     if((adult||kids)&&!((adult&&s.adult)||(kids&&s.kids)))return false;
     if(coupon&&!s.coupon)return false;
+    if(eventOnly&&!eventStudioIds.has(s.id))return false;
     if(hasClassLevelFilters&&!classFilterIdSet.has(s.id))return false;
     if(level&&!s.level.includes(level))return false;
     if(dayFilter&&!s.days.includes(dayFilter))return false;
@@ -707,7 +717,7 @@ export default function Home() {
       if(Math.abs(s.lat-searchedRegion.latitude)>latSpan||Math.abs(s.lng-searchedRegion.longitude)>lngSpan)return false;
     }
     return true;
-  }),[mergedStudios,globalSearchIdSet,mapSearchFilter,classSearchIdSet,adult,kids,coupon,level,dayFilter,timeFilter,durationFilter,hasClassLevelFilters,classFilterIdSet,maxDistance,areaLocked,searchedRegion,region]);
+  }),[mergedStudios,globalSearchIdSet,mapSearchFilter,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,level,dayFilter,timeFilter,durationFilter,hasClassLevelFilters,classFilterIdSet,maxDistance,areaLocked,searchedRegion,region]);
 
   const mapMarkers=useMemo(()=>{
     // Typing only filters the overlay list; map markers change only after explicit submission.
@@ -788,6 +798,7 @@ export default function Home() {
     if(normalizedSearch&&!globalSearchIdSet.has(s.id)&&!s.name.toLowerCase().includes(normalizedSearch)&&!s.area.toLowerCase().includes(normalizedSearch)&&!s.tags.some(t=>t.toLowerCase().includes(normalizedSearch))&&!classSearchIdSet.has(s.id))return false;
     if((adult||kids)&&!((adult&&s.adult)||(kids&&s.kids)))return false;
     if(coupon&&!s.coupon)return false;
+    if(eventOnly&&!eventStudioIds.has(s.id))return false;
     if(hasClassLevelFilters&&!classFilterIdSet.has(s.id))return false;
     if(level&&!s.level.includes(level))return false;
     if(dayFilter&&!s.days.includes(dayFilter))return false;
@@ -795,13 +806,13 @@ export default function Home() {
     if(durationFilter!==null&&!(s.classDurations?.length?s.classDurations.includes(durationFilter):s.duration===durationFilter))return false;
     if(maxDistance!==null&&distanceKm(region.latitude,region.longitude,s.lat,s.lng)>maxDistance)return false;
     return true;
-  }),[directoryStudios,globalSearchStudios,normalizedSearch,globalSearchIdSet,classSearchIdSet,adult,kids,coupon,hasClassLevelFilters,classFilterIdSet,level,dayFilter,timeFilter,durationFilter,maxDistance,region]);
+  }),[directoryStudios,globalSearchStudios,normalizedSearch,globalSearchIdSet,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,hasClassLevelFilters,classFilterIdSet,level,dayFilter,timeFilter,durationFilter,maxDistance,region]);
   const listRows=useMemo(()=>{
     const rows=view==="favorites"?favoriteStudios:directoryResults.filter(studio=>selectedListRegion!=="전체"?canonicalArea(studio.area)===selectedListRegion:(regionProvince==="전체"||parseArea(studio.area).province===regionProvince)&&(regionCity==="전체"||parseArea(studio.area).city===regionCity));
     return [...rows].sort((a,b)=>distanceKm(region.latitude,region.longitude,a.lat,a.lng)-distanceKm(region.latitude,region.longitude,b.lat,b.lng));
    },[view,favoriteStudios,directoryResults,region,selectedListRegion,regionProvince,regionCity]);
    const visibleListRows=useMemo(()=>listRows.slice(0,visibleListCount),[listRows,visibleListCount]);
-   useEffect(()=>{setVisibleListCount(25);},[view,selectedListRegion,regionProvince,regionCity,search,adult,kids,coupon,hasClassLevelFilters,level,dayFilter,timeFilter,durationFilter,maxDistance]);
+   useEffect(()=>{setVisibleListCount(25);},[view,selectedListRegion,regionProvince,regionCity,search,adult,kids,coupon,eventOnly,hasClassLevelFilters,level,dayFilter,timeFilter,durationFilter,maxDistance]);
    const loadMoreListRows=useCallback(()=>{setVisibleListCount(current=>Math.min(current+25,listRows.length));},[listRows.length]);
   useEffect(()=>{
     if(view!=="list"||!supabase)return;
@@ -1523,7 +1534,7 @@ export default function Home() {
     return()=>{cancelled=true;clearTimeout(timer);};
   },[view,pendingMapTarget]);
   const isAreaChanged=Math.abs(region.latitude-searchedRegion.latitude)>Math.max(0.004,searchedRegion.latitudeDelta*0.12)||Math.abs(region.longitude-searchedRegion.longitude)>Math.max(0.004,searchedRegion.longitudeDelta*0.12)||Math.abs(region.latitudeDelta-searchedRegion.latitudeDelta)>searchedRegion.latitudeDelta*0.18||Math.abs(region.longitudeDelta-searchedRegion.longitudeDelta)>searchedRegion.longitudeDelta*0.18;
-  const activeFilters=(adult?1:0)+(kids?1:0)+(coupon?1:0)+(level?1:0)+(dayFilter?1:0)+(timeFilter?1:0)+(durationFilter!==null?1:0)+(classTypeFilter?1:0)+(maxDistance!==null?1:0);
+  const activeFilters=(adult?1:0)+(kids?1:0)+(coupon?1:0)+(eventOnly?1:0)+(level?1:0)+(dayFilter?1:0)+(timeFilter?1:0)+(durationFilter!==null?1:0)+(classTypeFilter?1:0)+(maxDistance!==null?1:0);
   const removeCompareStudio=useCallback((studioId:string)=>{
     // Lock briefly so a second row cannot inherit the same tap while the list reflows.
     if(compareRemovalLockRef.current||!compareIdsRef.current.includes(studioId))return;
@@ -1580,7 +1591,7 @@ export default function Home() {
       else client.from("user_favorites").upsert({user_id:uid,studio_id:studio.id,studio_snapshot:studio,updated_at:new Date().toISOString()},{onConflict:"user_id,studio_id"}).then(({error})=>{if(error)console.warn("Favorite save sync failed",error);});
     });
   },[favoriteIds,favoriteStudios]);
-  const resetFilters=()=>{setAdult(false);setKids(false);setCoupon(false);setLevel(null);setDayFilter(null);setTimeFilter(null);setDurationFilter(null);setClassTypeFilter(null);setMaxDistance(null);};
+  const resetFilters=()=>{setAdult(false);setKids(false);setCoupon(false);setEventOnly(false);setLevel(null);setDayFilter(null);setTimeFilter(null);setDurationFilter(null);setClassTypeFilter(null);setMaxDistance(null);};
   const resetListFilters=()=>{areaSearchRequestId.current++;searchSubmitRequestId.current++;setSearchSubmitting(false);resetFilters();setRegionProvince("전체");setRegionCity("전체");setSelectedListRegion("전체");setSearch("");setGlobalSearchStudios([]);setSearchMatches([]);setAreaLocked(false);Keyboard.dismiss();};
   const openDirections=async(studio:Studio,provider:"google"|"kakao")=>{
     const destination=studio.address||studio.name;
@@ -1650,6 +1661,8 @@ export default function Home() {
     setStudioPublicPrices([]);
     setStudioPublicSchedules([]);
     setStudioOwnerNotices([]);
+    setDetailEvents([]);
+    fetchCouponsForStudio(s.id).then(rows=>{if(requestId===detailRequestId.current)setDetailEvents(rows);}).catch(()=>{});
     if(supabaseConfigured){
       setClassesLoading(true);
       retryDetailRequest(()=>fetchStudioById(s.id)).then(row=>{
@@ -1919,11 +1932,12 @@ export default function Home() {
                 const amounts=prices.map(price=>Number(price.amount_krw||0)).filter(value=>value>0);
                 const maxDuration=Math.max(studio?.duration||0,...(studio?.classDurations||[]),...classes.map(cls=>Number(cls.duration_minutes)||0));
                 const priceValue=amounts.length?amounts.map(amount=>amount.toLocaleString("ko-KR")+"원").join(" · "):"미등록";
-                const couponValue=compareCouponStates[id]==="available"?"유":compareCouponStates[id]==="none"?"무":"확인 필요";
+                const couponValue=compareCouponStates[id]==="available"?"진행 중":compareCouponStates[id]==="none"?"없음":"확인 필요";
                 const durationValue=maxDuration>0?maxDuration+"분":"미등록";
                 const rows=[
                   {key:"price",label:"가격",icon:"cash-outline" as const,value:priceValue},
-                  {key:"coupon",label:"체험 쿠폰",icon:"ticket-outline" as const,value:couponValue},
+                  {key:"coupon",label:"1회 쿠폰",icon:"ticket-outline" as const,value:studio?(studio.coupon?"제공":"미제공"):"확인 필요"},
+                  {key:"event",label:"이벤트",icon:"gift-outline" as const,value:couponValue},
                   {key:"duration",label:"수업시간",icon:"time-outline" as const,value:durationValue}
                 ];
                 return <View key={id} style={{borderRadius:14,backgroundColor:isDark?"#24212B":"#FFFFFF",borderWidth:1,borderColor:isDark?"#40394B":COLORS.line,overflow:"hidden"}}>
@@ -2060,6 +2074,14 @@ export default function Home() {
        <View style={{paddingHorizontal:10,paddingVertical:5,borderRadius:8,backgroundColor:detailStudio.coupon?(isDark?"#214536":"#E4F5EB"):(isDark?"#38383F":"#EEEEF1")}}><Text style={{fontSize:12,fontWeight:"800",color:detailStudio.coupon?(isDark?"#8FE0B0":"#18794E"):(isDark?"#B9B9C2":"#777783")}}>{detailStudio.coupon?"제공":"미제공"}</Text></View>
      </View>
    </View>
+   {detailEvents.length>0&&<View style={{marginTop:10,padding:14,borderRadius:14,backgroundColor:isDark?"#2A2340":"#F3EBFF",borderWidth:1,borderColor:isDark?"#4A3D6B":"#E2D6FF",gap:10}}>
+     <View style={{flexDirection:"row",alignItems:"center",gap:7}}><Ionicons name="gift-outline" size={19} color={isDark?"#E0D4FF":COLORS.purple}/><Text style={{fontSize:14,fontWeight:"900",color:isDark?"#F2F2F5":"#34343D"}}>진행 중인 이벤트</Text></View>
+     {detailEvents.map(event=>{const end=event.ends_at?new Date(event.ends_at):null;const endLabel=end&&Number.isFinite(end.getTime())?`${end.getMonth()+1}/${end.getDate()}까지`:"상시";return <View key={event.id} style={{gap:3}}>
+       <View style={{flexDirection:"row",alignItems:"center",gap:6,flexWrap:"wrap"}}><Text style={{fontSize:13,fontWeight:"800",color:isDark?"#F3EFFA":COLORS.ink}}>{event.title}</Text>{!!event.discount_text&&<Text style={{fontSize:12,fontWeight:"900",color:isDark?"#E0D4FF":COLORS.purple}}>{event.discount_text}</Text>}</View>
+       {!!event.description&&<Text style={{fontSize:12,lineHeight:18,color:isDark?"#C9C2D6":COLORS.muted}}>{event.description}</Text>}
+       <Text style={{fontSize:11,color:isDark?"#AAA3B5":"#8F899B"}}>{endLabel}</Text>
+     </View>;})}
+   </View>}
    {(()=>{const durations=Array.from(new Set([...studioClasses.map(item=>Number(item.duration_minutes||0)),...(detailStudio.classDurations||[]).map(Number),Number(detailStudio.duration||0)].filter(value=>value>0))).sort((a,b)=>a-b);const classPrices=studioClasses.map(item=>Number(item.price||0)).filter(value=>value>0);const publicPrices=studioPublicPrices.map(item=>Number(item.amount_krw||0)).filter(value=>value>0);const amounts=classPrices.length?classPrices:publicPrices;const priceLabel=amounts.length?(amounts.length===1?"₩"+amounts[0].toLocaleString("ko-KR"):"₩"+Math.min(...amounts).toLocaleString("ko-KR")+" ~ ₩"+Math.max(...amounts).toLocaleString("ko-KR")):"가격표 확인 필요";const pricePeriod=classPrices.length?"수업 등록 가격":(studioPublicPrices.find(item=>Number(item.amount_krw||0)>0)?.price_period||"등록된 가격표");return <View style={{marginHorizontal:0,marginTop:14}}>
      <Text style={{fontSize:15,fontWeight:"900",color:isDark?"#F4F0FA":COLORS.ink,marginBottom:9}}>등록 전 핵심 정보</Text>
      <View style={{flexDirection:"row",gap:8}}>
@@ -2142,7 +2164,7 @@ export default function Home() {
             <Text style={styles.sectionTitle}>시간대</Text><View style={styles.filterChoices}>{["오전","오후","저녁"].map(v=><Chip key={v} label={v} active={timeFilter===v} onPress={()=>setTimeFilter(timeFilter===v?null:v)}/>)}</View>
             <Text style={styles.sectionTitle}>수업 길이</Text><View style={styles.filterChoices}>{[45,50,60,75,90].map(v=><Chip key={v} label={v+"분"} active={durationFilter===v} onPress={()=>setDurationFilter(durationFilter===v?null:v)}/>)}</View>
             <Text style={styles.sectionTitle}>거리 (지도 중심 기준)</Text><View style={styles.filterChoices}>{[1,3,5,10].map(v=><Chip key={v} label={v+"km"} active={maxDistance===v} onPress={()=>setMaxDistance(maxDistance===v?null:v)}/>)}</View>
-            <Text style={styles.sectionTitle}>혜택</Text><View style={styles.filterChoices}><Chip label="쿠폰/할인" active={coupon} onPress={()=>setCoupon(!coupon)}/></View>
+            <Text style={styles.sectionTitle}>프로모션</Text><View style={styles.filterChoices}><Chip label="1회 쿠폰" active={coupon} onPress={()=>setCoupon(!coupon)}/><Chip label="이벤트" active={eventOnly} onPress={()=>setEventOnly(!eventOnly)}/></View>
             <Text style={styles.filterHint}>거리 필터는 현재 지도 중심을 기준으로 계산합니다.</Text>
             {view==="map"&&mapMoved&&<Text style={styles.filterHint}>이동한 지역의 학원까지 확인하려면 지도로 돌아가 ‘현 지도에서 검색’을 눌러주세요.</Text>}
           </ScrollView>
