@@ -279,7 +279,19 @@ export default function Home() {
   };
   useEffect(()=>{if(!supabase)return;void refreshAdminAccess();const {data:{subscription}}=supabase.auth.onAuthStateChange(()=>{void refreshAdminAccess();});return()=>subscription.unsubscribe();},[]);
   const [filterOpen,setFilterOpen]=useState(false);
-  const [filterSection,setFilterSection]=useState<FilterSectionKey|null>(null);
+  const [filterFocus,setFilterFocus]=useState<FilterSectionKey|null>(null);
+  const [filterCurrent,setFilterCurrent]=useState<FilterSectionKey>("age");
+  const filterScrollRef=useRef<ScrollView|null>(null);
+  const filterSectionY=useRef<Partial<Record<FilterSectionKey,number>>>({});
+  const filterTabsRef=useRef<ScrollView|null>(null);
+  const filterTabX=useRef<Partial<Record<FilterSectionKey,number>>>({});
+  const openFilters=(focus:FilterSectionKey|null)=>{setFilterFocus(focus);setFilterCurrent(focus||"age");setFilterOpen(true);};
+  const scrollFilterTo=(key:FilterSectionKey,animated=true)=>{
+    const y=filterSectionY.current[key];
+    filterTabLockUntil.current=Date.now()+600;
+    if(y!==undefined)filterScrollRef.current?.scrollTo({y:Math.max(0,y-8),animated});
+    setFilterCurrent(key);
+  };
   const [detailStudio,setDetailStudio]=useState<Studio|null>(null);
    const [failedRepresentativeImageUrl,setFailedRepresentativeImageUrl]=useState<string|null>(null);
   const [detailCanonicalLoading,setDetailCanonicalLoading]=useState(false);
@@ -495,7 +507,6 @@ export default function Home() {
       if(menuOpen){setMenuOpen(false);return true;}
       if(compareResultOpen){setCompareResultOpen(false);return true;}
       if(regionPickerOpen){if(expandedCity){setExpandedCity(null);return true;}if(expandedProvince){setExpandedProvince(null);return true;}setRegionPickerOpen(false);return true;}
-      if(filterSection){setFilterSection(null);return true;}
       if(filterOpen){setFilterOpen(false);return true;}
       if(detailStudio){detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);return true;}
       if(selected){
@@ -519,7 +530,7 @@ export default function Home() {
       return false;
     });
     return()=>subscription.remove();
-  },[mapSettingsOpen,menuOpen,compareResultOpen,regionPickerOpen,expandedProvince,expandedCity,filterOpen,filterSection,detailStudio,selected,view,enterMap]));
+  },[mapSettingsOpen,menuOpen,compareResultOpen,regionPickerOpen,expandedProvince,expandedCity,filterOpen,detailStudio,selected,view,enterMap]));
   useEffect(()=>{
     if(!compareResultOpen||compareIds.length<2){setCompareMaterialError(null);setCompareClassLoading(false);return;}
     let active=true;
@@ -1644,6 +1655,15 @@ export default function Home() {
       case "promo":return <View style={styles.filterChoices}><Chip label="1회 쿠폰" active={coupon} onPress={()=>setCoupon(!coupon)}/><Chip label="이벤트" active={eventOnly} onPress={()=>setEventOnly(!eventOnly)}/></View>;
     }
   };
+  useEffect(()=>{const x=filterTabX.current[filterCurrent];if(filterOpen&&x!==undefined)filterTabsRef.current?.scrollTo({x:Math.max(0,x-16),animated:true});},[filterCurrent,filterOpen]);
+  const filterTabLockUntil=useRef(0);
+  const handleFilterScroll=(y:number,atEnd:boolean)=>{
+    if(Date.now()<filterTabLockUntil.current)return;
+    if(atEnd&&visibleFilterSections.length){const last=visibleFilterSections[visibleFilterSections.length-1].key;if(last!==filterCurrent)setFilterCurrent(last);return;}
+    let current:FilterSectionKey=visibleFilterSections[0]?.key||"age";
+    for(const section of visibleFilterSections){const top=filterSectionY.current[section.key];if(top!==undefined&&top-24<=y)current=section.key;}
+    if(current!==filterCurrent)setFilterCurrent(current);
+  };
   const visibleFilterSections=FILTER_SECTIONS.filter(section=>section.key!=="classType"||classTypeOptions.length>0||!!classTypeFilter);
   const resetListFilters=()=>{areaSearchRequestId.current++;searchSubmitRequestId.current++;setSearchSubmitting(false);resetFilters();setRegionProvince("전체");setRegionCity("전체");setSelectedListRegion("전체");setSearch("");setGlobalSearchStudios([]);setSearchMatches([]);setAreaLocked(false);Keyboard.dismiss();};
   const openDirections=async(studio:Studio,provider:"google"|"kakao")=>{
@@ -1799,7 +1819,7 @@ export default function Home() {
     </View>
     <Pressable accessibilityRole="button" accessibilityLabel="학원 및 지역 검색" onPress={openSearchOverlay} style={styles.searchBox}><Image source={UI_ICONS.search} style={{width:24,height:24}}/><Text numberOfLines={1} style={[styles.searchInput,search?{color:isDark?"#FFFFFF":COLORS.ink}:null]}>{search||"학원명, 지역, 수업명을 검색해보세요"}</Text></Pressable>
     {!!search.trim()&&search.trim().length>=2&&<Text style={styles.searchHint}>{classSearchLoading?"수업명 검색 중…":"학원명·지역·태그·등록 수업명 검색"}</Text>}
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0,flexShrink:0}} contentContainerStyle={styles.quickFilters}><Pressable accessibilityRole="button" accessibilityLabel={activeFilters>0?`필터, ${activeFilters}개 적용됨`:"필터"} onPress={()=>setFilterOpen(true)} style={[styles.chip,activeFilters>0&&styles.chipActive]}><Image source={activeFilters>0?UI_ICONS.filterActive:UI_ICONS.filter} style={[{width:14,height:14},{tintColor:activeFilters>0?(isDark?"#E0D4FF":"#7A5AF9"):(isDark?"#D0CBD8":"#676767")}]}/><Text style={[styles.chipText,activeFilters>0&&styles.chipTextActive]}>필터</Text>{activeFilters>0&&<View style={styles.filterCount}><Text style={styles.filterCountText}>{activeFilters}</Text></View>}</Pressable>{visibleFilterSections.map(section=>{const count=filterSectionCount(section.key);const on=count>0;return <Pressable key={section.key} accessibilityRole="button" accessibilityLabel={on?`${section.label}, ${count}개 선택됨`:section.label} onPress={()=>setFilterSection(section.key)} style={[styles.chip,on&&styles.chipActive]}><Text style={[styles.chipText,on&&styles.chipTextActive]}>{section.label}{on&&<Text style={styles.chipCount}> {count}</Text>}</Text><Image source={on?UI_ICONS.chevronDownActive:UI_ICONS.chevronDown} style={[{width:12,height:12},isDark&&{tintColor:on?"#E0D4FF":"#D0CBD8"}]}/></Pressable>;})}</ScrollView>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0,flexShrink:0}} contentContainerStyle={styles.quickFilters}><Pressable accessibilityRole="button" accessibilityLabel={activeFilters>0?`필터, ${activeFilters}개 적용됨`:"필터"} onPress={()=>openFilters(null)} style={[styles.chip,activeFilters>0&&styles.chipActive]}><Image source={activeFilters>0?UI_ICONS.filterActive:UI_ICONS.filter} style={[{width:14,height:14},{tintColor:activeFilters>0?(isDark?"#E0D4FF":"#7A5AF9"):(isDark?"#D0CBD8":"#676767")}]}/><Text style={[styles.chipText,activeFilters>0&&styles.chipTextActive]}>필터</Text>{activeFilters>0&&<View style={styles.filterCount}><Text style={styles.filterCountText}>{activeFilters}</Text></View>}</Pressable>{visibleFilterSections.map(section=>{const count=filterSectionCount(section.key);const on=count>0;return <Pressable key={section.key} accessibilityRole="button" accessibilityLabel={on?`${section.label}, ${count}개 선택됨`:section.label} onPress={()=>openFilters(section.key)} style={[styles.chip,on&&styles.chipActive]}><Text style={[styles.chipText,on&&styles.chipTextActive]}>{section.label}{on&&<Text style={styles.chipCount}> {count}</Text>}</Text><Image source={on?UI_ICONS.chevronDownActive:UI_ICONS.chevronDown} style={[{width:12,height:12},isDark&&{tintColor:on?"#E0D4FF":"#D0CBD8"}]}/></Pressable>;})}</ScrollView>
     </View>
     <View style={styles.content}>
       <View style={styles.mapWrap}>
@@ -2199,23 +2219,6 @@ export default function Home() {
       </View></View></KeyboardAvoidingView>
     </Modal>
 
-    <Modal visible={!!filterSection} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setFilterSection(null)}>
-      <Pressable style={[styles.modalShade,{paddingBottom:modalBottomInset}]} onPress={()=>setFilterSection(null)}>
-        <Pressable style={[styles.modal,{padding:16,paddingBottom:12}]} onPress={()=>{}}>
-          <View style={styles.modalHead}>
-            <Text style={styles.modalTitle}>{FILTER_SECTIONS.find(section=>section.key===filterSection)?.label}</Text>
-            <Pressable onPress={()=>setFilterSection(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="닫기" style={{width:40,height:40,alignItems:"center",justifyContent:"center"}}>
-              <Text style={styles.dismissText}>×</Text>
-            </Pressable>
-          </View>
-          <View style={{paddingTop:8,paddingBottom:6}}>{filterSection&&renderFilterChoices(filterSection)}</View>
-          <View style={[styles.modalActions,{marginTop:18,paddingBottom:4}]}>
-            <Pressable style={styles.resetButton} onPress={()=>{if(filterSection)resetFilterSection(filterSection);}}><Text style={styles.resetText}>초기화</Text></Pressable>
-            <Pressable style={styles.applyButton} onPress={()=>setFilterSection(null)}><Text style={styles.applyText}>결과 {results.length}곳 보기</Text></Pressable>
-          </View>
-        </Pressable>
-      </Pressable>
-    </Modal>
     <Modal visible={filterOpen} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setFilterOpen(false)}>
       <View style={[styles.modalShade,{paddingTop:insets.top,paddingBottom:modalBottomInset}]}>
         <View style={[styles.modal,modalSheetStyle]}>
@@ -2225,8 +2228,9 @@ export default function Home() {
               <Text style={styles.dismissText}>×</Text>
             </Pressable>
           </View>
-          <ScrollView style={{flex:1,minHeight:0}} contentContainerStyle={{paddingBottom:16}} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator>
-            {FILTER_SECTIONS.map(section=><View key={section.key}><Text style={styles.sectionTitle}>{section.label}</Text>{renderFilterChoices(section.key)}</View>)}
+          <ScrollView ref={filterTabsRef} horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0,flexShrink:0,marginHorizontal:-16,borderBottomWidth:1,borderBottomColor:isDark?"#393342":"#F0F0F0"}} contentContainerStyle={{paddingHorizontal:16,gap:18}}>{visibleFilterSections.map(section=>{const current=filterCurrent===section.key;const count=filterSectionCount(section.key);return <Pressable key={section.key} onLayout={event=>{filterTabX.current[section.key]=event.nativeEvent.layout.x;}} onPress={()=>scrollFilterTo(section.key)} accessibilityRole="tab" accessibilityState={{selected:current}} style={{height:42,justifyContent:"center",borderBottomWidth:2,borderBottomColor:current?COLORS.purple:"transparent"}}><Text style={{fontSize:14,fontWeight:current?"800":"600",color:current?(isDark?"#E0D4FF":COLORS.purple):(isDark?"#AAA3B5":"#8F899B")}}>{section.label}{count>0&&<Text style={{color:isDark?"#B9A6FF":"#957EF6"}}> {count}</Text>}</Text></Pressable>;})}</ScrollView>
+          <ScrollView ref={filterScrollRef} onScroll={event=>{const {contentOffset,layoutMeasurement,contentSize}=event.nativeEvent;handleFilterScroll(contentOffset.y,contentOffset.y+layoutMeasurement.height>=contentSize.height-4);}} scrollEventThrottle={32} style={{flex:1,minHeight:0}} contentContainerStyle={{paddingBottom:16}} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator>
+            {visibleFilterSections.map(section=><View key={section.key} onLayout={event=>{const y=event.nativeEvent.layout.y;filterSectionY.current[section.key]=y;if(filterFocus===section.key){setFilterFocus(null);filterTabLockUntil.current=Date.now()+600;requestAnimationFrame(()=>filterScrollRef.current?.scrollTo({y:Math.max(0,y-8),animated:false}));}}}><Text style={styles.sectionTitle}>{section.label}</Text>{renderFilterChoices(section.key)}</View>)}
             {view==="map"&&mapMoved&&<Text style={styles.filterHint}>이동한 지역의 학원까지 확인하려면 지도로 돌아가 ‘현 지도에서 검색’을 눌러주세요.</Text>}
           </ScrollView>
           <View style={[styles.modalActions,{marginTop:10,paddingBottom:4}]}>
