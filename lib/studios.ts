@@ -194,10 +194,12 @@ export function mergeKakaoSearchResults(
     const rightTokens=new Set(addressTokens(right));
     const shared=addressTokens(left).filter(token=>rightTokens.has(token));
     if(!shared.length)return 0;
-    const distinctive=shared.some(token=>/(동|읍|면|리|로|길)$/.test(token)||/^\d+(?:-\d+)?$/.test(token));
-    return shared.length>=2?90:distinctive?78:0;
+    const hasRoad=shared.some(token=>/(로|길)$/.test(token));
+    const hasNumber=shared.some(token=>/^\d+(?:-\d+)?$/.test(token));
+    const hasNeighborhood=shared.some(token=>/(동|읍|면|리)$/.test(token));
+    return shared.length>=2&&hasNumber&&(hasRoad||hasNeighborhood)?100:0;
   };
-  const uniqueCandidates=[...new Map(databaseRows.filter(row=>row?.id&&row?.name).map(row=>[String(row.id),row])).values()];
+  const uniqueCandidates=[...new Map<string,typeof databaseRows[number]>(databaseRows.filter(row=>row?.id&&row?.name).map(row=>[String(row.id),row] as const)).values()];
   const output=new Map<string,StudioRecord>();
   for(const kakao of kakaoRows){
     const kakaoAddress=kakao.address||"";
