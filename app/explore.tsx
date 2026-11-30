@@ -882,7 +882,7 @@ export default function Home() {
       const current=await AsyncStorage.getItem(RECENT_SEARCH_KEY);
       const legacy=current===null?await AsyncStorage.getItem("recent_searches"):null;
       const parsed=JSON.parse(current??legacy??"[]");
-      const values=Array.isArray(parsed)?parsed.filter((item:any)=>typeof item==="string"&&item.trim()).map((item:string)=>item.trim().replace(/\\s+/g," ").normalize("NFC")):[];
+      const values=Array.isArray(parsed)?parsed.filter((item:any)=>typeof item==="string"&&item.trim()).map((item:string)=>item.trim().replace(/\s+/g," ").normalize("NFC")):[];
       const seen=new Set<string>();
       const unique=values.filter((item:string)=>{
         const key=item.toLocaleLowerCase("ko-KR");
@@ -897,7 +897,7 @@ export default function Home() {
     }catch{setRecentSearches([]);}
   },[]);
   const saveRecentSearch=useCallback(async(keyword:string)=>{
-    const normalized=keyword.trim().replace(/\\s+/g," ").normalize("NFC");
+    const normalized=keyword.trim().replace(/\s+/g," ").normalize("NFC");
     if(!normalized)return;
     let parsed:any[]=[];
     try{
@@ -907,7 +907,7 @@ export default function Home() {
     }catch{}
     const key=normalized.toLocaleLowerCase("ko-KR");
     const values=parsed.filter((item:any)=>typeof item==="string"&&item.trim());
-    const next=[normalized,...values.filter((item:string)=>item.trim().replace(/\\s+/g," ").normalize("NFC").toLocaleLowerCase("ko-KR")!==key)].slice(0,MAX_RECENT);
+    const next=[normalized,...values.filter((item:string)=>item.trim().replace(/\s+/g," ").normalize("NFC").toLocaleLowerCase("ko-KR")!==key)].slice(0,MAX_RECENT);
     await AsyncStorage.setItem(RECENT_SEARCH_KEY,JSON.stringify(next));
     setRecentSearches(next);
   },[]);
@@ -1935,7 +1935,7 @@ export default function Home() {
             <Pressable onPress={()=>setSearchResultsOpen(false)} style={styles.drawerClose}><Ionicons name="close" size={21} color={COLORS.muted}/></Pressable>
           </View>
           <FlatList data={searchMatches} keyExtractor={item=>item.id} style={{marginTop:10,width:"100%"}} contentContainerStyle={{paddingHorizontal:0,paddingBottom:8}} showsVerticalScrollIndicator keyboardShouldPersistTaps="handled"
-            renderItem={({item})=>{const normalizedName=item.name.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_./-]/g,"");const sameNameCount=searchMatches.filter(candidate=>candidate.name.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_./-]/g,"")===normalizedName).length;const branchLabel=sameNameCount>1?String(item.address||item.area||"").split(/\\s+/).filter(Boolean).slice(1,3).join(" "):"";return <Pressable style={styles.searchResultRow} onPress={()=>{
+            renderItem={({item})=>{const normalizedName=item.name.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"");const sameNameCount=searchMatches.filter(candidate=>candidate.name.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"")===normalizedName).length;const branchLabel=sameNameCount>1?String(item.address||item.area||"").split(/\s+/).filter(Boolean).slice(1,3).join(" "):"";return <Pressable style={styles.searchResultRow} onPress={()=>{
               // A selected search result should jump directly to that studio, not first to a broad area.
               if(item.sourceStatus==="kakao_live"){
                 setSearchResultsOpen(false);
