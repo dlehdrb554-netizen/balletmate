@@ -173,5 +173,20 @@ select
   (select count(*) from public.neis_ballet_kakao_verification_runs) as verification_logs_remaining,
   (select count(*) from public.studio_discovery_runs) as discovery_logs_remaining;
 
+select count(*) as studio_kakao_response_fields_remaining
+from public.studios
+where (source_status = 'kakao_only' or source_name ilike '%kakao%')
+  and (
+    name <> '정보 미제공 학원'
+    or latitude <> 0
+    or longitude <> 0
+    or district is not null
+    or address is not null
+    or phone is not null
+    or cardinality(tags) > 0
+    or description is not null
+    or website_url ilike '%place.map.kakao.com/%'
+  );
+
 -- Kakao place URL/ID are intentionally retained. Kakao live search results
 -- continue to be shown only in the active response/session and are not persisted.
