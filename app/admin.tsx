@@ -115,6 +115,7 @@ export default function Admin() {
   const [reportRows,setReportRows]=useState<any[]>([]);
   const [registrationReportRows,setRegistrationReportRows]=useState<any[]>([]);
   const [registrationReportsBusy,setRegistrationReportsBusy]=useState(false);
+  const [registrationDraftId,setRegistrationDraftId]=useState<string|null>(null);
   const [reportsBusy,setReportsBusy]=useState(false);
   const [reportsError,setReportsError]=useState<string|null>(null);
   const [reportEditingId,setReportEditingId]=useState<number|null>(null);
@@ -157,13 +158,29 @@ export default function Admin() {
   else setRegistrationReportRows(Array.isArray(data)?data:[]);
   setRegistrationReportsBusy(false);
  },[authorized]);
- const updateRegistrationReport=async(id:string,status:"in_review"|"approved"|"rejected")=>{
+ const updateRegistrationReport=async(id:string,status:"in_review"|"rejected")=>{
   if(!supabase)return;
-  const note=status==="approved"?"등록 검토 승인 — 학원 관리 화면에서 독립 정보 확인 및 좌표 입력 후 공개 처리":status==="rejected"?"등록 요건 확인 불가":"운영팀 검토 중";
+  const note=status==="rejected"?"등록 요건 확인 불가":"운영팀 검토 중";
   const {error}=await supabase.rpc("admin_update_studio_registration_report",{p_report_id:id,p_status:status,p_admin_note:note});
   if(error)Alert.alert("제보 상태 변경 실패",getUserErrorMessage(error));
   else await loadRegistrationReports();
  };
+ const openRegistrationReportDraft=async(item:any)=>{
+  if(!supabase||busy)return;
+  setBusy(true);
+  try{
+    const {error}=await supabase.rpc("admin_update_studio_registration_report",{p_report_id:item.id,p_status:"in_review",p_admin_note:"학원 정보 및 독립 위치 확인 중"});
+    if(error)throw error;
+    setRegistrationDraftId(String(item.id));
+    setEditing(null);setReportEditingId(null);setStudioActionId(null);
+    setForm({...blank,name:String(item.academy_name||""),district:[item.province,item.district,item.neighborhood].filter(Boolean).join(" "),address:String(item.address_detail||""),phone:String(item.phone||""),website_url:String(item.website_url||""),source_url:"",source_name:"사용자 직접 제보",is_active:false});
+    setAdminTab("studios");
+    setTimeout(()=>adminScrollRef.current?.scrollTo({y:Math.max(0,studioEditPanelY.current-12),animated:true}),100);
+    await loadRegistrationReports();
+  }catch(error:any){Alert.alert("등록 준비 실패",getUserErrorMessage(error));}
+  finally{setBusy(false);}
+ };
+
  useEffect(()=>{if(authorized&&adminTab==="registrationReports")void loadRegistrationReports();},[authorized,adminTab,loadRegistrationReports]);
  const loadStudioChangeAlerts=useCallback(async()=>{if(!supabase||!authorized)return;setStudioChangeBusy(true);const {data,error}=await supabase.from("studio_admin_change_alerts").select("id,studio_id,studio_name,change_type,summary,created_at,read_at").order("created_at",{ascending:false}).limit(100);if(error){Alert.alert("학원 변경 알림 조회 실패",getUserErrorMessage(error));setStudioChangeAlerts([]);}else setStudioChangeAlerts(data||[]);setStudioChangeBusy(false);},[authorized]);
  const markStudioChangeRead=async(id:number)=>{if(!supabase)return;const {error}=await supabase.from("studio_admin_change_alerts").update({read_at:new Date().toISOString()}).eq("id",id);if(error)Alert.alert("읽음 처리 실패",getUserErrorMessage(error));else setStudioChangeAlerts(items=>items.map(item=>item.id===id?{...item,read_at:new Date().toISOString()}:item));};
@@ -382,7 +399,7 @@ export default function Admin() {
     return true;
   }),[rows,studioSearch,studioListFilter]);
   const visibleStudioRows=filteredStudioRows.slice(0,studioVisibleLimit);
-  const reset=()=>{setEditing(null);setReportEditingId(null);setForm({...blank});};
+  const reset=()=>{setEditing(null);setReportEditingId(null);setRegistrationDraftId(null);setForm({...blank});};
   const save=async()=>{
     if(!supabase)return;
     if(!form.name.trim()||!form.latitude.trim()||!form.longitude.trim()){Alert.alert("필수 정보","학원명과 위도/경도를 입력하세요.");return;}
@@ -395,11 +412,16 @@ export default function Admin() {
     const payload={name:form.name.trim(),latitude:lat,longitude:lng,district:form.district.trim()||null,address:form.address.trim()||null,phone:form.phone.trim()||null,website_url:form.website_url.trim()||null,source_url:form.source_url.trim()||null,source_name:form.source_name.trim()||null,verified_at:verifiedAt?verifiedAt.toISOString():null,adult_classes:form.adult_classes,kids_classes:form.kids_classes,is_active:form.is_active,updated_at:new Date().toISOString()};
     setBusy(true);
     const completedReportId=reportEditingId;
-    const q=editing?supabase.from("studios").update(payload).eq("id",editing):supabase.from("studios").insert(payload);
-    const {error}=await q;
+    const completedRegistrationDraftId=registrationDraftId;
+    const q:any=editing?supabase.from("studios").update(payload).eq("id",editing):supabase.from("studios").insert(payload).select("id").single();
+    const {data:savedRow,error}=await q;
     if(error)Alert.alert("저장 실패",getUserErrorMessage(error));
     else{
       let reportStatusError:any=null;
+      if(completedRegistrationDraftId&&savedRow?.id){
+        const linked=await supabase.rpc("admin_link_studio_registration_report",{p_report_id:completedRegistrationDraftId,p_studio_id:savedRow.id});
+        reportStatusError=linked.error;
+      }
       if(completedReportId!==null){
         const result=await supabase.rpc("admin_update_studio_user_report",{p_report_id:completedReportId,p_status:"resolved"});
         reportStatusError=result.error;
@@ -407,8 +429,9 @@ export default function Admin() {
       reset();
       await load();
       if(completedReportId!==null)await loadReports();
-      if(reportStatusError)Alert.alert("정보 수정 완료","학원 정보는 저장했지만 제보 상태 변경에 실패했습니다. 제보 목록에서 다시 처리해 주세요.\n"+getUserErrorMessage(reportStatusError));
-      else Alert.alert("저장 완료",completedReportId!==null?"학원 정보 수정 및 제보 처리를 완료했습니다.":form.is_active?"앱 공개 목록에 반영됩니다.":"비공개 상태로 저장했습니다.");
+      if(completedRegistrationDraftId)await loadRegistrationReports();
+      if(reportStatusError)Alert.alert("학원 등록 완료","학원 정보는 저장했지만 제보 연결에 실패했습니다. 관리자 제보 목록에서 다시 연결해 주세요.\n"+getUserErrorMessage(reportStatusError));
+      else Alert.alert("저장 완료",completedRegistrationDraftId?"제보 학원을 등록했습니다. 좌표와 공개 상태를 확인해 주세요.":completedReportId!==null?"학원 정보 수정 및 제보 처리를 완료했습니다.":form.is_active?"앱 공개 목록에 반영됩니다.":"비공개 상태로 저장했습니다.");
     }
     setBusy(false);
   };
@@ -544,7 +567,7 @@ export default function Admin() {
             {!!item.admin_note&&<Text style={styles.hint}>메모: {item.admin_note}</Text>}
             {(item.status==="pending"||item.status==="in_review")&&<View style={styles.rowActions}>
               <Pressable onPress={()=>updateRegistrationReport(item.id,"in_review")}><Text style={styles.action}>검토 중</Text></Pressable>
-              <Pressable onPress={()=>updateRegistrationReport(item.id,"approved")}><Text style={styles.action}>등록 승인</Text></Pressable>
+              <Pressable onPress={()=>openRegistrationReportDraft(item)}><Text style={styles.action}>학원 등록 정보 작성</Text></Pressable>
               <Pressable onPress={()=>updateRegistrationReport(item.id,"rejected")}><Text style={styles.reject}>반려</Text></Pressable>
             </View>}
           </View>):<Text style={styles.hint}>접수된 신규 학원 제보가 없습니다.</Text>}
@@ -591,7 +614,7 @@ export default function Admin() {
     <View style={styles.panel}><View style={styles.listHead}><View style={{flex:1,minWidth:0}}><Text style={styles.heading}>탐색 오류 기록</Text><Text style={styles.hint}>최근 40회 중복 제외 {discoveryDuplicateTotal.toLocaleString("ko-KR")}건 · 오류 {discoveryErrorRows.length}종</Text></View><View style={{flexDirection:"row",gap:12}}><Pressable onPress={loadDashboard}><Text style={styles.refresh}>새로고침</Text></Pressable></View></View>{discoveryErrorRows.map((item:any,index:number)=><View key={"discovery-error-"+index} style={styles.evidenceCard}><Text style={styles.evidenceStudio}>{item.region_name} · {new Date(item.queried_at).toLocaleString("ko-KR")} · 최근 40건 중 {item.count}회</Text><Text style={styles.errorHint}>{item.error}</Text></View>)}{!discoveryErrorRows.length&&!dashboardBusy&&<Text style={styles.hint}>최근 탐색 오류가 없습니다.</Text>}</View><View style={styles.panel}><View style={styles.listHead}><Text style={styles.heading}>학원 정보 사용자 제보 ({reportRows.filter(r=>r.status==="pending"||r.status==="in_review").length})</Text><Pressable onPress={loadReports}><Text style={styles.refresh}>{reportsBusy?"조회 중…":"새로고침"}</Text></Pressable></View>{reportsError?<View><Text style={styles.hint}>제보 조회 오류: {reportsError}</Text><Pressable onPress={loadReports}><Text style={styles.action}>다시 시도</Text></Pressable></View>:reportRows.length?reportRows.map(report=><View key={"report-"+report.id} style={styles.evidenceCard}><Text style={styles.evidenceStudio}>{report.studio_name||"학원"} · {report.category} · {new Date(report.created_at).toLocaleDateString("ko-KR")}</Text><Text style={styles.evidenceText}>{report.description}</Text><Text style={styles.rowMeta}>상태: {report.status==="pending"?"대기":report.status==="in_review"?"검토 중":report.status==="resolved"?"처리 완료":"기각"}</Text><View style={styles.rowActions}><Pressable onPress={()=>openReportStudioEdit(report)}><Text style={styles.action}>학원 정보 수정</Text></Pressable><Pressable onPress={()=>showStudioChangeHistory(report)}><Text style={styles.action}>변경 이력</Text></Pressable>{(report.status==="pending"||report.status==="in_review")&&<><Pressable onPress={()=>updateReportStatus(report.id,"in_review")}><Text style={styles.action}>검토 중</Text></Pressable><Pressable onPress={()=>updateReportStatus(report.id,"resolved")}><Text style={styles.action}>처리 완료</Text></Pressable><Pressable onPress={()=>updateReportStatus(report.id,"rejected")}><Text style={styles.reject}>기각</Text></Pressable></>}</View></View>):<Text style={styles.hint}>접수된 제보가 없습니다.</Text>}</View>
         </>}
     {adminTab==="studios"&&<>
-<View style={styles.panel} onLayout={event=>{studioEditPanelY.current=event.nativeEvent.layout.y;}}><Text style={styles.heading}>{reportEditingId!==null?"제보 기반 학원 정보 수정":editing?"학원 정보 수정":"학원 등록"}</Text>{reportEditingId!==null&&<Text style={styles.hint}>제보 내용을 확인해 학원 정보를 수정하고 저장하면 해당 제보가 처리 완료로 변경됩니다. 폐업·이전이 확인된 경우 앱에 공개 토글을 끄세요.</Text>}{field("학원명 *","name")}{field("위도 *","latitude","decimal-pad")}{field("경도 *","longitude","decimal-pad")}{field("지역/구","district")}{field("주소","address")}{field("전화번호","phone","phone-pad")}{field("대표 홈페이지 URL (일반 홈페이지 · 네이버 블로그 · 인스타그램)","website_url")}{field("정보 출처 URL (https://)","source_url")}{field("정보 출처명","source_name")}{field("정보 확인일 (YYYY-MM-DD)","verified_at")}<Text style={styles.hint}>대표 홈페이지 URL에는 일반 홈페이지, 네이버 블로그 또는 인스타그램 주소를 입력하세요. NEIS 등록 정보는 홈페이지로 사용하지 않습니다.</Text>
+<View style={styles.panel} onLayout={event=>{studioEditPanelY.current=event.nativeEvent.layout.y;}}><Text style={styles.heading}>{registrationDraftId!==null?"신규 제보 기반 학원 등록":reportEditingId!==null?"제보 기반 학원 정보 수정":editing?"학원 정보 수정":"학원 등록"}</Text>{(reportEditingId!==null||registrationDraftId!==null)&&<Text style={styles.hint}>{registrationDraftId!==null?"제보 내용을 바탕으로 학원을 등록합니다. 반드시 독립적으로 확인한 위도·경도를 입력하고 공개 여부를 결정하세요.":"제보 내용을 확인해 학원 정보를 수정하고 저장하면 해당 제보가 처리 완료로 변경됩니다. 폐업·이전이 확인된 경우 앱에 공개 토글을 끄세요."}</Text>}{field("학원명 *","name")}{field("위도 *","latitude","decimal-pad")}{field("경도 *","longitude","decimal-pad")}{field("지역/구","district")}{field("주소","address")}{field("전화번호","phone","phone-pad")}{field("대표 홈페이지 URL (일반 홈페이지 · 네이버 블로그 · 인스타그램)","website_url")}{field("정보 출처 URL (https://)","source_url")}{field("정보 출처명","source_name")}{field("정보 확인일 (YYYY-MM-DD)","verified_at")}<Text style={styles.hint}>대표 홈페이지 URL에는 일반 홈페이지, 네이버 블로그 또는 인스타그램 주소를 입력하세요. NEIS 등록 정보는 홈페이지로 사용하지 않습니다.</Text>
       <View style={styles.toggles}>{toggle("성인 수업","adult_classes")}{toggle("키즈 수업","kids_classes")}{toggle("앱에 공개","is_active")}</View>
       <View style={styles.buttons}>{editing&&<Pressable style={styles.secondary} onPress={reset}><Text style={styles.secondaryText}>취소</Text></Pressable>}<Pressable style={styles.button} onPress={save} disabled={busy}><Text style={styles.buttonText}>{busy?"저장 중…":editing?"수정 저장":"학원 등록"}</Text></Pressable></View>
     </View>
