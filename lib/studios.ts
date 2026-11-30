@@ -165,6 +165,67 @@ export async function searchStudiosByKakao(query: string): Promise<StudioRecord[
   finally { if (kakaoStudioSearchInFlight.get(key) === request) kakaoStudioSearchInFlight.delete(key); }
 }
 
+
+/**
+ * Join live Kakao coordinates to independently stored academy records.
+ * Kakao identifiers/URLs are deliberately not copied into or persisted by Balletmate.
+ * A name match alone is never enough: the address or phone must also identify the same branch.
+ */
+export function mergeKakaoSearchResults(
+  kakaoRows: StudioRecord[],
+  databaseRows: Array<StudioRecord | {
+    id:string; name:string; lat?:number; lng?:number; latitude?:number; longitude?:number;
+    address?:string|null; area?:string|null; district?:string|null; phone?:string|null;
+    [key:string]:any;
+  }>,
+): StudioRecord[] {
+  const normalizeMatch=(value:unknown)=>String(value??"").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_./-]/g,"");
+  const nameCompatible=(left:unknown,right:unknown)=>{
+    const a=normalizeMatch(left),b=normalizeMatch(right);
+    return !!a&&!!b&&(a===b||((a.length>=4&&b.startsWith(a))||(b.length>=4&&a.startsWith(b))));
+  };
+  const addressTokens=(value:unknown)=>String(value??"").split(/[\\s,]+/).map(normalizeMatch).filter(token=>
+    token.length>=2&&!/^(대한민국|한국|서울|서울시|서울특별시|경기|경기도|인천|인천시|부산|부산시|대구|대구시|광주|광주시|대전|대전시|울산|울산시|세종|세종시)$/.test(token)
+  );
+  const addressScore=(left:unknown,right:unknown)=>{
+    const a=normalizeMatch(left),b=normalizeMatch(right);
+    if(!a||!b)return 0;
+    if(a===b)return 100;
+    const rightTokens=new Set(addressTokens(right));
+    const shared=addressTokens(left).filter(token=>rightTokens.has(token));
+    if(!shared.length)return 0;
+    const distinctive=shared.some(token=>/(동|읍|면|리|로|길)$/.test(token)||/^\\d+(?:-\\d+)?$/.test(token));
+    return shared.length>=2?90:distinctive?78:0;
+  };
+  const uniqueCandidates=[...new Map(databaseRows.filter(row=>row?.id&&row?.name).map(row=>[String(row.id),row])).values()];
+  const output=new Map<string,StudioRecord>();
+  for(const kakao of kakaoRows){
+    const kakaoAddress=kakao.address||"";
+    const kakaoPhone=String(kakao.phone||"").replace(/\\D/g,"");
+    const ranked=uniqueCandidates.filter(row=>nameCompatible(row.name,kakao.name)).map(row=>{
+      const rowAddress=(row as any).address||(row as any).area||(row as any).district||"";
+      const rowPhone=String((row as any).phone||"").replace(/\\D/g,"");
+      const phoneMatch=!!kakaoPhone&&kakaoPhone.length>=8&&rowPhone===kakaoPhone;
+      const locationScore=addressScore(rowAddress,kakaoAddress);
+      return {row,score:phoneMatch?120+locationScore:locationScore};
+    }).filter(item=>item.score>=78).sort((a,b)=>b.score-a.score);
+    const winner=ranked[0];
+    const unambiguous=!!winner&&winner.score>=98&&(!ranked[1]||winner.score-ranked[1].score>=8);
+    if(unambiguous){
+      const row=winner.row as any;
+      const merged={...row,
+        latitude:Number(kakao.latitude),longitude:Number(kakao.longitude),
+        district:row.district||kakao.district,address:row.address||kakao.address,
+        class_durations:row.class_durations||[],
+      } as StudioRecord;
+      output.set(String(merged.id),merged);
+    }else{
+      output.set(String(kakao.id),kakao);
+    }
+  }
+  return [...output.values()];
+}
+
 const inFlightStudioSearches = new Map<string, Promise<StudioRecord[]>>();
 
 export function fetchStudios(): Promise<StudioRecord[]> {
