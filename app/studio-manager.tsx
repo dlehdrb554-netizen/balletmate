@@ -36,6 +36,7 @@ export default function StudioManager(){
  const [saving,setSaving]=useState(false);
 
  const [studioSearch,setStudioSearch]=useState("");
+ const [studioListSearch,setStudioListSearch]=useState("");
  const [studioSearchResults,setStudioSearchResults]=useState<any[]>([]);
  const [studioSearchBusy,setStudioSearchBusy]=useState(false);
  const [owner,setOwner]=useState(false);
@@ -117,7 +118,7 @@ export default function StudioManager(){
    supabase.from("studios").select("name,district,address,phone,website_url,description,representative_image_path,coupon_available").eq("id",studioId).maybeSingle()
   ]);
   setOwner(admin||!!ownerResult.data);
-  setApplication(appResult.data||null);
+  setApplication(admin?null:appResult.data||null);
   if(appResult.data){setBlogUrl(appResult.data.verification_url||"");setBlogVerificationCode(appResult.data.verification_code||"");setVerificationMethod(appResult.data.verification_method||"phone");}
   if(studioResult.data){setProfileName(studioResult.data.name||studioName);setProfileDistrict(studioResult.data.district||"");setProfileAddress(studioResult.data.address||"");setProfilePhone(studioResult.data.phone||"");setProfileWebsite(studioResult.data.website_url||"");setProfileDescription(studioResult.data.description||"");setProfileCouponAvailable(!!studioResult.data.coupon_available);setRepresentativeImagePath(studioResult.data.representative_image_path||null);}
   if(admin||ownerResult.data){
@@ -572,7 +573,7 @@ export default function StudioManager(){
    <View style={s.card}><Text style={s.body}>학원 관리 권한을 신청하거나 관리 기능을 사용하려면 먼저 로그인해 주세요.</Text>{button("로그인하기",()=>router.push({pathname:"/account",params:{returnTo:"studio-manager",studioId,studioName}}))}</View>
   :!studioId?
    ownedStudios.length?
-    <View style={s.card}><Text style={s.cardTitle}>{isAdmin?"전체 학원 관리":"승인된 학원 관리"}</Text><Text style={s.body}>{isAdmin?"서비스 관리자 권한으로 모든 학원을 관리할 수 있습니다.":"승인된 학원 관리자 계정입니다. 관리할 학원을 선택하세요."}</Text>{ownedStudios.map(item=><View key={item.id} style={s.item}><Text style={s.itemTitle}>{item.name}</Text><Text style={s.body}>{[item.district,item.address].filter(Boolean).join(" · ")||"주소 정보 없음"}</Text>{button("학원 관리 열기",()=>router.push({pathname:"/studio-manager",params:{studioId:item.id,studioName:item.name}}))}</View>)}</View>
+    <View style={s.card}><Text style={s.cardTitle}>{isAdmin?"전체 학원 관리":"승인된 학원 관리"}</Text><Text style={s.body}>{isAdmin?"서비스 관리자 권한으로 모든 학원을 관리할 수 있습니다. 학원명이나 지역을 검색해 바로 진입하세요.":"승인된 학원 관리자 계정입니다. 관리할 학원을 선택하세요."}</Text>{isAdmin&&<TextInput value={studioListSearch} onChangeText={setStudioListSearch} placeholder="학원명 또는 지역 검색" placeholderTextColor={C.muted} style={[s.input,{marginTop:12}]} returnKeyType="search" autoCorrect={false}/>}<Text style={[s.body,{marginTop:8}]}>{ownedStudios.filter(item=>{const q=studioListSearch.trim().toLocaleLowerCase();return !q||[item.name,item.district,item.address].some(value=>String(value||"").toLocaleLowerCase().includes(q));}).length}개 학원</Text>{ownedStudios.filter(item=>{const q=studioListSearch.trim().toLocaleLowerCase();return !q||[item.name,item.district,item.address].some(value=>String(value||"").toLocaleLowerCase().includes(q));}).map(item=><View key={item.id} style={s.item}><Text style={s.itemTitle}>{item.name}</Text><Text style={s.body}>{[item.district,item.address].filter(Boolean).join(" · ")||"주소 정보 없음"}</Text>{button("학원 관리 열기",()=>router.push({pathname:"/studio-manager",params:{studioId:item.id,studioName:item.name}}))}</View>)}{isAdmin&&ownedStudios.length>0&&!ownedStudios.some(item=>{const q=studioListSearch.trim().toLocaleLowerCase();return !q||[item.name,item.district,item.address].some(value=>String(value||"").toLocaleLowerCase().includes(q));})&&<Text style={s.body}>검색 결과가 없습니다.</Text>}</View>
     :<View style={s.card}>
      <Text style={s.cardTitle}>관리할 학원 검색</Text>
      <Text style={s.body}>학원명을 검색한 뒤 해당 학원을 선택하면 관리자 권한 신청서를 작성할 수 있습니다.</Text>
@@ -584,7 +585,7 @@ export default function StudioManager(){
       {button("이 학원 신청하기",()=>router.replace({pathname:"/studio-manager",params:{studioId:item.id,studioName:item.name}}))}
      </View>)}
     </View>
-  :owner?
+  :(isAdmin||owner)?
    <>
     
     <View style={{paddingVertical:7,paddingHorizontal:3}}><Text style={s.body}>{activeTab==="profile"?"학원 기본 정보와 운영 변경 이력을 관리합니다.":activeTab==="photos"?"대표 사진과 갤러리 사진을 한곳에서 관리합니다.":activeTab==="classes"?"시간표·가격표, 수업, 혜택과 수강 인증을 관리합니다.":"공지 목록을 확인하고 작성·수정·공개 여부를 관리합니다."}</Text></View>
