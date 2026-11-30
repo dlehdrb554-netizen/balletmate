@@ -88,6 +88,7 @@ set name = coalesce(nullif(trim(c.academy_name), ''), '정보 미제공 학원')
     end,
     kakao_place_id = null,
     kakao_place_url = null,
+    source_url = case when source_url ilike '%place.map.kakao.com/%' then null else source_url end,
     source_name = 'NEIS 독립 출처',
     verified_at = null,
     is_active = false,
