@@ -659,7 +659,7 @@ export default function Home() {
   const mergedStudios=useMemo(()=>[...new Map([...studios,...directoryStudios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()],[studios,directoryStudios,globalSearchStudios]);
   const searchableStudioIndex=useMemo(()=>mergedStudios.map(studio=>({
     studio,
-    searchable:[studio.name,studio.address||"",studio.area].join(" ").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"")
+    searchable:[studio.name,studio.address||"",studio.area,...(studio.tags||[])].join(" ").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"")
   })),[mergedStudios]);
   const liveClassSearchRequestId=useRef(0);
   const [liveClassSearchIds,setLiveClassSearchIds]=useState<string[]>([]);
