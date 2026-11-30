@@ -4,6 +4,20 @@ import BottomSheet, {BottomSheetScrollView} from "@gorhom/bottom-sheet";
 import {Gesture, GestureDetector, GestureHandlerRootView} from "react-native-gesture-handler";
 import ReanimatedAnimated, {runOnJS,useSharedValue,useAnimatedStyle,withSpring} from "react-native-reanimated";
 import {themeStyles } from "../lib/theme";
+import { floatingNavClearance } from "../lib/layout";
+
+const UI_ICONS={
+  wordmark:require("../assets/ui/wordmark.png"),
+  menu:require("../assets/ui/menu.png"),
+  search:require("../assets/ui/search.png"),
+  filter:require("../assets/ui/filter.png"),
+  filterActive:require("../assets/ui/filter-active.png"),
+  chevronDown:require("../assets/ui/chevron-down.png"),
+  chevronDownActive:require("../assets/ui/chevron-down-active.png"),
+  menuBadge:require("../assets/ui/menu-badge.png"),
+  refresh:require("../assets/ui/refresh.png"),
+  locate:require("../assets/ui/locate.png"),
+};
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect, useLocalSearchParams, useRootNavigationState, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -17,7 +31,7 @@ import { fetchClassesForStudio, StudioClass } from "../lib/classes";
 import { searchStudiosByClassFilters, searchStudioIdsByClassName } from "../lib/class-search";
 // Prevent duplicate review prompts across Explore remounts.
 let reviewPromptInFlight = false;
-import { fetchCouponsForStudio } from "../lib/coupons";
+import { fetchActiveEventStudioIds, fetchCouponsForStudio, type StudioCoupon } from "../lib/coupons";
 import { fetchStudioPublicPrices, StudioPublicPrice, fetchStudioPublicSchedules, StudioPublicSchedule } from "../lib/studio-public-materials";
 import { supabase, supabaseConfigured } from "../lib/supabase";
 import * as Location from "expo-location";
@@ -112,7 +126,19 @@ const districtOptionLabel=(area:string,citySelected:string)=>{const parsed=parse
 
 const INITIAL: Region = {latitude:37.5665,longitude:126.9780,latitudeDelta:0.06,longitudeDelta:0.06};
 const distanceKm=(lat1:number,lon1:number,lat2:number,lon2:number)=>{const rad=(n:number)=>n*Math.PI/180;const dLat=rad(lat2-lat1),dLon=rad(lon2-lon1);const a=Math.sin(dLat/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;return 6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));};
-const COLORS = {ink:"#252238",muted:"#625E70",purple:"#653BB7",pale:"#F2ECFF",bg:"#FBF9FF",line:"#E9E2F2",white:"#FFFFFF",pink:"#F7EFFF"};
+const FILTER_SECTIONS=[
+  {key:"age",label:"연령"},
+  {key:"level",label:"레벨"},
+  {key:"classType",label:"수업 유형"},
+  {key:"day",label:"요일"},
+  {key:"time",label:"시간대"},
+  {key:"duration",label:"수업 길이"},
+  {key:"distance",label:"거리"},
+  {key:"promo",label:"프로모션"},
+] as const;
+type FilterSectionKey=typeof FILTER_SECTIONS[number]["key"];
+
+const COLORS = {ink:"#252238",muted:"#625E70",purple:"#7A5CF8",pale:"#F3EBFF",bg:"#FBF9FF",line:"#E9E2F2",white:"#FFFFFF",pink:"#F7EFFF"};
 
 const sourceStatusMeta=(status?:string|null)=>{
   if(status==="both")return {label:"교육청 등록 확인",icon:"checkmark-circle" as const,color:"#18794E",bg:"#EAF6EF",description:"교육청 학원 정보와 지도 업체 정보가 함께 확인된 곳입니다."};
@@ -133,6 +159,7 @@ export default function Home() {
   const rootNavigationState = useRootNavigationState();
   const routeParams = useLocalSearchParams<{studioId?:string;studioTab?:string;searchQuery?:string;view?:string;openCompare?:string;compareCount?:string}>();
   const insets = useSafeAreaInsets();
+  const mapOverlayBottom=floatingNavClearance(insets.bottom);
   const { height: windowHeight } = useWindowDimensions();
   const modalBottomInset = Math.max(insets.bottom, Platform.OS === "android" ? 24 : 0);
   const modalAvailableHeight = Math.max(1, windowHeight - insets.top - modalBottomInset - 16);
@@ -252,6 +279,19 @@ export default function Home() {
   };
   useEffect(()=>{if(!supabase)return;void refreshAdminAccess();const {data:{subscription}}=supabase.auth.onAuthStateChange(()=>{void refreshAdminAccess();});return()=>subscription.unsubscribe();},[]);
   const [filterOpen,setFilterOpen]=useState(false);
+  const [filterFocus,setFilterFocus]=useState<FilterSectionKey|null>(null);
+  const [filterCurrent,setFilterCurrent]=useState<FilterSectionKey>("age");
+  const filterScrollRef=useRef<ScrollView|null>(null);
+  const filterSectionY=useRef<Partial<Record<FilterSectionKey,number>>>({});
+  const filterTabsRef=useRef<ScrollView|null>(null);
+  const filterTabX=useRef<Partial<Record<FilterSectionKey,number>>>({});
+  const openFilters=(focus:FilterSectionKey|null)=>{setFilterFocus(focus);setFilterCurrent(focus||"age");setFilterOpen(true);};
+  const scrollFilterTo=(key:FilterSectionKey,animated=true)=>{
+    const y=filterSectionY.current[key];
+    filterTabLockUntil.current=Date.now()+600;
+    if(y!==undefined)filterScrollRef.current?.scrollTo({y:Math.max(0,y-8),animated});
+    setFilterCurrent(key);
+  };
   const [detailStudio,setDetailStudio]=useState<Studio|null>(null);
    const [failedRepresentativeImageUrl,setFailedRepresentativeImageUrl]=useState<string|null>(null);
   const [detailCanonicalLoading,setDetailCanonicalLoading]=useState(false);
@@ -521,6 +561,15 @@ export default function Home() {
   const [adult,setAdult]=useState(false);
   const [kids,setKids]=useState(false);
   const [coupon,setCoupon]=useState(false);
+  const [eventOnly,setEventOnly]=useState(false);
+  const [eventStudioIds,setEventStudioIds]=useState<Set<string>>(()=>new Set());
+  const [detailEvents,setDetailEvents]=useState<StudioCoupon[]>([]);
+  useEffect(()=>{
+    if(!eventOnly)return;
+    let active=true;
+    fetchActiveEventStudioIds().then(ids=>{if(active)setEventStudioIds(ids);}).catch(error=>{console.warn("Event studios unavailable:",error?.message||error);});
+    return()=>{active=false;};
+  },[eventOnly]);
   const [level,setLevel]=useState<string|null>(null);
   const [dayFilter,setDayFilter]=useState<string|null>(null);
   const [timeFilter,setTimeFilter]=useState<string|null>(null);
@@ -681,6 +730,7 @@ export default function Home() {
     if(mapSearchFilter && !globalSearchIdSet.has(s.id) && !s.name.toLowerCase().includes(mapSearchFilter) && !s.area.toLowerCase().includes(mapSearchFilter) && !s.tags.some(t=>t.toLowerCase().includes(mapSearchFilter)) && !classSearchIdSet.has(s.id)) return false;
     if((adult||kids)&&!((adult&&s.adult)||(kids&&s.kids)))return false;
     if(coupon&&!s.coupon)return false;
+    if(eventOnly&&!eventStudioIds.has(s.id))return false;
     if(hasClassLevelFilters&&!classFilterIdSet.has(s.id))return false;
     if(level&&!s.level.includes(level))return false;
     if(dayFilter&&!s.days.includes(dayFilter))return false;
@@ -694,7 +744,7 @@ export default function Home() {
       if(Math.abs(s.lat-searchedRegion.latitude)>latSpan||Math.abs(s.lng-searchedRegion.longitude)>lngSpan)return false;
     }
     return true;
-  }),[mergedStudios,globalSearchIdSet,mapSearchFilter,classSearchIdSet,adult,kids,coupon,level,dayFilter,timeFilter,durationFilter,hasClassLevelFilters,classFilterIdSet,maxDistance,areaLocked,searchedRegion,region]);
+  }),[mergedStudios,globalSearchIdSet,mapSearchFilter,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,level,dayFilter,timeFilter,durationFilter,hasClassLevelFilters,classFilterIdSet,maxDistance,areaLocked,searchedRegion,region]);
 
   const mapMarkers=useMemo(()=>{
     // Typing only filters the overlay list; map markers change only after explicit submission.
@@ -775,6 +825,7 @@ export default function Home() {
     if(normalizedSearch&&!globalSearchIdSet.has(s.id)&&!s.name.toLowerCase().includes(normalizedSearch)&&!s.area.toLowerCase().includes(normalizedSearch)&&!s.tags.some(t=>t.toLowerCase().includes(normalizedSearch))&&!classSearchIdSet.has(s.id))return false;
     if((adult||kids)&&!((adult&&s.adult)||(kids&&s.kids)))return false;
     if(coupon&&!s.coupon)return false;
+    if(eventOnly&&!eventStudioIds.has(s.id))return false;
     if(hasClassLevelFilters&&!classFilterIdSet.has(s.id))return false;
     if(level&&!s.level.includes(level))return false;
     if(dayFilter&&!s.days.includes(dayFilter))return false;
@@ -782,13 +833,13 @@ export default function Home() {
     if(durationFilter!==null&&!(s.classDurations?.length?s.classDurations.includes(durationFilter):s.duration===durationFilter))return false;
     if(maxDistance!==null&&distanceKm(region.latitude,region.longitude,s.lat,s.lng)>maxDistance)return false;
     return true;
-  }),[directoryStudios,globalSearchStudios,normalizedSearch,globalSearchIdSet,classSearchIdSet,adult,kids,coupon,hasClassLevelFilters,classFilterIdSet,level,dayFilter,timeFilter,durationFilter,maxDistance,region]);
+  }),[directoryStudios,globalSearchStudios,normalizedSearch,globalSearchIdSet,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,hasClassLevelFilters,classFilterIdSet,level,dayFilter,timeFilter,durationFilter,maxDistance,region]);
   const listRows=useMemo(()=>{
     const rows=view==="favorites"?favoriteStudios:directoryResults.filter(studio=>selectedListRegion!=="전체"?canonicalArea(studio.area)===selectedListRegion:(regionProvince==="전체"||parseArea(studio.area).province===regionProvince)&&(regionCity==="전체"||parseArea(studio.area).city===regionCity));
     return [...rows].sort((a,b)=>distanceKm(region.latitude,region.longitude,a.lat,a.lng)-distanceKm(region.latitude,region.longitude,b.lat,b.lng));
    },[view,favoriteStudios,directoryResults,region,selectedListRegion,regionProvince,regionCity]);
    const visibleListRows=useMemo(()=>listRows.slice(0,visibleListCount),[listRows,visibleListCount]);
-   useEffect(()=>{setVisibleListCount(25);},[view,selectedListRegion,regionProvince,regionCity,search,adult,kids,coupon,hasClassLevelFilters,level,dayFilter,timeFilter,durationFilter,maxDistance]);
+   useEffect(()=>{setVisibleListCount(25);},[view,selectedListRegion,regionProvince,regionCity,search,adult,kids,coupon,eventOnly,hasClassLevelFilters,level,dayFilter,timeFilter,durationFilter,maxDistance]);
    const loadMoreListRows=useCallback(()=>{setVisibleListCount(current=>Math.min(current+25,listRows.length));},[listRows.length]);
   useEffect(()=>{
     if(view!=="list"||!supabase)return;
@@ -1510,7 +1561,7 @@ export default function Home() {
     return()=>{cancelled=true;clearTimeout(timer);};
   },[view,pendingMapTarget]);
   const isAreaChanged=Math.abs(region.latitude-searchedRegion.latitude)>Math.max(0.004,searchedRegion.latitudeDelta*0.12)||Math.abs(region.longitude-searchedRegion.longitude)>Math.max(0.004,searchedRegion.longitudeDelta*0.12)||Math.abs(region.latitudeDelta-searchedRegion.latitudeDelta)>searchedRegion.latitudeDelta*0.18||Math.abs(region.longitudeDelta-searchedRegion.longitudeDelta)>searchedRegion.longitudeDelta*0.18;
-  const activeFilters=(adult?1:0)+(kids?1:0)+(coupon?1:0)+(level?1:0)+(dayFilter?1:0)+(timeFilter?1:0)+(durationFilter!==null?1:0)+(classTypeFilter?1:0)+(maxDistance!==null?1:0);
+  const activeFilters=(adult?1:0)+(kids?1:0)+(coupon?1:0)+(eventOnly?1:0)+(level?1:0)+(dayFilter?1:0)+(timeFilter?1:0)+(durationFilter!==null?1:0)+(classTypeFilter?1:0)+(maxDistance!==null?1:0);
   const removeCompareStudio=useCallback((studioId:string)=>{
     // Lock briefly so a second row cannot inherit the same tap while the list reflows.
     if(compareRemovalLockRef.current||!compareIdsRef.current.includes(studioId))return;
@@ -1567,7 +1618,53 @@ export default function Home() {
       else client.from("user_favorites").upsert({user_id:uid,studio_id:studio.id,studio_snapshot:studio,updated_at:new Date().toISOString()},{onConflict:"user_id,studio_id"}).then(({error})=>{if(error)console.warn("Favorite save sync failed",error);});
     });
   },[favoriteIds,favoriteStudios]);
-  const resetFilters=()=>{setAdult(false);setKids(false);setCoupon(false);setLevel(null);setDayFilter(null);setTimeFilter(null);setDurationFilter(null);setClassTypeFilter(null);setMaxDistance(null);};
+  const resetFilters=()=>{setAdult(false);setKids(false);setCoupon(false);setEventOnly(false);setLevel(null);setDayFilter(null);setTimeFilter(null);setDurationFilter(null);setClassTypeFilter(null);setMaxDistance(null);};
+  const filterSectionCount=(key:FilterSectionKey)=>{
+    switch(key){
+      case "age":return (adult?1:0)+(kids?1:0);
+      case "level":return level?1:0;
+      case "classType":return classTypeFilter?1:0;
+      case "day":return dayFilter?1:0;
+      case "time":return timeFilter?1:0;
+      case "duration":return durationFilter!==null?1:0;
+      case "distance":return maxDistance!==null?1:0;
+      case "promo":return (coupon?1:0)+(eventOnly?1:0);
+    }
+  };
+  const resetFilterSection=(key:FilterSectionKey)=>{
+    switch(key){
+      case "age":setAdult(false);setKids(false);break;
+      case "level":setLevel(null);break;
+      case "classType":setClassTypeFilter(null);break;
+      case "day":setDayFilter(null);break;
+      case "time":setTimeFilter(null);break;
+      case "duration":setDurationFilter(null);break;
+      case "distance":setMaxDistance(null);break;
+      case "promo":setCoupon(false);setEventOnly(false);break;
+    }
+  };
+  const renderFilterChoices=(key:FilterSectionKey)=>{
+    switch(key){
+      case "age":return <View style={styles.filterChoices}><Chip label="성인" active={adult} onPress={()=>setAdult(!adult)}/><Chip label="키즈" active={kids} onPress={()=>setKids(!kids)}/></View>;
+      case "level":return <View style={styles.filterChoices}>{["입문","초급","중급","고급"].map(v=><Chip key={v} label={v} active={level===v} onPress={()=>setLevel(level===v?null:v)}/>)}</View>;
+      case "classType":return <><View style={styles.filterChoices}>{classTypeOptions.length?classTypeOptions.map(v=><Chip key={v} label={v} active={classTypeFilter===v} onPress={()=>setClassTypeFilter(classTypeFilter===v?null:v)}/>):<Text style={styles.filterHint}>등록된 수업 유형 정보가 없습니다.</Text>}</View>{classFilterLoading&&<Text style={styles.filterHint}>선택한 수업 조건을 확인하고 있습니다…</Text>}</>;
+      case "day":return <View style={styles.filterChoices}>{["평일","주말"].map(v=><Chip key={v} label={v} active={dayFilter===v} onPress={()=>setDayFilter(dayFilter===v?null:v)}/>)}</View>;
+      case "time":return <View style={styles.filterChoices}>{["오전","오후","저녁"].map(v=><Chip key={v} label={v} active={timeFilter===v} onPress={()=>setTimeFilter(timeFilter===v?null:v)}/>)}</View>;
+      case "duration":return <View style={styles.filterChoices}>{[45,50,60,75,90].map(v=><Chip key={v} label={v+"분"} active={durationFilter===v} onPress={()=>setDurationFilter(durationFilter===v?null:v)}/>)}</View>;
+      case "distance":return <><View style={styles.filterChoices}>{[1,3,5,10].map(v=><Chip key={v} label={v+"km"} active={maxDistance===v} onPress={()=>setMaxDistance(maxDistance===v?null:v)}/>)}</View><Text style={styles.filterHint}>현재 지도 중심을 기준으로 계산합니다.</Text></>;
+      case "promo":return <View style={styles.filterChoices}><Chip label="1회 쿠폰" active={coupon} onPress={()=>setCoupon(!coupon)}/><Chip label="이벤트" active={eventOnly} onPress={()=>setEventOnly(!eventOnly)}/></View>;
+    }
+  };
+  useEffect(()=>{const x=filterTabX.current[filterCurrent];if(filterOpen&&x!==undefined)filterTabsRef.current?.scrollTo({x:Math.max(0,x-16),animated:true});},[filterCurrent,filterOpen]);
+  const filterTabLockUntil=useRef(0);
+  const handleFilterScroll=(y:number,atEnd:boolean)=>{
+    if(Date.now()<filterTabLockUntil.current)return;
+    if(atEnd&&visibleFilterSections.length){const last=visibleFilterSections[visibleFilterSections.length-1].key;if(last!==filterCurrent)setFilterCurrent(last);return;}
+    let current:FilterSectionKey=visibleFilterSections[0]?.key||"age";
+    for(const section of visibleFilterSections){const top=filterSectionY.current[section.key];if(top!==undefined&&top-24<=y)current=section.key;}
+    if(current!==filterCurrent)setFilterCurrent(current);
+  };
+  const visibleFilterSections=FILTER_SECTIONS.filter(section=>section.key!=="classType"||classTypeOptions.length>0||!!classTypeFilter);
   const resetListFilters=()=>{areaSearchRequestId.current++;searchSubmitRequestId.current++;setSearchSubmitting(false);resetFilters();setRegionProvince("전체");setRegionCity("전체");setSelectedListRegion("전체");setSearch("");setGlobalSearchStudios([]);setSearchMatches([]);setAreaLocked(false);Keyboard.dismiss();};
   const openDirections=async(studio:Studio,provider:"google"|"kakao")=>{
     const destination=studio.address||studio.name;
@@ -1637,6 +1734,8 @@ export default function Home() {
     setStudioPublicPrices([]);
     setStudioPublicSchedules([]);
     setStudioOwnerNotices([]);
+    setDetailEvents([]);
+    fetchCouponsForStudio(s.id).then(rows=>{if(requestId===detailRequestId.current)setDetailEvents(rows);}).catch(()=>{});
     if(supabaseConfigured){
       setClassesLoading(true);
       retryDetailRequest(()=>fetchStudioById(s.id)).then(row=>{
@@ -1713,24 +1812,23 @@ export default function Home() {
 
 
   return <SafeAreaView edges={["top","left","right"]} style={styles.safe}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":undefined}>
+    <View style={styles.topBar}>
     <View style={styles.header}>
-      <Text style={styles.brand}>balletmate <Text style={styles.brandDot}>✦</Text></Text>
-      <View style={styles.headerActions}><Pressable style={[styles.menuButton,{width:44,height:44,backgroundColor:"#653BB7",borderColor:"#653BB7"}]} onPress={async()=>{if(!permissionsReady)await refreshAdminAccess();setMenuOpen(true);}} accessibilityRole="button" accessibilityLabel="메뉴 열기"><Ionicons name="menu-outline" size={23} color="#FFFFFF" /></Pressable><Pressable style={[styles.profileButton,{width:44,height:44,backgroundColor:isDark?"#24212C":"#FFFFFF",borderColor:isDark?"#514568":COLORS.line,position:"relative"}]} onPress={()=>router.push("/notifications")} accessibilityRole="button" accessibilityLabel="알림함"><Ionicons name="notifications-outline" size={21} color={isDark?"#FFFFFF":COLORS.ink} />{unreadNotificationCount>0&&<View style={{position:"absolute",top:-4,right:-4,minWidth:17,height:17,paddingHorizontal:4,borderRadius:9,backgroundColor:"#E64B72",borderWidth:1.5,borderColor:isDark?"#24212C":"#FFFFFF",alignItems:"center",justifyContent:"center"}}><Text style={{fontSize:9,fontWeight:"900",color:"#FFFFFF"}}>{unreadNotificationCount>99?"99+":unreadNotificationCount}</Text></View>}</Pressable><Pressable style={[styles.profileButton,{width:44,height:44,backgroundColor:isDark?"#24212C":"#FFFFFF",borderColor:isDark?"#514568":COLORS.line}]} onPress={()=>router.push("/mypage?open=notifications&returnTo=explore")} accessibilityRole="button" accessibilityLabel="알림 설정"><Ionicons name="settings-outline" size={21} color={isDark?"#FFFFFF":COLORS.ink} /></Pressable><Pressable style={[styles.profileButton,{width:44,height:44,backgroundColor:isDark?"#24212C":"#FFFFFF",borderColor:isDark?"#514568":COLORS.line}]} onPress={()=>router.push("/mypage")} accessibilityRole="button" accessibilityLabel="마이페이지"><Ionicons name="person-circle-outline" size={23} color={isDark?"#FFFFFF":COLORS.ink} /></Pressable></View>
+      <Image source={UI_ICONS.wordmark} style={styles.wordmark} resizeMode="contain" accessibilityRole="header" accessibilityLabel="Balletmate"/>
+      <Pressable style={styles.menuButton} hitSlop={10} onPress={async()=>{if(!permissionsReady)await refreshAdminAccess();setMenuOpen(true);}} accessibilityRole="button" accessibilityLabel={unreadNotificationCount>0?`메뉴 열기, 읽지 않은 알림 ${unreadNotificationCount}개`:"메뉴 열기"}><Image source={unreadNotificationCount>0?UI_ICONS.menuBadge:UI_ICONS.menu} style={[{width:24,height:24},isDark&&{tintColor:"#FFFFFF"}]}/>{unreadNotificationCount>0&&isDark&&<View style={styles.menuDot}/>}</Pressable>
     </View>
-    <View style={styles.searchRow}>
-      <Pressable accessibilityRole="button" accessibilityLabel="학원 및 지역 검색" onPress={openSearchOverlay} style={[styles.searchBox,{flexDirection:"row",alignItems:"center"}]}><Ionicons name="search-outline" size={19} color={COLORS.muted}/><Text numberOfLines={1} style={[styles.searchInput,{color:search?(isDark?"#FFFFFF":COLORS.ink):(isDark?"#B9B1C5":COLORS.muted),flex:1}]}>{search||"학원명, 지역, 수업명 검색"}</Text><Ionicons name="chevron-forward" size={16} color={COLORS.muted}/></Pressable>
-      <Pressable style={[styles.filterButton,{backgroundColor:isDark?"#24212C":"#FFFFFF",borderColor:isDark?"#514568":COLORS.line}]} onPress={()=>setFilterOpen(true)}><Ionicons name="options-outline" size={21} color={isDark?"#FFFFFF":COLORS.ink} />{activeFilters>0&&<View style={styles.filterCount}><Text style={styles.filterCountText}>{activeFilters}</Text></View>}</Pressable>
-    </View>
+    <Pressable accessibilityRole="button" accessibilityLabel="학원 및 지역 검색" onPress={openSearchOverlay} style={styles.searchBox}><Image source={UI_ICONS.search} style={{width:24,height:24}}/><Text numberOfLines={1} style={[styles.searchInput,search?{color:isDark?"#FFFFFF":COLORS.ink}:null]}>{search||"학원명, 지역, 수업명을 검색해보세요"}</Text></Pressable>
     {!!search.trim()&&search.trim().length>=2&&<Text style={styles.searchHint}>{classSearchLoading?"수업명 검색 중…":"학원명·지역·태그·등록 수업명 검색"}</Text>}
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0,flexShrink:0}} contentContainerStyle={[styles.quickFilters,{alignItems:"center"}]}><Chip label="전체" active={activeFilters===0||!!(adult&&kids&&coupon&&level==="초급")} onPress={resetFilters}/><Chip label="성인" active={adult&&! (kids&&coupon&&level==="초급")} onPress={()=>{const next=!adult;if(next&&kids&&coupon&&level==="초급"){resetFilters();return;}setAdult(next);}}/><Chip label="키즈" active={kids&&! (adult&&coupon&&level==="초급")} onPress={()=>{const next=!kids;if(next&&adult&&coupon&&level==="초급"){resetFilters();return;}setKids(next);}}/><Chip label="쿠폰" active={coupon&&! (adult&&kids&&level==="초급")} onPress={()=>{const next=!coupon;if(next&&adult&&kids&&level==="초급"){resetFilters();return;}setCoupon(next);}}/><Chip label="초급" active={level==="초급"&&! (adult&&kids&&coupon)} onPress={()=>{const next=level!=="초급";if(next&&adult&&kids&&coupon){resetFilters();return;}setLevel(next?"초급":null);}}/></ScrollView>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0,flexShrink:0}} contentContainerStyle={styles.quickFilters}><Pressable accessibilityRole="button" accessibilityLabel={activeFilters>0?`필터, ${activeFilters}개 적용됨`:"필터"} onPress={()=>openFilters(null)} style={[styles.chip,activeFilters>0&&styles.chipActive]}><Image source={activeFilters>0?UI_ICONS.filterActive:UI_ICONS.filter} style={[{width:14,height:14},{tintColor:activeFilters>0?(isDark?"#E0D4FF":"#7A5AF9"):(isDark?"#D0CBD8":"#676767")}]}/><Text style={[styles.chipText,activeFilters>0&&styles.chipTextActive]}>필터</Text>{activeFilters>0&&<View style={styles.filterCount}><Text style={styles.filterCountText}>{activeFilters}</Text></View>}</Pressable>{visibleFilterSections.map(section=>{const count=filterSectionCount(section.key);const on=count>0;return <Pressable key={section.key} accessibilityRole="button" accessibilityLabel={on?`${section.label}, ${count}개 선택됨`:section.label} onPress={()=>openFilters(section.key)} style={[styles.chip,on&&styles.chipActive]}><Text style={[styles.chipText,on&&styles.chipTextActive]}>{section.label}{on&&<Text style={styles.chipCount}> {count}</Text>}</Text><Image source={on?UI_ICONS.chevronDownActive:UI_ICONS.chevronDown} style={[{width:12,height:12},isDark&&{tintColor:on?"#E0D4FF":"#D0CBD8"}]}/></Pressable>;})}</ScrollView>
+    </View>
     <View style={styles.content}>
       <View style={styles.mapWrap}>
         <KakaoMap ref={map} initialRegion={region} markers={mapMarkers} selectedId={selected?.id??null} searchedIds={searchedStudioIds} compareIds={compareIds} currentLocation={locationGranted?currentLocation:null} onRegionChangeComplete={handleMapRegionChange} onMarkerPress={handleMapMarkerPress} darkMode={isDark} />
         {view==="map"&&<>
-        {(!hasMapSearchRequested||mapMoved&&isAreaChanged)&&<Pressable style={styles.areaSearch} disabled={backendState==="loading"||searchSubmitting} onPress={searchArea}><View style={{flexDirection:"row",alignItems:"center",gap:6}}><Ionicons name="search-outline" size={15} color={COLORS.ink}/><Text style={styles.areaSearchText}>{searchSubmitting?"검색 중…":hasMapSearchRequested?"이 지역에서 재검색":"현재 지역 학원 검색"}</Text></View></Pressable>}
-        <View style={[styles.locateButton,{bottom:selected?selectedCardHeight+22:14}]}><Pressable style={{width:44,height:44,alignItems:"center",justifyContent:"center"}} accessibilityRole="button" accessibilityLabel="현재 위치로 이동" onPress={()=>{void trackEvent("gps_locate_tap");void locate();}}><Ionicons name={locationLoading?"sync-outline":"locate-outline"} size={22} color={COLORS.purple} /></Pressable></View>
-        <Pressable style={[styles.mapCount,{bottom:selected?selectedCardHeight+22:14}]} onPress={()=>{if(backendState==="error"){Alert.alert("학원 정보",backendErrorMessage);return;}const rows=results;if(rows.length){setSearchMatches(rows);setSearchResultsOpen(true);}}}><Text style={styles.mapCountText}>{search.trim()?"검색 결과 ":"주변 학원 "}<Text style={{color:COLORS.purple,fontWeight:"800"}}>{results.length}곳</Text>{results.length>1?" · 목록 보기":backendState==="loading"?" · 불러오는 중":backendState==="error"?(backendErrorMessage.includes("한도")?" · 검색 한도":" · 연결 오류"):backendState==="empty"?" · 등록된 학원 없음":""}</Text></Pressable>
-        {selected&&<GestureDetector gesture={selectedCardGesture}><View style={styles.selectedCard} onLayout={event=>{const height=event.nativeEvent.layout.height;setSelectedCardHeight(current=>Math.abs(current-height)>1?height:current);}}>{studioCard(selected,true)}</View></GestureDetector>}
+        {(!hasMapSearchRequested||mapMoved&&isAreaChanged)&&<Pressable style={styles.areaSearch} disabled={backendState==="loading"||searchSubmitting} onPress={searchArea} accessibilityRole="button"><Image source={UI_ICONS.refresh} style={[{width:16,height:16},isDark&&{tintColor:"#E4E4E7"}]}/><Text style={styles.areaSearchText}>{searchSubmitting?"검색 중…":"현 지도에서 검색"}</Text></Pressable>}
+        <View style={[styles.locateButton,{bottom:mapOverlayBottom+(selected?selectedCardHeight+8:0)}]}><Pressable style={{width:40,height:40,alignItems:"center",justifyContent:"center"}} hitSlop={4} accessibilityRole="button" accessibilityLabel="현재 위치로 이동" onPress={()=>{void trackEvent("gps_locate_tap");void locate();}}>{locationLoading?<ActivityIndicator size="small" color={COLORS.purple}/>:<Image source={UI_ICONS.locate} style={[{width:20,height:20},isDark&&{tintColor:"#F4F4F5"}]}/>}</Pressable></View>
+        <Pressable style={[styles.mapCount,{bottom:mapOverlayBottom+(selected?selectedCardHeight+8:0)}]} onPress={()=>{if(backendState==="error"){Alert.alert("학원 정보",backendErrorMessage);return;}const rows=results;if(rows.length){setSearchMatches(rows);setSearchResultsOpen(true);}}}><Text style={styles.mapCountText}>{search.trim()?"검색 결과 ":"주변 학원 "}<Text style={{color:COLORS.purple,fontWeight:"800"}}>{results.length}곳</Text>{results.length>1?" · 목록 보기":backendState==="loading"?" · 불러오는 중":backendState==="error"?(backendErrorMessage.includes("한도")?" · 검색 한도":" · 연결 오류"):backendState==="empty"?" · 등록된 학원 없음":""}</Text></Pressable>
+        {selected&&<GestureDetector gesture={selectedCardGesture}><View style={[styles.selectedCard,{bottom:mapOverlayBottom}]} onLayout={event=>{const height=event.nativeEvent.layout.height;setSelectedCardHeight(current=>Math.abs(current-height)>1?height:current);}}>{studioCard(selected,true)}</View></GestureDetector>}
         </>}
       </View>
       {view!=="map"&&<View style={[StyleSheet.absoluteFillObject,{backgroundColor:isDark?"#17151D":COLORS.bg,zIndex:2,elevation:2}]}><View style={styles.listSortRow}><Text style={styles.listSortLabel}>{view==="favorites"?"찜한 학원":"학원 목록"} · {listRows.length}곳</Text><Text style={styles.listSortChipText}>거리순</Text></View>{view==="list"&&<View style={{paddingHorizontal:12,paddingBottom:9}}>
@@ -1857,6 +1955,7 @@ export default function Home() {
           <View style={styles.drawerDivider}/>
           <Text style={styles.drawerSection}>커뮤니티 및 계정</Text>
           <Pressable style={styles.drawerItem} onPress={()=>{setMenuOpen(false);router.push("/community");}}><Ionicons name="chatbubbles-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>발레 커뮤니티</Text></Pressable>
+          <Pressable style={styles.drawerItem} onPress={()=>{setMenuOpen(false);router.push("/notifications");}}><Ionicons name="notifications-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>알림함</Text>{unreadNotificationCount>0&&<Text style={styles.drawerCount}>{unreadNotificationCount>99?"99+":unreadNotificationCount}</Text>}</Pressable>
           <Pressable style={styles.drawerItem} onPress={()=>{setMenuOpen(false);router.push("/mypage");}}><Ionicons name="person-circle-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>마이페이지 / 로그인</Text></Pressable>
           <Pressable style={styles.drawerItem} onPress={()=>{setMenuOpen(false);setPendingDirectionsStudio(null);setMapSettingsOpen(true);}}><Ionicons name="navigate-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>기본 길찾기 앱</Text><Text style={styles.drawerCount}>{mapProvider==="kakao"?"카카오맵":mapProvider==="google"?"구글 지도":"미설정"}</Text></Pressable>
           {isStudioOwner&&<Pressable style={styles.drawerItem} onPress={()=>{setMenuOpen(false);router.push("/studio-manager");}}><Ionicons name="business-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>학원 관리자</Text></Pressable>}
@@ -1906,11 +2005,12 @@ export default function Home() {
                 const amounts=prices.map(price=>Number(price.amount_krw||0)).filter(value=>value>0);
                 const maxDuration=Math.max(studio?.duration||0,...(studio?.classDurations||[]),...classes.map(cls=>Number(cls.duration_minutes)||0));
                 const priceValue=amounts.length?amounts.map(amount=>amount.toLocaleString("ko-KR")+"원").join(" · "):"미등록";
-                const couponValue=compareCouponStates[id]==="available"?"유":compareCouponStates[id]==="none"?"무":"확인 필요";
+                const couponValue=compareCouponStates[id]==="available"?"진행 중":compareCouponStates[id]==="none"?"없음":"확인 필요";
                 const durationValue=maxDuration>0?maxDuration+"분":"미등록";
                 const rows=[
                   {key:"price",label:"가격",icon:"cash-outline" as const,value:priceValue},
-                  {key:"coupon",label:"체험 쿠폰",icon:"ticket-outline" as const,value:couponValue},
+                  {key:"coupon",label:"1회 쿠폰",icon:"ticket-outline" as const,value:studio?(studio.coupon?"제공":"미제공"):"확인 필요"},
+                  {key:"event",label:"이벤트",icon:"gift-outline" as const,value:couponValue},
                   {key:"duration",label:"수업시간",icon:"time-outline" as const,value:durationValue}
                 ];
                 return <View key={id} style={{borderRadius:14,backgroundColor:isDark?"#24212B":"#FFFFFF",borderWidth:1,borderColor:isDark?"#40394B":COLORS.line,overflow:"hidden"}}>
@@ -2047,6 +2147,14 @@ export default function Home() {
        <View style={{paddingHorizontal:10,paddingVertical:5,borderRadius:8,backgroundColor:detailStudio.coupon?(isDark?"#214536":"#E4F5EB"):(isDark?"#38383F":"#EEEEF1")}}><Text style={{fontSize:12,fontWeight:"800",color:detailStudio.coupon?(isDark?"#8FE0B0":"#18794E"):(isDark?"#B9B9C2":"#777783")}}>{detailStudio.coupon?"제공":"미제공"}</Text></View>
      </View>
    </View>
+   {detailEvents.length>0&&<View style={{marginTop:10,padding:14,borderRadius:14,backgroundColor:isDark?"#2A2340":"#F3EBFF",borderWidth:1,borderColor:isDark?"#4A3D6B":"#E2D6FF",gap:10}}>
+     <View style={{flexDirection:"row",alignItems:"center",gap:7}}><Ionicons name="gift-outline" size={19} color={isDark?"#E0D4FF":COLORS.purple}/><Text style={{fontSize:14,fontWeight:"900",color:isDark?"#F2F2F5":"#34343D"}}>진행 중인 이벤트</Text></View>
+     {detailEvents.map(event=>{const end=event.ends_at?new Date(event.ends_at):null;const endLabel=end&&Number.isFinite(end.getTime())?`${end.getMonth()+1}/${end.getDate()}까지`:"상시";return <View key={event.id} style={{gap:3}}>
+       <View style={{flexDirection:"row",alignItems:"center",gap:6,flexWrap:"wrap"}}><Text style={{fontSize:13,fontWeight:"800",color:isDark?"#F3EFFA":COLORS.ink}}>{event.title}</Text>{!!event.discount_text&&<Text style={{fontSize:12,fontWeight:"900",color:isDark?"#E0D4FF":COLORS.purple}}>{event.discount_text}</Text>}</View>
+       {!!event.description&&<Text style={{fontSize:12,lineHeight:18,color:isDark?"#C9C2D6":COLORS.muted}}>{event.description}</Text>}
+       <Text style={{fontSize:11,color:isDark?"#AAA3B5":"#8F899B"}}>{endLabel}</Text>
+     </View>;})}
+   </View>}
    {(()=>{const durations=Array.from(new Set([...studioClasses.map(item=>Number(item.duration_minutes||0)),...(detailStudio.classDurations||[]).map(Number),Number(detailStudio.duration||0)].filter(value=>value>0))).sort((a,b)=>a-b);const classPrices=studioClasses.map(item=>Number(item.price||0)).filter(value=>value>0);const publicPrices=studioPublicPrices.map(item=>Number(item.amount_krw||0)).filter(value=>value>0);const amounts=classPrices.length?classPrices:publicPrices;const priceLabel=amounts.length?(amounts.length===1?"₩"+amounts[0].toLocaleString("ko-KR"):"₩"+Math.min(...amounts).toLocaleString("ko-KR")+" ~ ₩"+Math.max(...amounts).toLocaleString("ko-KR")):"가격표 확인 필요";const pricePeriod=classPrices.length?"수업 등록 가격":(studioPublicPrices.find(item=>Number(item.amount_krw||0)>0)?.price_period||"등록된 가격표");return <View style={{marginHorizontal:0,marginTop:14}}>
      <Text style={{fontSize:15,fontWeight:"900",color:isDark?"#F4F0FA":COLORS.ink,marginBottom:9}}>등록 전 핵심 정보</Text>
      <View style={{flexDirection:"row",gap:8}}>
@@ -2061,8 +2169,8 @@ export default function Home() {
    <View style={{marginHorizontal:0,marginTop:16}}>
      {detailStudio.address&&<View style={styles.infoRow}><Text style={styles.infoLabel}>주소</Text><Text style={styles.infoValue}>{detailStudio.address}</Text></View>}
      {(detailStudio.address||detailStudio.lat)&&<Pressable style={styles.detailBtn} onPress={()=>requestDirections(detailStudio)}><Text style={styles.detailBtnText}>길찾기 열기 · {mapProvider==="kakao"?"카카오맵":mapProvider==="google"?"구글 지도":"앱 선택"}</Text></Pressable>}
-     <View style={styles.infoRow}><Text style={styles.infoLabel}>수업 대상</Text><Text style={styles.infoValue}>{[detailStudio.adult?"성인":null,detailStudio.kids?"키즈":null].filter(Boolean).join(" · ")||"미등록"}</Text></View>
-     <View style={styles.infoRow}><Text style={styles.infoLabel}>수준</Text><Text style={styles.infoValue}>{detailStudio.level.join(" · ")||"미등록"}</Text></View>
+     <View style={styles.infoRow}><Text style={styles.infoLabel}>연령</Text><Text style={styles.infoValue}>{[detailStudio.adult?"성인":null,detailStudio.kids?"키즈":null].filter(Boolean).join(" · ")||"미등록"}</Text></View>
+     <View style={styles.infoRow}><Text style={styles.infoLabel}>레벨</Text><Text style={styles.infoValue}>{detailStudio.level.join(" · ")||"미등록"}</Text></View>
      <View style={styles.infoRow}><Text style={styles.infoLabel}>전화</Text><Text style={styles.infoValue}>{detailStudio.phone||"미등록"}</Text></View>
      {detailStudio.phone&&<Pressable style={styles.detailBtn} onPress={()=>Linking.openURL("tel:"+detailStudio.phone).catch(()=>Alert.alert("전화 연결","전화 앱을 열 수 없습니다."))}><Text style={styles.detailBtnText}>전화 문의 · {detailStudio.phone}</Text></Pressable>}
      <Text style={styles.detailDisclaimer}>가격과 시간표는 학원 또는 관리자에게 확인된 등록 정보만 표시합니다. 최신 여부를 확인해 주세요.</Text>
@@ -2083,9 +2191,9 @@ export default function Home() {
    {studioPublicSchedules.map(item=><View key={"public-schedule-"+item.id} style={styles.classBlock}>{!!item.schedule_text&&<Text style={styles.classTitle}>{item.schedule_text}</Text>}<Image source={{uri:item.image_url}} style={{width:"100%",height:230,borderRadius:10,backgroundColor:"#FFFFFF",marginTop:6}} resizeMode="contain"/></View>)}
    {!studioClasses.length&&!studioPublicSchedules.length&&<Text style={styles.filterHint}>시간표가 아직 등록되지 않았습니다. 수업 요일과 시간은 학원에 문의해 주세요.</Text>}
   </View>}
-  <View style={{marginTop:16}}><Text style={styles.sectionTitle}>수업 대상 및 수준</Text>
-   <View style={styles.infoRow}><Text style={styles.infoLabel}>수업 대상</Text><Text style={styles.infoValue}>{[detailStudio.adult?"성인":null,detailStudio.kids?"키즈":null].filter(Boolean).join(" · ")||"미등록"}</Text></View>
-   <View style={styles.infoRow}><Text style={styles.infoLabel}>수준</Text><Text style={styles.infoValue}>{detailStudio.level.join(" · ")||"미등록"}</Text></View>
+  <View style={{marginTop:16}}><Text style={styles.sectionTitle}>연령 및 레벨</Text>
+   <View style={styles.infoRow}><Text style={styles.infoLabel}>연령</Text><Text style={styles.infoValue}>{[detailStudio.adult?"성인":null,detailStudio.kids?"키즈":null].filter(Boolean).join(" · ")||"미등록"}</Text></View>
+   <View style={styles.infoRow}><Text style={styles.infoLabel}>레벨</Text><Text style={styles.infoValue}>{detailStudio.level.join(" · ")||"미등록"}</Text></View>
    <Text style={styles.detailDisclaimer}>가격과 시간표는 학원 또는 관리자에게 확인된 등록 정보만 표시합니다. 최신 여부를 확인해 주세요.</Text>
   </View>
  </View>
@@ -2120,18 +2228,10 @@ export default function Home() {
               <Text style={styles.dismissText}>×</Text>
             </Pressable>
           </View>
-          <ScrollView style={{flex:1,minHeight:0}} contentContainerStyle={{paddingBottom:16}} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator>
-            <Text style={styles.sectionTitle}>대상</Text><View style={styles.filterChoices}><Chip label="성인" active={adult} onPress={()=>setAdult(!adult)}/><Chip label="키즈" active={kids} onPress={()=>setKids(!kids)}/></View>
-            <Text style={styles.sectionTitle}>수준</Text><View style={styles.filterChoices}>{["입문","초급","중급","고급"].map(v=><Chip key={v} label={v} active={level===v} onPress={()=>setLevel(level===v?null:v)}/>)}</View>
-            <Text style={styles.sectionTitle}>수업 유형</Text><View style={styles.filterChoices}>{classTypeOptions.length?classTypeOptions.map(v=><Chip key={v} label={v} active={classTypeFilter===v} onPress={()=>setClassTypeFilter(classTypeFilter===v?null:v)}/>):<Text style={styles.filterHint}>등록된 수업 유형 정보가 없습니다.</Text>}</View>
-            {classFilterLoading&&<Text style={styles.filterHint}>선택한 수업 조건을 확인하고 있습니다…</Text>}
-            <Text style={styles.sectionTitle}>요일</Text><View style={styles.filterChoices}>{["평일","주말"].map(v=><Chip key={v} label={v} active={dayFilter===v} onPress={()=>setDayFilter(dayFilter===v?null:v)}/>)}</View>
-            <Text style={styles.sectionTitle}>시간대</Text><View style={styles.filterChoices}>{["오전","오후","저녁"].map(v=><Chip key={v} label={v} active={timeFilter===v} onPress={()=>setTimeFilter(timeFilter===v?null:v)}/>)}</View>
-            <Text style={styles.sectionTitle}>수업 길이</Text><View style={styles.filterChoices}>{[45,50,60,75,90].map(v=><Chip key={v} label={v+"분"} active={durationFilter===v} onPress={()=>setDurationFilter(durationFilter===v?null:v)}/>)}</View>
-            <Text style={styles.sectionTitle}>거리 (지도 중심 기준)</Text><View style={styles.filterChoices}>{[1,3,5,10].map(v=><Chip key={v} label={v+"km"} active={maxDistance===v} onPress={()=>setMaxDistance(maxDistance===v?null:v)}/>)}</View>
-            <Text style={styles.sectionTitle}>혜택</Text><View style={styles.filterChoices}><Chip label="쿠폰/할인" active={coupon} onPress={()=>setCoupon(!coupon)}/></View>
-            <Text style={styles.filterHint}>거리 필터는 현재 지도 중심을 기준으로 계산합니다.</Text>
-            {view==="map"&&mapMoved&&<Text style={styles.filterHint}>이동한 지역의 학원까지 확인하려면 지도로 돌아가 ‘이 지역에서 재검색’을 눌러주세요.</Text>}
+          <ScrollView ref={filterTabsRef} horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0,flexShrink:0,marginHorizontal:-16,borderBottomWidth:1,borderBottomColor:isDark?"#393342":"#F0F0F0"}} contentContainerStyle={{paddingHorizontal:16,gap:18}}>{visibleFilterSections.map(section=>{const current=filterCurrent===section.key;const count=filterSectionCount(section.key);return <Pressable key={section.key} onLayout={event=>{filterTabX.current[section.key]=event.nativeEvent.layout.x;}} onPress={()=>scrollFilterTo(section.key)} accessibilityRole="tab" accessibilityState={{selected:current}} style={{height:42,justifyContent:"center",borderBottomWidth:2,borderBottomColor:current?COLORS.purple:"transparent"}}><Text style={{fontSize:14,fontWeight:current?"800":"600",color:current?(isDark?"#E0D4FF":COLORS.purple):(isDark?"#AAA3B5":"#8F899B")}}>{section.label}{count>0&&<Text style={{color:isDark?"#B9A6FF":"#957EF6"}}> {count}</Text>}</Text></Pressable>;})}</ScrollView>
+          <ScrollView ref={filterScrollRef} onScroll={event=>{const {contentOffset,layoutMeasurement,contentSize}=event.nativeEvent;handleFilterScroll(contentOffset.y,contentOffset.y+layoutMeasurement.height>=contentSize.height-4);}} scrollEventThrottle={32} style={{flex:1,minHeight:0}} contentContainerStyle={{paddingBottom:16}} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator>
+            {visibleFilterSections.map(section=><View key={section.key} onLayout={event=>{const y=event.nativeEvent.layout.y;filterSectionY.current[section.key]=y;if(filterFocus===section.key){setFilterFocus(null);filterTabLockUntil.current=Date.now()+600;requestAnimationFrame(()=>filterScrollRef.current?.scrollTo({y:Math.max(0,y-8),animated:false}));}}}><Text style={styles.sectionTitle}>{section.label}</Text>{renderFilterChoices(section.key)}</View>)}
+            {view==="map"&&mapMoved&&<Text style={styles.filterHint}>이동한 지역의 학원까지 확인하려면 지도로 돌아가 ‘현 지도에서 검색’을 눌러주세요.</Text>}
           </ScrollView>
           <View style={[styles.modalActions,{marginTop:10,paddingBottom:4}]}>
             <Pressable style={styles.resetButton} onPress={resetFilters}><Text style={styles.resetText}>초기화</Text></Pressable>
@@ -2191,10 +2291,10 @@ export default function Home() {
   </KeyboardAvoidingView></SafeAreaView>;
 }
 const createStyles = (dark:boolean) => StyleSheet.create(themeStyles({
- safe:{flex:1,backgroundColor:COLORS.bg},header:{paddingHorizontal:12,paddingTop:2,paddingBottom:3,flexDirection:"row",justifyContent:"space-between",alignItems:"center"},headerActions:{flexDirection:"row",alignItems:"center",gap:8},menuButton:{height:34,width:34,borderRadius:11,backgroundColor:"#fff",alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:COLORS.line},menuButtonText:{fontSize:19,color:COLORS.ink,fontWeight:"700"},brand:{fontSize:20,fontWeight:"900",letterSpacing:-0.7,color:COLORS.ink},brandDot:{color:COLORS.purple,fontSize:19},subtitle:{fontSize:11,color:COLORS.muted,marginTop:3},profileButton:{height:34,width:34,borderRadius:11,backgroundColor:"#fff",alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:COLORS.line},
- searchSheetShade:{flex:1,backgroundColor:dark?"#17151D":"#FFFFFF"},searchSheetKeyboard:{flex:1,width:"100%"},searchSheet:{flex:1,width:"100%",minHeight:0,borderTopLeftRadius:0,borderTopRightRadius:0,paddingTop:10,elevation:18},searchSheetHandle:{width:42,height:5,borderRadius:3,backgroundColor:dark?"#5A5364":"#D8D2E0",alignSelf:"center",marginBottom:12},searchSheetHeader:{flexDirection:"row",alignItems:"center",paddingHorizontal:16,gap:10},searchSheetCancel:{height:46,justifyContent:"center",paddingHorizontal:2},searchOverlayInputBox:{height:48,flex:1,flexDirection:"row",alignItems:"center",gap:9,borderWidth:1,borderRadius:13,paddingHorizontal:12},selectedCardHandle:{width:42,height:5,borderRadius:3,backgroundColor:dark?"#5A5364":"#D8D2E0",alignSelf:"center",marginBottom:9},detailSheetHandle:{width:42,height:5,borderRadius:3,backgroundColor:dark?"#5A5364":"#D8D2E0",alignSelf:"center",marginBottom:10},searchOverlayInput:{flex:1,minWidth:0,height:46,fontSize:16,paddingVertical:0,includeFontPadding:false,textAlignVertical:"center"},liveSearchHeading:{height:48,flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingHorizontal:19},liveSearchRow:{minHeight:66,flexDirection:"row",alignItems:"center",gap:11,paddingVertical:10},liveSearchIcon:{width:36,height:36,borderRadius:11,backgroundColor:dark?"#352A48":"#F2ECFF",alignItems:"center",justifyContent:"center"},searchSheetSubmit:{height:48,marginHorizontal:16,marginTop:8,borderRadius:13,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8},searchSheetSubmitText:{fontSize:14,fontWeight:"800",color:"#FFFFFF"},recentSearchHeader:{height:52,flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingHorizontal:20},recentSearchTitle:{fontSize:15,fontWeight:"900"},recentSearchRow:{minHeight:52,flexDirection:"row",alignItems:"center"},recentSearchItem:{flex:1,minHeight:52,flexDirection:"row",alignItems:"center",gap:11},recentSearchText:{fontSize:14,flex:1},recentSearchDelete:{width:38,height:46,alignItems:"center",justifyContent:"center"}, searchRow:{paddingHorizontal:10,paddingTop:0,flexDirection:"row",gap:6},searchSubmitButton:{width:48,height:48,borderRadius:12,backgroundColor:COLORS.purple,alignItems:"center",justifyContent:"center"},searchHint:{fontSize:10,color:COLORS.muted,paddingHorizontal:20,paddingTop:4},searchBox:{flex:1,flexDirection:"row",alignItems:"center",justifyContent:"center",backgroundColor:"#fff",borderRadius:12,paddingHorizontal:11,height:48,borderWidth:1,borderColor:COLORS.line,gap:8},searchInput:{flex:1,fontSize:14,color:COLORS.ink,height:48,paddingVertical:0,includeFontPadding:false,textAlignVertical:"center",lineHeight:20},clear:{fontSize:21,color:COLORS.muted},filterButton:{width:48,height:48,backgroundColor:"#fff",borderRadius:12,alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:COLORS.line},filterCount:{position:"absolute",top:4,right:4,backgroundColor:COLORS.purple,width:16,height:16,borderRadius:8,alignItems:"center",justifyContent:"center"},filterCountText:{fontSize:10,color:"#fff",fontWeight:"700"},
- quickFilters:{flexDirection:"row",paddingHorizontal:10,paddingVertical:4,gap:8},chip:{height:38,borderRadius:19,borderWidth:1,borderColor:COLORS.line,backgroundColor:"#fff",paddingHorizontal:14,justifyContent:"center"},chipActive:{borderColor:dark?"#B99AFF":COLORS.purple,backgroundColor:dark?"#49336B":COLORS.purple,borderWidth:1.5},chipText:{fontSize:14,color:dark?"#D0CBD8":"#625E70",fontWeight:"600"},chipTextActive:{color:"#FFFFFF",fontWeight:"900"},
- content:{flex:1,marginTop:2},mapWrap:{flex:1,overflow:"hidden",borderTopLeftRadius:22,borderTopRightRadius:22},map:{flex:1},pin:{backgroundColor:"#fff",paddingHorizontal:10,paddingVertical:7,borderRadius:18,borderColor:"#DCD6F8",borderWidth:1.5,elevation:3,shadowColor:"#000",shadowOpacity:0.1,shadowRadius:4},pinSelected:{backgroundColor:COLORS.purple,borderColor:COLORS.purple},pinText:{fontSize:11,fontWeight:"800",color:COLORS.purple},pinTextSelected:{color:"#fff"},areaSearch:{position:"absolute",top:14,alignSelf:"center",backgroundColor:"#fff",paddingHorizontal:16,paddingVertical:11,borderRadius:24,elevation:4,shadowColor:"#000",shadowOpacity:0.12,shadowRadius:5},areaSearchText:{color:COLORS.ink,fontSize:13,fontWeight:"700"},locateButton:{position:"absolute",right:14,bottom:16,width:44,height:44,borderRadius:14,backgroundColor:"#fff",alignItems:"center",justifyContent:"center",elevation:3},mapCount:{position:"absolute",left:12,bottom:12,backgroundColor:"#fff",paddingHorizontal:15,paddingVertical:13,borderRadius:13,elevation:2},mapCountText:{fontSize:12,color:COLORS.ink,fontWeight:"700"},selectedCard:{position:"absolute",bottom:10,left:12,right:12,backgroundColor:"transparent",borderRadius:18,padding:0,minHeight:0,elevation:0,shadowOpacity:0},studioCard:{backgroundColor:dark?"#24242A":"#FFFFFF",borderRadius:18,padding:16,marginBottom:12,minHeight:142,borderWidth:1,borderColor:dark?"#38383F":"#E8E6ED",elevation:2,shadowColor:"#000",shadowOpacity:dark?0:0.045,shadowRadius:6,shadowOffset:{width:0,height:2}},compactCard:{marginBottom:0,minHeight:142,padding:16,borderWidth:1,elevation:0,shadowOpacity:0},cardTop:{flexDirection:"row",alignItems:"center",gap:14},studioIcon:{width:88,height:88,borderRadius:15,backgroundColor:COLORS.pink,alignItems:"center",justifyContent:"center",overflow:"hidden"},studioThumb:{width:88,height:88},studioName:{fontSize:17,fontWeight:"900",color:dark?"#F2F2F5":COLORS.ink},studioArea:{fontSize:13,color:dark?"#B9B9C2":COLORS.muted,marginTop:5},couponBadge:{backgroundColor:"#FFF1D9",borderRadius:8,paddingHorizontal:7,paddingVertical:4},couponText:{fontSize:10,color:"#B87922",fontWeight:"700"},tagsRow:{flexDirection:"row",gap:6,marginTop:9},tag:{backgroundColor:dark?"#34343B":"#E5E5EA",borderRadius:8,paddingHorizontal:10,paddingVertical:6},tagText:{fontSize:11,color:dark?"#D5D5DC":"#555560",fontWeight:"600"},cardBottom:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginTop:7},priceText:{fontSize:14,fontWeight:"800",color:COLORS.ink},priceUnit:{fontSize:11,fontWeight:"400",color:COLORS.muted},metaText:{fontSize:12,color:dark?"#B9B9C2":COLORS.muted,fontWeight:"600"},cardActions:{flexDirection:"row",gap:7,marginTop:9},actionChip:{backgroundColor:"#F7F5FA",borderRadius:10,minHeight:40,paddingHorizontal:14,paddingVertical:9},actionText:{fontSize:10,color:COLORS.purple,fontWeight:"700"},compareFloating:{position:"absolute",bottom:72,alignSelf:"center",backgroundColor:COLORS.purple,paddingHorizontal:18,paddingVertical:12,borderRadius:24,zIndex:20,elevation:10},compareFloatingText:{fontSize:12,fontWeight:"800",color:"#fff"},dragHeader:{paddingBottom:6},dragGestureZone:{height:48,alignItems:"center",justifyContent:"center"},dragHandle:{width:48,height:6,borderRadius:3,backgroundColor:"#D8D4E1",alignSelf:"center"},dragHint:{fontSize:10,color:COLORS.muted,marginTop:5,textAlign:"center"},expandText:{fontSize:12,color:COLORS.purple,fontWeight:"800"},studioPhoto:{width:250,height:158,borderRadius:13,backgroundColor:"#F3F0F5"},photoEmpty:{backgroundColor:"#F8F6FB",padding:14,borderRadius:12},photoSourceLink:{fontSize:12,color:COLORS.purple,fontWeight:"800"},photoCredit:{fontSize:10,color:COLORS.muted,marginTop:5},classBlock:{backgroundColor:"#F8F6FB",borderRadius:12,padding:12,marginBottom:8},classTitle:{fontSize:13,fontWeight:"800",color:COLORS.ink},classMeta:{fontSize:11,color:COLORS.muted,marginTop:4},sessionText:{fontSize:11,color:"#625E70",marginTop:5},compareRow:{borderBottomWidth:1,borderBottomColor:COLORS.line,paddingVertical:13},compareColumn:{width:230,backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line,borderRadius:13,padding:10},compareColumnHead:{minHeight:86,borderBottomWidth:1,borderBottomColor:COLORS.line,paddingBottom:8},compareName:{fontSize:14,fontWeight:"800",color:COLORS.ink},compareInfo:{fontSize:11,color:COLORS.muted,marginTop:4},compareSectionTitle:{fontSize:12,fontWeight:"900",color:COLORS.purple,marginTop:13,marginBottom:7},compareMaterial:{marginBottom:8,backgroundColor:"#F8F6FB",borderRadius:9,padding:6},compareMaterialImage:{width:"100%",height:180,backgroundColor:"#fff",borderRadius:6},compareEmpty:{fontSize:11,color:COLORS.muted,backgroundColor:"#F8F6FB",padding:12,borderRadius:8},compareClass:{padding:8,backgroundColor:"#F8F6FB",borderRadius:8,marginBottom:6},compareClassTitle:{fontSize:12,fontWeight:"800",color:COLORS.ink},comparePrice:{fontSize:14,fontWeight:"900",color:COLORS.purple,marginTop:6},removeCompare:{fontSize:11,color:"#B66B77",marginTop:6},detailDescription:{fontSize:13,color:"#625E70",lineHeight:20},infoRow:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingVertical:9,borderBottomWidth:1,borderBottomColor:COLORS.line},infoLabel:{fontSize:12,color:COLORS.muted},infoValue:{fontSize:12,color:COLORS.ink,fontWeight:"700"},detailDisclaimer:{fontSize:10,color:"#A29EAC",marginTop:14},reportInput:{minHeight:110,borderWidth:1,borderColor:COLORS.line,borderRadius:13,padding:12,fontSize:13,color:COLORS.ink,marginBottom:15},detailBtn:{backgroundColor:dark?"#352A48":COLORS.pale,alignItems:"center",padding:10,borderRadius:12,marginTop:7},detailBtnText:{fontSize:12,fontWeight:"700",color:dark?"#E0D4FF":COLORS.purple},dismiss:{position:"absolute",top:-9,right:8,width:36,height:36,zIndex:10,elevation:10,borderRadius:18,backgroundColor:"#F0ECF7",alignItems:"center",justifyContent:"center"},dismissText:{fontSize:20,color:COLORS.muted},listSortRow:{flexDirection:"row",alignItems:"center",gap:7,paddingHorizontal:12,paddingVertical:8,backgroundColor:COLORS.bg},listSortLabel:{flex:1,fontSize:12,color:COLORS.muted,fontWeight:"700"},listSortChip:{paddingHorizontal:10,paddingVertical:6,borderRadius:14,borderWidth:1,borderColor:COLORS.line,backgroundColor:"#fff"},listSortChipActive:{borderColor:COLORS.purple,backgroundColor:COLORS.pale},listSortChipText:{fontSize:11,color:COLORS.muted,fontWeight:"700"},listSortChipTextActive:{color:COLORS.purple},listContent:{padding:12,paddingBottom:20},empty:{textAlign:"center",padding:30,color:COLORS.muted},
+ safe:{flex:1,backgroundColor:"#FFFFFF"},topBar:{backgroundColor:"#FFFFFF",borderBottomWidth:1,borderBottomColor:"#F0F0F0",zIndex:3},wordmark:{width:95,height:14},menuDot:{position:"absolute",top:3,left:16.5,width:5.5,height:5.5,borderRadius:2.75,backgroundColor:"#7A5CF8"},header:{paddingHorizontal:16,paddingTop:12,height:36,flexDirection:"row",justifyContent:"space-between",alignItems:"center"},headerActions:{flexDirection:"row",alignItems:"center",gap:8},menuButton:{width:24,height:24,alignItems:"center",justifyContent:"center"},menuButtonText:{fontSize:19,color:COLORS.ink,fontWeight:"700"},brand:{fontSize:20,fontWeight:"900",letterSpacing:-0.7,color:COLORS.ink},brandDot:{color:COLORS.purple,fontSize:19},subtitle:{fontSize:11,color:COLORS.muted,marginTop:3},profileButton:{height:34,width:34,borderRadius:11,backgroundColor:"#fff",alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:COLORS.line},
+ searchSheetShade:{flex:1,backgroundColor:dark?"#17151D":"#FFFFFF"},searchSheetKeyboard:{flex:1,width:"100%"},searchSheet:{flex:1,width:"100%",minHeight:0,borderTopLeftRadius:0,borderTopRightRadius:0,paddingTop:10,elevation:18},searchSheetHandle:{width:42,height:5,borderRadius:3,backgroundColor:dark?"#5A5364":"#D8D2E0",alignSelf:"center",marginBottom:12},searchSheetHeader:{flexDirection:"row",alignItems:"center",paddingHorizontal:16,gap:10},searchSheetCancel:{height:46,justifyContent:"center",paddingHorizontal:2},searchOverlayInputBox:{height:48,flex:1,flexDirection:"row",alignItems:"center",gap:9,borderWidth:1,borderRadius:13,paddingHorizontal:12},selectedCardHandle:{width:42,height:5,borderRadius:3,backgroundColor:dark?"#5A5364":"#D8D2E0",alignSelf:"center",marginBottom:9},detailSheetHandle:{width:42,height:5,borderRadius:3,backgroundColor:dark?"#5A5364":"#D8D2E0",alignSelf:"center",marginBottom:10},searchOverlayInput:{flex:1,minWidth:0,height:46,fontSize:16,paddingVertical:0,includeFontPadding:false,textAlignVertical:"center"},liveSearchHeading:{height:48,flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingHorizontal:19},liveSearchRow:{minHeight:66,flexDirection:"row",alignItems:"center",gap:11,paddingVertical:10},liveSearchIcon:{width:36,height:36,borderRadius:11,backgroundColor:dark?"#352A48":"#F2ECFF",alignItems:"center",justifyContent:"center"},searchSheetSubmit:{height:48,marginHorizontal:16,marginTop:8,borderRadius:13,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8},searchSheetSubmitText:{fontSize:14,fontWeight:"800",color:"#FFFFFF"},recentSearchHeader:{height:52,flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingHorizontal:20},recentSearchTitle:{fontSize:15,fontWeight:"900"},recentSearchRow:{minHeight:52,flexDirection:"row",alignItems:"center"},recentSearchItem:{flex:1,minHeight:52,flexDirection:"row",alignItems:"center",gap:11},recentSearchText:{fontSize:14,flex:1},recentSearchDelete:{width:38,height:46,alignItems:"center",justifyContent:"center"}, searchRow:{paddingHorizontal:10,paddingTop:0,flexDirection:"row",gap:6},searchSubmitButton:{width:48,height:48,borderRadius:12,backgroundColor:COLORS.purple,alignItems:"center",justifyContent:"center"},searchHint:{fontSize:10,color:COLORS.muted,paddingHorizontal:20,paddingTop:4},searchBox:{marginHorizontal:16,marginTop:24,height:54,flexDirection:"row",alignItems:"center",gap:6,backgroundColor:"#FFFFFF",borderRadius:999,borderWidth:1,borderColor:"#E1DFEA",paddingLeft:14,paddingRight:16},searchInput:{flex:1,fontSize:15,fontWeight:"500",letterSpacing:-0.15,color:"#706E7B",includeFontPadding:false},clear:{fontSize:21,color:COLORS.muted},filterButton:{width:48,height:48,backgroundColor:"#fff",borderRadius:12,alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:COLORS.line},filterCount:{position:"absolute",top:-2,right:-2,backgroundColor:COLORS.purple,minWidth:14,height:14,paddingHorizontal:3,borderRadius:7,alignItems:"center",justifyContent:"center"},filterCountText:{fontSize:8,color:"#FFFFFF",fontWeight:"400",letterSpacing:-0.08,includeFontPadding:false},
+ quickFilters:{flexDirection:"row",alignItems:"center",paddingHorizontal:16,paddingTop:12,paddingBottom:12,gap:6},chip:{height:34,borderRadius:999,borderWidth:1,borderColor:"#F0F0F0",backgroundColor:"#FBFCFE",paddingHorizontal:12,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:4},chipActive:{borderColor:dark?"#B99AFF":COLORS.purple,backgroundColor:dark?"#49336B":"#F3EBFF"},chipText:{fontSize:13,fontWeight:"500",letterSpacing:-0.13,color:dark?"#D0CBD8":"#676767"},chipTextActive:{color:dark?"#E0D4FF":"#7A5AF9"},chipCount:{color:dark?"#B9A6FF":"#957EF6"},
+ content:{flex:1},mapWrap:{flex:1,overflow:"hidden"},map:{flex:1},pin:{backgroundColor:"#fff",paddingHorizontal:10,paddingVertical:7,borderRadius:18,borderColor:"#DCD6F8",borderWidth:1.5,elevation:3,shadowColor:"#000",shadowOpacity:0.1,shadowRadius:4},pinSelected:{backgroundColor:COLORS.purple,borderColor:COLORS.purple},pinText:{fontSize:11,fontWeight:"800",color:COLORS.purple},pinTextSelected:{color:"#fff"},areaSearch:{position:"absolute",top:16,alignSelf:"center",flexDirection:"row",alignItems:"center",gap:4,backgroundColor:"#FFFFFF",paddingHorizontal:16,paddingVertical:12,borderRadius:999,elevation:3,shadowColor:"#000000",shadowOpacity:0.1,shadowRadius:3,shadowOffset:{width:0,height:2}},areaSearchText:{color:"#4D4E4E",fontSize:13,fontWeight:"600",letterSpacing:-0.26,lineHeight:18},locateButton:{position:"absolute",right:16,width:40,height:40,borderRadius:20,backgroundColor:"#FFFFFF",alignItems:"center",justifyContent:"center",elevation:3,shadowColor:"#000000",shadowOpacity:0.08,shadowRadius:2,shadowOffset:{width:0,height:4}},mapCount:{position:"absolute",left:12,bottom:12,backgroundColor:"#fff",paddingHorizontal:15,paddingVertical:13,borderRadius:13,elevation:2},mapCountText:{fontSize:12,color:COLORS.ink,fontWeight:"700"},selectedCard:{position:"absolute",left:12,right:12,backgroundColor:"transparent",borderRadius:18,padding:0,minHeight:0,elevation:0,shadowOpacity:0},studioCard:{backgroundColor:dark?"#24242A":"#FFFFFF",borderRadius:18,padding:16,marginBottom:12,minHeight:142,borderWidth:1,borderColor:dark?"#38383F":"#E8E6ED",elevation:2,shadowColor:"#000",shadowOpacity:dark?0:0.045,shadowRadius:6,shadowOffset:{width:0,height:2}},compactCard:{marginBottom:0,minHeight:142,padding:16,borderWidth:1,elevation:0,shadowOpacity:0},cardTop:{flexDirection:"row",alignItems:"center",gap:14},studioIcon:{width:88,height:88,borderRadius:15,backgroundColor:COLORS.pink,alignItems:"center",justifyContent:"center",overflow:"hidden"},studioThumb:{width:88,height:88},studioName:{fontSize:17,fontWeight:"900",color:dark?"#F2F2F5":COLORS.ink},studioArea:{fontSize:13,color:dark?"#B9B9C2":COLORS.muted,marginTop:5},couponBadge:{backgroundColor:"#FFF1D9",borderRadius:8,paddingHorizontal:7,paddingVertical:4},couponText:{fontSize:10,color:"#B87922",fontWeight:"700"},tagsRow:{flexDirection:"row",gap:6,marginTop:9},tag:{backgroundColor:dark?"#34343B":"#E5E5EA",borderRadius:8,paddingHorizontal:10,paddingVertical:6},tagText:{fontSize:11,color:dark?"#D5D5DC":"#555560",fontWeight:"600"},cardBottom:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginTop:7},priceText:{fontSize:14,fontWeight:"800",color:COLORS.ink},priceUnit:{fontSize:11,fontWeight:"400",color:COLORS.muted},metaText:{fontSize:12,color:dark?"#B9B9C2":COLORS.muted,fontWeight:"600"},cardActions:{flexDirection:"row",gap:7,marginTop:9},actionChip:{backgroundColor:"#F7F5FA",borderRadius:10,minHeight:40,paddingHorizontal:14,paddingVertical:9},actionText:{fontSize:10,color:COLORS.purple,fontWeight:"700"},compareFloating:{position:"absolute",bottom:72,alignSelf:"center",backgroundColor:COLORS.purple,paddingHorizontal:18,paddingVertical:12,borderRadius:24,zIndex:20,elevation:10},compareFloatingText:{fontSize:12,fontWeight:"800",color:"#fff"},dragHeader:{paddingBottom:6},dragGestureZone:{height:48,alignItems:"center",justifyContent:"center"},dragHandle:{width:48,height:6,borderRadius:3,backgroundColor:"#D8D4E1",alignSelf:"center"},dragHint:{fontSize:10,color:COLORS.muted,marginTop:5,textAlign:"center"},expandText:{fontSize:12,color:COLORS.purple,fontWeight:"800"},studioPhoto:{width:250,height:158,borderRadius:13,backgroundColor:"#F3F0F5"},photoEmpty:{backgroundColor:"#F8F6FB",padding:14,borderRadius:12},photoSourceLink:{fontSize:12,color:COLORS.purple,fontWeight:"800"},photoCredit:{fontSize:10,color:COLORS.muted,marginTop:5},classBlock:{backgroundColor:"#F8F6FB",borderRadius:12,padding:12,marginBottom:8},classTitle:{fontSize:13,fontWeight:"800",color:COLORS.ink},classMeta:{fontSize:11,color:COLORS.muted,marginTop:4},sessionText:{fontSize:11,color:"#625E70",marginTop:5},compareRow:{borderBottomWidth:1,borderBottomColor:COLORS.line,paddingVertical:13},compareColumn:{width:230,backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.line,borderRadius:13,padding:10},compareColumnHead:{minHeight:86,borderBottomWidth:1,borderBottomColor:COLORS.line,paddingBottom:8},compareName:{fontSize:14,fontWeight:"800",color:COLORS.ink},compareInfo:{fontSize:11,color:COLORS.muted,marginTop:4},compareSectionTitle:{fontSize:12,fontWeight:"900",color:COLORS.purple,marginTop:13,marginBottom:7},compareMaterial:{marginBottom:8,backgroundColor:"#F8F6FB",borderRadius:9,padding:6},compareMaterialImage:{width:"100%",height:180,backgroundColor:"#fff",borderRadius:6},compareEmpty:{fontSize:11,color:COLORS.muted,backgroundColor:"#F8F6FB",padding:12,borderRadius:8},compareClass:{padding:8,backgroundColor:"#F8F6FB",borderRadius:8,marginBottom:6},compareClassTitle:{fontSize:12,fontWeight:"800",color:COLORS.ink},comparePrice:{fontSize:14,fontWeight:"900",color:COLORS.purple,marginTop:6},removeCompare:{fontSize:11,color:"#B66B77",marginTop:6},detailDescription:{fontSize:13,color:"#625E70",lineHeight:20},infoRow:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingVertical:9,borderBottomWidth:1,borderBottomColor:COLORS.line},infoLabel:{fontSize:12,color:COLORS.muted},infoValue:{fontSize:12,color:COLORS.ink,fontWeight:"700"},detailDisclaimer:{fontSize:10,color:"#A29EAC",marginTop:14},reportInput:{minHeight:110,borderWidth:1,borderColor:COLORS.line,borderRadius:13,padding:12,fontSize:13,color:COLORS.ink,marginBottom:15},detailBtn:{backgroundColor:dark?"#352A48":COLORS.pale,alignItems:"center",padding:10,borderRadius:12,marginTop:7},detailBtnText:{fontSize:12,fontWeight:"700",color:dark?"#E0D4FF":COLORS.purple},dismiss:{position:"absolute",top:-9,right:8,width:36,height:36,zIndex:10,elevation:10,borderRadius:18,backgroundColor:"#F0ECF7",alignItems:"center",justifyContent:"center"},dismissText:{fontSize:20,color:COLORS.muted},listSortRow:{flexDirection:"row",alignItems:"center",gap:7,paddingHorizontal:12,paddingVertical:8,backgroundColor:COLORS.bg},listSortLabel:{flex:1,fontSize:12,color:COLORS.muted,fontWeight:"700"},listSortChip:{paddingHorizontal:10,paddingVertical:6,borderRadius:14,borderWidth:1,borderColor:COLORS.line,backgroundColor:"#fff"},listSortChipActive:{borderColor:COLORS.purple,backgroundColor:COLORS.pale},listSortChipText:{fontSize:11,color:COLORS.muted,fontWeight:"700"},listSortChipTextActive:{color:COLORS.purple},listContent:{padding:12,paddingBottom:20},empty:{textAlign:"center",padding:30,color:COLORS.muted},
  bottomNav:{height:61,backgroundColor:"#fff",borderTopWidth:1,borderTopColor:COLORS.line,flexDirection:"row",justifyContent:"space-around",alignItems:"center",paddingBottom:3},navItem:{alignItems:"center",justifyContent:"center",gap:2,flex:1},navIcon:{fontSize:20,color:"#9D98AA"},navLabel:{fontSize:10,color:"#9D98AA"},navActive:{color:COLORS.purple,fontWeight:"800"},
  drawerShade:{flex:1,flexDirection:"row",backgroundColor:"rgba(20,16,32,0.55)"},drawerPanel:{width:"84%",maxWidth:340,height:"100%",backgroundColor:"#fff",paddingTop:24,paddingHorizontal:16,paddingBottom:16,elevation:12},drawerHeader:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingBottom:24,borderBottomWidth:1,borderBottomColor:COLORS.line},drawerBrand:{fontSize:22,fontWeight:"900",color:COLORS.ink},drawerSubtitle:{fontSize:11,color:COLORS.muted,marginTop:4},drawerClose:{width:34,height:34,borderRadius:12,backgroundColor:COLORS.bg,alignItems:"center",justifyContent:"center"},drawerCloseText:{fontSize:24,color:COLORS.muted,marginTop:-3},drawerSection:{fontSize:11,color:COLORS.muted,fontWeight:"800",marginTop:24,marginBottom:8,letterSpacing:0.5},drawerItem:{minHeight:52,flexDirection:"row",alignItems:"center",gap:13,borderRadius:13,paddingHorizontal:12},drawerIcon:{width:24,alignItems:"center",justifyContent:"center"},drawerItemText:{flex:1,fontSize:14,fontWeight:"700",color:COLORS.ink},drawerCurrent:{fontSize:10,color:COLORS.purple,fontWeight:"800"},drawerCount:{fontSize:11,color:COLORS.muted,fontWeight:"700"},drawerDivider:{height:1,backgroundColor:COLORS.line,marginTop:14},drawerFooter:{marginTop:"auto",paddingTop:18,borderTopWidth:1,borderTopColor:COLORS.line},drawerFooterText:{fontSize:10,color:COLORS.muted},modalShade:{flex:1,backgroundColor:"rgba(20,16,32,0.55)",justifyContent:"flex-end"},modal:{backgroundColor:"#fff",borderTopLeftRadius:24,borderTopRightRadius:24,padding:22,paddingBottom:30},modalHead:{flexDirection:"row",justifyContent:"space-between",alignItems:"center"},mapProviderOption:{flexDirection:"row",alignItems:"center",gap:12,padding:14,borderWidth:1,borderColor:COLORS.line,borderRadius:14,marginTop:10},mapProviderSelected:{borderColor:COLORS.purple,backgroundColor:COLORS.pale},mapProviderTitle:{fontSize:14,fontWeight:"800",color:COLORS.ink},mapProviderSub:{fontSize:10,color:COLORS.muted,marginTop:3},mapProviderCheck:{fontSize:11,fontWeight:"800",color:COLORS.purple},modalTitle:{fontSize:20,fontWeight:"900",color:COLORS.ink},searchResultSub:{fontSize:11,color:COLORS.muted,marginTop:4},searchResultRow:{alignSelf:"stretch",minHeight:72,flexDirection:"row",alignItems:"center",gap:10,paddingHorizontal:12,paddingVertical:12,marginBottom:6,borderWidth:1,borderColor:COLORS.line,borderRadius:16,backgroundColor:COLORS.white},searchResultNumber:{width:32,height:32,borderRadius:10,backgroundColor:COLORS.pale,alignItems:"center",justifyContent:"center"},searchResultNumberText:{fontSize:12,fontWeight:"900",color:COLORS.purple},searchResultName:{fontSize:15,fontWeight:"800",color:COLORS.ink},searchResultAddress:{fontSize:12,color:COLORS.muted,marginTop:5,lineHeight:18},sectionTitle:{fontSize:14,fontWeight:"800",color:COLORS.ink,marginTop:23,marginBottom:10},filterChoices:{flexDirection:"row",flexWrap:"wrap",gap:8},filterHint:{fontSize:11,color:COLORS.muted,marginTop:20,lineHeight:17},modalActions:{flexDirection:"row",gap:10,marginTop:25},resetButton:{flex:1,alignItems:"center",justifyContent:"center",padding:14,borderRadius:14,borderWidth:1,borderColor:COLORS.line},resetText:{fontWeight:"700",color:COLORS.ink},applyButton:{flex:2,alignItems:"center",justifyContent:"center",padding:14,borderRadius:14,backgroundColor:COLORS.purple},applyText:{fontWeight:"800",color:"#fff"}
 },dark));
