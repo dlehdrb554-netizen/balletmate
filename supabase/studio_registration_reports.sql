@@ -123,11 +123,31 @@ begin
 end;
 $update_report$;
 
+create or replace function public.admin_link_studio_registration_report(
+  p_report_id uuid, p_studio_id uuid
+) returns boolean language plpgsql security definer set search_path = public
+as $link_report$
+begin
+  if not public.is_balletmate_admin() then raise exception '관리자 권한이 필요합니다.'; end if;
+  if not exists(select 1 from public.studios where id = p_studio_id) then
+    raise exception '등록된 학원 정보를 찾을 수 없습니다.';
+  end if;
+  update public.studio_registration_reports
+  set status = 'approved', created_studio_id = p_studio_id,
+      admin_note = '학원 정보 등록 완료', reviewed_by = auth.uid(),
+      reviewed_at = now(), updated_at = now()
+  where id = p_report_id and status in ('pending','in_review');
+  return found;
+end;
+$link_report$;
+
 revoke all on function public.submit_studio_registration_report(text,text,text,text,text,text,text,text) from public, anon;
 revoke all on function public.admin_list_studio_registration_reports() from public, anon;
 revoke all on function public.admin_update_studio_registration_report(uuid,text,text) from public, anon;
+revoke all on function public.admin_link_studio_registration_report(uuid,uuid) from public, anon;
 grant execute on function public.submit_studio_registration_report(text,text,text,text,text,text,text,text) to authenticated;
 grant execute on function public.admin_list_studio_registration_reports() to authenticated;
 grant execute on function public.admin_update_studio_registration_report(uuid,text,text) to authenticated;
+grant execute on function public.admin_link_studio_registration_report(uuid,uuid) to authenticated;
 
 commit;
