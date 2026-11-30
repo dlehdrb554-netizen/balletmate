@@ -43,7 +43,6 @@ where kakao_name is not null
    or kakao_status <> 'pending';
 
 -- Verification logs contain API result counts, scores and match explanations.
--- The permitted place ID/URL are already kept on the candidate row.
 delete from public.neis_ballet_kakao_verification_runs;
 
 -- Discovery run logs contain result/insert/duplicate counts derived from API calls.
@@ -168,7 +167,7 @@ where h.entity = 'studios'
 
 commit;
 
--- Audit: only the allowed Kakao place URL/ID fields should remain.
+-- Audit: no Kakao Local API response fields should remain.
 select
   (select count(*) from public.neis_ballet_academy_candidates
    where kakao_name is not null
