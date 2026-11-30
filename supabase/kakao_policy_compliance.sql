@@ -62,14 +62,14 @@ where t.tgrelid = 'public.studios'::regclass
        or t.tgname ilike '%history%'
        or t.tgname ilike '%information_change%'
        or t.tgname ilike '%profile_change%');
-do $
+do $balletmate$
 declare trigger_row record;
 begin
   for trigger_row in select trigger_name from balletmate_cleanup_disabled_triggers
   loop
     execute format('alter table public.studios disable trigger %I', trigger_row.trigger_name);
   end loop;
-end $;
+end $balletmate$;
 
 -- If a Kakao-discovered row was independently matched to NEIS, replace its
 -- Kakao name/address/phone with the independent NEIS source. Kakao coordinates
@@ -135,14 +135,14 @@ where (
   );
 
 -- Restore only the triggers disabled above.
-do $
+do $balletmate$
 declare trigger_row record;
 begin
   for trigger_row in select trigger_name from balletmate_cleanup_disabled_triggers
   loop
     execute format('alter table public.studios enable trigger %I', trigger_row.trigger_name);
   end loop;
-end $;
+end $balletmate$;
 
 -- Remove earlier snapshots of Kakao-origin studio fields from edit history.
 delete from public.studio_owner_edit_history h
