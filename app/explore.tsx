@@ -656,7 +656,7 @@ export default function Home() {
   const deferredSearch=useDeferredValue(search);
   const normalizedLiveQuery=debouncedLiveSearch.trim().toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
   const liveSearchRequestId=useRef(0);
-  const mergedStudios=useMemo(()=>[...new Map([...studios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()],[studios,globalSearchStudios]);
+  const mergedStudios=useMemo(()=>[...new Map([...studios,...directoryStudios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()],[studios,directoryStudios,globalSearchStudios]);
   const searchableStudioIndex=useMemo(()=>mergedStudios.map(studio=>({
     studio,
     searchable:[studio.name,studio.address||"",studio.area].join(" ").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"")
@@ -891,7 +891,7 @@ export default function Home() {
   },[searchFocused]);
   // 짧은 디바운스로 입력 요청을 묶고 로컬 결과는 즉시 표시합니다.
   useEffect(()=>{
-    const timer=setTimeout(()=>setDebouncedLiveSearch(search),220);
+    const timer=setTimeout(()=>setDebouncedLiveSearch(search),350);
     return()=>clearTimeout(timer);
   },[search]);
   // 입력 중 로컬 인덱스와 서버 학원 검색을 병행하고, 학원 결과가 없을 때 수업명까지 조회합니다.
@@ -908,6 +908,12 @@ export default function Home() {
     }
     let active=true;
     const isCurrent=()=>active&&requestId===liveClassSearchRequestId.current;
+    const hasLocalMatches=searchableStudioIndex.some(entry=>entry.searchable.includes(normalized));
+    if(hasLocalMatches){
+      setLiveSearchLoading(false);
+      setClassSearchLoading(false);
+      return()=>{active=false;};
+    }
     setLiveSearchLoading(true);
     setClassSearchLoading(false);
     void (async()=>{
