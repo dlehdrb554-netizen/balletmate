@@ -1,14 +1,14 @@
 # 디자인 변경 이력 · 롤백 방법
 
-디자인 변경은 브랜치 → PR → **merge commit**(squash 없이) 방식으로 `main`에 합칩니다. 그래서 커밋 하나하나가 `main` 히스토리에 그대로 남고, 합치기 전후 상태에 태그를 붙여 둡니다.
+디자인 변경은 브랜치 → PR → **merge commit**(squash 없이) 방식으로 `main`에 합칩니다. 그래서 커밋 하나하나가 `main` 히스토리에 그대로 남고, 합치기 전후 상태를 `backup/` 브랜치로 남겨 둡니다. 이 브랜치들은 지우지 마세요.
 
 ## 2026-11-30 · 메인 지도 화면 리디자인 (PR #7)
 
 - 기준 시안: Figma "제목 없음" › `mian` › Frame 1 (5:25), 필터 칩 (8:135), 아이콘 Component 9
 - 브랜치: `design/main-screen-redesign`
-- 롤백 기준 태그
-  - `pre-main-redesign` — 합치기 **직전** `main` (dd8b287)
-  - `main-redesign-v1` — 합친 **직후** `main` (merge commit)
+- 롤백 기준 브랜치
+  - `backup/pre-main-redesign` — 합치기 **직전** `main` (dd8b287)
+  - `backup/main-redesign-v1` — 합친 **직후** `main` (PR #7 merge commit)
 
 ### 바뀐 내용
 
@@ -32,19 +32,20 @@
 
 ```sh
 git checkout main && git pull
-git revert -m 1 main-redesign-v1   # merge commit을 되돌림
+git revert -m 1 origin/backup/main-redesign-v1   # PR #7 merge commit을 되돌림
 git push
 ```
 
 GitHub에서는 PR #7 페이지 하단의 **Revert** 버튼으로 같은 작업을 PR로 만들 수 있습니다.
 
-일부만 되돌리려면 `git log --oneline pre-main-redesign..main-redesign-v1`로 커밋을 확인하고 해당 커밋만 `git revert <커밋>` 합니다.
+일부만 되돌리려면 `git log --oneline origin/backup/pre-main-redesign..origin/backup/main-redesign-v1`로 커밋을 확인하고 해당 커밋만 `git revert <커밋>` 합니다.
 
 ### 2. 특정 시점 화면만 확인하기
 
 ```sh
-git checkout pre-main-redesign   # 리디자인 전
-git checkout main-redesign-v1    # 리디자인 직후
+git fetch origin
+git checkout origin/backup/pre-main-redesign   # 리디자인 전
+git checkout origin/backup/main-redesign-v1    # 리디자인 직후
 git checkout main                # 최신으로 복귀
 ```
 
