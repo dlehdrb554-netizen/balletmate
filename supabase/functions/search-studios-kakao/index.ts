@@ -136,8 +136,8 @@ Deno.serve(async (req) => {
       if (found.size >= resultLimit) break;
       const id = String(item.id ?? "");
       const name = String(item.place_name ?? "").trim();
-      const lat = Number(item.y), lng = Number(item.x);
-      if (!id || !name || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      // Coordinates from Kakao Local are intentionally not forwarded to the app.
+      if (!id || !name) continue;
       const category = String(item.category_name ?? "");
       const text = normalize(name + " " + category);
       const needle = normalize(query);
@@ -162,13 +162,9 @@ Deno.serve(async (req) => {
   // Never register API response fields in the Balletmate database or shared cache.
   const studios = [...found.entries()].slice(0, resultLimit).map(([placeId, item]) => {
     const address = String(item.road_address_name || item.address_name || "").trim();
-    const latitude = Number(item.y);
-    const longitude = Number(item.x);
     return {
       id: "kakao:" + placeId,
       name: String(item.place_name || "").trim(),
-      latitude,
-      longitude,
       district: address.split(/\s+/).slice(0, 2).join(" ") || null,
       address: address || null,
       tags: [],
@@ -188,7 +184,7 @@ Deno.serve(async (req) => {
       verified_at: null,
       source_status: "kakao_live",
     };
-  }).filter(item => item.name && Number.isFinite(item.latitude) && Number.isFinite(item.longitude));
+  }).filter(item => item.name);
 
   const responseBody = {
     query, limit: resultLimit, queries, requestCount, found: found.size,
