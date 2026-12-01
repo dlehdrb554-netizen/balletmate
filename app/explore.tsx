@@ -42,7 +42,7 @@ type Studio = {
   id: string; name: string; lat: number; lng: number; area: string;
   tags: string[]; coupon: boolean; adult: boolean; kids: boolean;
   level: string[]; days: string[]; time: string; duration: number; rating: number;
-  description: string; address?: string; phone?: string; websiteUrl?: string; representativeImageUrl?: string; sourceUrl?: string; sourceName?: string; sourceStatus?: string; verifiedAt?: string; classDurations?: number[];
+  description: string; address?: string; phone?: string; websiteUrl?: string; representativeImageUrl?: string; sourceUrl?: string; sourceName?: string; isKakaoLiveSearch?: boolean; verifiedAt?: string; classDurations?: number[];
 };
 const LEGACY_ACADEMY_SEARCH_CACHE_KEY="balletmate.academy-search-cache.v1";
 let legacySearchCacheCleanup:Promise<void>|null=null;
@@ -73,7 +73,7 @@ const mapStudioRecord = (r: StudioRecord): Studio => {
   time:(r.time_slots||[]).join(" · "),duration:r.duration_minutes||0,rating:Number(r.rating||0),
   description:r.description||"등록된 소개가 없습니다.",phone:r.phone||undefined,
   websiteUrl:r.website_url||undefined,representativeImageUrl:r.representative_image_path&&supabase?supabase.storage.from("studio-representative-images").getPublicUrl(r.representative_image_path).data.publicUrl:undefined,sourceUrl:r.source_url||undefined,
-   sourceName:r.source_name||undefined,sourceStatus:r.source_status||undefined,verifiedAt:r.verified_at||undefined,
+   sourceName:r.source_name||undefined,verifiedAt:r.verified_at||undefined,
    classDurations:r.class_durations||[]
   };
 };
@@ -142,13 +142,6 @@ const FILTER_SECTIONS=[
 type FilterSectionKey=typeof FILTER_SECTIONS[number]["key"];
 
 const COLORS = {ink:"#252238",muted:"#625E70",purple:"#7A5CF8",pale:"#F3EBFF",bg:"#FBF9FF",line:"#E9E2F2",white:"#FFFFFF",pink:"#F7EFFF"};
-
-const sourceStatusMeta=(status?:string|null)=>{
-  if(status==="both")return {label:"교육청 등록 확인",icon:"checkmark-circle" as const,color:"#18794E",bg:"#EAF6EF",description:"교육청 학원 정보와 지도 업체 정보가 함께 확인된 곳입니다."};
-  if(status==="kakao_only")return {label:"등록 여부 미확인",icon:"location-outline" as const,color:"#666477",bg:"#F1F0F5",description:"지도 업체 정보는 확인됐지만 교육청 등록 정보와의 연결은 확인되지 않았습니다. 미등록을 의미하지 않습니다."};
-  if(status==="neis_only")return {label:"교육청 등록 확인 · 위치 보완",icon:"business-outline" as const,color:"#5D4AA2",bg:"#F1ECFC",description:"교육청 등록 정보는 확인됐으며, 지도 업체 정보가 없어 등록 주소를 기준으로 위치를 표시합니다."};
-  return null;
-};
 
 function Chip({label,active,onPress}: {label:string;active?:boolean;onPress:()=>void}) {
   const isDark=useColorScheme()==="dark";
@@ -754,7 +747,7 @@ export default function Home() {
     // Typing only filters the overlay list; map markers change only after explicit submission.
     const visible=new Map(results.map(studio=>[studio.id,studio]));
     if(selected)visible.set(selected.id,selected);
-    return [...visible.values()].filter(studio=>studio.sourceStatus!=="kakao_live"&&Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)&&Math.abs(studio.lat)<=90&&Math.abs(studio.lng)<=180)
+    return [...visible.values()].filter(studio=>!studio.isKakaoLiveSearch&&Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)&&Math.abs(studio.lat)<=90&&Math.abs(studio.lng)<=180)
       .map(studio=>({id:studio.id,name:studio.name,area:studio.area,latitude:studio.lat,longitude:studio.lng}));
   },[results,selected]);
   const searchedStudioIds=useMemo(()=>searchMatches.map(item=>item.id),[searchMatches]);
@@ -762,7 +755,7 @@ export default function Home() {
   const handleMapMarkerPress=useCallback((id:string)=>{
     const studio=results.find(item=>item.id===id)||globalSearchStudios.find(item=>item.id===id);
     if(!studio)return;
-    if(studio.sourceStatus==="kakao_live"){
+    if(studio.isKakaoLiveSearch){
       if(studio.sourceUrl)void Linking.openURL(studio.sourceUrl).catch(()=>Alert.alert("카카오맵 연결","장소 페이지를 열 수 없습니다."));
       return;
     }
@@ -1124,7 +1117,7 @@ export default function Home() {
         levels:item.level,days:item.days,time_slots:item.time.split(" · ").filter(Boolean),
         duration_minutes:item.duration,rating:item.rating,description:item.description,
         website_url:item.websiteUrl||null,source_url:item.sourceUrl||null,source_name:item.sourceName||null,
-        source_status:item.sourceStatus||null,verified_at:item.verifiedAt||null,
+        is_kakao_live_search:!!item.isKakaoLiveSearch,verified_at:item.verifiedAt||null,
       }));
       const mergedRows=mergeKakaoSearchResults(kakaoResult.rows,[...dbResult.rows,...localCandidates]);
       const byId=new Map<string,any>();
@@ -1153,7 +1146,7 @@ export default function Home() {
         return;
       }
       const target=ordered[0];
-      if(target.sourceStatus==="kakao_live"||!Number.isFinite(target.lat)||!Number.isFinite(target.lng)){
+      if(target.isKakaoLiveSearch||!Number.isFinite(target.lat)||!Number.isFinite(target.lng)){
         applyMapSearchResults([target]);
         setSearchSubmitting(false);
         return;
@@ -1941,7 +1934,7 @@ export default function Home() {
           <FlatList data={searchMatches} keyExtractor={item=>item.id} style={{marginTop:10,width:"100%"}} contentContainerStyle={{paddingHorizontal:0,paddingBottom:8}} showsVerticalScrollIndicator keyboardShouldPersistTaps="handled"
             renderItem={({item})=>{const normalizedName=item.name.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"");const sameNameCount=searchMatches.filter(candidate=>candidate.name.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"")===normalizedName).length;const branchLabel=sameNameCount>1?String(item.address||item.area||"").split(/\s+/).filter(Boolean).slice(1,3).join(" "):"";return <Pressable style={styles.searchResultRow} onPress={()=>{
               // A selected search result should jump directly to that studio, not first to a broad area.
-              if(item.sourceStatus==="kakao_live"){
+              if(item.isKakaoLiveSearch){
                 setSearchResultsOpen(false);
                 if(item.sourceUrl)void Linking.openURL(item.sourceUrl).catch(()=>Alert.alert("카카오맵 연결","장소 페이지를 열 수 없습니다."));
                 return;
