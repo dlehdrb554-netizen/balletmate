@@ -148,7 +148,7 @@ export function searchStudiosByName(query:string, options?:{limit?:number}):Prom
 /** Allow a small number of character typos in academy names without broad fuzzy matches. */
 export function isSimilarStudioName(query: string, candidateName: string): boolean {
   const normalize = (value: unknown) =>
-    String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_./-]/g, "");
+    String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g, "");
   const needle = normalize(query);
   const candidate = normalize(candidateName);
   if (needle.length < 3 || candidate.length < 3 || candidate.includes(needle)) return false;
