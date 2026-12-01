@@ -737,8 +737,9 @@ export default function Home() {
     if(timeFilter&&!s.time.includes(timeFilter))return false;
 
     if(durationFilter!==null&&!(s.classDurations?.length?s.classDurations.includes(durationFilter):s.duration===durationFilter))return false;
-    if(maxDistance!==null&&distanceKm(region.latitude,region.longitude,s.lat,s.lng)>maxDistance)return false;
+    if(maxDistance!==null&&(!Number.isFinite(s.lat)||!Number.isFinite(s.lng)||distanceKm(region.latitude,region.longitude,s.lat,s.lng)>maxDistance))return false;
     if(areaLocked){
+      if(!Number.isFinite(s.lat)||!Number.isFinite(s.lng))return false;
       const latSpan=searchedRegion.latitudeDelta/2;
       const lngSpan=searchedRegion.longitudeDelta/2;
       if(Math.abs(s.lat-searchedRegion.latitude)>latSpan||Math.abs(s.lng-searchedRegion.longitude)>lngSpan)return false;
