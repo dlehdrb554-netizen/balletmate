@@ -144,6 +144,44 @@ export function searchStudiosByName(query:string, options?:{limit?:number}):Prom
  * Fetch live Kakao Local suggestions for the current search only.
  * The Kakao REST key stays in the Edge Function; returned coordinates are discarded.
  */
+
+/** Rank academy results by name first, then address, area and tags. */
+export function rankStudioSearchResults<T extends {
+  name: string; address?: string | null; district?: string | null;
+  area?: string | null; tags?: string[] | null;
+}>(query: string, rows: T[]): T[] {
+  const normalize = (value: unknown) =>
+    String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_./-]/g, "");
+  const compactQuery = normalize(query);
+  if (!compactQuery) return rows;
+  const tokens = query.toLocaleLowerCase("ko-KR").split(/\\s+/).map(normalize).filter(token => token.length >= 2);
+  const score = (row: T) => {
+    const name = normalize(row.name);
+    const address = normalize(row.address);
+    const area = normalize(row.area || row.district);
+    const tags = (row.tags || []).map(normalize);
+    let value = name === compactQuery ? 1000
+      : name.startsWith(compactQuery) ? 850
+      : name.includes(compactQuery) ? 700
+      : address === compactQuery ? 550
+      : address.includes(compactQuery) ? 500
+      : area.includes(compactQuery) ? 400
+      : tags.some(tag => tag.includes(compactQuery)) ? 300 : 0;
+    if (tokens.length > 1) {
+      const searchable = [name, address, area, ...tags].join(" ");
+      value += Math.round(tokens.filter(token => searchable.includes(token)).length / tokens.length * 100);
+    }
+    return value;
+  };
+  return rows.map((row, index) => ({ row, index, score: score(row) }))
+    .sort((a, b) => b.score - a.score
+      || a.row.name.localeCompare(b.row.name, "ko")
+      || String(a.row.address || a.row.area || a.row.district || "")
+        .localeCompare(String(b.row.address || b.row.area || b.row.district || ""), "ko")
+      || a.index - b.index)
+    .map(item => item.row);
+}
+
 const kakaoStudioSearchInFlight = new Map<string, Promise<StudioRecord[]>>();
 
 export async function searchStudiosByKakao(query: string): Promise<StudioRecord[]> {
