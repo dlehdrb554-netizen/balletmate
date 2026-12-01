@@ -414,7 +414,12 @@ export default function Admin() {
     const lat=editing?Number(existingStudio!.latitude):Number(form.latitude);
     const lng=editing?Number(existingStudio!.longitude):Number(form.longitude);
     if(!Number.isFinite(lat)||lat < -90||lat > 90||!Number.isFinite(lng)||lng < -180||lng > 180){Alert.alert("입력 확인","공공 주소 데이터 좌표를 확인해 주세요.");return;}
-    const payload={name:form.name.trim(),latitude:lat,longitude:lng,district:form.district.trim()||null,address:form.address.trim()||null,phone:form.phone.trim()||null,website_url:form.website_url.trim()||null,source_url:form.source_url.trim()||null,source_name:form.source_name.trim()||null,verified_at:verifiedAt?verifiedAt.toISOString():null,adult_classes:form.adult_classes,kids_classes:form.kids_classes,is_active:form.is_active,updated_at:new Date().toISOString()};
+    const enteredSourceName=form.source_name.trim();
+    const keepsPublicCoordinateSource=!!existingStudio?.source_name?.includes("주소기반산업지원서비스");
+    const sourceName=editing&&keepsPublicCoordinateSource&&!enteredSourceName.includes("주소기반산업지원서비스")
+      ?[enteredSourceName,"주소기반산업지원서비스"].filter(Boolean).join(" · ")
+      :enteredSourceName;
+    const payload={name:form.name.trim(),latitude:lat,longitude:lng,district:form.district.trim()||null,address:form.address.trim()||null,phone:form.phone.trim()||null,website_url:form.website_url.trim()||null,source_url:form.source_url.trim()||null,source_name:sourceName||null,verified_at:verifiedAt?verifiedAt.toISOString():null,adult_classes:form.adult_classes,kids_classes:form.kids_classes,is_active:form.is_active,updated_at:new Date().toISOString()};
     setBusy(true);
     const completedReportId=reportEditingId;
     const completedRegistrationDraftId=registrationDraftId;
