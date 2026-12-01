@@ -750,7 +750,7 @@ export default function Home() {
     // Typing only filters the overlay list; map markers change only after explicit submission.
     const visible=new Map(results.map(studio=>[studio.id,studio]));
     if(selected)visible.set(selected.id,selected);
-    return [...visible.values()].filter(studio=>Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)&&Math.abs(studio.lat)<=90&&Math.abs(studio.lng)<=180)
+    return [...visible.values()].filter(studio=>studio.sourceStatus!=="kakao_live"&&Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)&&Math.abs(studio.lat)<=90&&Math.abs(studio.lng)<=180)
       .map(studio=>({id:studio.id,name:studio.name,area:studio.area,latitude:studio.lat,longitude:studio.lng}));
   },[results,selected]);
   const searchedStudioIds=useMemo(()=>searchMatches.map(item=>item.id),[searchMatches]);
@@ -1099,8 +1099,8 @@ export default function Home() {
     let remoteRows:any[]=[];
     let kakaoSearchFailure:any|null=null;
     if(supabase&&query.length>=2){
-      // Run indexed DB and live Kakao lookups concurrently so their latencies overlap.
-      // Kakao supplies coordinates only; no Kakao ID/URL is stored.
+      // Run indexed DB and live Kakao lookups concurrently to reduce perceived latency.
+      // Kakao results are list-only; their coordinates are never forwarded or used by the map.
       const [dbResult,kakaoResult]=await Promise.all([
         searchStudiosByName(query,{limit:20}).then(rows=>({rows,error:null as any})).catch(error=>{
           console.warn("Database studio search failed:",error);
