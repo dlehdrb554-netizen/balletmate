@@ -73,7 +73,7 @@ const mapStudioRecord = (r: StudioRecord): Studio => {
   time:(r.time_slots||[]).join(" · "),duration:r.duration_minutes||0,rating:Number(r.rating||0),
   description:r.description||"등록된 소개가 없습니다.",phone:r.phone||undefined,
   websiteUrl:r.website_url||undefined,representativeImageUrl:r.representative_image_path&&supabase?supabase.storage.from("studio-representative-images").getPublicUrl(r.representative_image_path).data.publicUrl:undefined,sourceUrl:r.source_url||undefined,
-   sourceName:r.source_name||undefined,verifiedAt:r.verified_at||undefined,
+   sourceName:r.source_name||undefined,isKakaoLiveSearch:!!r.is_kakao_live_search,verifiedAt:r.verified_at||undefined,
    classDurations:r.class_durations||[]
   };
 };
