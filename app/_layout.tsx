@@ -169,7 +169,7 @@ export function ErrorBoundary({error,retry}:any){
   return (
     <View style={[styles.crashFallback,dark&&{backgroundColor:"#101010"}]}>
       <Text style={[styles.title,dark&&{color:"#FFFFFF"}]}>앱 화면을 불러오지 못했습니다</Text>
-      <Text style={[styles.message,dark&&{color:"#C2BDCC"}]}>{String(error?.message||error||"알 수 없는 오류")}</Text>
+      <Text style={[styles.message,dark&&{color:"#C2BDCC"}]}>일시적인 문제로 화면을 표시하지 못했어요. 다시 시도해 주세요.</Text>
       <Pressable style={styles.button} onPress={retry}>
         <Text style={styles.buttonText}>다시 시도</Text>
       </Pressable>
