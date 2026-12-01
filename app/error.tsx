@@ -2,7 +2,7 @@ import React, {useMemo} from "react";
 import {themeStyles} from "../lib/theme";
 import { SafeAreaView, Pressable, ScrollView, StyleSheet, Text, View, useColorScheme} from "react-native";
 
-export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
+export function ErrorBoundary({ retry }: { error: Error; retry: () => void }) {
  const isDark=useColorScheme()==="dark";
  const styles=useMemo(()=>createStyles(isDark),[isDark]);
   return (
