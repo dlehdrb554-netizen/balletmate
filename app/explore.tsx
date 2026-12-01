@@ -999,7 +999,6 @@ export default function Home() {
     void trackEvent("academy_search_submit",{query_length:Math.min(query.length,100)});
     void saveRecentSearch(query).catch(error=>console.warn("Recent search save failed:",error));
 
-    await clearLegacyAcademySearchCache();
     if(requestId!==searchSubmitRequestId.current)return;
     const q=query.toLowerCase();
     const regionKey=Object.keys(REGIONAL_SEARCH).sort((a,b)=>b.length-a.length).find(key=>q.includes(key));
@@ -1088,6 +1087,13 @@ export default function Home() {
       setSelected(null);
       setAreaLocked(false);
       enterMap();
+    }
+
+    // The complete academy directory is already loaded on-device. Show its matches
+    // immediately; network results are supplemental and must never block the map.
+    if(localMatches.length){
+      applyMapSearchResults(localMatches);
+      setSearchSubmitting(false);
     }
 
     let remoteRows:any[]=[];
