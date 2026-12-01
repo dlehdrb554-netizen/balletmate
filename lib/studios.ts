@@ -63,16 +63,55 @@ async function fetchStudiosInternal(): Promise<StudioRecord[]> {
 
   const selectColumns = "id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at";
   const searchColumns = "search_days,search_time_slots,search_levels,search_class_durations,search_adult,search_kids";
-  const readPages=async(query:any)=>{const collected:any[]=[];for(let offset=0;;offset+=300){const page=await query.range(offset,offset+299);if(page.error) return {data:null,error:page.error};const values=page.data||[];collected.push(...values);if(values.length<300)break;}return {data:collected,error:null};};
-  const result = await readPages(supabase.from("studio_map_search_app_with_source").select(selectColumns+","+searchColumns).order("name"));
+  const PAGE_SIZE = 300;
+  const PAGE_CONCURRENCY = 3;
+  // Build a fresh Supabase query for every page: range() mutates its builder.
+  // Stable secondary ordering prevents equal academy names crossing page boundaries.
+  const readPages = async (createQuery: () => any) => {
+    const collected: any[] = [];
+    const readPage = async (offset: number) => {
+      const page = await createQuery().range(offset, offset + PAGE_SIZE - 1);
+      return { offset, data: page.data || [], error: page.error };
+    };
+
+    const firstPage = await readPage(0);
+    if (firstPage.error) return { data: null, error: firstPage.error };
+    collected.push(...firstPage.data);
+    if (firstPage.data.length < PAGE_SIZE) return { data: collected, error: null };
+
+    for (let offset = PAGE_SIZE; ; offset += PAGE_SIZE * PAGE_CONCURRENCY) {
+      const pages = await Promise.all(
+        Array.from({ length: PAGE_CONCURRENCY }, (_, index) =>
+          readPage(offset + index * PAGE_SIZE)
+        )
+      );
+      for (const page of pages) {
+        if (page.error) return { data: null, error: page.error };
+        collected.push(...page.data);
+        if (page.data.length < PAGE_SIZE) return { data: collected, error: null };
+      }
+    }
+  };
+  const result = await readPages(() =>
+    supabase.from("studio_map_search_app_with_source")
+      .select(selectColumns + "," + searchColumns)
+      .order("name")
+      .order("id")
+  );
 
   let rows: StudioRecord[];
   if (result.error) {
     logStudioFallback("map-view-to-studios", result.error);
-    const fallback = await readPages(supabase.from("studios").select(selectColumns).eq("is_active",true).order("name"));
+    const fallback = await readPages(() =>
+      supabase.from("studios").select(selectColumns).eq("is_active", true).order("name").order("id")
+    );
     if (fallback.error) {
       logStudioFallback("studios-to-legacy-columns", fallback.error);
-      const legacy = await readPages(supabase.from("studios").select("id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at").eq("is_active",true).order("name"));
+      const legacy = await readPages(() =>
+        supabase.from("studios")
+          .select("id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at")
+          .eq("is_active", true).order("name").order("id")
+      );
       if(legacy.error) {
         logStudioFallback("legacy-query-failed", legacy.error);
         throw legacy.error;
