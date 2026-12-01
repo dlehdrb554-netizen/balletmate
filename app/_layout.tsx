@@ -164,7 +164,7 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
-export function ErrorBoundary({error,retry}:any){
+export function ErrorBoundary({retry}:any){
   const dark=useColorScheme()==="dark";
   return (
     <View style={[styles.crashFallback,dark&&{backgroundColor:"#101010"}]}>
