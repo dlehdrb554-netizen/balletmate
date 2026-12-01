@@ -715,8 +715,8 @@ export default function Home() {
     const classMatches=classIds.size?mergedStudios.filter(studio=>classIds.has(studio.id)):[];
     const merged=[...new Map([...localMatches,...liveRemoteStudios,...classMatches].map(studio=>[studio.id,studio])).values()]
       .filter(studio=>!isExcludedStudioSearchResult(studio.name));
-    return rankStudioSearchResults(search, merged).slice(0,10);
-  },[normalizedLiveQuery,searchableStudioIndex,mergedStudios,liveRemoteStudios,liveClassSearchIds]);
+    return rankStudioSearchResults(debouncedLiveSearch, merged).slice(0,10);
+  },[normalizedLiveQuery,debouncedLiveSearch,searchableStudioIndex,mergedStudios,liveRemoteStudios,liveClassSearchIds]);
   const normalizedSearch=deferredSearch.trim().toLowerCase();
   const mapSearchFilter=committedSearch.trim().toLowerCase();
   const classSearchIdSet=useMemo(()=>new Set(classSearchIds),[classSearchIds]);
