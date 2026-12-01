@@ -405,7 +405,7 @@ export default function Admin() {
     if(!form.name.trim()||!form.latitude.trim()||!form.longitude.trim()){Alert.alert("필수 정보","학원명과 위도/경도를 확인하세요.");return;}
     if(!editing&&!form.source_name.includes("주소기반산업지원서비스")){Alert.alert("좌표 출처 확인","신규 학원 좌표는 주소기반산업지원서비스 공공 주소 데이터에서 계산한 값만 등록할 수 있습니다. 정보 출처명에 '주소기반산업지원서비스'를 입력하세요.");return;}
     if(!isValidStudioHomepageUrl(form.website_url)){Alert.alert("대표 홈페이지 주소","HTTPS 주소를 입력하세요. 일반 홈페이지, 네이버 블로그, 인스타그램만 등록할 수 있으며 NEIS·카카오 장소 주소는 사용할 수 없습니다.");return;}
-    if(form.source_url.trim()&&!/^https?:\\/\\//i.test(form.source_url.trim())){Alert.alert("출처 주소","출처 URL은 http:// 또는 https:// 주소로 입력하세요.");return;}
+    if(form.source_url.trim()&&!/^https?:\/\//i.test(form.source_url.trim())){Alert.alert("출처 주소","출처 URL은 http:// 또는 https:// 주소로 입력하세요.");return;}
     const verifiedAt=form.verified_at.trim()?new Date(form.verified_at.trim()):null;
     if(verifiedAt&&!Number.isFinite(verifiedAt.getTime())){Alert.alert("확인 날짜","확인 날짜는 YYYY-MM-DD 형식으로 입력하세요.");return;}
     const existingStudio=editing?rows.find(row=>row.id===editing):null;
