@@ -1006,10 +1006,10 @@ export default function Home() {
     const normalizedQuery=query.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
     const localMatches=rankStudioSearchResults(query,[...new Map([...studios,...directoryStudios,...globalSearchStudios]
       .filter(studio=>{
-        const name=studio.name.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
-        const address=String(studio.address||"").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
-        const area=studio.area.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
-        const tags=(studio.tags||[]).join(" ").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+        const name=studio.name.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
+        const address=String(studio.address||"").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
+        const area=studio.area.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
+        const tags=(studio.tags||[]).join(" ").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
         return name.includes(normalizedQuery)||address.includes(normalizedQuery)||area.includes(normalizedQuery)||tags.includes(normalizedQuery);
       }).filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()]).slice(0,10);
     // Resolve region names only from academy addresses/coordinates already stored on-device.
