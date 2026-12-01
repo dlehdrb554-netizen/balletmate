@@ -167,9 +167,9 @@ export async function searchStudiosByKakao(query: string): Promise<StudioRecord[
 
 
 /**
- * Join live Kakao coordinates to independently stored academy records.
- * Kakao identifiers/URLs are deliberately not copied into or persisted by Balletmate.
- * A name match alone is never enough: the address or phone must also identify the same branch.
+ * Match live Kakao search suggestions to independently stored academy records.
+ * Kakao coordinates are deliberately discarded and can never enter map data.
+ * Unmatched Kakao results remain list-only; their place URL may open the Kakao page.
  */
 export function mergeKakaoSearchResults(
   kakaoRows: StudioRecord[],
@@ -179,12 +179,12 @@ export function mergeKakaoSearchResults(
     [key:string]:any;
   }>,
 ): StudioRecord[] {
-  const normalizeMatch=(value:unknown)=>String(value??"").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"");
+  const normalizeMatch=(value:unknown)=>String(value??"").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_./-]/g,"");
   const nameCompatible=(left:unknown,right:unknown)=>{
     const a=normalizeMatch(left),b=normalizeMatch(right);
     return !!a&&!!b&&(a===b||((a.length>=4&&b.startsWith(a))||(b.length>=4&&a.startsWith(b))));
   };
-  const addressTokens=(value:unknown)=>String(value??"").split(/[\s,]+/).map(normalizeMatch).filter(token=>
+  const addressTokens=(value:unknown)=>String(value??"").split(/[\\s,]+/).map(normalizeMatch).filter(token=>
     token.length>=2&&!/^(대한민국|한국|서울|서울시|서울특별시|경기|경기도|인천|인천시|부산|부산시|대구|대구시|광주|광주시|대전|대전시|울산|울산시|세종|세종시)$/.test(token)
   );
   const addressScore=(left:unknown,right:unknown)=>{
@@ -195,7 +195,7 @@ export function mergeKakaoSearchResults(
     const shared=addressTokens(left).filter(token=>rightTokens.has(token));
     if(!shared.length)return 0;
     const hasRoad=shared.some(token=>/(로|길)$/.test(token));
-    const hasNumber=shared.some(token=>/^\d+(?:-\d+)?$/.test(token));
+    const hasNumber=shared.some(token=>/^\\d+(?:-\\d+)?$/.test(token));
     const hasNeighborhood=shared.some(token=>/(동|읍|면|리)$/.test(token));
     return shared.length>=2&&hasNumber&&(hasRoad||hasNeighborhood)?100:0;
   };
@@ -203,10 +203,10 @@ export function mergeKakaoSearchResults(
   const output=new Map<string,StudioRecord>();
   for(const kakao of kakaoRows){
     const kakaoAddress=kakao.address||"";
-    const kakaoPhone=String(kakao.phone||"").replace(/\D/g,"");
+    const kakaoPhone=String(kakao.phone||"").replace(/\\D/g,"");
     const ranked=uniqueCandidates.filter(row=>nameCompatible(row.name,kakao.name)).map(row=>{
       const rowAddress=(row as any).address||(row as any).area||(row as any).district||"";
-      const rowPhone=String((row as any).phone||"").replace(/\D/g,"");
+      const rowPhone=String((row as any).phone||"").replace(/\\D/g,"");
       const phoneMatch=!!kakaoPhone&&kakaoPhone.length>=8&&rowPhone===kakaoPhone;
       const locationScore=addressScore(rowAddress,kakaoAddress);
       return {row,score:phoneMatch?120+locationScore:locationScore};
@@ -215,14 +215,18 @@ export function mergeKakaoSearchResults(
     const unambiguous=!!winner&&winner.score>=98&&(!ranked[1]||winner.score-ranked[1].score>=8);
     if(unambiguous){
       const row=winner.row as any;
-      const merged={...row,
-        latitude:Number(kakao.latitude),longitude:Number(kakao.longitude),
-        district:row.district||kakao.district,address:row.address||kakao.address,
-        class_durations:row.class_durations||[],
-      } as StudioRecord;
-      output.set(String(merged.id),merged);
+      // Return only the canonical row; never copy Kakao name/address/phone/coordinates.
+      output.set(String(row.id),{...row,class_durations:row.class_durations||[]} as StudioRecord);
     }else{
-      output.set(String(kakao.id),kakao);
+      // Keep the live suggestion available to the search list, but make it
+      // structurally impossible for it to become a map marker.
+      output.set(String(kakao.id),{
+        ...kakao,
+        latitude:Number.NaN,
+        longitude:Number.NaN,
+        source_status:"kakao_live",
+        class_durations:[],
+      });
     }
   }
   return [...output.values()];
