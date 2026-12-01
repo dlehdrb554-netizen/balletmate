@@ -22,14 +22,14 @@ export default function AuthCallback(){
   const finish=async(code:string|undefined,errorText?:string)=>{
    if(handled.current||!active)return;
    if(errorText){
-    handled.current=true;setFailed(true);setMessage(decodeURIComponent(errorText.replace(/\+/g," ")));return;
+    handled.current=true;setFailed(true);setMessage("로그인 인증을 완료하지 못했습니다. 다시 로그인해 주세요.");return;
    }
    if(!code)return;
    handled.current=true;
    if(!supabase){setFailed(true);setMessage("Supabase 설정을 확인할 수 없습니다.");return;}
    const {error}=await supabase.auth.exchangeCodeForSession(code);
    if(!active)return;
-   if(error){setFailed(true);setMessage(error.message||"로그인 인증을 완료하지 못했습니다.");}
+   if(error){setFailed(true);setMessage("로그인 인증을 완료하지 못했습니다. 다시 로그인해 주세요.");}
    else {
      const {data:{user}}=await supabase.auth.getUser();
      if(user){
@@ -37,7 +37,7 @@ export default function AuthCallback(){
        supabase.from("user_profiles").select("username,display_name").eq("user_id",user.id).maybeSingle(),
        supabase.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle()
       ]);
-      if(admin.error){setFailed(true);setMessage("관리자 계정 권한을 확인하지 못했습니다: "+admin.error.message);return;}
+      if(admin.error){setFailed(true);setMessage("계정 정보를 확인하지 못했습니다. 다시 로그인해 주세요.");return;}
       const isAdmin=!!admin.data?.user_id;
       const hasCompletedProfile=!!String(profile.data?.display_name||"").trim();
       const hasConsent=!!(user.user_metadata?.legal_terms_version&&user.user_metadata?.privacy_policy_version&&user.user_metadata?.legal_accepted_at&&user.user_metadata?.age_14_confirmed===true);
