@@ -26,7 +26,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomPadding } from "../hooks/useBottomPadding";
 type Region = {latitude:number;longitude:number;latitudeDelta:number;longitudeDelta:number};
-import { fetchStudios, fetchStudioById, searchStudiosByName, searchStudiosByKakao, mergeKakaoSearchResults, isExcludedStudioSearchResult, StudioRecord } from "../lib/studios";
+import { fetchStudios, fetchStudioById, searchStudiosByName, searchStudiosByKakao, mergeKakaoSearchResults, isExcludedStudioSearchResult, rankStudioSearchResults, StudioRecord } from "../lib/studios";
 import { fetchClassesForStudio, StudioClass } from "../lib/classes";
 import { searchStudiosByClassFilters, searchStudioIdsByClassName } from "../lib/class-search";
 // Prevent duplicate review prompts across Explore remounts.
@@ -713,10 +713,9 @@ export default function Home() {
     const localMatches=searchableStudioIndex.filter(entry=>entry.searchable.includes(normalizedLiveQuery)).map(entry=>entry.studio);
     const classIds=new Set(liveClassSearchIds);
     const classMatches=classIds.size?mergedStudios.filter(studio=>classIds.has(studio.id)):[];
-    return [...new Map([...localMatches,...liveRemoteStudios,...classMatches].map(studio=>[studio.id,studio])).values()]
-      .filter(studio=>!isExcludedStudioSearchResult(studio.name))
-      .sort((a,b)=>a.name.localeCompare(b.name,"ko"))
-      .slice(0,10);
+    const merged=[...new Map([...localMatches,...liveRemoteStudios,...classMatches].map(studio=>[studio.id,studio])).values()]
+      .filter(studio=>!isExcludedStudioSearchResult(studio.name));
+    return rankStudioSearchResults(search, merged).slice(0,10);
   },[normalizedLiveQuery,searchableStudioIndex,mergedStudios,liveRemoteStudios,liveClassSearchIds]);
   const normalizedSearch=deferredSearch.trim().toLowerCase();
   const mapSearchFilter=committedSearch.trim().toLowerCase();
@@ -1005,16 +1004,14 @@ export default function Home() {
     const q=query.toLowerCase();
     const regionKey=Object.keys(REGIONAL_SEARCH).sort((a,b)=>b.length-a.length).find(key=>q.includes(key));
     const normalizedQuery=query.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-    const localMatches=[...new Map([...studios,...directoryStudios,...globalSearchStudios]
+    const localMatches=rankStudioSearchResults(query,[...new Map([...studios,...directoryStudios,...globalSearchStudios]
       .filter(studio=>{
-        const name=studio.name.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-        const address=String(studio.address||"").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-        const area=studio.area.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-        const tags=(studio.tags||[]).join(" ").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
+        const name=studio.name.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+        const address=String(studio.address||"").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+        const area=studio.area.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+        const tags=(studio.tags||[]).join(" ").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
         return name.includes(normalizedQuery)||address.includes(normalizedQuery)||area.includes(normalizedQuery)||tags.includes(normalizedQuery);
-      }).filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()]
-      .sort((a,b)=>a.name.localeCompare(b.name,"ko")||String(a.address||a.area).localeCompare(String(b.address||b.area),"ko"))
-      .slice(0,10);
+      }).filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()]).slice(0,10);
     // Resolve region names only from academy addresses/coordinates already stored on-device.
     // This intentionally avoids geocoding and any map remount or SDK reinitialization.
     const regionSource=[...new Map([...studios,...directoryStudios,...globalSearchStudios]
@@ -1139,7 +1136,7 @@ export default function Home() {
     }
     if(matching.length){
       setAreaLocked(false);
-      const ordered=matching.sort((a,b)=>a.name.localeCompare(b.name,"ko")||String(a.address||a.area).localeCompare(String(b.address||b.area),"ko")).slice(0,10);
+      const ordered=rankStudioSearchResults(query,matching).slice(0,10);
       if(ordered.length>1){
         applyMapSearchResults(ordered);
         setSearchSubmitting(false);
