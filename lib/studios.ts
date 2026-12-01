@@ -100,7 +100,7 @@ async function fetchStudiosInternal(): Promise<StudioRecord[]> {
  */
 const studioNameSearchCache = new Map<string, { savedAt: number; rows: StudioRecord[] }>();
 const studioNameSearchInFlight = new Map<string, Promise<StudioRecord[]>>();
-const STUDIO_NAME_SEARCH_CACHE_MS = 60_000;
+const STUDIO_NAME_SEARCH_CACHE_MS = 5 * 60_000;
 
 export function searchStudiosByName(query:string, options?:{limit?:number}):Promise<StudioRecord[]> {
   if(!supabase)return Promise.resolve([]);
@@ -183,12 +183,16 @@ export function rankStudioSearchResults<T extends {
 }
 
 const kakaoStudioSearchInFlight = new Map<string, Promise<StudioRecord[]>>();
+const kakaoStudioSearchCache = new Map<string, { savedAt:number; rows:StudioRecord[] }>();
+const KAKAO_STUDIO_SEARCH_CACHE_MS = 30 * 60_000;
 
 export async function searchStudiosByKakao(query: string): Promise<StudioRecord[]> {
   if (!supabase) return [];
   const term = query.trim().replace(/\s+/g, " ");
   if (term.length < 2) return [];
   const key = term.toLocaleLowerCase("ko-KR");
+  const cached = kakaoStudioSearchCache.get(key);
+  if (cached && Date.now() - cached.savedAt < KAKAO_STUDIO_SEARCH_CACHE_MS) return cached.rows;
   const pending = kakaoStudioSearchInFlight.get(key);
   if (pending) return pending;
   const request = (async () => {
@@ -196,13 +200,16 @@ export async function searchStudiosByKakao(query: string): Promise<StudioRecord[
     if (error) throw error;
     const rows = Array.isArray(data?.studios) ? data.studios : [];
     if (!rows.length && Array.isArray(data?.errors) && data.errors.length) throw new Error(data.errors.join(" · ").slice(0, 240));
-    return rows.filter((row: any) => !isExcludedStudioSearchResult(row?.name)).slice(0, 30).map((row: any) => ({
+    const mapped = rows.filter((row: any) => !isExcludedStudioSearchResult(row?.name)).slice(0, 30).map((row: any) => ({
       ...row,
       // Discard any coordinates returned by an older deployed Edge Function as well.
       latitude: Number.NaN,
       longitude: Number.NaN,
       is_kakao_live_search: true,
     })) as StudioRecord[];
+    if (kakaoStudioSearchCache.size >= 100) kakaoStudioSearchCache.delete(kakaoStudioSearchCache.keys().next().value!);
+    kakaoStudioSearchCache.set(key, { savedAt: Date.now(), rows: mapped });
+    return mapped;
   })();
   kakaoStudioSearchInFlight.set(key, request);
   try { return await request; }
