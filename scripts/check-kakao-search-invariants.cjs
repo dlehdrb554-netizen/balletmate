@@ -23,7 +23,7 @@ new Function("require", "module", "exports", compiled)(
   isolatedModule.exports,
 );
 
-const { mergeKakaoSearchResults } = isolatedModule.exports;
+const { mergeKakaoSearchResults, rankStudioSearchResults } = isolatedModule.exports;
 assert.equal(typeof mergeKakaoSearchResults, "function");
 
 const kakao = (overrides = {}) => ({
@@ -78,3 +78,18 @@ assert.equal(Number.isNaN(ambiguous[0].latitude), true);
 assert.equal(Number.isNaN(ambiguous[0].longitude), true);
 
 console.log("Kakao search invariants passed: canonical match, list-only fallback, ambiguous match.");
+
+const ranked = rankStudioSearchResults("테스트발레학원", [
+  { id: "partial", name: "테스트발레학원 강남점", address: "서울 강남구" },
+  { id: "exact", name: "테스트 발레학원", address: "서울 강남구" },
+  { id: "address", name: "다른 발레학원", address: "서울 테스트발레학원로 10" },
+]);
+assert.deepEqual(ranked.map(row => row.id), ["exact", "partial", "address"]);
+
+const addressRanked = rankStudioSearchResults("서울 강남구", [
+  { id: "name", name: "서울강남구발레학원", address: "서울" },
+  { id: "address", name: "무용학원", address: "서울특별시 강남구 테헤란로" },
+]);
+assert.deepEqual(addressRanked.map(row => row.id), ["name", "address"]);
+
+console.log("Search ranking invariants passed: exact name, name prefix, address relevance.");
