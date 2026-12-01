@@ -50,6 +50,7 @@ const networkSearchQuota = ((globalThis as any).__balletmateNetworkSearchQuota |
 
 async function fetchStudiosInternal(): Promise<StudioRecord[]> {
   if (!supabase) return [];
+  const client = supabase;
   const key = "all";
   const cached = studioCache.get(key);
   if (cached && Date.now() - cached.savedAt < CACHE_MS) {
@@ -93,7 +94,7 @@ async function fetchStudiosInternal(): Promise<StudioRecord[]> {
     }
   };
   const result = await readPages(() =>
-    supabase.from("studio_map_search_app_with_source")
+    client.from("studio_map_search_app_with_source")
       .select(selectColumns + "," + searchColumns)
       .order("name")
       .order("id")
@@ -103,12 +104,12 @@ async function fetchStudiosInternal(): Promise<StudioRecord[]> {
   if (result.error) {
     logStudioFallback("map-view-to-studios", result.error);
     const fallback = await readPages(() =>
-      supabase.from("studios").select(selectColumns).eq("is_active", true).order("name").order("id")
+      client.from("studios").select(selectColumns).eq("is_active", true).order("name").order("id")
     );
     if (fallback.error) {
       logStudioFallback("studios-to-legacy-columns", fallback.error);
       const legacy = await readPages(() =>
-        supabase.from("studios")
+        client.from("studios")
           .select("id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at")
           .eq("is_active", true).order("name").order("id")
       );
