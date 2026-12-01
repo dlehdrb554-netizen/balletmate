@@ -1,4 +1,4 @@
--- Balletmate: Kakao + NEIS + one manually managed homepage URL.
+-- Balletmate: Kakao search + one manually managed academy homepage URL.
 -- Safe to rerun.
 BEGIN;
 
@@ -63,7 +63,7 @@ END;
 $transfer$;
 
 -- Clear queues and crawled post/text evidence; do not delete manually maintained
--- classes/class_sessions or the NEIS/Kakao academy records.
+-- classes/class_sessions or the existing academy records.
 DO $studio_legacy_cleanup$
 DECLARE
  v_set text:='';
