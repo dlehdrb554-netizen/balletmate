@@ -14,6 +14,8 @@ jobs:
           node-version: 20
       - run: npm install --no-audit --no-fund
       - run: npx tsc --noEmit
+      - name: Verify Kakao search data boundaries
+        run: node scripts/check-kakao-search-invariants.cjs
       - name: Check React Native raw text nodes
         run: node scripts/check-jsx-text-nodes.cjs
       - name: Expo configuration and dependency health check
