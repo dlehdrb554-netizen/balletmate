@@ -1012,12 +1012,13 @@ export default function Home() {
       }).filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()]).slice(0,10);
     // Resolve region names only from academy addresses/coordinates already stored on-device.
     // This intentionally avoids geocoding and any map remount or SDK reinitialization.
-    const regionSource=[...new Map([...studios,...directoryStudios,...globalSearchStudios]
-      .filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&Math.abs(item.lat)<=90&&Math.abs(item.lng)<=180)
-      .map(item=>[item.id,item])).values()];
     const regionQuery=(query.trim().split(/\s+/).pop()||query).toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
+    const shouldSearchRegion=!!regionKey||/(구|군|동|읍|면|리)$/.test(regionQuery);
+    const regionSource=shouldSearchRegion?[...new Map([...studios,...directoryStudios,...globalSearchStudios]
+      .filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&Math.abs(item.lat)<=90&&Math.abs(item.lng)<=180)
+      .map(item=>[item.id,item])).values()]:[];
     const regionGroups=new Map<string,{label:string;studios:Studio[]}>();
-    if(regionQuery.length>=2){
+    if(shouldSearchRegion&&regionQuery.length>=2){
       for(const item of regionSource){
         const address=String(item.address||item.area||"").replace(/,/g," ").split(/\s+/).filter(Boolean);
         const matchedIndex=address.findIndex(token=>token.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"").includes(regionQuery));
