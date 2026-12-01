@@ -64,8 +64,10 @@ const getStudioLoadErrorMessage=(error:any)=>{
   if(status===429)return "서버 요청이 많아 잠시 검색이 제한되었습니다. 잠시 후 다시 시도해 주세요.";
   return "학원 정보를 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.";
 };
-const mapStudioRecord = (r: StudioRecord): Studio => ({
-  id:r.id,name:r.name,lat:r.latitude===null||r.latitude===undefined?NaN:Number(r.latitude),lng:r.longitude===null||r.longitude===undefined?NaN:Number(r.longitude),area:r.district||"지역 정보 없음",
+const mapStudioRecord = (r: StudioRecord): Studio => {
+  const hasPublicAddressCoordinates=String(r.source_name||"").includes("주소기반산업지원서비스");
+  return {
+  id:r.id,name:r.name,lat:!hasPublicAddressCoordinates||r.latitude===null||r.latitude===undefined?NaN:Number(r.latitude),lng:!hasPublicAddressCoordinates||r.longitude===null||r.longitude===undefined?NaN:Number(r.longitude),area:r.district||"지역 정보 없음",
   address:r.address||undefined,tags:r.tags||[],coupon:!!r.coupon_available,
   adult:!!r.adult_classes,kids:!!r.kids_classes,level:r.levels||[],days:r.days||[],
   time:(r.time_slots||[]).join(" · "),duration:r.duration_minutes||0,rating:Number(r.rating||0),
@@ -73,7 +75,8 @@ const mapStudioRecord = (r: StudioRecord): Studio => ({
   websiteUrl:r.website_url||undefined,representativeImageUrl:r.representative_image_path&&supabase?supabase.storage.from("studio-representative-images").getPublicUrl(r.representative_image_path).data.publicUrl:undefined,sourceUrl:r.source_url||undefined,
    sourceName:r.source_name||undefined,sourceStatus:r.source_status||undefined,verifiedAt:r.verified_at||undefined,
    classDurations:r.class_durations||[]
-});
+  };
+};
 
 const PROVINCES=["서울시","경기도","인천시","부산시","대구시","광주시","대전시","울산시","세종시","충청남도","충청북도","전라남도","전라북도","경상남도","경상북도","강원도","제주도"];
 const PROVINCE_ALIASES:Record<string,string>={
@@ -1150,7 +1153,7 @@ export default function Home() {
         return;
       }
       const target=ordered[0];
-      if(target.sourceStatus==="kakao_live"){
+      if(target.sourceStatus==="kakao_live"||!Number.isFinite(target.lat)||!Number.isFinite(target.lng)){
         applyMapSearchResults([target]);
         setSearchSubmitting(false);
         return;
@@ -1941,6 +1944,11 @@ export default function Home() {
               if(item.sourceStatus==="kakao_live"){
                 setSearchResultsOpen(false);
                 if(item.sourceUrl)void Linking.openURL(item.sourceUrl).catch(()=>Alert.alert("카카오맵 연결","장소 페이지를 열 수 없습니다."));
+                return;
+              }
+              if(!Number.isFinite(item.lat)||!Number.isFinite(item.lng)){
+                setSearchResultsOpen(false);
+                openDetailAction.current(item);
                 return;
               }
               const next={latitude:item.lat,longitude:item.lng,latitudeDelta:0.009,longitudeDelta:0.009};
