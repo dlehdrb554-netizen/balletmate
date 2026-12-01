@@ -100,6 +100,7 @@ export default function Admin() {
   const [studioListFilter,setStudioListFilter]=useState<"all"|"missing_website"|"active"|"inactive">("all");
   const [form,setForm]=useState({...blank});
   const [editing,setEditing]=useState<string|null>(null);
+  const editingCoordinatesRef=useRef<{id:string;latitude:number;longitude:number;sourceName:string|null}|null>(null);
   const [csvText,setCsvText]=useState("");
   const [importing,setImporting]=useState(false);
   const [classStudio,setClassStudio]=useState<StudioRow|null>(null);
@@ -359,6 +360,7 @@ export default function Admin() {
   };
   const logout=async()=>{await supabase?.auth.signOut();setSession(null);setAuthorized(false);};
   const startEdit=(r:StudioRow)=>{
+    editingCoordinatesRef.current={id:r.id,latitude:Number(r.latitude),longitude:Number(r.longitude),sourceName:r.source_name||null};
     setEditing(r.id);setForm({name:r.name,latitude:String(r.latitude),longitude:String(r.longitude),district:r.district||"",address:r.address||"",phone:r.phone||"",website_url:r.website_url||"",source_url:r.source_url||"",source_name:r.source_name||"",verified_at:r.verified_at?r.verified_at.slice(0,10):"",adult_classes:r.adult_classes,kids_classes:r.kids_classes,is_active:r.is_active});
   };
   useEffect(()=>{
@@ -399,7 +401,7 @@ export default function Admin() {
     return true;
   }),[rows,studioSearch,studioListFilter]);
   const visibleStudioRows=filteredStudioRows.slice(0,studioVisibleLimit);
-  const reset=()=>{setEditing(null);setReportEditingId(null);setRegistrationDraftId(null);setForm({...blank});};
+  const reset=()=>{editingCoordinatesRef.current=null;setEditing(null);setReportEditingId(null);setRegistrationDraftId(null);setForm({...blank});};
   const save=async()=>{
     if(!supabase)return;
     if(!form.name.trim()||!form.latitude.trim()||!form.longitude.trim()){Alert.alert("필수 정보","학원명과 위도/경도를 확인하세요.");return;}
@@ -408,14 +410,14 @@ export default function Admin() {
     if(form.source_url.trim()&&!/^https?:\/\//i.test(form.source_url.trim())){Alert.alert("출처 주소","출처 URL은 http:// 또는 https:// 주소로 입력하세요.");return;}
     const verifiedAt=form.verified_at.trim()?new Date(form.verified_at.trim()):null;
     if(verifiedAt&&!Number.isFinite(verifiedAt.getTime())){Alert.alert("확인 날짜","확인 날짜는 YYYY-MM-DD 형식으로 입력하세요.");return;}
-    const existingStudio=editing?rows.find(row=>row.id===editing):null;
+    const existingStudio=editing&&editingCoordinatesRef.current?.id===editing?editingCoordinatesRef.current:null;
     if(editing&&!existingStudio){Alert.alert("좌표 확인 실패","기존 학원 좌표를 확인하지 못했습니다. 목록을 새로고침한 뒤 다시 시도하세요.");return;}
     // Profile edits cannot replace coordinates; only a verified public-address import may establish them.
     const lat=editing?Number(existingStudio!.latitude):Number(form.latitude);
     const lng=editing?Number(existingStudio!.longitude):Number(form.longitude);
     if(!Number.isFinite(lat)||lat < -90||lat > 90||!Number.isFinite(lng)||lng < -180||lng > 180){Alert.alert("입력 확인","공공 주소 데이터 좌표를 확인해 주세요.");return;}
     const enteredSourceName=form.source_name.trim();
-    const keepsPublicCoordinateSource=!!existingStudio?.source_name?.includes("주소기반산업지원서비스");
+    const keepsPublicCoordinateSource=!!existingStudio?.sourceName?.includes("주소기반산업지원서비스");
     const sourceName=editing&&keepsPublicCoordinateSource&&!enteredSourceName.includes("주소기반산업지원서비스")
       ?[enteredSourceName,"주소기반산업지원서비스"].filter(Boolean).join(" · ")
       :enteredSourceName;
