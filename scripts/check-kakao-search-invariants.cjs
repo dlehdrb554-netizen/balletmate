@@ -1,0 +1,80 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const ts = require("typescript");
+
+const sourcePath = path.join(__dirname, "..", "lib", "studios.ts");
+const source = fs.readFileSync(sourcePath, "utf8");
+const compiled = ts.transpileModule(source, {
+  compilerOptions: {
+    module: ts.ModuleKind.CommonJS,
+    target: ts.ScriptTarget.ES2020,
+  },
+}).outputText;
+
+const isolatedModule = { exports: {} };
+const isolatedRequire = (id) => {
+  if (id === "./supabase") return { supabase: null };
+  return require(id);
+};
+new Function("require", "module", "exports", compiled)(
+  isolatedRequire,
+  isolatedModule,
+  isolatedModule.exports,
+);
+
+const { mergeKakaoSearchResults } = isolatedModule.exports;
+assert.equal(typeof mergeKakaoSearchResults, "function");
+
+const kakao = (overrides = {}) => ({
+  id: "kakao:123",
+  name: "테스트 발레학원",
+  address: "서울특별시 강남구 테헤란로 123",
+  phone: "02-1234-5678",
+  latitude: 37.5,
+  longitude: 127.0,
+  source_url: "https://place.map.kakao.com/123",
+  ...overrides,
+});
+
+const canonical = {
+  id: "studio-1",
+  name: "테스트 발레학원",
+  address: "서울특별시 강남구 테헤란로 123",
+  phone: "02-1234-5678",
+  latitude: 37.501,
+  longitude: 127.001,
+  class_durations: [60],
+};
+
+const matched = mergeKakaoSearchResults([kakao()], [canonical]);
+assert.equal(matched.length, 1);
+assert.equal(matched[0].id, canonical.id);
+assert.equal(matched[0].latitude, canonical.latitude);
+assert.equal(matched[0].longitude, canonical.longitude);
+assert.notEqual(matched[0].is_kakao_live_search, true);
+assert.equal(matched[0].source_url, undefined);
+
+const unmatched = mergeKakaoSearchResults(
+  [kakao({ id: "kakao:456", name: "새로운 발레스튜디오", latitude: 35, longitude: 129 })],
+  [],
+);
+assert.equal(unmatched.length, 1);
+assert.equal(unmatched[0].id, "kakao:456");
+assert.equal(unmatched[0].is_kakao_live_search, true);
+assert.equal(Number.isNaN(unmatched[0].latitude), true);
+assert.equal(Number.isNaN(unmatched[0].longitude), true);
+
+const ambiguous = mergeKakaoSearchResults(
+  [kakao({ address: "서울특별시 강남구 테헤란로 123" })],
+  [
+    { ...canonical, id: "studio-a" },
+    { ...canonical, id: "studio-b" },
+  ],
+);
+assert.equal(ambiguous.length, 1);
+assert.equal(ambiguous[0].is_kakao_live_search, true);
+assert.equal(Number.isNaN(ambiguous[0].latitude), true);
+assert.equal(Number.isNaN(ambiguous[0].longitude), true);
+
+console.log("Kakao search invariants passed: canonical match, list-only fallback, ambiguous match.");
