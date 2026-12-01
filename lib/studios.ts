@@ -151,10 +151,10 @@ export function rankStudioSearchResults<T extends {
   area?: string | null; tags?: string[] | null;
 }>(query: string, rows: T[]): T[] {
   const normalize = (value: unknown) =>
-    String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_./-]/g, "");
+    String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g, "");
   const compactQuery = normalize(query);
   if (!compactQuery) return rows;
-  const tokens = query.toLocaleLowerCase("ko-KR").split(/\\s+/).map(normalize).filter(token => token.length >= 2);
+  const tokens = query.toLocaleLowerCase("ko-KR").split(/\s+/).map(normalize).filter(token => token.length >= 2);
   const score = (row: T) => {
     const name = normalize(row.name);
     const address = normalize(row.address);
