@@ -141,8 +141,8 @@ export function searchStudiosByName(query:string, options?:{limit?:number}):Prom
 }
 
 /**
- * Search Kakao Local only when the database name search has no result.
- * The Kakao REST key stays in the Edge Function, never in the mobile bundle.
+ * Fetch live Kakao Local suggestions for the current search only.
+ * The Kakao REST key stays in the Edge Function; returned coordinates are discarded.
  */
 const kakaoStudioSearchInFlight = new Map<string, Promise<StudioRecord[]>>();
 
@@ -158,7 +158,13 @@ export async function searchStudiosByKakao(query: string): Promise<StudioRecord[
     if (error) throw error;
     const rows = Array.isArray(data?.studios) ? data.studios : [];
     if (!rows.length && Array.isArray(data?.errors) && data.errors.length) throw new Error(data.errors.join(" · ").slice(0, 240));
-    return rows.filter((row: any) => !isExcludedStudioSearchResult(row?.name)).slice(0, 30) as StudioRecord[];
+    return rows.filter((row: any) => !isExcludedStudioSearchResult(row?.name)).slice(0, 30).map((row: any) => ({
+      ...row,
+      // Discard any coordinates returned by an older deployed Edge Function as well.
+      latitude: Number.NaN,
+      longitude: Number.NaN,
+      source_status: "kakao_live",
+    })) as StudioRecord[];
   })();
   kakaoStudioSearchInFlight.set(key, request);
   try { return await request; }
