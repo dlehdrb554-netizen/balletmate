@@ -27,8 +27,7 @@ export type StudioRecord = {
   class_durations?: number[] | null;
 };
 
-const studioCache = new Map<string, { savedAt: number; rows: StudioRecord[] }>();
-const CACHE_MS = 90_000;
+const studioCache = new Map<string, StudioRecord[]>();
 const MAX_NETWORK_SEARCHES_PER_APP_SESSION = 40;
 
 function logStudioFallback(stage: string, error: { code?: string; message?: string; details?: string; hint?: string } | null | undefined) {
@@ -53,12 +52,7 @@ async function fetchStudiosInternal(): Promise<StudioRecord[]> {
   const client = supabase;
   const key = "all";
   const cached = studioCache.get(key);
-  if (cached && Date.now() - cached.savedAt < CACHE_MS) {
-    // Refresh insertion order so frequently revisited areas stay in the bounded cache.
-    studioCache.delete(key);
-    studioCache.set(key, cached);
-    return cached.rows;
-  }
+  if (cached) return cached;
   if (networkSearchQuota.count >= MAX_NETWORK_SEARCHES_PER_APP_SESSION) throw new Error("이번 앱 실행 중 지도 검색 한도(40회)에 도달했습니다. 잠시 후 앱을 다시 실행해 주세요.");
   networkSearchQuota.count += 1;
 
@@ -122,13 +116,8 @@ async function fetchStudiosInternal(): Promise<StudioRecord[]> {
   } else {
     rows=(result.data??[]).map((row:any)=>({...row,days:[...new Set([...(row.days||[]),...(row.search_days||[])])],time_slots:[...new Set([...(row.time_slots||[]),...(row.search_time_slots||[])])],levels:[...new Set([...(row.levels||[]),...(row.search_levels||[])])],adult_classes:!!row.adult_classes||!!row.search_adult,kids_classes:!!row.kids_classes||!!row.search_kids,class_durations:row.search_class_durations||[]})) as StudioRecord[];
   }
-  studioCache.set(key, { savedAt: Date.now(), rows });
-  // Keep memory bounded when users explore many different map viewports.
-  while (studioCache.size > 30) {
-    const oldestKey = studioCache.keys().next().value;
-    if (oldestKey === undefined) break;
-    studioCache.delete(oldestKey);
-  }
+  // Keep the complete academy directory in memory for the lifetime of this app process.
+  studioCache.set(key, rows);
   return rows;
 }
 
