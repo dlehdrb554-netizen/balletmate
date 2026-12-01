@@ -1057,7 +1057,7 @@ export default function Home() {
       const valid=limitedItems.filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&Math.abs(item.lat)<=90&&Math.abs(item.lng)<=180);
       setSearchMatches(limitedItems);
       setGlobalSearchStudios(limitedItems);
-      setSearchResultsOpen(limitedItems.length>1);
+      setSearchResultsOpen(limitedItems.length>1||(limitedItems.length===1&&valid.length===0));
       setSearchFocused(false);
       setSelected(null);
       setAreaLocked(false);
@@ -1077,6 +1077,15 @@ export default function Home() {
         setSearchedRegion(next);
         setRegion(next);
         setPendingMapTarget(next);
+      }
+      if(limitedItems.length===1&&valid.length===1){
+        const target=limitedItems[0];
+        const next={latitude:target.lat,longitude:target.lng,latitudeDelta:0.009,longitudeDelta:0.009};
+        setSelected(target);
+        setSearchedRegion(next);
+        setRegion(next);
+        setPendingMapTarget(next);
+        searchOverlayCardBackRef.current=searchFocused;
       }
     };
     if(!localMatches.length){
@@ -1099,20 +1108,17 @@ export default function Home() {
     let remoteRows:any[]=[];
     let kakaoSearchFailure:any|null=null;
     if(supabase&&query.length>=2){
-      // Run indexed DB and live Kakao lookups concurrently to reduce perceived latency.
-      // Kakao results are list-only; their coordinates are never forwarded or used by the map.
-      const [dbResult,kakaoResult]=await Promise.all([
-        searchStudiosByName(query,{limit:20}).then(rows=>({rows,error:null as any})).catch(error=>{
-          console.warn("Database studio search failed:",error);
-          return {rows:[] as any[],error};
-        }),
-        searchStudiosByKakao(query).then(rows=>({rows,error:null as any})).catch(error=>{
-          console.warn("Kakao studio search failed:",error);
-          return {rows:[] as any[],error};
-        }),
-      ]);
+      // Start both sources together, but do not make a fast database result wait for Kakao.
+      const dbPromise=searchStudiosByName(query,{limit:20}).then(rows=>({rows,error:null as any})).catch(error=>{
+        console.warn("Database studio search failed:",error);
+        return {rows:[] as any[],error};
+      });
+      const kakaoPromise=searchStudiosByKakao(query).then(rows=>({rows,error:null as any})).catch(error=>{
+        console.warn("Kakao studio search failed:",error);
+        return {rows:[] as any[],error};
+      });
+      const dbResult=await dbPromise;
       if(requestId!==searchSubmitRequestId.current)return;
-      kakaoSearchFailure=kakaoResult.error;
       const localCandidates=localMatches.map(item=>({
         id:item.id,name:item.name,latitude:item.lat,longitude:item.lng,
         district:item.area,address:item.address||null,phone:item.phone||null,
@@ -1122,6 +1128,20 @@ export default function Home() {
         website_url:item.websiteUrl||null,source_url:item.sourceUrl||null,source_name:item.sourceName||null,
         is_kakao_live_search:!!item.isKakaoLiveSearch,verified_at:item.verifiedAt||null,
       }));
+      if(!localMatches.length&&dbResult.rows.length){
+        const earlyById=new Map<string,any>();
+        dbResult.rows.forEach(row=>{if(row?.id)earlyById.set(String(row.id),row);});
+        const earlyMapped=[...earlyById.values()].map(mapStudioRecord);
+        const earlyMatching=[...new Map([...earlyMapped,...studios,...directoryStudios]
+          .filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()];
+        if(earlyMatching.length){
+          applyMapSearchResults(rankStudioSearchResults(query,earlyMatching).slice(0,10));
+          setSearchSubmitting(false);
+        }
+      }
+      const kakaoResult=await kakaoPromise;
+      if(requestId!==searchSubmitRequestId.current)return;
+      kakaoSearchFailure=kakaoResult.error;
       const mergedRows=mergeKakaoSearchResults(kakaoResult.rows,[...dbResult.rows,...localCandidates]);
       const byId=new Map<string,any>();
       [...dbResult.rows,...mergedRows].forEach(row=>{if(row?.id)byId.set(String(row.id),row);});
@@ -1923,16 +1943,16 @@ export default function Home() {
         </View>
       </View>
     </Modal>
-    <Modal visible={searchResultsOpen} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setSearchResultsOpen(false)}>
+    <Modal visible={searchResultsOpen} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>{searchSubmitRequestId.current++;setSearchResultsOpen(false);}}>
       <View style={[styles.modalShade,{paddingBottom:bottomInsetPadding+62}]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={()=>setSearchResultsOpen(false)} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={()=>{searchSubmitRequestId.current++;setSearchResultsOpen(false);}} />
         <View style={[styles.modal,{width:"100%",maxHeight:"82%",padding:16,paddingBottom:Math.max(24,insets.bottom+12)}]}>
           <View style={styles.modalHead}>
             <View style={{flex:1,minWidth:0}}>
               <Text style={styles.modalTitle}>검색 결과 {searchMatches.length}곳</Text>
               <Text style={styles.searchResultSub}>학원명과 주소를 확인하고 지점을 선택해 주세요</Text>
             </View>
-            <Pressable onPress={()=>setSearchResultsOpen(false)} style={styles.drawerClose}><Ionicons name="close" size={21} color={COLORS.muted}/></Pressable>
+            <Pressable onPress={()=>{searchSubmitRequestId.current++;setSearchResultsOpen(false);}} style={styles.drawerClose}><Ionicons name="close" size={21} color={COLORS.muted}/></Pressable>
           </View>
           <FlatList data={searchMatches} keyExtractor={item=>item.id} style={{marginTop:10,width:"100%"}} contentContainerStyle={{paddingHorizontal:0,paddingBottom:8}} showsVerticalScrollIndicator keyboardShouldPersistTaps="handled"
             renderItem={({item})=>{const normalizedName=item.name.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"");const sameNameCount=searchMatches.filter(candidate=>candidate.name.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"")===normalizedName).length;const branchLabel=sameNameCount>1?String(item.address||item.area||"").split(/\s+/).filter(Boolean).slice(1,3).join(" "):"";return <Pressable style={styles.searchResultRow} onPress={()=>{
