@@ -21,7 +21,7 @@ export type StudioRecord = {
   website_url: string | null;
   source_url: string | null;
   source_name: string | null;
-  source_status?: string | null;
+  is_kakao_live_search?: boolean;
   representative_image_path?: string | null;
   verified_at: string | null;
   class_durations?: number[] | null;
@@ -61,7 +61,7 @@ async function fetchStudiosInternal(): Promise<StudioRecord[]> {
   if (networkSearchQuota.count >= MAX_NETWORK_SEARCHES_PER_APP_SESSION) throw new Error("이번 앱 실행 중 지도 검색 한도(40회)에 도달했습니다. 잠시 후 앱을 다시 실행해 주세요.");
   networkSearchQuota.count += 1;
 
-  const selectColumns = "id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at,source_status";
+  const selectColumns = "id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at";
   const searchColumns = "search_days,search_time_slots,search_levels,search_class_durations,search_adult,search_kids";
   const readPages=async(query:any)=>{const collected:any[]=[];for(let offset=0;;offset+=300){const page=await query.range(offset,offset+299);if(page.error) return {data:null,error:page.error};const values=page.data||[];collected.push(...values);if(values.length<300)break;}return {data:collected,error:null};};
   const result = await readPages(supabase.from("studio_map_search_app_with_source").select(selectColumns+","+searchColumns).order("name"));
@@ -77,7 +77,7 @@ async function fetchStudiosInternal(): Promise<StudioRecord[]> {
         logStudioFallback("legacy-query-failed", legacy.error);
         throw legacy.error;
       }
-      rows=(legacy.data??[]).map((row:any)=>({...row,source_status:null,class_durations:[]})) as StudioRecord[];
+      rows=(legacy.data??[]).map((row:any)=>({...row,class_durations:[]})) as StudioRecord[];
     } else rows=(fallback.data??[]).map((row:any)=>({...row,class_durations:[]})) as StudioRecord[];
   } else {
     rows=(result.data??[]).map((row:any)=>({...row,days:[...new Set([...(row.days||[]),...(row.search_days||[])])],time_slots:[...new Set([...(row.time_slots||[]),...(row.search_time_slots||[])])],levels:[...new Set([...(row.levels||[]),...(row.search_levels||[])])],adult_classes:!!row.adult_classes||!!row.search_adult,kids_classes:!!row.kids_classes||!!row.search_kids,class_durations:row.search_class_durations||[]})) as StudioRecord[];
@@ -116,7 +116,7 @@ export function searchStudiosByName(query:string, options?:{limit?:number}):Prom
   const request=(async()=>{
     // Search the canonical table directly. The map view performs extra joins and
     // derived-field work that is unnecessary for a lightweight overlay suggestion.
-    const columns="id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at,source_status";
+    const columns="id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at";
     const compact=(value:string)=>value.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
     const variants=new Set<string>([term,compact(term)]);
     if(/퀸스/.test(term)){variants.add(term.replace(/퀸스/g,"퀸즈"));variants.add("퀸즈");}
@@ -163,7 +163,7 @@ export async function searchStudiosByKakao(query: string): Promise<StudioRecord[
       // Discard any coordinates returned by an older deployed Edge Function as well.
       latitude: Number.NaN,
       longitude: Number.NaN,
-      source_status: "kakao_live",
+      is_kakao_live_search: true,
     })) as StudioRecord[];
   })();
   kakaoStudioSearchInFlight.set(key, request);
@@ -230,7 +230,7 @@ export function mergeKakaoSearchResults(
         ...kakao,
         latitude:Number.NaN,
         longitude:Number.NaN,
-        source_status:"kakao_live",
+        is_kakao_live_search:true,
         class_durations:[],
       });
     }
@@ -268,7 +268,7 @@ export function fetchStudios(): Promise<StudioRecord[]> {
 /** Fetch the canonical academy row by primary key before opening its detail panel. */
 export async function fetchStudioById(studioId: string): Promise<StudioRecord | null> {
   if (!supabase) return null;
-  const baseColumns = "id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at,source_status";
+  const baseColumns = "id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at";
   const initialDetail = await supabase.from("studios").select(baseColumns + ",representative_image_path")
     .eq("id", studioId).eq("is_active", true).maybeSingle();
   let data: any = initialDetail.data;
