@@ -26,7 +26,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomPadding } from "../hooks/useBottomPadding";
 type Region = {latitude:number;longitude:number;latitudeDelta:number;longitudeDelta:number};
-import { fetchStudios, fetchStudioById, searchStudiosByName, searchStudiosByKakao, mergeKakaoSearchResults, isExcludedStudioSearchResult, rankStudioSearchResults, StudioRecord } from "../lib/studios";
+import { fetchStudios, fetchStudioById, searchStudiosByName, searchStudiosByKakao, mergeKakaoSearchResults, isExcludedStudioSearchResult, isSimilarStudioName, rankStudioSearchResults, StudioRecord } from "../lib/studios";
 import { fetchClassesForStudio, StudioClass } from "../lib/classes";
 import { searchStudiosByClassFilters, searchStudioIdsByClassName } from "../lib/class-search";
 // Prevent duplicate review prompts across Explore remounts.
@@ -988,7 +988,6 @@ export default function Home() {
     return()=>{active=false;};
   },[debouncedLiveSearch,searchFocused,searchableStudioIndex]);
   const submitSearch=async(queryOverride?:string)=>{
-    if(searchSubmitting)return;
     const requestId=++searchSubmitRequestId.current;
     setSearchSubmitting(true);
     Keyboard.dismiss();
@@ -1009,7 +1008,7 @@ export default function Home() {
         const address=String(studio.address||"").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
         const area=studio.area.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
         const tags=(studio.tags||[]).join(" ").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-        return name.includes(normalizedQuery)||address.includes(normalizedQuery)||area.includes(normalizedQuery)||tags.includes(normalizedQuery);
+        return name.includes(normalizedQuery)||address.includes(normalizedQuery)||area.includes(normalizedQuery)||tags.includes(normalizedQuery)||isSimilarStudioName(query,studio.name);
       }).filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()]).slice(0,10);
     // Resolve region names only from academy addresses/coordinates already stored on-device.
     // This intentionally avoids geocoding and any map remount or SDK reinitialization.
@@ -1057,7 +1056,7 @@ export default function Home() {
       const valid=limitedItems.filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&Math.abs(item.lat)<=90&&Math.abs(item.lng)<=180);
       setSearchMatches(limitedItems);
       setGlobalSearchStudios(limitedItems);
-      setSearchResultsOpen(false);
+      setSearchResultsOpen(limitedItems.length>1);
       setSearchFocused(false);
       setSelected(null);
       setAreaLocked(false);
@@ -1936,6 +1935,7 @@ export default function Home() {
           </View>
           <FlatList data={searchMatches} keyExtractor={item=>item.id} style={{marginTop:10,width:"100%"}} contentContainerStyle={{paddingHorizontal:0,paddingBottom:8}} showsVerticalScrollIndicator keyboardShouldPersistTaps="handled"
             renderItem={({item})=>{const normalizedName=item.name.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"");const sameNameCount=searchMatches.filter(candidate=>candidate.name.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"")===normalizedName).length;const branchLabel=sameNameCount>1?String(item.address||item.area||"").split(/\s+/).filter(Boolean).slice(1,3).join(" "):"";return <Pressable style={styles.searchResultRow} onPress={()=>{
+              searchSubmitRequestId.current++;
               // A selected search result should jump directly to that studio, not first to a broad area.
               if(item.isKakaoLiveSearch){
                 setSearchResultsOpen(false);
