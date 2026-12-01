@@ -145,6 +145,46 @@ export function searchStudiosByName(query:string, options?:{limit?:number}):Prom
  * The Kakao REST key stays in the Edge Function; returned coordinates are discarded.
  */
 
+/** Allow a small number of character typos in academy names without broad fuzzy matches. */
+export function isSimilarStudioName(query: string, candidateName: string): boolean {
+  const normalize = (value: unknown) =>
+    String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_./-]/g, "");
+  const needle = normalize(query);
+  const candidate = normalize(candidateName);
+  if (needle.length < 3 || candidate.length < 3 || candidate.includes(needle)) return false;
+  const maxDistance = needle.length >= 7 ? 2 : 1;
+  const minLength = Math.max(1, needle.length - maxDistance);
+  const maxLength = Math.min(candidate.length, needle.length + maxDistance);
+
+  const distance = (a: string, b: string): number => {
+    if (Math.abs(a.length - b.length) > maxDistance) return maxDistance + 1;
+    let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+    for (let row = 1; row <= a.length; row++) {
+      const current = [row];
+      let rowMinimum = row;
+      for (let column = 1; column <= b.length; column++) {
+        const value = Math.min(
+          current[column - 1] + 1,
+          previous[column] + 1,
+          previous[column - 1] + (a[row - 1] === b[column - 1] ? 0 : 1)
+        );
+        current[column] = value;
+        rowMinimum = Math.min(rowMinimum, value);
+      }
+      if (rowMinimum > maxDistance) return maxDistance + 1;
+      previous = current;
+    }
+    return previous[b.length];
+  };
+
+  for (let start = 0; start < candidate.length; start++) {
+    for (let length = minLength; length <= maxLength && start + length <= candidate.length; length++) {
+      if (distance(needle, candidate.slice(start, start + length)) <= maxDistance) return true;
+    }
+  }
+  return false;
+}
+
 /** Rank academy results by name first, then address, area and tags. */
 export function rankStudioSearchResults<T extends {
   name: string; address?: string | null; district?: string | null;
@@ -163,6 +203,7 @@ export function rankStudioSearchResults<T extends {
     let value = name === compactQuery ? 1000
       : name.startsWith(compactQuery) ? 850
       : name.includes(compactQuery) ? 700
+      : isSimilarStudioName(query, row.name) ? 620
       : address === compactQuery ? 550
       : address.includes(compactQuery) ? 500
       : area.includes(compactQuery) ? 400
