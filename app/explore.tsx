@@ -780,14 +780,20 @@ export default function Home() {
   }),[mergedStudios,mapSearchFilter,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,level,dayFilter,timeFilter,durationFilter,hasClassLevelFilters,classFilterIdSet,maxDistance,areaLocked,searchedRegion,region]);
 
   const mapMarkers=useMemo(()=>{
-    // Keep the initial map light; retain only explicitly searched results or a selected pin.
-    const visible=new Map((hasMapSearchRequested?results:[]).map(studio=>[studio.id,studio]));
+    // A committed global search owns its pins; unrelated active filters must not hide its exact matches.
+    // Viewport searches keep using the filtered result set, and nearby mode has no stale search matches.
+    const markerSource=!areaLocked&&searchMatches.length?searchMatches:results;
+    const visible=new Map((hasMapSearchRequested?markerSource:[]).map(studio=>[studio.id,studio]));
     if(selected)visible.set(selected.id,selected);
     return [...visible.values()].filter(studio=>!studio.isKakaoLiveSearch&&Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)&&Math.abs(studio.lat)<=90&&Math.abs(studio.lng)<=180)
       .map(studio=>({id:studio.id,name:studio.name,area:studio.area,latitude:studio.lat,longitude:studio.lng}));
-  },[results,selected,hasMapSearchRequested]);
+  },[results,searchMatches,areaLocked,selected,hasMapSearchRequested]);
   const searchedStudioIds=useMemo(()=>searchMatches.map(item=>item.id),[searchMatches]);
-  const handleMapRegionChange=useCallback((next:Region)=>{areaSearchRequestId.current++;searchSubmitRequestId.current++;setSearchSubmitting(false);setRegion(next);setMapMoved(true);},[]);
+  const handleMapRegionChange=useCallback((next:Region,source:"programmatic"|"user"="user")=>{
+    setRegion(next);
+    if(source==="programmatic")return;
+    areaSearchRequestId.current++;searchSubmitRequestId.current++;setSearchSubmitting(false);setMapMoved(true);
+  },[]);
   const handleMapMarkerPress=useCallback((id:string)=>{
     const studio=results.find(item=>item.id===id)||globalSearchStudios.find(item=>item.id===id);
     if(!studio)return;
@@ -820,10 +826,12 @@ export default function Home() {
         setGlobalSearchStudios(nearby);
         setBackendState(nearby.length?"connected":"empty");
       }else setBackendState(mapped.length?"connected":"empty");
+      DeviceEventEmitter.emit("balletmate:academy-directory-ready");
     }catch(error){
       if(requestId!==directoryLoadRequestId.current)return;
       setBackendState("error");
       setBackendErrorMessage(getStudioLoadErrorMessage(error));
+      DeviceEventEmitter.emit("balletmate:academy-directory-ready");
     }
   },[]);
   useEffect(()=>{
@@ -1054,9 +1062,9 @@ export default function Home() {
     if(requestId!==searchSubmitRequestId.current)return;
     const q=query.toLowerCase();
     const regionKey=Object.keys(REGIONAL_SEARCH).sort((a,b)=>b.length-a.length).find(key=>q.includes(key));
-    const localMatches=rankStudioSearchResults(query,[...new Map([...studios,...directoryStudios,...globalSearchStudios]
-      .filter(studio=>studioMatchesSearchText(query,studio))
-      .filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()]).slice(0,10);
+    const localMatches=rankStudioSearchResults(query,searchableStudioIndex
+      .filter(entry=>studioMatchesSearchText(query,entry.studio)&&!isExcludedStudioSearchResult(entry.studio.name))
+      .map(entry=>entry.studio)).slice(0,10);
     // Resolve region names only from academy addresses/coordinates already stored on-device.
     // This intentionally avoids geocoding and any map remount or SDK reinitialization.
     const regionQuery=(query.trim().split(/\s+/).pop()||query).toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
@@ -2356,7 +2364,7 @@ export default function Home() {
                     searchSubmitRequestId.current++;
                     setSearchSubmitting(false);
                     searchOverlayCardBackRef.current=true;
-                    setSearch(item);Keyboard.dismiss();setSearchFocused(false);
+                    setSearch(item);setCommittedSearch(item);setClassSearchIds([]);Keyboard.dismiss();setSearchFocused(false);
                     setHasMapSearchRequested(true);setGlobalSearchStudios([cachedTarget]);setSearchMatches([cachedTarget]);setSearchResultsOpen(false);
                     setSelected(cachedTarget);setAreaLocked(false);setMapMoved(false);
                     const next={latitude:cachedTarget.lat,longitude:cachedTarget.lng,latitudeDelta:0.009,longitudeDelta:0.009};
