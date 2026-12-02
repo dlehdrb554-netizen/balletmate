@@ -23,7 +23,7 @@ new Function("require", "module", "exports", compiled)(
   isolatedModule.exports,
 );
 
-const { mergeKakaoSearchResults, rankStudioSearchResults } = isolatedModule.exports;
+const { mergeKakaoSearchResults, rankStudioSearchResults, studioMatchesSearchText } = isolatedModule.exports;
 assert.equal(typeof mergeKakaoSearchResults, "function");
 
 const kakao = (overrides = {}) => ({
@@ -93,3 +93,13 @@ const addressRanked = rankStudioSearchResults("서울 강남구", [
 assert.deepEqual(addressRanked.map(row => row.id), ["name", "address"]);
 
 console.log("Search ranking invariants passed: exact name, name prefix, address relevance.");
+
+assert.equal(studioMatchesSearchText("유리엘", { name: "유리엘 발레학원" }), true);
+assert.equal(studioMatchesSearchText("유리엘", { name: "아리엘 발레학원" }), false);
+assert.equal(studioMatchesSearchText("유리엘", { name: "유리 발레학원" }), false);
+assert.equal(studioMatchesSearchText("강서구", { name: "발레학원", address: "서울특별시 강서구 공항대로" }), true);
+assert.equal(studioMatchesSearchText("서울 강서구", { name: "발레학원", address: "서울특별시 강서구 공항대로" }), true);
+assert.equal(studioMatchesSearchText("서울 강서구", { name: "발레학원", address: "서울특별시 마포구 공항대로" }), false);
+
+console.log("Strict search invariants passed: exact academy name, region substring and multi-token region.");
+
