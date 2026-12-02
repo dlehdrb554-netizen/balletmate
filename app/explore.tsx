@@ -2353,6 +2353,8 @@ export default function Home() {
                 <Pressable onPress={async()=>{
                   const cachedTarget=await getRecentStudioTarget(item);
                   if(cachedTarget){
+                    searchSubmitRequestId.current++;
+                    setSearchSubmitting(false);
                     searchOverlayCardBackRef.current=true;
                     setSearch(item);Keyboard.dismiss();setSearchFocused(false);
                     setHasMapSearchRequested(true);setGlobalSearchStudios([cachedTarget]);setSearchMatches([cachedTarget]);setSearchResultsOpen(false);
