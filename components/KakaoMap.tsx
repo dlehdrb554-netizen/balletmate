@@ -27,7 +27,7 @@ type Props = {
   searchedIds?: string[];
   compareIds?: string[];
   currentLocation?: { latitude: number; longitude: number } | null;
-  onRegionChangeComplete?: (region: MapRegion) => void;
+  onRegionChangeComplete?: (region: MapRegion, source: "programmatic" | "user") => void;
   onMarkerPress?: (id: string) => void;
   darkMode?: boolean;
 };
@@ -153,7 +153,7 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
   function emitRegionNow(){
     if(!map)return;
     var center=map.getCenter(), bounds=map.getBounds(), sw=bounds.getSouthWest(), ne=bounds.getNorthEast();
-    post({type:'region',region:{latitude:center.getLat(),longitude:center.getLng(),latitudeDelta:Math.max(0.002,ne.getLat()-sw.getLat()),longitudeDelta:Math.max(0.002,ne.getLng()-sw.getLng())}});
+    post({type:'region',source:programmaticMove?'programmatic':'user',region:{latitude:center.getLat(),longitude:center.getLng(),latitudeDelta:Math.max(0.002,ne.getLat()-sw.getLat()),longitudeDelta:Math.max(0.002,ne.getLng()-sw.getLng())}});
   }
   function setDarkMode(enabled){
     darkModeEnabled=!!enabled;
@@ -339,7 +339,7 @@ const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
       }
       if (message.type === "region" && message.region) {
         lastRegionRef.current = message.region;
-        onRegionChangeComplete?.(message.region);
+        onRegionChangeComplete?.(message.region, message.source === "programmatic" ? "programmatic" : "user");
       }
       if (message.type === "marker" && typeof message.id === "string") onMarkerPress?.(message.id);
     } catch {
