@@ -856,7 +856,7 @@ export default function Home() {
   // Search uses the server result set first; full directory data is loaded on demand.
   useEffect(()=>()=>{directoryLoadRequestId.current+=1;nearbySearchRequestId.current+=1;},[]);
   useEffect(()=>{
-    if(view==="list"&&!directoryLoadedRef.current&&backendState!=="loading")void loadAcademyDirectory();
+    if(view==="list"&&!directoryLoadedRef.current&&backendState!=="loading"&&backendState!=="error")void loadAcademyDirectory();
   },[view,backendState,loadAcademyDirectory]);
   const listDistricts=useMemo(()=>allListAreas.filter(area=>{const parsed=parseArea(area);return PROVINCES.includes(parsed.province)&&(regionProvince==="전체"||parsed.province===regionProvince)&&(regionCity==="전체"||parsed.city===regionCity);}),[allListAreas,regionProvince,regionCity]);
   const regionGroups=useMemo(()=>{
