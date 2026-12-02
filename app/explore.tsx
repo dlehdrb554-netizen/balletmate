@@ -1051,7 +1051,7 @@ export default function Home() {
     setClassSearchLoading(false);
     void (async()=>{
       try{
-        const rows=await searchStudiosByName(query,{limit:10});
+        const rows=await searchStudiosByName(query,{limit:10,center:{latitude:region.latitude,longitude:region.longitude},bounds:{north:region.latitude+region.latitudeDelta/2,south:region.latitude-region.latitudeDelta/2,east:region.longitude+region.longitudeDelta/2,west:region.longitude-region.longitudeDelta/2}});
         if(!isCurrent())return;
         const remote=rows.filter(row=>!isExcludedStudioSearchResult(row.name)).map(mapStudioRecord);
         setLiveRemoteStudios(remote);
@@ -1228,7 +1228,7 @@ export default function Home() {
     let classSearchPromise:Promise<string[]>=Promise.resolve([]);
     if(supabase&&query.length>=2){
       // Start both sources together, but do not make a fast database result wait for Kakao.
-      const dbPromise=searchStudiosByName(query,{limit:10}).then(rows=>({rows,error:null as any})).catch(error=>{
+      const dbPromise=searchStudiosByName(query,{limit:10,center:{latitude:region.latitude,longitude:region.longitude},bounds:{north:region.latitude+region.latitudeDelta/2,south:region.latitude-region.latitudeDelta/2,east:region.longitude+region.longitudeDelta/2,west:region.longitude-region.longitudeDelta/2}}).then(rows=>({rows,error:null as any})).catch(error=>{
         console.warn("Database studio search failed:",error);
         return {rows:[] as any[],error};
       });
