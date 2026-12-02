@@ -814,13 +814,15 @@ export default function Home() {
   },[results,globalSearchStudios]);
   const allListAreas=useMemo(()=>[...new Set([...directoryAreas,...studios.map(studio=>studio.area)].filter(area=>area&&area!=="지역 정보 없음").map(canonicalArea))].sort((a,b)=>a.localeCompare(b,"ko")),[directoryAreas,studios]);
   const directoryLoadRequestId=useRef(0);
-  const loadAcademyDirectory=useCallback(async()=>{
+  const directoryLoadedRef=useRef(false);
+  const loadAcademyDirectory=useCallback(async():Promise<Studio[]>=>{
     const requestId=++directoryLoadRequestId.current;
     setBackendState("loading");
     try{
       const rows=await fetchStudios();
-      if(requestId!==directoryLoadRequestId.current)return;
+      if(requestId!==directoryLoadRequestId.current)return [];
       const mapped=rows.map(mapStudioRecord);
+      directoryLoadedRef.current=true;
       setDirectoryAreas([...new Set(rows.map(row=>row.district||"").filter(Boolean))]);
       setDirectoryStudios(mapped);
       const pendingRegion=pendingGpsNearbySearchRef.current;
@@ -836,17 +838,21 @@ export default function Home() {
         setBackendState(nearby.length?"connected":"empty");
       }else setBackendState(mapped.length?"connected":"empty");
       DeviceEventEmitter.emit("balletmate:academy-directory-ready");
+      return mapped;
     }catch(error){
-      if(requestId!==directoryLoadRequestId.current)return;
+      if(requestId!==directoryLoadRequestId.current)return [];
+      directoryLoadedRef.current=false;
       setBackendState("error");
       setBackendErrorMessage(getStudioLoadErrorMessage(error));
       DeviceEventEmitter.emit("balletmate:academy-directory-ready");
+      return [];
     }
   },[]);
+  // Search uses the server result set first; full directory data is loaded on demand.
+  useEffect(()=>()=>{directoryLoadRequestId.current+=1;},[]);
   useEffect(()=>{
-    void loadAcademyDirectory();
-    return()=>{directoryLoadRequestId.current+=1;};
-  },[loadAcademyDirectory]);
+    if(view==="list"&&!directoryLoadedRef.current&&backendState!=="loading")void loadAcademyDirectory();
+  },[view,backendState,loadAcademyDirectory]);
   const listDistricts=useMemo(()=>allListAreas.filter(area=>{const parsed=parseArea(area);return PROVINCES.includes(parsed.province)&&(regionProvince==="전체"||parsed.province===regionProvince)&&(regionCity==="전체"||parsed.city===regionCity);}),[allListAreas,regionProvince,regionCity]);
   const regionGroups=useMemo(()=>{
     const groups:{province:string;cities:{city:string;areas:string[]}[]}[]=[];
@@ -1480,11 +1486,11 @@ export default function Home() {
         setGlobalSearchStudios(nearbyStudios);
         setBackendState(nearbyStudios.length?"connected":"empty");
       }else{
-        // If GPS is faster than the initial directory request, apply the pending
-        // viewport locally as soon as the already-planned full directory load finishes.
+        // GPS nearby mode is a deliberate directory consumer; load only on demand.
         pendingGpsNearbySearchRef.current=target;
         setGlobalSearchStudios([]);
         setBackendState("loading");
+        void loadAcademyDirectory();
       }
       setRegion(target);
       setSearchedRegion(target);
@@ -1662,7 +1668,12 @@ export default function Home() {
     const target=region;
     const queryAtStart=search.trim();
     const normalizedTerm=queryAtStart.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-    const localPool=[...new Map([...directoryStudios,...studios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()];
+    let localPool=[...new Map([...directoryStudios,...studios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()];
+    if(!localPool.length){
+      const loaded=await loadAcademyDirectory();
+      if(requestId!==areaSearchRequestId.current)return;
+      localPool=loaded;
+    }
     let viewportClassIds:string[]=[];
     setClassSearchIds([]);
     if(queryAtStart.length>=2){try{viewportClassIds=await searchStudioIdsByClassName(queryAtStart);}catch{viewportClassIds=[];}}
