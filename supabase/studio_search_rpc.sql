@@ -1,12 +1,11 @@
 -- Server-side academy search for the Balletmate search overlay.
--- Uses the existing pg_trgm indexes created by studio_search_performance.sql.
--- Safe to re-run. SECURITY INVOKER preserves the caller's RLS visibility.
--- Reuse the existing raw pg_trgm indexes; avoid expression indexes whose
--- function volatility can vary by PostgreSQL build/collation.
+-- Reuses the active-row pg_trgm indexes from studio_search_performance.sql.
+-- SECURITY INVOKER preserves the caller's RLS visibility.
+-- No normalized expression indexes or per-row regexp_replace calls are required.
 
 create extension if not exists pg_trgm;
 
--- Remove normalized expression indexes from the previous attempt, if created.
+-- Remove obsolete normalized expression indexes from the previous attempt, if present.
 drop index if exists public.studios_active_name_normalized_trgm_idx;
 drop index if exists public.studios_active_location_normalized_trgm_idx;
 
@@ -22,43 +21,75 @@ set search_path = pg_catalog, public
 as $$
   with input as (
     select
-      btrim(coalesce(p_query, '')) as raw_query,
-      regexp_split_to_array(btrim(coalesce(p_query, '')), '[[:space:]]+') as tokens,
-      greatest(1, least(coalesce(p_limit, 10), 10)) as result_limit
-  )
-  select s.*
-  from public.studios s
-  cross join input i
-  where s.is_active = true
-    and length(i.raw_query) between 2 and 100
-    and (
-      s.name ilike '%' || i.raw_query || '%'
-      or coalesce(s.district, '') ilike '%' || i.raw_query || '%'
-      or coalesce(s.address, '') ilike '%' || i.raw_query || '%'
-      or regexp_replace(lower(s.name), '[[:space:]·ㆍ()_./-]', '', 'g')
-        like '%' || regexp_replace(lower(i.raw_query), '[[:space:]·ㆍ()_./-]', '', 'g') || '%'
-      or regexp_replace(lower(coalesce(s.district, '') || ' ' || coalesce(s.address, '')), '[[:space:]·ㆍ()_./-]', '', 'g')
-        like '%' || regexp_replace(lower(i.raw_query), '[[:space:]·ㆍ()_./-]', '', 'g') || '%'
-      or (
-        cardinality(i.tokens) > 1
-        and not exists (
-          select 1
-          from unnest(i.tokens) as token
-          where token <> ''
-            and concat_ws(' ', s.district, s.address) not ilike '%' || token || '%'
+      btrim(coalesce(p_query, '')) as q,
+      regexp_split_to_array(
+        btrim(coalesce(p_query, '')),
+        '[[:space:]]+'
+      ) as tokens,
+      greatest(1, least(coalesce(p_limit, 10), 10)) as lim
+  ),
+  filtered as (
+    select s.*
+    from public.studios s
+    cross join input i
+    where s.is_active = true
+      and length(i.q) between 2 and 100
+      and (
+        -- Full phrase search: direct columns allow the existing trigram indexes.
+        s.name ilike '%' || i.q || '%'
+        or s.district ilike '%' || i.q || '%'
+        or s.address ilike '%' || i.q || '%'
+
+        -- Multi-token search:
+        -- 1) every token occurs in the academy name;
+        -- 2) first token occurs in the district/address and remaining tokens in the name;
+        -- 3) every token occurs somewhere in district/address.
+        or (
+          cardinality(i.tokens) > 1
+          and (
+            not exists (
+              select 1
+              from unnest(i.tokens) as t(token)
+              where t.token <> ''
+                and s.name not ilike '%' || t.token || '%'
+            )
+            or (
+              (
+                s.district ilike '%' || i.tokens[1] || '%'
+                or s.address ilike '%' || i.tokens[1] || '%'
+              )
+              and not exists (
+                select 1
+                from unnest(i.tokens) with ordinality as t(token, position)
+                where t.position > 1
+                  and t.token <> ''
+                  and s.name not ilike '%' || t.token || '%'
+              )
+            )
+            or not exists (
+              select 1
+              from unnest(i.tokens) as t(token)
+              where t.token <> ''
+                and (coalesce(s.district, '') || ' ' || coalesce(s.address, ''))
+                    not ilike '%' || t.token || '%'
+            )
+          )
         )
       )
-    )
+  )
+  select f.*
+  from filtered f
+  cross join input i
   order by
     case
-      when lower(s.name) = lower(i.raw_query) then 0
-      when lower(s.name) like lower(i.raw_query) || '%' then 1
-      when s.name ilike '%' || i.raw_query || '%' then 2
+      when lower(f.name) = lower(i.q) then 0
+      when lower(f.name) like lower(i.q) || '%' then 1
+      when f.name ilike '%' || i.q || '%' then 2
       else 3
     end,
-    s.name,
-    s.id
-  limit (select result_limit from input);
+    f.name,
+    f.id
+  limit (select lim from input);
 $$;
 
 revoke all on function public.search_studios(text, integer) from public;
