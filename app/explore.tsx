@@ -1594,13 +1594,38 @@ export default function Home() {
     }
   },[compareIds,compareReady]);
   useEffect(()=>{
-    if(compareReady&&directoryStudios.length){
-      const byId=new Map(directoryStudios.map(studio=>[studio.id,studio]));
-      setCompareCache(compareIds.map(id=>byId.get(id)).filter((studio):studio is Studio=>!!studio));
-    }
-  },[compareIds,compareReady,directoryStudios]);
+    if(!compareReady||!compareIds.length)return;
+    let active=true;
+    void Promise.all(compareIds.map(async id=>{
+      const existing=studios.find(studio=>studio.id===id)||favoriteStudios.find(studio=>studio.id===id);
+      if(existing)return existing;
+      try{const row=await fetchStudioById(id);return row?mapStudioRecord(row):null;}
+      catch(error){console.warn("Compare studio lookup failed:",error);return null;}
+    })).then(rows=>{
+      if(active)setCompareCache(rows.filter((studio):studio is Studio=>!!studio));
+    });
+    return()=>{active=false;};
+  },[compareIds,compareReady,studios,favoriteStudios]);
   const favoriteSyncUser=useRef<string|null>(null);
-  useEffect(()=>{if(!favoritesReady||!directoryStudios.length)return;setFavoriteStudios(current=>{const byId=new Map([...current,...directoryStudios].map(studio=>[studio.id,studio]));const next=favoriteIds.map(id=>byId.get(id)).filter((studio):studio is Studio=>!!studio);if(!favoriteSyncUser.current)guestFavoritesRef.current={ids:favoriteIds,studios:next};return next;});},[directoryStudios,favoriteIds,favoritesReady]);
+  useEffect(()=>{
+    if(!favoritesReady||!favoriteIds.length)return;
+    let active=true;
+    const missingIds=favoriteIds.filter(id=>!favoriteStudios.some(studio=>studio.id===id));
+    if(!missingIds.length)return;
+    void Promise.all(missingIds.map(async id=>{
+      try{const row=await fetchStudioById(id);return row?mapStudioRecord(row):null;}
+      catch(error){console.warn("Favorite studio lookup failed:",error);return null;}
+    })).then(rows=>{
+      if(!active)return;
+      setFavoriteStudios(current=>{
+        const byId=new Map([...current,...rows.filter((studio):studio is Studio=>!!studio)].map(studio=>[studio.id,studio]));
+        const next=favoriteIds.map(id=>byId.get(id)).filter((studio):studio is Studio=>!!studio);
+        if(!favoriteSyncUser.current)guestFavoritesRef.current={ids:favoriteIds,studios:next};
+        return next;
+      });
+    });
+    return()=>{active=false;};
+  },[favoriteIds,favoritesReady,favoriteStudios]);
   useEffect(()=>{
     const client=supabase;
     if(!client||!favoritesReady)return;
