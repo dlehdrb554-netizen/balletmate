@@ -32,7 +32,7 @@ export async function searchStudioIdsByClassName(query: string): Promise<string[
   const request = (async () => {
     const { data, error } = await supabase
       .from("classes")
-      .select("studio_id")
+      .select("studio_id,title")
       .eq("is_active", true)
       .ilike("title", "%" + query.trim() + "%")
       .limit(100);
