@@ -236,7 +236,7 @@ const createS = (dark:boolean, fontsLoaded:boolean) => StyleSheet.create(themeSt
  googleLoginText:{flexShrink:1,fontSize:14,lineHeight:20,fontWeight:"500",fontFamily:fontsLoaded?"GoogleRobotoMedium":undefined,color:"#1F1F1F"},
  googleLoginTextDark:{color:"#E3E3E3"},
  kakaoLoginButton:{width:"100%",height:52,minHeight:52,maxHeight:52,justifyContent:"center",alignItems:"center",backgroundColor:"#FEE500",borderRadius:12,overflow:"hidden"},
- kakaoLoginImage:{width:"100%",height:54},
+ kakaoLoginImage:{width:"100%",height:52},
  kakaoConnectButton:{width:"100%",height:52,minHeight:52,maxHeight:52,paddingHorizontal:12,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8,backgroundColor:"#FEE500",borderRadius:12},
  kakaoConnectText:{fontSize:13,fontWeight:"800",color:"#000000"},
  socialIconButton:{width:52,height:52,borderRadius:26,alignItems:"center",justifyContent:"center",borderWidth:1},
