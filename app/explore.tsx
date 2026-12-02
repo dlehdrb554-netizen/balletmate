@@ -1175,6 +1175,7 @@ export default function Home() {
 
     let remoteRows:any[]=[];
     let kakaoSearchFailure:any|null=null;
+    let classSearchPromise:Promise<string[]>=Promise.resolve([]);
     if(supabase&&query.length>=2){
       // Start both sources together, but do not make a fast database result wait for Kakao.
       const dbPromise=searchStudiosByName(query,{limit:20}).then(rows=>({rows,error:null as any})).catch(error=>{
@@ -1185,7 +1186,7 @@ export default function Home() {
         console.warn("Kakao studio search failed:",error);
         return {rows:[] as any[],error};
       });
-      const classSearchPromise=searchStudioIdsByClassName(query).catch(error=>{
+      classSearchPromise=searchStudioIdsByClassName(query).catch(error=>{
         console.warn("Class title search failed:",error);
         return [] as string[];
       });
