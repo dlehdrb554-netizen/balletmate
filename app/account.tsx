@@ -1,4 +1,5 @@
 import React, {useEffect, useState, useMemo} from "react";
+import { useFonts } from "expo-font";
 import { getUserErrorMessage } from "../lib/error-utils";
 import {themeStyles } from "../lib/theme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -14,6 +15,7 @@ const C={bg:"#FAF9FC",ink:"#252238",muted:"#625E70",purple:"#653BB7",pale:"#F3F0
 const OAUTH_REDIRECT_URL="balletmate://auth/callback";
 
 export default function Account(){
+ const [fontsLoaded]=useFonts({GoogleRobotoMedium:require("../assets/fonts/Roboto-Medium-UI.ttf")});
  const isDark=useColorScheme()==="dark";
  const s=useMemo(()=>createS(isDark),[isDark]);
  const router=useRouter();
@@ -231,7 +233,7 @@ const createS = (dark:boolean) => StyleSheet.create(themeStyles({
  googleLoginButton:{width:"100%",height:52,minHeight:52,maxHeight:52,paddingLeft:Platform.OS==="ios"?16:12,paddingRight:Platform.OS==="ios"?16:12,flexDirection:"row",alignItems:"center",justifyContent:"flex-start",gap:Platform.OS==="ios"?12:10,backgroundColor:"#FFFFFF",borderWidth:1,borderColor:"#747775",borderRadius:12},
  googleConnectButton:{width:"100%",height:52,minHeight:52,maxHeight:52,paddingLeft:Platform.OS==="ios"?16:12,paddingRight:Platform.OS==="ios"?16:12,flexDirection:"row",alignItems:"center",justifyContent:"flex-start",gap:Platform.OS==="ios"?12:10,backgroundColor:"#FFFFFF",borderWidth:1,borderColor:"#747775",borderRadius:12},
  googleLoginButtonDark:{backgroundColor:"#131314",borderColor:"#8E918F"},
- googleLoginText:{flexShrink:1,fontSize:14,lineHeight:20,fontWeight:"500",color:"#1F1F1F"},
+ googleLoginText:{flexShrink:1,fontSize:14,lineHeight:20,fontWeight:"500",fontFamily:fontsLoaded?"GoogleRobotoMedium":undefined,color:"#1F1F1F"},
  googleLoginTextDark:{color:"#E3E3E3"},
  kakaoLoginButton:{width:"100%",height:52,minHeight:52,maxHeight:52,justifyContent:"center",alignItems:"center",backgroundColor:"#FEE500",borderRadius:12,overflow:"hidden"},
  kakaoLoginImage:{width:"100%",height:54},
