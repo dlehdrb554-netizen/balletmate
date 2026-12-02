@@ -177,10 +177,15 @@ export function studioMatchesSearchText(query: string, row: {
   const normalize = (value: unknown) =>
     String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_./-]/g, "");
   const needle = normalize(query);
-  return !!needle && [row.name, row.address, row.district, row.area].some(value => normalize(value).includes(needle));
+  if (!needle) return false;
+  const name = normalize(row.name);
+  const location = normalize([row.address, row.district, row.area].filter(Boolean).join(" "));
+  if (name.includes(needle) || location.includes(needle)) return true;
+  const tokens = query.trim().split(/\\s+/).map(normalize).filter(Boolean);
+  return tokens.length > 1 && tokens.every(token => location.includes(token));
 }
 
-/** Rank academy results by name first, then address, area and tags. */
+/** Rank only exact substring matches, with academy names ahead of location matches. */
 export function rankStudioSearchResults<T extends {
   name: string; address?: string | null; district?: string | null;
   area?: string | null; tags?: string[] | null;
@@ -189,16 +194,24 @@ export function rankStudioSearchResults<T extends {
     String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_./-]/g, "");
   const needle = normalize(query);
   if (!needle) return [];
+  const tokens = query.trim().split(/\\s+/).map(normalize).filter(Boolean);
   const score = (row: T) => {
-    const name = normalize(row.name), address = normalize(row.address), area = normalize(row.area || row.district);
-    return name.includes(needle) ? (name === needle ? 1000 : name.startsWith(needle) ? 850 : 700)
-      : address.includes(needle) ? 500 : area.includes(needle) ? 400 : 0;
+    const name = normalize(row.name);
+    const address = normalize(row.address);
+    const district = normalize(row.district);
+    const area = normalize(row.area);
+    const location = [address, district, area].join(" ");
+    if (name.includes(needle)) return name === needle ? 1000 : name.startsWith(needle) ? 850 : 700;
+    if (location.includes(needle)) return 500;
+    if (tokens.length > 1 && tokens.every(token => location.includes(token))) return 450;
+    return 0;
   };
   return rows.map((row, index) => ({ row, index, score: score(row) }))
     .filter(item => item.score > 0)
     .sort((a, b) => b.score - a.score || a.row.name.localeCompare(b.row.name, "ko")
       || String(a.row.address || a.row.area || a.row.district || "").localeCompare(String(b.row.address || b.row.area || b.row.district || ""), "ko")
-      || a.index - b.index).map(item => item.row);
+      || a.index - b.index)
+    .map(item => item.row);
 }
 
 // Coalesce only simultaneous identical requests. Kakao Local response data is
