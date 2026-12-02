@@ -1194,24 +1194,28 @@ export default function Home() {
       enterMap();
     }
 
-    // The complete academy directory is already loaded on-device. Show its matches
-    // immediately; network results are supplemental and must never block the map.
+    // A complete directory hit is authoritative and can return immediately.
+    // Partial search results are only a fast preview; still query the server for
+    // the remaining exact matches so the first cached row cannot hide other results.
     if(localMatches.length){
-      // The complete directory is already in memory. A local hit must not wait
-      // for supplemental DB/Kakao requests before showing results or navigating.
       applyMapSearchResults(localMatches);
-      setSearchSubmitting(false);
-      // Keep class-title search available as a non-blocking supplement.
-      void searchStudioIdsByClassName(query).then(ids=>{
-        if(requestId!==searchSubmitRequestId.current)return;
-        setClassSearchIds(ids);
-        const classOnly=[...studios,...directoryStudios]
-          .filter(studio=>ids.includes(studio.id)&&!studioMatchesSearchText(query,studio));
-        if(!classOnly.length)return;
-        setSearchMatches(current=>[...new Map([...current,...classOnly].map(studio=>[studio.id,studio])).values()].slice(0,10));
-        setGlobalSearchStudios(current=>[...new Map([...current,...classOnly].map(studio=>[studio.id,studio])).values()].slice(0,10));
-      }).catch(error=>console.warn("Supplemental class title search failed:",error));
-      return;
+      if(directoryLoadedRef.current){
+        setSearchSubmitting(false);
+        void searchStudioIdsByClassName(query).then(async ids=>{
+          if(requestId!==searchSubmitRequestId.current)return;
+          setClassSearchIds(ids);
+          const knownIds=new Set([...studios,...directoryStudios].map(studio=>studio.id));
+          const missingIds=ids.filter(id=>!knownIds.has(id)).slice(0,10);
+          const classOnlyRows=missingIds.length?await fetchStudiosByIds(missingIds).catch(()=>[]):[];
+          if(requestId!==searchSubmitRequestId.current)return;
+          const classOnly=[...studios,...directoryStudios,...classOnlyRows.map(mapStudioRecord)]
+            .filter(studio=>ids.includes(studio.id)&&!studioMatchesSearchText(query,studio));
+          if(!classOnly.length)return;
+          setSearchMatches(current=>[...new Map([...current,...classOnly].map(studio=>[studio.id,studio])).values()].slice(0,10));
+          setGlobalSearchStudios(current=>[...new Map([...current,...classOnly].map(studio=>[studio.id,studio])).values()].slice(0,10));
+        }).catch(error=>console.warn("Supplemental class title search failed:",error));
+        return;
+      }
     }
 
     let remoteRows:any[]=[];
@@ -1242,7 +1246,7 @@ export default function Home() {
         website_url:item.websiteUrl||null,source_url:item.sourceUrl||null,source_name:item.sourceName||null,
         is_kakao_live_search:!!item.isKakaoLiveSearch,verified_at:item.verifiedAt||null,
       }));
-      if(!localMatches.length&&dbResult.rows.length){
+      if(!directoryLoadedRef.current&&dbResult.rows.length){
         const earlyById=new Map<string,any>();
         dbResult.rows.forEach(row=>{if(row?.id)earlyById.set(String(row.id),row);});
         const earlyMapped=[...earlyById.values()].map(mapStudioRecord);
