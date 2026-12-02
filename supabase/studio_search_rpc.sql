@@ -70,8 +70,8 @@ as $$
               select 1
               from unnest(i.tokens) as t(token)
               where t.token <> ''
-                and (coalesce(s.district, '') || ' ' || coalesce(s.address, ''))
-                    not ilike '%' || t.token || '%'
+                and (s.district ilike '%' || t.token || '%') is not true
+                and (s.address ilike '%' || t.token || '%') is not true
             )
           )
         )
