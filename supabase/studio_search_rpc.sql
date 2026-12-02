@@ -36,7 +36,7 @@ as $$
   from public.studios s
   cross join input i
   where s.is_active = true
-    and length(i.raw_query) >= 2
+    and length(i.raw_query) between 2 and 100
     and (
       s.name ilike '%' || i.raw_query || '%'
       or coalesce(s.district, '') ilike '%' || i.raw_query || '%'
