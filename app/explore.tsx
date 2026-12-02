@@ -215,6 +215,8 @@ export default function Home() {
   const [classSearchLoading,setClassSearchLoading]=useState(false);
   const [selected,setSelected]=useState<Studio|null>(null);
   const searchOverlayCardBackRef=useRef(false);
+  const recentStudioTargetsRef=useRef<Map<string,Studio>>(new Map());
+  const recentSearchCacheKey=(value:string)=>value.trim().replace(/\s+/g," ").normalize("NFC").toLocaleLowerCase("ko-KR");
   const [selectedCardHeight,setSelectedCardHeight]=useState(190);
 
   // The route parameter is the single source of truth for map/list/favorites.
@@ -230,6 +232,8 @@ export default function Home() {
     });
   },[router,setView]);
   const selectRegionCandidate=(candidate:(typeof regionSearchCandidates)[number])=>{
+    const firstTarget=candidate.studios.find(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng));
+    if(firstTarget&&committedSearch.trim())recentStudioTargetsRef.current.set(recentSearchCacheKey(committedSearch),firstTarget);
     setRegionSearchOpen(false);setRegionSearchCandidates([]);
     setHasMapSearchRequested(true);
     setSearchMatches(candidate.studios);setGlobalSearchStudios(candidate.studios);
@@ -504,6 +508,7 @@ export default function Home() {
       if(regionPickerOpen){if(expandedCity){setExpandedCity(null);return true;}if(expandedProvince){setExpandedProvince(null);return true;}setRegionPickerOpen(false);return true;}
       if(filterOpen){setFilterOpen(false);return true;}
       if(detailStudio){detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);return true;}
+      if(searchFocused){closeSearchOverlay();return true;}
       if(selected){
         setSelected(null);
         if(searchOverlayCardBackRef.current){
@@ -525,7 +530,7 @@ export default function Home() {
       return false;
     });
     return()=>subscription.remove();
-  },[mapSettingsOpen,menuOpen,compareResultOpen,regionPickerOpen,expandedProvince,expandedCity,filterOpen,detailStudio,selected,view,enterMap]));
+  },[mapSettingsOpen,menuOpen,compareResultOpen,regionPickerOpen,expandedProvince,expandedCity,filterOpen,detailStudio,searchFocused,selected,view,enterMap]));
   useEffect(()=>{
     if(!compareResultOpen||compareIds.length<2){setCompareMaterialError(null);setCompareClassLoading(false);return;}
     let active=true;
@@ -932,13 +937,9 @@ export default function Home() {
   const closeSearchOverlay=()=>{
     Keyboard.dismiss();
     searchOverlayCardBackRef.current=false;
+    setSearch("");
     setSearchFocused(false);
   };
-  useEffect(()=>{
-    if(!searchFocused)return;
-    const subscription=BackHandler.addEventListener("hardwareBackPress",()=>{closeSearchOverlay();return true;});
-    return()=>subscription.remove();
-  },[searchFocused]);
   // 짧은 디바운스로 입력 요청을 묶고 로컬 결과는 즉시 표시합니다.
   useEffect(()=>{
     const timer=setTimeout(()=>setDebouncedLiveSearch(search),350);
@@ -991,6 +992,8 @@ export default function Home() {
     return()=>{active=false;};
   },[debouncedLiveSearch,searchFocused,searchableStudioIndex]);
   const submitSearch=async(queryOverride?:string)=>{
+    const openedFromSearchOverlay=searchFocused;
+    if(openedFromSearchOverlay)searchOverlayCardBackRef.current=true;
     const requestId=++searchSubmitRequestId.current;
     setSearchSubmitting(true);
     Keyboard.dismiss();
@@ -1053,6 +1056,8 @@ export default function Home() {
       setHasMapSearchRequested(true);
       const limitedItems=items.slice(0,10);
       const valid=limitedItems.filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&Math.abs(item.lat)<=90&&Math.abs(item.lng)<=180);
+      const firstTarget=valid.find(item=>!item.isKakaoLiveSearch);
+      if(firstTarget)recentStudioTargetsRef.current.set(recentSearchCacheKey(query),firstTarget);
       setSearchMatches(limitedItems);
       setGlobalSearchStudios(limitedItems);
       setSearchResultsOpen(limitedItems.length>1||(limitedItems.length===1&&valid.length===0));
@@ -1061,17 +1066,8 @@ export default function Home() {
       setAreaLocked(false);
       setMapMoved(false);
       enterMap();
-      if(valid.length){
-        const minLat=Math.min(...valid.map(item=>item.lat));
-        const maxLat=Math.max(...valid.map(item=>item.lat));
-        const minLng=Math.min(...valid.map(item=>item.lng));
-        const maxLng=Math.max(...valid.map(item=>item.lng));
-        const next:Region={
-          latitude:(minLat+maxLat)/2,
-          longitude:(minLng+maxLng)/2,
-          latitudeDelta:Math.max(0.009,Math.min(0.12,(maxLat-minLat)*1.5+0.012)),
-          longitudeDelta:Math.max(0.009,Math.min(0.12,(maxLng-minLng)*1.5+0.012))
-        };
+      if(firstTarget){
+        const next:Region={latitude:firstTarget.lat,longitude:firstTarget.lng,latitudeDelta:0.018,longitudeDelta:0.018};
         setSearchedRegion(next);
         setRegion(next);
         setPendingMapTarget(next);
@@ -1083,7 +1079,7 @@ export default function Home() {
         setSearchedRegion(next);
         setRegion(next);
         setPendingMapTarget(next);
-        searchOverlayCardBackRef.current=searchFocused;
+        searchOverlayCardBackRef.current=openedFromSearchOverlay;
       }
     };
     if(!localMatches.length){
@@ -1177,7 +1173,7 @@ export default function Home() {
       }
       const next={latitude:target.lat,longitude:target.lng,latitudeDelta:0.018,longitudeDelta:0.018};
       setHasMapSearchRequested(true);
-      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(false);setMapMoved(false);searchOverlayCardBackRef.current=searchFocused;setSelected(target);enterMap();
+      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(false);setMapMoved(false);searchOverlayCardBackRef.current=openedFromSearchOverlay;recentStudioTargetsRef.current.set(recentSearchCacheKey(query),target);setSelected(target);enterMap();
       setSearchMatches([target]);setGlobalSearchStudios([target]);setSearchResultsOpen(false);
       setSearchSubmitting(false);
       setSearchFocused(false);
@@ -2307,7 +2303,19 @@ export default function Home() {
                 {recentSearches.length>0&&<Pressable onPress={clearAllRecent}><Text style={{fontSize:12,fontWeight:"800",color:isDark?"#C7AEFF":COLORS.purple}}>전체 삭제</Text></Pressable>}
               </View>
               <FlatList data={recentSearches} keyExtractor={item=>item} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingBottom:12}} ItemSeparatorComponent={()=><View style={{height:1,backgroundColor:isDark?"#393342":COLORS.line}}/>} renderItem={({item})=><View style={styles.recentSearchRow}>
-                <Pressable onPress={()=>{setSearch(item);Keyboard.dismiss();setSearchFocused(false);void submitSearch(item);}} style={styles.recentSearchItem}><Ionicons name="time-outline" size={17} color={isDark?"#B9B1C5":COLORS.muted}/><Text numberOfLines={1} style={[styles.recentSearchText,{color:isDark?"#F3EFFA":COLORS.ink}]}>{item}</Text></Pressable>
+                <Pressable onPress={()=>{
+                  const cachedTarget=recentStudioTargetsRef.current.get(recentSearchCacheKey(item));
+                  if(cachedTarget){
+                    searchOverlayCardBackRef.current=true;
+                    setSearch(item);Keyboard.dismiss();setSearchFocused(false);
+                    setHasMapSearchRequested(true);setGlobalSearchStudios([cachedTarget]);setSearchMatches([cachedTarget]);setSearchResultsOpen(false);
+                    setSelected(cachedTarget);setAreaLocked(false);setMapMoved(false);
+                    const next={latitude:cachedTarget.lat,longitude:cachedTarget.lng,latitudeDelta:0.009,longitudeDelta:0.009};
+                    setSearchedRegion(next);setRegion(next);setPendingMapTarget(next);enterMap();
+                    return;
+                  }
+                  setSearch(item);Keyboard.dismiss();setSearchFocused(false);void submitSearch(item);
+                }} style={styles.recentSearchItem}><Ionicons name="time-outline" size={17} color={isDark?"#B9B1C5":COLORS.muted}/><Text numberOfLines={1} style={[styles.recentSearchText,{color:isDark?"#F3EFFA":COLORS.ink}]}>{item}</Text></Pressable>
                 <Pressable onPress={()=>void deleteRecentSearch(item)} hitSlop={10} style={styles.recentSearchDelete}><Ionicons name="close" size={17} color={isDark?"#B9B1C5":COLORS.muted}/></Pressable>
               </View>} ListEmptyComponent={<View style={{alignItems:"center",paddingTop:28}}><Ionicons name="time-outline" size={28} color={COLORS.muted}/><Text style={{fontSize:13,color:isDark?"#B9B1C5":COLORS.muted,marginTop:10}}>최근 검색어가 없습니다.</Text></View>}/>
             </>:<>
