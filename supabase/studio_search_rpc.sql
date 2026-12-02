@@ -5,7 +5,6 @@
 
 create extension if not exists pg_trgm;
 
--- Remove obsolete normalized expression indexes from the previous attempt, if present.
 drop index if exists public.studios_active_name_normalized_trgm_idx;
 drop index if exists public.studios_active_location_normalized_trgm_idx;
 
@@ -38,15 +37,11 @@ as $$
     where s.is_active = true
       and length(i.q) between 2 and 100
       and (
-        -- Full phrase search: direct columns allow the existing trigram indexes.
+        -- Partial district queries intentionally match the full district name:
+        -- "강남" matches "강남구", just as "강서" matches "강서구".
         s.name ilike '%' || i.q || '%'
         or s.district ilike '%' || i.q || '%'
         or s.address ilike '%' || i.q || '%'
-
-        -- Multi-token search:
-        -- 1) every token occurs in the academy name;
-        -- 2) first token occurs in the district/address and remaining tokens in the name;
-        -- 3) every token occurs somewhere in district/address.
         or (
           cardinality(i.tokens) > 1
           and (
@@ -86,6 +81,19 @@ as $$
       f.lim,
       row_number() over (
         order by
+          -- Seoul academies always precede non-Seoul academies.
+          case
+            when coalesce((f.studio).district, '') ilike '%서울%'
+              or coalesce((f.studio).address, '') ilike '%서울%'
+            then 0
+            else 1
+          end,
+          -- For short district queries, prefer matching district prefixes.
+          case
+            when coalesce((f.studio).district, '') ilike f.q || '%' then 0
+            when coalesce((f.studio).district, '') ilike '%' || f.q || '%' then 1
+            else 2
+          end,
           case
             when lower((f.studio).name) = lower(f.q) then 0
             when lower((f.studio).name) like lower(f.q) || '%' then 1
@@ -106,7 +114,6 @@ $$;
 revoke all on function public.search_studios(text, integer) from public;
 grant execute on function public.search_studios(text, integer) to anon, authenticated;
 
--- Quick permission/signature check.
 select
   routine_name,
   security_type
