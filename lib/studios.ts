@@ -355,7 +355,7 @@ export async function fetchStudiosByIds(studioIds: string[]): Promise<StudioReco
   const columns="id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at";
   const derivedColumns="search_days,search_time_slots,search_levels,search_class_durations,search_adult,search_kids";
   const derived=await supabase.from("studio_map_search_app_with_source")
-    .select(columns+","+derivedColumns).in("id",ids).eq("is_active",true).limit(10);
+    .select(columns+","+derivedColumns).in("id",ids).limit(10);
   if(!derived.error){
     return (derived.data||[]).map((row:any)=>({
       ...row,
