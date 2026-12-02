@@ -13,7 +13,7 @@ create index if not exists studios_active_name_normalized_trgm_idx
 
 create index if not exists studios_active_location_normalized_trgm_idx
   on public.studios using gin (
-    (regexp_replace(lower(concat_ws(' ', district, address)), '[[:space:]·ㆍ()_./-]', '', 'g')) gin_trgm_ops
+    (regexp_replace(lower(coalesce(district, '') || ' ' || coalesce(address, '')), '[[:space:]·ㆍ()_./-]', '', 'g')) gin_trgm_ops
   ) where is_active = true;
 
 create or replace function public.search_studios(
@@ -43,7 +43,7 @@ as $$
       or coalesce(s.address, '') ilike '%' || i.raw_query || '%'
       or regexp_replace(lower(s.name), '[[:space:]·ㆍ()_./-]', '', 'g')
         like '%' || regexp_replace(lower(i.raw_query), '[[:space:]·ㆍ()_./-]', '', 'g') || '%'
-      or regexp_replace(lower(concat_ws(' ', s.district, s.address)), '[[:space:]·ㆍ()_./-]', '', 'g')
+      or regexp_replace(lower(coalesce(s.district, '') || ' ' || coalesce(s.address, '')), '[[:space:]·ㆍ()_./-]', '', 'g')
         like '%' || regexp_replace(lower(i.raw_query), '[[:space:]·ㆍ()_./-]', '', 'g') || '%'
       or (
         cardinality(i.tokens) > 1
