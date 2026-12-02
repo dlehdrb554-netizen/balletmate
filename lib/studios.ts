@@ -146,7 +146,7 @@ export function searchStudiosByName(query:string, options?:{limit?:number}):Prom
     // Search the canonical table directly. The map view performs extra joins and
     // derived-field work that is unnecessary for a lightweight overlay suggestion.
     const columns="id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at";
-    const compact=(value:string)=>value.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+    const compact=(value:string)=>value.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
     const variants=[...new Set([term,compact(term)])];
     const patterns=variants.flatMap(value=>[`name.ilike.%${value}%`,`district.ilike.%${value}%`,`address.ilike.%${value}%`]);
     if(!patterns.length)return [];
@@ -175,13 +175,13 @@ export function studioMatchesSearchText(query: string, row: {
   name?: string | null; address?: string | null; district?: string | null; area?: string | null;
 }): boolean {
   const normalize = (value: unknown) =>
-    String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_./-]/g, "");
+    String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g, "");
   const needle = normalize(query);
   if (!needle) return false;
   const name = normalize(row.name);
   const location = normalize([row.address, row.district, row.area].filter(Boolean).join(" "));
   if (name.includes(needle) || location.includes(needle)) return true;
-  const tokens = query.trim().split(/\\s+/).map(normalize).filter(Boolean);
+  const tokens = query.trim().split(/\s+/).map(normalize).filter(Boolean);
   return tokens.length > 1 && tokens.every(token => location.includes(token));
 }
 
@@ -191,10 +191,10 @@ export function rankStudioSearchResults<T extends {
   area?: string | null; tags?: string[] | null;
 }>(query: string, rows: T[]): T[] {
   const normalize = (value: unknown) =>
-    String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_./-]/g, "");
+    String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g, "");
   const needle = normalize(query);
   if (!needle) return [];
-  const tokens = query.trim().split(/\\s+/).map(normalize).filter(Boolean);
+  const tokens = query.trim().split(/\s+/).map(normalize).filter(Boolean);
   const score = (row: T) => {
     const name = normalize(row.name);
     const address = normalize(row.address);
