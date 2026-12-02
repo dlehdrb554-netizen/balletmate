@@ -131,29 +131,32 @@ const studioNameSearchCache = new Map<string, { savedAt: number; rows: StudioRec
 const studioNameSearchInFlight = new Map<string, Promise<StudioRecord[]>>();
 const STUDIO_NAME_SEARCH_CACHE_MS = 5 * 60_000;
 
-export function searchStudiosByName(query:string, options?:{limit?:number}):Promise<StudioRecord[]> {
+export function searchStudiosByName(query:string, options?:{limit?:number;center?:{latitude:number;longitude:number};bounds?:{north:number;south:number;east:number;west:number}}):Promise<StudioRecord[]> {
   if(!supabase)return Promise.resolve([]);
-  const term=query.trim().replace(/[%_,()]/g," ").replace(/\s+/g," ").trim();
+  const term=query.trim().replace(/[%_,()]/g," ").replace(/\\s+/g," ").trim();
   if(term.length<2)return Promise.resolve([]);
   const resultLimit=Math.max(1,Math.min(10,Math.floor(options?.limit??10)));
-  const cacheKey=term.toLocaleLowerCase("ko-KR")+":"+resultLimit;
+  const center=options?.center;
+  const bounds=options?.bounds;
+  const spatial=[center?.latitude,center?.longitude,bounds?.north,bounds?.south,bounds?.east,bounds?.west]
+    .map(value=>Number.isFinite(value)?Number(value).toFixed(5):"").join(",");
+  const cacheKey=term.toLocaleLowerCase("ko-KR")+":"+resultLimit+":"+spatial;
   const cached=studioNameSearchCache.get(cacheKey);
   if(cached&&Date.now()-cached.savedAt<STUDIO_NAME_SEARCH_CACHE_MS)return Promise.resolve(cached.rows);
   const pending=studioNameSearchInFlight.get(cacheKey);
   if(pending)return pending;
 
   const request=(async()=>{
-    // Search the canonical table directly. The map view performs extra joins and
-    // derived-field work that is unnecessary for a lightweight overlay suggestion.
     const columns="id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at";
-    const compact=(value:string)=>value.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-    const variants=[...new Set([term,compact(term),...term.split(/\s+/).filter(token=>token.length>=2)])];
+    const compact=(value:string)=>value.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+    const variants=[...new Set([term,compact(term),...term.split(/\\s+/).filter(token=>token.length>=2)])];
     const patterns=variants.flatMap(value=>[`name.ilike.%${value}%`,`district.ilike.%${value}%`,`address.ilike.%${value}%`]);
-    if(!patterns.length)return [];
-    // Prefer the indexed server-side RPC. The direct query remains a compatibility
-    // fallback until the SQL script has been applied to the production Supabase project.
     let data:any[]|null=null;
-    const rpcResult=await supabase!.rpc("search_studios",{p_query:term,p_limit:resultLimit});
+    const rpcResult=await supabase!.rpc("search_studios",{
+      p_query:term,p_lat:center?.latitude??null,p_lng:center?.longitude??null,
+      p_north:bounds?.north??null,p_south:bounds?.south??null,
+      p_east:bounds?.east??null,p_west:bounds?.west??null,p_limit:resultLimit
+    });
     if(!rpcResult.error){
       data=Array.isArray(rpcResult.data)?rpcResult.data:[];
     }else{
