@@ -17,7 +17,7 @@ const OAUTH_REDIRECT_URL="balletmate://auth/callback";
 export default function Account(){
  const [fontsLoaded]=useFonts({GoogleRobotoMedium:require("../assets/fonts/Roboto-Medium-UI.ttf")});
  const isDark=useColorScheme()==="dark";
- const s=useMemo(()=>createS(isDark),[isDark]);
+ const s=useMemo(()=>createS(isDark,fontsLoaded),[isDark,fontsLoaded]);
  const router=useRouter();
  const routeParams=useLocalSearchParams<{returnTo?:string;studioId?:string;studioName?:string;consentProvider?:string}>();
  const [name,setName]=useState("");
@@ -189,9 +189,9 @@ export default function Account(){
       <>
        <Text style={s.legacyTitle}>소셜 계정으로 계속하기</Text>
        <View style={s.socialRow}>
-        <Pressable style={[s.googleLoginButton,isDark&&s.googleLoginButtonDark]} disabled={!!loadingProvider} onPress={()=>signInSocial("google")} accessibilityRole="button" accessibilityLabel="Google 계정으로 계속">
+        <Pressable style={[s.googleLoginButton,isDark&&s.googleLoginButtonDark]} disabled={!!loadingProvider} onPress={()=>signInSocial("google")} accessibilityRole="button" accessibilityLabel="Google로 계속">
          <Image source={require("../assets/auth/google-g-light.png")} contentFit="contain" cachePolicy="memory-disk" style={{width:20,height:20}}/>
-         <Text style={[s.googleLoginText,isDark&&s.googleLoginTextDark]}>{loadingProvider==="google"?"연결 중…":"Google 계정으로 계속"}</Text>
+         <Text style={[s.googleLoginText,isDark&&s.googleLoginTextDark]}>{loadingProvider==="google"?"연결 중…":"Google로 계속"}</Text>
         </Pressable>
         <Pressable style={s.kakaoLoginButton} disabled={!!loadingProvider} onPress={()=>signInSocial("kakao")} accessibilityRole="button" accessibilityLabel={loadingProvider==="kakao"?"카카오 계정 연결 중":"카카오 계정으로 계속"}>
          <Image source={require("../assets/auth/kakao-login-kr.png")} contentFit="contain" style={s.kakaoLoginImage}/>
@@ -220,7 +220,7 @@ export default function Account(){
  </SafeAreaView>;
 }
 
-const createS = (dark:boolean) => StyleSheet.create(themeStyles({
+const createS = (dark:boolean, fontsLoaded:boolean) => StyleSheet.create(themeStyles({
  safe:{flex:1,backgroundColor:C.bg},
  content:{paddingHorizontal:20,paddingTop:12,paddingBottom:36},
  back:{color:C.muted,paddingVertical:12,fontSize:13,fontWeight:"700"},
