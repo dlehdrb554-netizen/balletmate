@@ -6,6 +6,10 @@
 
 create extension if not exists pg_trgm;
 
+-- Remove normalized expression indexes from the previous attempt, if created.
+drop index if exists public.studios_active_name_normalized_trgm_idx;
+drop index if exists public.studios_active_location_normalized_trgm_idx;
+
 create or replace function public.search_studios(
   p_query text,
   p_limit integer default 10
