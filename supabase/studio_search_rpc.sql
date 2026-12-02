@@ -1,20 +1,10 @@
 -- Server-side academy search for the Balletmate search overlay.
 -- Uses the existing pg_trgm indexes created by studio_search_performance.sql.
 -- Safe to re-run. SECURITY INVOKER preserves the caller's RLS visibility.
--- Keep the existing raw pg_trgm indexes and add matching indexes for the
--- whitespace/punctuation-insensitive expressions used by this RPC.
+-- Reuse the existing raw pg_trgm indexes; avoid expression indexes whose
+-- function volatility can vary by PostgreSQL build/collation.
 
 create extension if not exists pg_trgm;
-
-create index if not exists studios_active_name_normalized_trgm_idx
-  on public.studios using gin (
-    (regexp_replace(lower(name), '[[:space:]·ㆍ()_./-]', '', 'g')) gin_trgm_ops
-  ) where is_active = true;
-
-create index if not exists studios_active_location_normalized_trgm_idx
-  on public.studios using gin (
-    (regexp_replace(lower(coalesce(district, '') || ' ' || coalesce(address, '')), '[[:space:]·ㆍ()_./-]', '', 'g')) gin_trgm_ops
-  ) where is_active = true;
 
 create or replace function public.search_studios(
   p_query text,
