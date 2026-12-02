@@ -37,7 +37,10 @@ export async function searchStudioIdsByClassName(query: string): Promise<string[
       .ilike("title", "%" + query.trim() + "%")
       .limit(100);
     if (error) throw error;
-    const studioIds = [...new Set<string>((data || []).map((row: any) => row.studio_id).filter((id: any): id is string => typeof id === "string"))];
+    const studioIds = [...new Set<string>((data || [])
+      .filter((row: any) => String(row.title || "").toLocaleLowerCase("ko-KR").includes(normalized))
+      .map((row: any) => row.studio_id)
+      .filter((id: any): id is string => typeof id === "string"))];
     nameCache.set(normalized, { savedAt: Date.now(), studioIds });
     return studioIds;
   })().catch((error) => {
