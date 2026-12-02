@@ -1207,7 +1207,7 @@ export default function Home() {
     let classSearchPromise:Promise<string[]>=Promise.resolve([]);
     if(supabase&&query.length>=2){
       // Start both sources together, but do not make a fast database result wait for Kakao.
-      const dbPromise=searchStudiosByName(query,{limit:20}).then(rows=>({rows,error:null as any})).catch(error=>{
+      const dbPromise=searchStudiosByName(query,{limit:10}).then(rows=>({rows,error:null as any})).catch(error=>{
         console.warn("Database studio search failed:",error);
         return {rows:[] as any[],error};
       });
