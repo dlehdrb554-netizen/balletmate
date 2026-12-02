@@ -147,7 +147,7 @@ export function searchStudiosByName(query:string, options?:{limit?:number}):Prom
     // derived-field work that is unnecessary for a lightweight overlay suggestion.
     const columns="id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at";
     const compact=(value:string)=>value.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-    const variants=[...new Set([term,compact(term)])];
+    const variants=[...new Set([term,compact(term),...term.split(/\\s+/).filter(token=>token.length>=2)])];
     const patterns=variants.flatMap(value=>[`name.ilike.%${value}%`,`district.ilike.%${value}%`,`address.ilike.%${value}%`]);
     if(!patterns.length)return [];
     const {data,error}=await supabase!.from("studios").select(columns)
