@@ -1170,6 +1170,16 @@ export default function Home() {
       // for supplemental DB/Kakao requests before showing results or navigating.
       applyMapSearchResults(localMatches);
       setSearchSubmitting(false);
+      // Keep class-title search available as a non-blocking supplement.
+      void searchStudioIdsByClassName(query).then(ids=>{
+        if(requestId!==searchSubmitRequestId.current)return;
+        setClassSearchIds(ids);
+        const classOnly=[...studios,...directoryStudios]
+          .filter(studio=>ids.includes(studio.id)&&!studioMatchesSearchText(query,studio));
+        if(!classOnly.length)return;
+        setSearchMatches(current=>[...new Map([...current,...classOnly].map(studio=>[studio.id,studio])).values()].slice(0,10));
+        setGlobalSearchStudios(current=>[...new Map([...current,...classOnly].map(studio=>[studio.id,studio])).values()].slice(0,10));
+      }).catch(error=>console.warn("Supplemental class title search failed:",error));
       return;
     }
 
