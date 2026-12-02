@@ -217,6 +217,32 @@ export default function Home() {
   const searchOverlayCardBackRef=useRef(false);
   const recentStudioTargetsRef=useRef<Map<string,Studio>>(new Map());
   const recentSearchCacheKey=(value:string)=>value.trim().replace(/\s+/g," ").normalize("NFC").toLocaleLowerCase("ko-KR");
+  const cacheRecentStudioTarget=(query:string,studio:Studio)=>{
+    const key=recentSearchCacheKey(query);
+    if(!key||!Number.isFinite(studio.lat)||!Number.isFinite(studio.lng))return;
+    recentStudioTargetsRef.current.set(key,studio);
+    void AsyncStorage.getItem("recent_search_targets_v1").then(raw=>{
+      const saved=raw?JSON.parse(raw):{};
+      const next={...(saved&&typeof saved==="object"?saved:{}),[key]:studio};
+      const trimmed=Object.fromEntries(Object.entries(next).slice(-10));
+      return AsyncStorage.setItem("recent_search_targets_v1",JSON.stringify(trimmed));
+    }).catch(()=>{});
+  };
+  const getRecentStudioTarget=async(query:string)=>{
+    const key=recentSearchCacheKey(query);
+    const inMemory=recentStudioTargetsRef.current.get(key);
+    if(inMemory)return inMemory;
+    try{
+      const raw=await AsyncStorage.getItem("recent_search_targets_v1");
+      const saved=raw?JSON.parse(raw):{};
+      const cached=saved&&typeof saved==="object"?saved[key]:null;
+      if(cached&&typeof cached.id==="string"&&Number.isFinite(cached.lat)&&Number.isFinite(cached.lng)){
+        recentStudioTargetsRef.current.set(key,cached as Studio);
+        return cached as Studio;
+      }
+    }catch{}
+    return null;
+  };
   const [selectedCardHeight,setSelectedCardHeight]=useState(190);
 
   // The route parameter is the single source of truth for map/list/favorites.
@@ -233,7 +259,7 @@ export default function Home() {
   },[router,setView]);
   const selectRegionCandidate=(candidate:(typeof regionSearchCandidates)[number])=>{
     const firstTarget=candidate.studios.find(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng));
-    if(firstTarget&&committedSearch.trim())recentStudioTargetsRef.current.set(recentSearchCacheKey(committedSearch),firstTarget);
+    if(firstTarget&&committedSearch.trim())cacheRecentStudioTarget(committedSearch,firstTarget);
     setRegionSearchOpen(false);setRegionSearchCandidates([]);
     setHasMapSearchRequested(true);
     setSearchMatches(candidate.studios);setGlobalSearchStudios(candidate.studios);
@@ -1072,7 +1098,7 @@ export default function Home() {
       const limitedItems=items.slice(0,10);
       const valid=limitedItems.filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&Math.abs(item.lat)<=90&&Math.abs(item.lng)<=180);
       const firstTarget=valid.find(item=>!item.isKakaoLiveSearch);
-      if(firstTarget)recentStudioTargetsRef.current.set(recentSearchCacheKey(query),firstTarget);
+      if(firstTarget)cacheRecentStudioTarget(query,firstTarget);
       setSearchMatches(limitedItems);
       setGlobalSearchStudios(limitedItems);
       setSearchResultsOpen(limitedItems.length>1||(limitedItems.length===1&&valid.length===0));
@@ -1188,7 +1214,7 @@ export default function Home() {
       }
       const next={latitude:target.lat,longitude:target.lng,latitudeDelta:0.018,longitudeDelta:0.018};
       setHasMapSearchRequested(true);
-      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(false);setMapMoved(false);searchOverlayCardBackRef.current=openedFromSearchOverlay;recentStudioTargetsRef.current.set(recentSearchCacheKey(query),target);setSelected(target);enterMap();
+      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(false);setMapMoved(false);searchOverlayCardBackRef.current=openedFromSearchOverlay;cacheRecentStudioTarget(query,target);setSelected(target);enterMap();
       setSearchMatches([target]);setGlobalSearchStudios([target]);setSearchResultsOpen(false);
       setSearchSubmitting(false);
       setSearchFocused(false);
@@ -2318,8 +2344,8 @@ export default function Home() {
                 {recentSearches.length>0&&<Pressable onPress={clearAllRecent}><Text style={{fontSize:12,fontWeight:"800",color:isDark?"#C7AEFF":COLORS.purple}}>전체 삭제</Text></Pressable>}
               </View>
               <FlatList data={recentSearches} keyExtractor={item=>item} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingBottom:12}} ItemSeparatorComponent={()=><View style={{height:1,backgroundColor:isDark?"#393342":COLORS.line}}/>} renderItem={({item})=><View style={styles.recentSearchRow}>
-                <Pressable onPress={()=>{
-                  const cachedTarget=recentStudioTargetsRef.current.get(recentSearchCacheKey(item));
+                <Pressable onPress={async()=>{
+                  const cachedTarget=await getRecentStudioTarget(item);
                   if(cachedTarget){
                     searchOverlayCardBackRef.current=true;
                     setSearch(item);Keyboard.dismiss();setSearchFocused(false);
