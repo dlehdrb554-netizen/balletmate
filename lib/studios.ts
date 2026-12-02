@@ -196,7 +196,12 @@ export function studioMatchesSearchText(query: string, row: {
   const location = normalize([row.address, row.district, row.area].filter(Boolean).join(" "));
   if (name.includes(needle) || location.includes(needle)) return true;
   const tokens = query.trim().split(/\s+/).map(normalize).filter(Boolean);
-  return tokens.length > 1 && tokens.every(token => location.includes(token));
+  if (tokens.length < 2) return false;
+  const allInName = tokens.every(token => name.includes(token));
+  const regionThenName = location.includes(tokens[0])
+    && tokens.slice(1).every(token => name.includes(token));
+  const allInLocation = tokens.every(token => location.includes(token));
+  return allInName || regionThenName || allInLocation;
 }
 
 /** Rank only exact substring matches, with academy names ahead of location matches. */
@@ -217,6 +222,9 @@ export function rankStudioSearchResults<T extends {
     const location = [address, district, area].join(" ");
     if (name.includes(needle)) return name === needle ? 1000 : name.startsWith(needle) ? 850 : 700;
     if (location.includes(needle)) return 500;
+    if (tokens.length > 1 && tokens.every(token => name.includes(token))) return 650;
+    if (tokens.length > 1 && location.includes(tokens[0])
+      && tokens.slice(1).every(token => name.includes(token))) return 550;
     if (tokens.length > 1 && tokens.every(token => location.includes(token))) return 450;
     return 0;
   };
