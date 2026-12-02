@@ -940,6 +940,21 @@ export default function Home() {
     setSearch("");
     setSearchFocused(false);
   };
+  const restoreSearchOverlay=()=>{
+    if(!searchOverlayCardBackRef.current)return;
+    searchOverlayCardBackRef.current=false;
+    setSearch("");
+    setSearchFocused(true);
+  };
+  const closeSearchResults=()=>{
+    searchSubmitRequestId.current++;
+    setSearchResultsOpen(false);
+    restoreSearchOverlay();
+  };
+  const closeRegionSearch=()=>{
+    setRegionSearchOpen(false);
+    restoreSearchOverlay();
+  };
   // 짧은 디바운스로 입력 요청을 묶고 로컬 결과는 즉시 표시합니다.
   useEffect(()=>{
     const timer=setTimeout(()=>setDebouncedLiveSearch(search),350);
@@ -1924,16 +1939,16 @@ export default function Home() {
         </View>
       </View>
     </Modal>
-    <Modal visible={regionSearchOpen} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setRegionSearchOpen(false)}>
+    <Modal visible={regionSearchOpen} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closeRegionSearch}>
       <View style={[styles.modalShade,{justifyContent:"center",paddingHorizontal:18,paddingBottom:bottomInsetPadding}]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={()=>setRegionSearchOpen(false)}/>
+        <Pressable style={StyleSheet.absoluteFill} onPress={closeRegionSearch}/>
         <View style={{width:"100%",maxWidth:480,maxHeight:"78%",borderRadius:22,backgroundColor:isDark?"#211D29":"#FFFFFF",padding:18,borderWidth:1,borderColor:isDark?"#514568":COLORS.line}}>
           <View style={styles.modalHead}>
             <View style={{flex:1}}>
               <Text style={[styles.modalTitle,{color:isDark?"#F5F1FA":COLORS.ink}]}>지역을 선택해 주세요</Text>
               <Text style={[styles.searchResultSub,{color:isDark?"#BEB6CA":COLORS.muted}]}>서울 지역을 먼저 표시했어요 · 저장된 학원 위치 기준</Text>
             </View>
-            <Pressable onPress={()=>setRegionSearchOpen(false)} style={styles.drawerClose}><Ionicons name="close" size={21} color={COLORS.muted}/></Pressable>
+            <Pressable onPress={closeRegionSearch} style={styles.drawerClose}><Ionicons name="close" size={21} color={COLORS.muted}/></Pressable>
           </View>
           <FlatList data={regionSearchCandidates} keyExtractor={item=>item.key} style={{marginTop:12}} keyboardShouldPersistTaps="handled" renderItem={({item})=><Pressable style={styles.searchResultRow} onPress={()=>selectRegionCandidate(item)}>
             <View style={{width:34,height:34,borderRadius:11,backgroundColor:isDark?"#49336B":COLORS.pale,alignItems:"center",justifyContent:"center"}}><Ionicons name="location" size={17} color={COLORS.purple}/></View>
@@ -1946,16 +1961,16 @@ export default function Home() {
         </View>
       </View>
     </Modal>
-    <Modal visible={searchResultsOpen} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>{searchSubmitRequestId.current++;setSearchResultsOpen(false);}}>
+    <Modal visible={searchResultsOpen} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={closeSearchResults}>
       <View style={[styles.modalShade,{paddingBottom:bottomInsetPadding+62}]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={()=>{searchSubmitRequestId.current++;setSearchResultsOpen(false);}} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={closeSearchResults} />
         <View style={[styles.modal,{width:"100%",maxHeight:"82%",padding:16,paddingBottom:Math.max(24,insets.bottom+12)}]}>
           <View style={styles.modalHead}>
             <View style={{flex:1,minWidth:0}}>
               <Text style={styles.modalTitle}>검색 결과 {searchMatches.length}곳</Text>
               <Text style={styles.searchResultSub}>학원명과 주소를 확인하고 지점을 선택해 주세요</Text>
             </View>
-            <Pressable onPress={()=>{searchSubmitRequestId.current++;setSearchResultsOpen(false);}} style={styles.drawerClose}><Ionicons name="close" size={21} color={COLORS.muted}/></Pressable>
+            <Pressable onPress={closeSearchResults} style={styles.drawerClose}><Ionicons name="close" size={21} color={COLORS.muted}/></Pressable>
           </View>
           <FlatList data={searchMatches} keyExtractor={item=>item.id} style={{marginTop:10,width:"100%"}} contentContainerStyle={{paddingHorizontal:0,paddingBottom:8}} showsVerticalScrollIndicator keyboardShouldPersistTaps="handled"
             renderItem={({item})=>{const normalizedName=item.name.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"");const sameNameCount=searchMatches.filter(candidate=>candidate.name.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"")===normalizedName).length;const branchLabel=sameNameCount>1?String(item.address||item.area||"").split(/\s+/).filter(Boolean).slice(1,3).join(" "):"";return <Pressable style={styles.searchResultRow} onPress={()=>{
