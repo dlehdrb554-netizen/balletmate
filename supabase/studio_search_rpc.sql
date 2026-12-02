@@ -27,6 +27,10 @@ as $$
       s.name ilike '%' || i.raw_query || '%'
       or coalesce(s.district, '') ilike '%' || i.raw_query || '%'
       or coalesce(s.address, '') ilike '%' || i.raw_query || '%'
+      or regexp_replace(lower(s.name), '[[:space:]·ㆍ()_./-]', '', 'g')
+        like '%' || regexp_replace(lower(i.raw_query), '[[:space:]·ㆍ()_./-]', '', 'g') || '%'
+      or regexp_replace(lower(concat_ws(' ', s.district, s.address)), '[[:space:]·ㆍ()_./-]', '', 'g')
+        like '%' || regexp_replace(lower(i.raw_query), '[[:space:]·ㆍ()_./-]', '', 'g') || '%'
       or (
         cardinality(i.tokens) > 1
         and not exists (
