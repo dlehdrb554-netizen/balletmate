@@ -26,7 +26,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomPadding } from "../hooks/useBottomPadding";
 type Region = {latitude:number;longitude:number;latitudeDelta:number;longitudeDelta:number};
-import { fetchStudios, fetchStudioById, searchStudiosByName, searchStudiosByKakao, mergeKakaoSearchResults, isExcludedStudioSearchResult, studioMatchesSearchText, rankStudioSearchResults, StudioRecord } from "../lib/studios";
+import { fetchStudios, fetchStudioById, fetchStudiosByIds, searchStudiosByName, searchStudiosByKakao, mergeKakaoSearchResults, isExcludedStudioSearchResult, studioMatchesSearchText, rankStudioSearchResults, StudioRecord } from "../lib/studios";
 import { fetchClassesForStudio, StudioClass } from "../lib/classes";
 import { searchStudiosByClassFilters, searchStudioIdsByClassName } from "../lib/class-search";
 // Prevent duplicate review prompts across Explore remounts.
@@ -1056,6 +1056,12 @@ export default function Home() {
           const ids=await searchStudioIdsByClassName(query);
           if(!isCurrent())return;
           setLiveClassSearchIds(ids);
+          if(ids.length){
+            const classRows=await fetchStudiosByIds(ids.slice(0,10));
+            if(!isCurrent())return;
+            const classStudios=classRows.map(mapStudioRecord);
+            setLiveRemoteStudios(current=>[...new Map([...current,...classStudios].map(studio=>[studio.id,studio])).values()].slice(0,10));
+          }
         }
       }catch(error){
         if(isCurrent())console.warn("Live academy search failed:",error);
@@ -1259,13 +1265,20 @@ export default function Home() {
     }
     const mapped:Studio[]=remoteRows.map(mapStudioRecord);
     let matchingClassIds:string[]=[];
+    let classStudios:Studio[]=[];
     if(supabase&&query.length>=2){
       matchingClassIds=await classSearchPromise;
       if(requestId!==searchSubmitRequestId.current)return;
       setClassSearchIds(matchingClassIds);
+      const knownIds=new Set([...studios,...directoryStudios,...mapped].map(studio=>studio.id));
+      const missingClassIds=matchingClassIds.filter(id=>!knownIds.has(id)).slice(0,10);
+      if(missingClassIds.length){
+        try{classStudios=(await fetchStudiosByIds(missingClassIds)).map(mapStudioRecord);}
+        catch(error){console.warn("Class result academy lookup failed:",error);}
+      }
     }
     if(requestId!==searchSubmitRequestId.current)return;
-    const matching=[...new Map([...localMatches,...mapped,...studios.filter(studio=>matchingClassIds.includes(studio.id)),...directoryStudios.filter(studio=>matchingClassIds.includes(studio.id))].filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()];
+    const matching=[...new Map([...localMatches,...mapped,...classStudios,...studios.filter(studio=>matchingClassIds.includes(studio.id)),...directoryStudios.filter(studio=>matchingClassIds.includes(studio.id))].filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()];
     if(!matching.length&&kakaoSearchFailure&&!regionKey){
       const userMessage=getKakaoSearchErrorMessage(kakaoSearchFailure);
       Alert.alert(userMessage.title,userMessage.message);
