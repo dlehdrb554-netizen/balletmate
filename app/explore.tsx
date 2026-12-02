@@ -821,7 +821,7 @@ export default function Home() {
     setRegionPickerOpen(false);
   };
   const directoryResults=useMemo(()=>[...new Map([...directoryStudios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()].filter(s=>{
-    if(normalizedSearch&&!globalSearchIdSet.has(s.id)&&!s.name.toLowerCase().includes(normalizedSearch)&&!s.area.toLowerCase().includes(normalizedSearch)&&!s.tags.some(t=>t.toLowerCase().includes(normalizedSearch))&&!classSearchIdSet.has(s.id))return false;
+    if(normalizedSearch&&!studioMatchesSearchText(normalizedSearch,s)&&!classSearchIdSet.has(s.id))return false;
     if((adult||kids)&&!((adult&&s.adult)||(kids&&s.kids)))return false;
     if(coupon&&!s.coupon)return false;
     if(eventOnly&&!eventStudioIds.has(s.id))return false;
@@ -832,7 +832,7 @@ export default function Home() {
     if(durationFilter!==null&&!(s.classDurations?.length?s.classDurations.includes(durationFilter):s.duration===durationFilter))return false;
     if(maxDistance!==null&&distanceKm(region.latitude,region.longitude,s.lat,s.lng)>maxDistance)return false;
     return true;
-  }),[directoryStudios,globalSearchStudios,normalizedSearch,globalSearchIdSet,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,hasClassLevelFilters,classFilterIdSet,level,dayFilter,timeFilter,durationFilter,maxDistance,region]);
+  }),[directoryStudios,globalSearchStudios,normalizedSearch,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,hasClassLevelFilters,classFilterIdSet,level,dayFilter,timeFilter,durationFilter,maxDistance,region]);
   const listRows=useMemo(()=>{
     const rows=view==="favorites"?favoriteStudios:directoryResults.filter(studio=>selectedListRegion!=="전체"?canonicalArea(studio.area)===selectedListRegion:(regionProvince==="전체"||parseArea(studio.area).province===regionProvince)&&(regionCity==="전체"||parseArea(studio.area).city===regionCity));
     return [...rows].sort((a,b)=>distanceKm(region.latitude,region.longitude,a.lat,a.lng)-distanceKm(region.latitude,region.longitude,b.lat,b.lng));
@@ -1004,7 +1004,6 @@ export default function Home() {
     if(requestId!==searchSubmitRequestId.current)return;
     const q=query.toLowerCase();
     const regionKey=Object.keys(REGIONAL_SEARCH).sort((a,b)=>b.length-a.length).find(key=>q.includes(key));
-    const normalizedQuery=query.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
     const localMatches=rankStudioSearchResults(query,[...new Map([...studios,...directoryStudios,...globalSearchStudios]
       .filter(studio=>studioMatchesSearchText(query,studio))
       .filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()]).slice(0,10);
