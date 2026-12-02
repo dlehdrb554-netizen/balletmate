@@ -24,7 +24,7 @@ as $$
       btrim(coalesce(p_query, '')) as q,
       regexp_split_to_array(
         btrim(coalesce(p_query, '')),
-        '[[:space:]·ㆍ()_./-]+'
+        '[[:space:]]+'
       ) as tokens,
       greatest(1, least(coalesce(p_limit, 10), 10)) as lim
   ),
