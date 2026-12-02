@@ -193,7 +193,7 @@ export default function Account(){
         </Pressable>
         <Pressable style={s.kakaoLoginButton} disabled={!!loadingProvider} onPress={()=>signInSocial("kakao")} accessibilityRole="button" accessibilityLabel={loadingProvider==="kakao"?"카카오 계정 연결 중":"카카오 계정으로 계속"}>
          <Image source={require("../assets/auth/kakao-login-kr.png")} contentFit="contain" style={s.kakaoLoginImage}/>
-         {loadingProvider==="kakao"&&<Text style={s.kakaoLoading}>연결 중…</Text>}
+         
         </Pressable>
        </View>
        <View style={s.separator}><View style={s.separatorLine}/><Text style={s.separatorText}>또는 이메일로 계속하기</Text><View style={s.separatorLine}/></View>
@@ -235,7 +235,6 @@ const createS = (dark:boolean) => StyleSheet.create(themeStyles({
  googleLoginTextDark:{color:"#E3E3E3"},
  kakaoLoginButton:{width:"100%",height:52,minHeight:52,maxHeight:52,justifyContent:"center",alignItems:"center",backgroundColor:"#FEE500",borderRadius:12,overflow:"hidden"},
  kakaoLoginImage:{width:"100%",height:54},
- kakaoLoading:{position:"absolute",fontSize:12,fontWeight:"800",color:"#000000",backgroundColor:"#FEE500",paddingHorizontal:10,paddingVertical:5,borderRadius:7},
  kakaoConnectButton:{width:"100%",height:52,minHeight:52,maxHeight:52,paddingHorizontal:12,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8,backgroundColor:"#FEE500",borderRadius:12},
  kakaoConnectText:{fontSize:13,fontWeight:"800",color:"#000000"},
  socialIconButton:{width:52,height:52,borderRadius:26,alignItems:"center",justifyContent:"center",borderWidth:1},
