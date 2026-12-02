@@ -1042,7 +1042,7 @@ export default function Home() {
     let active=true;
     const isCurrent=()=>active&&requestId===liveClassSearchRequestId.current;
     const hasLocalMatches=searchableStudioIndex.some(entry=>studioMatchesSearchText(query,entry.studio));
-    if(hasLocalMatches){
+    if(hasLocalMatches&&directoryLoadedRef.current){
       setLiveSearchLoading(false);
       setClassSearchLoading(false);
       return()=>{active=false;};
