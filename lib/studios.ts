@@ -133,7 +133,7 @@ const STUDIO_NAME_SEARCH_CACHE_MS = 5 * 60_000;
 
 export function searchStudiosByName(query:string, options?:{limit?:number}):Promise<StudioRecord[]> {
   if(!supabase)return Promise.resolve([]);
-  const term=query.trim().replace(/[,%()]/g," ").replace(/\s+/g," ").trim();
+  const term=query.trim().replace(/[%_,()]/g," ").replace(/\s+/g," ").trim();
   if(term.length<2)return Promise.resolve([]);
   const resultLimit=Math.max(1,Math.min(20,Math.floor(options?.limit??10)));
   const cacheKey=term.toLocaleLowerCase("ko-KR")+":"+resultLimit;
@@ -146,18 +146,14 @@ export function searchStudiosByName(query:string, options?:{limit?:number}):Prom
     // Search the canonical table directly. The map view performs extra joins and
     // derived-field work that is unnecessary for a lightweight overlay suggestion.
     const columns="id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at";
-    const compact=(value:string)=>value.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-    const variants=new Set<string>([term,compact(term)]);
-    if(/퀸스/.test(term)){variants.add(term.replace(/퀸스/g,"퀸즈"));variants.add("퀸즈");}
-    if(/퀸즈/.test(term)){variants.add(term.replace(/퀸즈/g,"퀸스"));}
-    if(/더블유|\bW\b|wballet/i.test(term)){variants.add(term.replace(/더블유/gi,"W"));variants.add("더블유발레");}
-    const patterns=[...variants].map(value=>value.trim()).filter(value=>value.length>=2).slice(0,4)
-      .flatMap(value=>[`name.ilike.%${value}%`,`district.ilike.%${value}%`,`address.ilike.%${value}%`]);
+    const compact=(value:string)=>value.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
+    const variants=[...new Set([term,compact(term)])];
+    const patterns=variants.flatMap(value=>[`name.ilike.%${value}%`,`district.ilike.%${value}%`,`address.ilike.%${value}%`]);
     if(!patterns.length)return [];
     const {data,error}=await supabase!.from("studios").select(columns)
       .eq("is_active",true).or(patterns.join(",")).order("name").limit(resultLimit);
     if(error)throw error;
-    const rows=(data||[]).filter((row:any)=>!isExcludedStudioSearchResult(row.name))
+    const rows=(data||[]).filter((row:any)=>studioMatchesSearchText(term,row)&&!isExcludedStudioSearchResult(row.name))
       .map((row:any)=>({...row,class_durations:[]})) as StudioRecord[];
     if(studioNameSearchCache.size>=100)studioNameSearchCache.delete(studioNameSearchCache.keys().next().value!);
     studioNameSearchCache.set(cacheKey,{savedAt:Date.now(),rows});
@@ -174,44 +170,14 @@ export function searchStudiosByName(query:string, options?:{limit?:number}):Prom
  * The Kakao REST key stays in the Edge Function; returned coordinates are discarded.
  */
 
-/** Allow a small number of character typos in academy names without broad fuzzy matches. */
-export function isSimilarStudioName(query: string, candidateName: string): boolean {
+/** Strict substring match across academy name and location fields. */
+export function studioMatchesSearchText(query: string, row: {
+  name?: string | null; address?: string | null; district?: string | null; area?: string | null;
+}): boolean {
   const normalize = (value: unknown) =>
-    String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g, "");
+    String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_./-]/g, "");
   const needle = normalize(query);
-  const candidate = normalize(candidateName);
-  if (needle.length < 3 || candidate.length < 3 || candidate.includes(needle)) return false;
-  const maxDistance = needle.length >= 7 ? 2 : 1;
-  const minLength = Math.max(1, needle.length - maxDistance);
-  const maxLength = Math.min(candidate.length, needle.length + maxDistance);
-
-  const distance = (a: string, b: string): number => {
-    if (Math.abs(a.length - b.length) > maxDistance) return maxDistance + 1;
-    let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
-    for (let row = 1; row <= a.length; row++) {
-      const current = [row];
-      let rowMinimum = row;
-      for (let column = 1; column <= b.length; column++) {
-        const value = Math.min(
-          current[column - 1] + 1,
-          previous[column] + 1,
-          previous[column - 1] + (a[row - 1] === b[column - 1] ? 0 : 1)
-        );
-        current[column] = value;
-        rowMinimum = Math.min(rowMinimum, value);
-      }
-      if (rowMinimum > maxDistance) return maxDistance + 1;
-      previous = current;
-    }
-    return previous[b.length];
-  };
-
-  for (let start = 0; start < candidate.length; start++) {
-    for (let length = minLength; length <= maxLength && start + length <= candidate.length; length++) {
-      if (distance(needle, candidate.slice(start, start + length)) <= maxDistance) return true;
-    }
-  }
-  return false;
+  return !!needle && [row.name, row.address, row.district, row.area].some(value => normalize(value).includes(needle));
 }
 
 /** Rank academy results by name first, then address, area and tags. */
@@ -220,36 +186,19 @@ export function rankStudioSearchResults<T extends {
   area?: string | null; tags?: string[] | null;
 }>(query: string, rows: T[]): T[] {
   const normalize = (value: unknown) =>
-    String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g, "");
-  const compactQuery = normalize(query);
-  if (!compactQuery) return rows;
-  const tokens = query.toLocaleLowerCase("ko-KR").split(/\s+/).map(normalize).filter(token => token.length >= 2);
+    String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_./-]/g, "");
+  const needle = normalize(query);
+  if (!needle) return [];
   const score = (row: T) => {
-    const name = normalize(row.name);
-    const address = normalize(row.address);
-    const area = normalize(row.area || row.district);
-    const tags = (row.tags || []).map(normalize);
-    let value = name === compactQuery ? 1000
-      : name.startsWith(compactQuery) ? 850
-      : name.includes(compactQuery) ? 700
-      : isSimilarStudioName(query, row.name) ? 620
-      : address === compactQuery ? 550
-      : address.includes(compactQuery) ? 500
-      : area.includes(compactQuery) ? 400
-      : tags.some(tag => tag.includes(compactQuery)) ? 300 : 0;
-    if (tokens.length > 1) {
-      const searchable = [name, address, area, ...tags].join(" ");
-      value += Math.round(tokens.filter(token => searchable.includes(token)).length / tokens.length * 100);
-    }
-    return value;
+    const name = normalize(row.name), address = normalize(row.address), area = normalize(row.area || row.district);
+    return name.includes(needle) ? (name === needle ? 1000 : name.startsWith(needle) ? 850 : 700)
+      : address.includes(needle) ? 500 : area.includes(needle) ? 400 : 0;
   };
   return rows.map((row, index) => ({ row, index, score: score(row) }))
-    .sort((a, b) => b.score - a.score
-      || a.row.name.localeCompare(b.row.name, "ko")
-      || String(a.row.address || a.row.area || a.row.district || "")
-        .localeCompare(String(b.row.address || b.row.area || b.row.district || ""), "ko")
-      || a.index - b.index)
-    .map(item => item.row);
+    .filter(item => item.score > 0)
+    .sort((a, b) => b.score - a.score || a.row.name.localeCompare(b.row.name, "ko")
+      || String(a.row.address || a.row.area || a.row.district || "").localeCompare(String(b.row.address || b.row.area || b.row.district || ""), "ko")
+      || a.index - b.index).map(item => item.row);
 }
 
 // Coalesce only simultaneous identical requests. Kakao Local response data is
