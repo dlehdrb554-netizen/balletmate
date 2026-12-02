@@ -157,6 +157,10 @@ export function searchStudiosByName(query:string, options?:{limit?:number}):Prom
     if(!rpcResult.error){
       data=Array.isArray(rpcResult.data)?rpcResult.data:[];
     }else{
+      const rpcCode=String((rpcResult.error as any)?.code||"");
+      const rpcMessage=String((rpcResult.error as any)?.message||"");
+      const functionUnavailable=rpcCode==="PGRST202"||rpcCode==="42883"||/function .*search_studios.*(not found|schema cache)/i.test(rpcMessage);
+      if(!functionUnavailable)throw rpcResult.error;
       logStudioFallback("search-studios-rpc",rpcResult.error);
       const fallback=await supabase!.from("studios").select(columns)
         .eq("is_active",true).or(patterns.join(",")).order("name").limit(resultLimit);
