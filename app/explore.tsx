@@ -708,7 +708,7 @@ export default function Home() {
   const [liveClassSearchIds,setLiveClassSearchIds]=useState<string[]>([]);
   const liveSearchMatches=useMemo(()=>{
     if(!normalizedLiveQuery)return [];
-    const localMatches=searchableStudioIndex.filter(entry=>entry.searchable.includes(normalizedLiveQuery)).map(entry=>entry.studio);
+    const localMatches=searchableStudioIndex.filter(entry=>studioMatchesSearchText(debouncedLiveSearch,entry.studio)).map(entry=>entry.studio);
     const classIds=new Set(liveClassSearchIds);
     const classMatches=classIds.size?mergedStudios.filter(studio=>classIds.has(studio.id)):[];
     const merged=[...new Map([...localMatches,...liveRemoteStudios,...classMatches].map(studio=>[studio.id,studio])).values()]
@@ -958,7 +958,7 @@ export default function Home() {
     }
     let active=true;
     const isCurrent=()=>active&&requestId===liveClassSearchRequestId.current;
-    const hasLocalMatches=searchableStudioIndex.some(entry=>entry.searchable.includes(normalized));
+    const hasLocalMatches=searchableStudioIndex.some(entry=>studioMatchesSearchText(query,entry.studio));
     if(hasLocalMatches){
       setLiveSearchLoading(false);
       setClassSearchLoading(false);
@@ -972,7 +972,7 @@ export default function Home() {
         if(!isCurrent())return;
         const remote=rows.filter(row=>!isExcludedStudioSearchResult(row.name)).map(mapStudioRecord);
         setLiveRemoteStudios(remote);
-        const hasLocalOrRemote=searchableStudioIndex.some(entry=>entry.searchable.includes(normalized))||remote.length>0;
+        const hasLocalOrRemote=searchableStudioIndex.some(entry=>studioMatchesSearchText(query,entry.studio))||remote.length>0;
         if(!hasLocalOrRemote){
           setClassSearchLoading(true);
           const ids=await searchStudioIdsByClassName(query);
