@@ -1619,12 +1619,14 @@ export default function Home() {
     });
     return()=>{active=false;};
   },[compareIds,compareReady,studios,favoriteStudios]);
+  const favoriteStudioLookupAttemptedRef=useRef<Set<string>>(new Set());
   const favoriteSyncUser=useRef<string|null>(null);
   useEffect(()=>{
     if(!favoritesReady||!favoriteIds.length)return;
     let active=true;
-    const missingIds=favoriteIds.filter(id=>!favoriteStudios.some(studio=>studio.id===id));
+    const missingIds=favoriteIds.filter(id=>!favoriteStudios.some(studio=>studio.id===id)&&!favoriteStudioLookupAttemptedRef.current.has(id));
     if(!missingIds.length)return;
+    missingIds.forEach(id=>favoriteStudioLookupAttemptedRef.current.add(id));
     void Promise.all(missingIds.map(async id=>{
       try{const row=await fetchStudioById(id);return row?mapStudioRecord(row):null;}
       catch(error){console.warn("Favorite studio lookup failed:",error);return null;}
