@@ -742,7 +742,7 @@ export default function Home() {
   // Typing must stay local so each keystroke cannot trigger a database request.
 
   const deferredSearch=useDeferredValue(search);
-  const normalizedLiveQuery=debouncedLiveSearch.trim().toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
+  const normalizedLiveQuery=search.trim().toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
   const liveSearchRequestId=useRef(0);
   const mergedStudios=useMemo(()=>[...new Map([...studios,...directoryStudios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()],[studios,directoryStudios,globalSearchStudios]);
   const searchableStudioIndex=useMemo(()=>mergedStudios.map(studio=>({
@@ -754,15 +754,15 @@ export default function Home() {
   const [liveClassSearchIds,setLiveClassSearchIds]=useState<string[]>([]);
   const liveSearchMatches=useMemo(()=>{
     if(!normalizedLiveQuery)return [];
-    const localMatches=searchableStudioIndex.filter(entry=>studioMatchesSearchIndex(debouncedLiveSearch,entry)).map(entry=>entry.studio);
+    const localMatches=searchableStudioIndex.filter(entry=>studioMatchesSearchIndex(search,entry)).map(entry=>entry.studio);
     const classIds=new Set(liveClassSearchIds);
     const classMatches=classIds.size?mergedStudios.filter(studio=>classIds.has(studio.id)):[];
     const merged=[...new Map([...localMatches,...liveRemoteStudios,...classMatches].map(studio=>[studio.id,studio])).values()]
       .filter(studio=>!isExcludedStudioSearchResult(studio.name));
-    const textMatches=rankStudioSearchResults(debouncedLiveSearch,merged);
+    const textMatches=rankStudioSearchResults(search,merged);
     const classOnly=merged.filter(studio=>classIds.has(studio.id)&&!studioMatchesSearchText(debouncedLiveSearch,studio));
     return [...textMatches,...classOnly.filter(studio=>!textMatches.some(item=>item.id===studio.id))].slice(0,10);
-  },[normalizedLiveQuery,debouncedLiveSearch,searchableStudioIndex,mergedStudios,liveRemoteStudios,liveClassSearchIds]);
+  },[normalizedLiveQuery,search,searchableStudioIndex,mergedStudios,liveRemoteStudios,liveClassSearchIds]);
   const normalizedSearch=deferredSearch.trim().toLowerCase();
   const mapSearchFilter=committedSearch.trim().toLowerCase();
   const classSearchIdSet=useMemo(()=>new Set(classSearchIds),[classSearchIds]);
@@ -1006,7 +1006,7 @@ export default function Home() {
   };
   // 짧은 디바운스로 입력 요청을 묶고 로컬 결과는 즉시 표시합니다.
   useEffect(()=>{
-    const timer=setTimeout(()=>setDebouncedLiveSearch(search),350);
+    const timer=setTimeout(()=>setDebouncedLiveSearch(search),180);
     return()=>clearTimeout(timer);
   },[search]);
   // 입력 중 로컬 인덱스와 서버 학원 검색을 병행하고, 학원 결과가 없을 때 수업명까지 조회합니다.
@@ -1159,8 +1159,11 @@ export default function Home() {
     // The complete academy directory is already loaded on-device. Show its matches
     // immediately; network results are supplemental and must never block the map.
     if(localMatches.length){
+      // The complete directory is already in memory. A local hit must not wait
+      // for supplemental DB/Kakao requests before showing results or navigating.
       applyMapSearchResults(localMatches);
       setSearchSubmitting(false);
+      return;
     }
 
     let remoteRows:any[]=[];
@@ -1174,6 +1177,10 @@ export default function Home() {
       const kakaoPromise=searchStudiosByKakao(query).then(rows=>({rows,error:null as any})).catch(error=>{
         console.warn("Kakao studio search failed:",error);
         return {rows:[] as any[],error};
+      });
+      const classSearchPromise=searchStudioIdsByClassName(query).catch(error=>{
+        console.warn("Class title search failed:",error);
+        return [] as string[];
       });
       const dbResult=await dbPromise;
       if(requestId!==searchSubmitRequestId.current)return;
@@ -1209,7 +1216,11 @@ export default function Home() {
     }
     const mapped:Studio[]=remoteRows.map(mapStudioRecord);
     let matchingClassIds:string[]=[];
-    if(supabase&&query.length>=2){try{matchingClassIds=await searchStudioIdsByClassName(query);}catch{matchingClassIds=[];}if(requestId!==searchSubmitRequestId.current)return;setClassSearchIds(matchingClassIds);}
+    if(supabase&&query.length>=2){
+      matchingClassIds=await classSearchPromise;
+      if(requestId!==searchSubmitRequestId.current)return;
+      setClassSearchIds(matchingClassIds);
+    }
     if(requestId!==searchSubmitRequestId.current)return;
     const matching=[...new Map([...localMatches,...mapped,...studios.filter(studio=>matchingClassIds.includes(studio.id)),...directoryStudios.filter(studio=>matchingClassIds.includes(studio.id))].filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()];
     if(!matching.length&&kakaoSearchFailure&&!regionKey){
