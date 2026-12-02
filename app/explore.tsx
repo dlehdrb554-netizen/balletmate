@@ -26,7 +26,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomPadding } from "../hooks/useBottomPadding";
 type Region = {latitude:number;longitude:number;latitudeDelta:number;longitudeDelta:number};
-import { fetchStudios, fetchStudioById, fetchStudiosByIds, searchStudiosByName, searchStudiosByKakao, mergeKakaoSearchResults, isExcludedStudioSearchResult, studioMatchesSearchText, rankStudioSearchResults, StudioRecord } from "../lib/studios";
+import { fetchStudios, fetchStudioById, fetchStudiosByIds, fetchStudiosInBounds, searchStudiosByName, searchStudiosByKakao, mergeKakaoSearchResults, isExcludedStudioSearchResult, studioMatchesSearchText, rankStudioSearchResults, StudioRecord } from "../lib/studios";
 import { fetchClassesForStudio, StudioClass } from "../lib/classes";
 import { searchStudiosByClassFilters, searchStudioIdsByClassName } from "../lib/class-search";
 // Prevent duplicate review prompts across Explore remounts.
@@ -176,7 +176,6 @@ export default function Home() {
   } as const;
   const bottomInsetPadding = useBottomPadding(0);
   const map = useRef<KakaoMapHandle | null>(null);
-  const pendingGpsNearbySearchRef=useRef<{latitude:number;longitude:number;latitudeDelta:number;longitudeDelta:number}|null>(null);
   const syncLocationPermissionRef=useRef<((requestPermissionOnStartup:boolean)=>Promise<void>)|null>(null);
   const [unreadNotificationCount,setUnreadNotificationCount]=useState(0);
   const refreshUnreadNotificationCount=useCallback(async()=>{
@@ -825,18 +824,7 @@ export default function Home() {
       directoryLoadedRef.current=true;
       setDirectoryAreas([...new Set(rows.map(row=>row.district||"").filter(Boolean))]);
       setDirectoryStudios(mapped);
-      const pendingRegion=pendingGpsNearbySearchRef.current;
-      if(pendingRegion){
-        pendingGpsNearbySearchRef.current=null;
-        const nearby=mapped.filter(studio=>
-          Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)
-          &&Math.abs(studio.lat-pendingRegion.latitude)<=pendingRegion.latitudeDelta/2
-          &&Math.abs(studio.lng-pendingRegion.longitude)<=pendingRegion.longitudeDelta/2
-          &&!isExcludedStudioSearchResult(studio.name)
-        );
-        setGlobalSearchStudios(nearby);
-        setBackendState(nearby.length?"connected":"empty");
-      }else setBackendState(mapped.length?"connected":"empty");
+      setBackendState(mapped.length?"connected":"empty");
       DeviceEventEmitter.emit("balletmate:academy-directory-ready");
       return mapped;
     }catch(error){
@@ -848,8 +836,25 @@ export default function Home() {
       return [];
     }
   },[]);
+  const nearbySearchRequestId=useRef(0);
+  const loadNearbyStudios=useCallback(async(target:Region)=>{
+    const requestId=++nearbySearchRequestId.current;
+    setBackendState("loading");
+    try{
+      const rows=await fetchStudiosInBounds(target);
+      if(requestId!==nearbySearchRequestId.current)return;
+      const mapped=rows.map(mapStudioRecord).filter(studio=>!isExcludedStudioSearchResult(studio.name));
+      setGlobalSearchStudios(mapped);
+      setBackendState(mapped.length?"connected":"empty");
+    }catch(error){
+      if(requestId!==nearbySearchRequestId.current)return;
+      setBackendState("error");
+      setBackendErrorMessage(getStudioLoadErrorMessage(error));
+      setGlobalSearchStudios([]);
+    }
+  },[]);
   // Search uses the server result set first; full directory data is loaded on demand.
-  useEffect(()=>()=>{directoryLoadRequestId.current+=1;},[]);
+  useEffect(()=>()=>{directoryLoadRequestId.current+=1;nearbySearchRequestId.current+=1;},[]);
   useEffect(()=>{
     if(view==="list"&&!directoryLoadedRef.current&&backendState!=="loading")void loadAcademyDirectory();
   },[view,backendState,loadAcademyDirectory]);
@@ -1492,8 +1497,7 @@ export default function Home() {
       setSearchFocused(false);
       setSelected(null);
       setHasMapSearchRequested(true);
-      if(directoryStudios.length){
-        pendingGpsNearbySearchRef.current=null;
+      if(directoryLoadedRef.current){
         const nearbyStudios=directoryStudios.filter(studio=>
           Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)
           &&Math.abs(studio.lat-target.latitude)<=target.latitudeDelta/2
@@ -1503,11 +1507,9 @@ export default function Home() {
         setGlobalSearchStudios(nearbyStudios);
         setBackendState(nearbyStudios.length?"connected":"empty");
       }else{
-        // GPS nearby mode is a deliberate directory consumer; load only on demand.
-        pendingGpsNearbySearchRef.current=target;
+        // Query only the GPS viewport instead of downloading every academy.
         setGlobalSearchStudios([]);
-        setBackendState("loading");
-        void loadAcademyDirectory();
+        void loadNearbyStudios(target);
       }
       setRegion(target);
       setSearchedRegion(target);
@@ -1706,17 +1708,30 @@ export default function Home() {
     return()=>{active=false;syncVersion++;subscription.unsubscribe();};
   },[favoritesReady]);
 
-  // Map viewport filtering is performed on the already-loaded local academy directory.
+  // Use the full in-memory directory only after the user has opened the list;
+  // otherwise query just the current map bounds.
   const searchArea=async()=>{
     const requestId=++areaSearchRequestId.current;
     const target=region;
     const queryAtStart=search.trim();
     const normalizedTerm=queryAtStart.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-    let localPool=[...new Map([...directoryStudios,...studios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()];
-    if(!localPool.length){
-      const loaded=await loadAcademyDirectory();
-      if(requestId!==areaSearchRequestId.current)return;
-      localPool=loaded;
+    let localPool:Studio[];
+    if(directoryLoadedRef.current){
+      localPool=[...new Map([...directoryStudios,...studios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()];
+    }else{
+      setBackendState("loading");
+      try{
+        const rows=await fetchStudiosInBounds(target);
+        if(requestId!==areaSearchRequestId.current)return;
+        localPool=rows.map(mapStudioRecord);
+      }catch(error){
+        if(requestId===areaSearchRequestId.current){
+          setBackendState("error");
+          setBackendErrorMessage(getStudioLoadErrorMessage(error));
+          Alert.alert("지도 검색 실패","현재 지도 범위의 학원 정보를 불러오지 못했습니다.");
+        }
+        return;
+      }
     }
     let viewportClassIds:string[]=[];
     setClassSearchIds([]);
