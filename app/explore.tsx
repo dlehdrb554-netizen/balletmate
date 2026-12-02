@@ -1576,7 +1576,6 @@ export default function Home() {
     setMapMoved(false);
     setSelected(null);
     setSearchSubmitting(true);
-    setClassSearchIds([]);
     setClassSearchLoading(false);
     setGlobalSearchStudios(matches);
     setBackendState(matches.length?"connected":"empty");
