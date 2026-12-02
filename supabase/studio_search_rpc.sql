@@ -29,7 +29,10 @@ as $$
       greatest(1, least(coalesce(p_limit, 10), 10)) as lim
   ),
   filtered as (
-    select s.*
+    select
+      s as studio,
+      i.q,
+      i.lim
     from public.studios s
     cross join input i
     where s.is_active = true
@@ -76,20 +79,28 @@ as $$
           )
         )
       )
+  ),
+  ranked as (
+    select
+      f.studio,
+      f.lim,
+      row_number() over (
+        order by
+          case
+            when lower((f.studio).name) = lower(f.q) then 0
+            when lower((f.studio).name) like lower(f.q) || '%' then 1
+            when (f.studio).name ilike '%' || f.q || '%' then 2
+            else 3
+          end,
+          (f.studio).name,
+          (f.studio).id
+      ) as row_num
+    from filtered f
   )
-  select f.*
-  from filtered f
-  cross join input i
-  order by
-    case
-      when lower(f.name) = lower(i.q) then 0
-      when lower(f.name) like lower(i.q) || '%' then 1
-      when f.name ilike '%' || i.q || '%' then 2
-      else 3
-    end,
-    f.name,
-    f.id
-  limit (select lim from input);
+  select (r.studio).*
+  from ranked r
+  where r.row_num <= r.lim
+  order by r.row_num;
 $$;
 
 revoke all on function public.search_studios(text, integer) from public;
