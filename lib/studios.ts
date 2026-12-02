@@ -150,9 +150,19 @@ export function searchStudiosByName(query:string, options?:{limit?:number}):Prom
     const variants=[...new Set([term,compact(term),...term.split(/\s+/).filter(token=>token.length>=2)])];
     const patterns=variants.flatMap(value=>[`name.ilike.%${value}%`,`district.ilike.%${value}%`,`address.ilike.%${value}%`]);
     if(!patterns.length)return [];
-    const {data,error}=await supabase!.from("studios").select(columns)
-      .eq("is_active",true).or(patterns.join(",")).order("name").limit(resultLimit);
-    if(error)throw error;
+    // Prefer the indexed server-side RPC. The direct query remains a compatibility
+    // fallback until the SQL script has been applied to the production Supabase project.
+    let data:any[]|null=null;
+    const rpcResult=await supabase!.rpc("search_studios",{p_query:term,p_limit:resultLimit});
+    if(!rpcResult.error){
+      data=Array.isArray(rpcResult.data)?rpcResult.data:[];
+    }else{
+      logStudioFallback("search-studios-rpc",rpcResult.error);
+      const fallback=await supabase!.from("studios").select(columns)
+        .eq("is_active",true).or(patterns.join(",")).order("name").limit(resultLimit);
+      if(fallback.error)throw fallback.error;
+      data=fallback.data||[];
+    }
     const rows=(data||[]).filter((row:any)=>studioMatchesSearchText(term,row)&&!isExcludedStudioSearchResult(row.name))
       .map((row:any)=>({...row,class_durations:[]})) as StudioRecord[];
     if(studioNameSearchCache.size>=100)studioNameSearchCache.delete(studioNameSearchCache.keys().next().value!);
