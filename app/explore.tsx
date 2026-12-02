@@ -997,7 +997,7 @@ export default function Home() {
     const query=(queryOverride??search).trim();
     setCommittedSearch(query);
     if(queryOverride!==undefined)setSearch(query);
-    if(!query){setHasMapSearchRequested(false);setAreaLocked(false);setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);setSearchSubmitting(false);setSearchFocused(false);return;}
+    if(!query){setHasMapSearchRequested(false);setAreaLocked(false);setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);setClassSearchIds([]);setSearchSubmitting(false);setSearchFocused(false);return;}
     void trackEvent("academy_search_submit",{query_length:Math.min(query.length,100)});
     void saveRecentSearch(query).catch(error=>console.warn("Recent search save failed:",error));
 
@@ -1148,8 +1148,8 @@ export default function Home() {
       if(requestId!==searchSubmitRequestId.current)return;
     }
     const mapped:Studio[]=remoteRows.map(mapStudioRecord);
-    let matchingClassIds=classSearchIds;
-    if(supabase&&query.length>=2){try{matchingClassIds=await searchStudioIdsByClassName(query);}catch{matchingClassIds=classSearchIds;}if(requestId!==searchSubmitRequestId.current)return;setClassSearchIds(matchingClassIds);}
+    let matchingClassIds:string[]=[];
+    if(supabase&&query.length>=2){try{matchingClassIds=await searchStudioIdsByClassName(query);}catch{matchingClassIds=[];}if(requestId!==searchSubmitRequestId.current)return;setClassSearchIds(matchingClassIds);}
     if(requestId!==searchSubmitRequestId.current)return;
     const matching=[...new Map([...localMatches,...mapped,...studios.filter(studio=>matchingClassIds.includes(studio.id)),...directoryStudios.filter(studio=>matchingClassIds.includes(studio.id))].filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()];
     if(!matching.length&&kakaoSearchFailure&&!regionKey){
@@ -1556,7 +1556,8 @@ export default function Home() {
     const normalizedTerm=queryAtStart.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
     const localPool=[...new Map([...directoryStudios,...studios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()];
     let viewportClassIds:string[]=[];
-    if(queryAtStart.length>=2){try{viewportClassIds=await searchStudioIdsByClassName(queryAtStart);}catch{viewportClassIds=classSearchIds;}}
+    setClassSearchIds([]);
+    if(queryAtStart.length>=2){try{viewportClassIds=await searchStudioIdsByClassName(queryAtStart);}catch{viewportClassIds=[];}}
     if(requestId!==areaSearchRequestId.current)return;
     setClassSearchIds(viewportClassIds);
     const viewportClassSet=new Set(viewportClassIds);
