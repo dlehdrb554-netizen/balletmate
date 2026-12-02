@@ -62,6 +62,14 @@ const getStudioLoadErrorMessage=(error:any)=>{
   if(status===429)return "요청이 잠시 지연되고 있어요. 잠시 후 다시 시도해 주세요.";
   return getUserErrorMessage(error,"학원 정보를 불러오지 못했어요. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.");
 };
+const normalizeStudioSearchText=(value:unknown)=>String(value??"").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"");
+const studioMatchesSearchIndex=(query:string,entry:{normalizedName:string;normalizedLocation:string})=>{
+  const needle=normalizeStudioSearchText(query);
+  if(!needle)return false;
+  if(entry.normalizedName.includes(needle)||entry.normalizedLocation.includes(needle))return true;
+  const tokens=query.trim().split(/\s+/).map(normalizeStudioSearchText).filter(Boolean);
+  return tokens.length>1&&tokens.every(token=>entry.normalizedLocation.includes(token));
+};
 const mapStudioRecord = (r: StudioRecord): Studio => {
   const hasPublicAddressCoordinates=String(r.source_name||"").includes("주소기반산업지원서비스");
   return {
@@ -739,13 +747,14 @@ export default function Home() {
   const mergedStudios=useMemo(()=>[...new Map([...studios,...directoryStudios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()],[studios,directoryStudios,globalSearchStudios]);
   const searchableStudioIndex=useMemo(()=>mergedStudios.map(studio=>({
     studio,
-    searchable:[studio.name,studio.address||"",studio.area].join(" ").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"")
+    normalizedName:normalizeStudioSearchText(studio.name),
+    normalizedLocation:normalizeStudioSearchText([studio.address,studio.area].filter(Boolean).join(" "))
   })),[mergedStudios]);
   const liveClassSearchRequestId=useRef(0);
   const [liveClassSearchIds,setLiveClassSearchIds]=useState<string[]>([]);
   const liveSearchMatches=useMemo(()=>{
     if(!normalizedLiveQuery)return [];
-    const localMatches=searchableStudioIndex.filter(entry=>studioMatchesSearchText(debouncedLiveSearch,entry.studio)).map(entry=>entry.studio);
+    const localMatches=searchableStudioIndex.filter(entry=>studioMatchesSearchIndex(debouncedLiveSearch,entry)).map(entry=>entry.studio);
     const classIds=new Set(liveClassSearchIds);
     const classMatches=classIds.size?mergedStudios.filter(studio=>classIds.has(studio.id)):[];
     const merged=[...new Map([...localMatches,...liveRemoteStudios,...classMatches].map(studio=>[studio.id,studio])).values()]
@@ -1063,7 +1072,7 @@ export default function Home() {
     const q=query.toLowerCase();
     const regionKey=Object.keys(REGIONAL_SEARCH).sort((a,b)=>b.length-a.length).find(key=>q.includes(key));
     const localMatches=rankStudioSearchResults(query,searchableStudioIndex
-      .filter(entry=>studioMatchesSearchText(query,entry.studio)&&!isExcludedStudioSearchResult(entry.studio.name))
+      .filter(entry=>studioMatchesSearchIndex(query,entry)&&!isExcludedStudioSearchResult(entry.studio.name))
       .map(entry=>entry.studio)).slice(0,10);
     // Resolve region names only from academy addresses/coordinates already stored on-device.
     // This intentionally avoids geocoding and any map remount or SDK reinitialization.
