@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
       const needle = normalize(query);
       const searchableName = normalize(name);
       const searchableAddress = normalize(address);
-      const tokens = query.split(/\\s+/).map(normalize).filter(Boolean);
+      const tokens = query.split(/\s+/).map(normalize).filter(Boolean);
       const nameMatch = searchableName.includes(needle);
       const addressMatch = searchableAddress.includes(needle);
       const addressTokenMatch = tokens.length > 1 && tokens.every(token => searchableAddress.includes(token));
