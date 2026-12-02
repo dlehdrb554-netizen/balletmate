@@ -351,6 +351,39 @@ export function fetchStudios(): Promise<StudioRecord[]> {
 }
 
 
+/** Fetch only academies inside the visible map bounds, without loading the full directory. */
+export async function fetchStudiosInBounds(bounds: {
+  latitude:number; longitude:number; latitudeDelta:number; longitudeDelta:number;
+}): Promise<StudioRecord[]> {
+  if(!supabase)return [];
+  const minLat=Math.max(-90,bounds.latitude-Math.abs(bounds.latitudeDelta)/2);
+  const maxLat=Math.min(90,bounds.latitude+Math.abs(bounds.latitudeDelta)/2);
+  const minLng=Math.max(-180,bounds.longitude-Math.abs(bounds.longitudeDelta)/2);
+  const maxLng=Math.min(180,bounds.longitude+Math.abs(bounds.longitudeDelta)/2);
+  const columns="id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at";
+  const derivedColumns="search_days,search_time_slots,search_levels,search_class_durations,search_adult,search_kids";
+  const applyBounds=(query:any)=>query.gte("latitude",minLat).lte("latitude",maxLat)
+    .gte("longitude",minLng).lte("longitude",maxLng).order("name").order("id").limit(500);
+  const derived=await applyBounds(supabase.from("studio_map_search_app_with_source").select(columns+","+derivedColumns));
+  let rows:any[];
+  if(!derived.error){
+    rows=derived.data||[];
+    return rows.map(row=>({
+      ...row,
+      days:[...new Set([...(row.days||[]),...(row.search_days||[])])],
+      time_slots:[...new Set([...(row.time_slots||[]),...(row.search_time_slots||[])])],
+      levels:[...new Set([...(row.levels||[]),...(row.search_levels||[])])],
+      adult_classes:!!row.adult_classes||!!row.search_adult,
+      kids_classes:!!row.kids_classes||!!row.search_kids,
+      class_durations:row.search_class_durations||[],
+    })) as StudioRecord[];
+  }
+  logStudioFallback("fetch-studios-in-bounds-view",derived.error);
+  const fallback=await applyBounds(supabase.from("studios").select(columns).eq("is_active",true));
+  if(fallback.error)throw fallback.error;
+  return (fallback.data||[]).map((row:any)=>({...row,class_durations:[]})) as StudioRecord[];
+}
+
 /** Fetch a small set of canonical academy rows by ID without loading the full directory. */
 export async function fetchStudiosByIds(studioIds: string[]): Promise<StudioRecord[]> {
   if (!supabase || !studioIds.length) return [];
