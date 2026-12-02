@@ -28,7 +28,7 @@ as $$
       greatest(1, least(coalesce(p_limit, 10), 10)) as lim
   ),
   filtered as (
-    select s.*, i.q, i.tokens, i.lim
+    select s as studio, i.q, i.tokens, i.lim
     from public.studios s
     cross join input i
     where s.is_active = true
@@ -64,52 +64,50 @@ as $$
       )
   ),
   ranked as (
-    select f.*,
+    select f.studio, f.q, f.tokens, f.lim,
       exists (
         select 1 from unnest(f.tokens) t(token)
         where length(t.token) >= 2
-          and (coalesce(f.district,'') ilike '%' || t.token || '%'
-               or coalesce(f.address,'') ilike '%' || t.token || '%')
+          and (coalesce((f.studio).district,'') ilike '%' || t.token || '%'
+               or coalesce((f.studio).address,'') ilike '%' || t.token || '%')
       ) as has_region_match,
       (
-        f.latitude is not null and f.longitude is not null
+        (f.studio).latitude is not null and (f.studio).longitude is not null
         and p_north is not null and p_south is not null
         and p_east is not null and p_west is not null
-        and f.latitude between least(p_south,p_north) and greatest(p_south,p_north)
+        and (f.studio).latitude between least(p_south,p_north) and greatest(p_south,p_north)
         and (
-          (p_west <= p_east and f.longitude between p_west and p_east)
-          or (p_west > p_east and (f.longitude >= p_west or f.longitude <= p_east))
+          (p_west <= p_east and (f.studio).longitude between p_west and p_east)
+          or (p_west > p_east and ((f.studio).longitude >= p_west or (f.studio).longitude <= p_east))
         )
       ) as in_viewport,
       case
-        when f.latitude is null or f.longitude is null or p_lat is null or p_lng is null then null
+        when (f.studio).latitude is null or (f.studio).longitude is null or p_lat is null or p_lng is null then null
         else 2 * 6371 * asin(sqrt(least(1.0, greatest(0.0,
-          power(sin(radians(f.latitude - p_lat) / 2), 2)
-          + cos(radians(p_lat)) * cos(radians(f.latitude))
-          * power(sin(radians(f.longitude - p_lng) / 2), 2)
+          power(sin(radians((f.studio).latitude - p_lat) / 2), 2)
+          + cos(radians(p_lat)) * cos(radians((f.studio).latitude))
+          * power(sin(radians((f.studio).longitude - p_lng) / 2), 2)
         ))))
       end as distance_km
     from filtered f
   )
-  select r.id, r.name, r.latitude, r.longitude, r.district, r.address,
-         r.tags, r.price_per_class, r.coupon_available, r.adult_classes,
-         r.kids_classes, r.levels, r.days, r.time_slots, r.duration_minutes,
-         r.rating, r.description, r.phone, r.website_url, r.source_url,
-         r.source_name, r.verified_at, r.is_active
+  select (r.studio).*
   from ranked r
   order by
-    -- Exact academy-name intent: exact/prefix match leads only for longer names.
-    case when length(r.q) >= 4 and lower(r.name) = lower(r.q) then 0
-         when length(r.q) >= 4 and lower(r.name) like lower(r.q) || '%' then 1
-         else 2 end,
-    -- If query contains a location token, matching that location leads.
+    -- Location tokens lead when the query contains a matching district/address.
     case when r.has_region_match then 0 else 1 end,
-    -- For generic queries, viewport membership leads.
+    -- Exact academy-name intent leads only for longer, non-location queries.
+    case when not r.has_region_match and length(r.q) >= 4
+               and lower((r.studio).name) = lower(r.q) then 0
+         when not r.has_region_match and length(r.q) >= 4
+               and lower((r.studio).name) like lower(r.q) || '%' then 1
+         else 2 end,
+    -- Generic searches prefer the visible map viewport.
     case when not r.has_region_match and r.in_viewport then 0
          when not r.has_region_match then 1 else 0 end,
     r.distance_km nulls last,
-    r.name,
-    r.id
+    (r.studio).name,
+    (r.studio).id
   limit (select lim from input);
 $$;
 
