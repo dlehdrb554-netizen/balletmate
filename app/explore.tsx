@@ -545,6 +545,12 @@ export default function Home() {
         }
         return true;
       }
+      if(searchOverlayCardBackRef.current){
+        searchOverlayCardBackRef.current=false;
+        setSearch("");
+        setSearchFocused(true);
+        return true;
+      }
       if(view!=="map"){enterMap();return true;}
       if(Platform.OS==="android"){
         const now=Date.now();
