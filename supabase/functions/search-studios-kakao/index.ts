@@ -28,30 +28,6 @@ async function hashClientAddress(address: string, secret: string): Promise<strin
 
 const normalize = (value: string) => value.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g, "");
 
-function queryVariants(raw: string): string[] {
-  const values = new Set<string>([raw]);
-  const compact = raw.replace(/\s+/g, "");
-  if (compact !== raw) values.add(compact);
-  const withoutGeneric = raw.replace(/(발레|학원|스튜디오|아카데미|무용)/g, "").trim();
-  if (withoutGeneric.length >= 2) values.add(withoutGeneric);
-  if (/발레/.test(raw) && !/학원/.test(raw)) values.add(raw + " 학원");
-  if (/발레/.test(raw) && raw.includes(" ")) values.add(raw.replace(/\s+/g, ""));
-  if (/퀸즈|퀸스/i.test(raw)) {
-    values.add("퀸즈 발레");
-    values.add("퀸스 발레");
-    values.add("Queens Ballet");
-  }
-  if (/더블유|\bW\b|wballet/i.test(raw)) {
-    values.add("더블유 발레");
-    values.add("W 발레");
-    values.add("W Ballet");
-  }
-  if (/현대무용/.test(raw)) {
-    values.add(raw.replace(/현대무용/g, "현대 무용"));
-    values.add("현대무용 학원");
-  }
-  return [...values].map(value => value.trim()).filter((value, index, all) => value.length >= 2 && all.indexOf(value) === index).slice(0, 5);
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS_HEADERS });
@@ -105,13 +81,11 @@ Deno.serve(async (req) => {
 
 
   const found = new Map<string, any>();
-  const queries = queryVariants(query).slice(0, 2);
+  const queries = [query];
   const errors: string[] = [];
 
   // Kakao lookups are independent; fetch the first page of two useful variants concurrently.
-  const kakaoTasks = queries.length > 1
-    ? [{ term: queries[0], page: 1 }, { term: queries[1], page: 1 }]
-    : [{ term: queries[0], page: 1 }, { term: queries[0], page: 2 }];
+  const kakaoTasks = [{ term: queries[0], page: 1 }, { term: queries[0], page: 2 }];
   const kakaoResults = await Promise.all(kakaoTasks.map(async ({ term, page }) => {
     const endpoint = new URL("https://dapi.kakao.com/v2/local/search/keyword.json");
     endpoint.searchParams.set("query", term);
@@ -138,17 +112,10 @@ Deno.serve(async (req) => {
       const name = String(item.place_name ?? "").trim();
       // Coordinates from Kakao Local are intentionally not forwarded to the app.
       if (!id || !name) continue;
-      const category = String(item.category_name ?? "");
-      const text = normalize(name + " " + category);
+      const address = String(item.road_address_name || item.address_name || "").trim();
       const needle = normalize(query);
-      const tokens = query.split(/[\\s·ㆍ()_-]+/).map(normalize).filter(token => token.length >= 2 && !["학원","발레","무용"].includes(token));
-      const nameAliasMatch =
-        (/(퀸즈|퀸스|queens)/i.test(needle) && /(퀸즈|퀸스|queens)/i.test(text)) ||
-        (/(더블유|wballet|w발레)/i.test(needle) && /(더블유|wballet|w발레)/i.test(text)) ||
-        (/현대무용/.test(needle) && /(현대무용|현대댄스)/.test(text));
-      const nameMatch = text.includes(needle) || needle.includes(normalize(name));
-      const meaningfulMatch = nameMatch || nameAliasMatch || tokens.some(token => token.length >= 2 && text.includes(token)) || tokens.length === 0;
-      if (!meaningfulMatch) continue;
+      const searchable = normalize(name + " " + address);
+      if (!needle || !searchable.includes(needle)) continue;
       const relevantName = /(발레|무용|댄스|ballet|dance)/i.test(name);
       const educationCategory = /(발레|무용|댄스)/.test(category);
       const excludedCategory = /(숙박|모텔|호텔|음식|카페|주점|미용|병원|의료|의원|산부인과|약국|치과|한의원|보건|사우나|찜질방|목욕탕|부동산)/.test(category);
