@@ -1023,7 +1023,7 @@ export default function Home() {
     const normalized=query.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
     setLiveRemoteStudios([]);
     setLiveClassSearchIds([]);
-    if(!searchFocused||!supabase||query.length<2){
+    if(!searchFocused||!supabase||query.length<2||backendState==="loading"){
       setLiveSearchLoading(false);
       setClassSearchLoading(false);
       return;
@@ -1061,7 +1061,7 @@ export default function Home() {
       }
     })();
     return()=>{active=false;};
-  },[debouncedLiveSearch,searchFocused,searchableStudioIndex]);
+  },[debouncedLiveSearch,searchFocused,searchableStudioIndex,backendState]);
   const submitSearch=async(queryOverride?:string)=>{
     const openedFromSearchOverlay=searchFocused;
     if(openedFromSearchOverlay)searchOverlayCardBackRef.current=true;
@@ -1078,7 +1078,26 @@ export default function Home() {
     if(requestId!==searchSubmitRequestId.current)return;
     const q=query.toLowerCase();
     const regionKey=Object.keys(REGIONAL_SEARCH).sort((a,b)=>b.length-a.length).find(key=>q.includes(key));
-    const localMatches=rankStudioSearchResults(query,searchableStudioIndex
+    let searchIndex=searchableStudioIndex;
+    // On a cold launch, reuse the in-flight full-directory request instead of
+    // issuing competing name/Kakao queries while the local index is still loading.
+    if(!searchIndex.length&&backendState==="loading"){
+      try{
+        const rows=await fetchStudios();
+        if(requestId!==searchSubmitRequestId.current)return;
+        const mapped=rows.map(mapStudioRecord);
+        searchIndex=mapped.map(studio=>({
+          studio,
+          normalizedName:normalizeStudioSearchText(studio.name),
+          normalizedLocation:normalizeStudioSearchText([studio.address,studio.area].filter(Boolean).join(" "))
+        }));
+        setDirectoryStudios(mapped);
+      }catch(error){
+        if(requestId!==searchSubmitRequestId.current)return;
+        console.warn("Initial directory wait failed; falling back to remote search:",error);
+      }
+    }
+    const localMatches=rankStudioSearchResults(query,searchIndex
       .filter(entry=>studioMatchesSearchIndex(query,entry)&&!isExcludedStudioSearchResult(entry.studio.name))
       .map(entry=>entry.studio)).slice(0,10);
     // Resolve region names only from academy addresses/coordinates already stored on-device.
