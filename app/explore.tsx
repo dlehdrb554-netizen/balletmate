@@ -984,6 +984,13 @@ export default function Home() {
     void loadRecentSearches();
   };
   const closeSearchOverlay=()=>{
+    // Cancel pending full/live searches before dismissing the overlay so late
+    // network responses cannot compete with the back-navigation transition.
+    searchSubmitRequestId.current++;
+    liveClassSearchRequestId.current++;
+    setSearchSubmitting(false);
+    setLiveSearchLoading(false);
+    setClassSearchLoading(false);
     Keyboard.dismiss();
     searchOverlayCardBackRef.current=false;
     setSearch("");
@@ -2380,18 +2387,21 @@ export default function Home() {
               <FlatList data={recentSearches} keyExtractor={item=>item} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingBottom:12}} ItemSeparatorComponent={()=><View style={{height:1,backgroundColor:isDark?"#393342":COLORS.line}}/>} renderItem={({item})=><View style={styles.recentSearchRow}>
                 <Pressable onPress={async()=>{
                   const cachedTarget=await getRecentStudioTarget(item);
-                  if(cachedTarget){
+                  const localTarget=cachedTarget||rankStudioSearchResults(item,searchableStudioIndex
+                    .filter(entry=>studioMatchesSearchIndex(item,entry)&&!isExcludedStudioSearchResult(entry.studio.name))
+                    .map(entry=>entry.studio))[0]||null;
+                  if(localTarget){
                     searchSubmitRequestId.current++;
                     setSearchSubmitting(false);
                     searchOverlayCardBackRef.current=true;
                     setSearch(item);setCommittedSearch(item);setClassSearchIds([]);Keyboard.dismiss();setSearchFocused(false);
-                    setHasMapSearchRequested(true);setGlobalSearchStudios([cachedTarget]);setSearchMatches([cachedTarget]);setSearchResultsOpen(false);
-                    setSelected(cachedTarget);setAreaLocked(false);setMapMoved(false);
-                    const next={latitude:cachedTarget.lat,longitude:cachedTarget.lng,latitudeDelta:0.009,longitudeDelta:0.009};
+                    setHasMapSearchRequested(true);setGlobalSearchStudios([localTarget]);setSearchMatches([localTarget]);setSearchResultsOpen(false);
+                    setSelected(localTarget);setAreaLocked(false);setMapMoved(false);
+                    const next={latitude:localTarget.lat,longitude:localTarget.lng,latitudeDelta:0.009,longitudeDelta:0.009};
                     setSearchedRegion(next);setRegion(next);setPendingMapTarget(next);enterMap();
                     return;
                   }
-                  setSearch(item);Keyboard.dismiss();setSearchFocused(false);void submitSearch(item);
+                  setSearch(item);Keyboard.dismiss();void submitSearch(item);
                 }} style={styles.recentSearchItem}><Ionicons name="time-outline" size={17} color={isDark?"#B9B1C5":COLORS.muted}/><Text numberOfLines={1} style={[styles.recentSearchText,{color:isDark?"#F3EFFA":COLORS.ink}]}>{item}</Text></Pressable>
                 <Pressable onPress={()=>void deleteRecentSearch(item)} hitSlop={10} style={styles.recentSearchDelete}><Ionicons name="close" size={17} color={isDark?"#B9B1C5":COLORS.muted}/></Pressable>
               </View>} ListEmptyComponent={<View style={{alignItems:"center",paddingTop:28}}><Ionicons name="time-outline" size={28} color={COLORS.muted}/><Text style={{fontSize:13,color:isDark?"#B9B1C5":COLORS.muted,marginTop:10}}>최근 검색어가 없습니다.</Text></View>}/>
