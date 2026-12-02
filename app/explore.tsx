@@ -26,7 +26,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomPadding } from "../hooks/useBottomPadding";
 type Region = {latitude:number;longitude:number;latitudeDelta:number;longitudeDelta:number};
-import { fetchStudios, fetchStudioById, searchStudiosByName, searchStudiosByKakao, mergeKakaoSearchResults, isExcludedStudioSearchResult, isSimilarStudioName, rankStudioSearchResults, StudioRecord } from "../lib/studios";
+import { fetchStudios, fetchStudioById, searchStudiosByName, searchStudiosByKakao, mergeKakaoSearchResults, isExcludedStudioSearchResult, studioMatchesSearchText, rankStudioSearchResults, StudioRecord } from "../lib/studios";
 import { fetchClassesForStudio, StudioClass } from "../lib/classes";
 import { searchStudiosByClassFilters, searchStudioIdsByClassName } from "../lib/class-search";
 // Prevent duplicate review prompts across Explore remounts.
@@ -696,14 +696,13 @@ export default function Home() {
   // Class-name keyword lookup runs only after explicit search submission.
   // Typing must stay local so each keystroke cannot trigger a database request.
 
-  const globalSearchIdSet=useMemo(()=>new Set(globalSearchStudios.map(studio=>studio.id)),[globalSearchStudios]);
   const deferredSearch=useDeferredValue(search);
   const normalizedLiveQuery=debouncedLiveSearch.trim().toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
   const liveSearchRequestId=useRef(0);
   const mergedStudios=useMemo(()=>[...new Map([...studios,...directoryStudios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()],[studios,directoryStudios,globalSearchStudios]);
   const searchableStudioIndex=useMemo(()=>mergedStudios.map(studio=>({
     studio,
-    searchable:[studio.name,studio.address||"",studio.area,...(studio.tags||[])].join(" ").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"")
+    searchable:[studio.name,studio.address||"",studio.area].join(" ").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"")
   })),[mergedStudios]);
   const liveClassSearchRequestId=useRef(0);
   const [liveClassSearchIds,setLiveClassSearchIds]=useState<string[]>([]);
@@ -714,14 +713,16 @@ export default function Home() {
     const classMatches=classIds.size?mergedStudios.filter(studio=>classIds.has(studio.id)):[];
     const merged=[...new Map([...localMatches,...liveRemoteStudios,...classMatches].map(studio=>[studio.id,studio])).values()]
       .filter(studio=>!isExcludedStudioSearchResult(studio.name));
-    return rankStudioSearchResults(debouncedLiveSearch, merged).slice(0,10);
+    const textMatches=rankStudioSearchResults(debouncedLiveSearch,merged);
+    const classOnly=merged.filter(studio=>classIds.has(studio.id)&&!studioMatchesSearchText(debouncedLiveSearch,studio));
+    return [...textMatches,...classOnly.filter(studio=>!textMatches.some(item=>item.id===studio.id))].slice(0,10);
   },[normalizedLiveQuery,debouncedLiveSearch,searchableStudioIndex,mergedStudios,liveRemoteStudios,liveClassSearchIds]);
   const normalizedSearch=deferredSearch.trim().toLowerCase();
   const mapSearchFilter=committedSearch.trim().toLowerCase();
   const classSearchIdSet=useMemo(()=>new Set(classSearchIds),[classSearchIds]);
   const classFilterIdSet=useMemo(()=>new Set(classFilterIds),[classFilterIds]);
   const results=useMemo(()=>mergedStudios.filter(s=>{
-    if(mapSearchFilter && !globalSearchIdSet.has(s.id) && !s.name.toLowerCase().includes(mapSearchFilter) && !s.area.toLowerCase().includes(mapSearchFilter) && !s.tags.some(t=>t.toLowerCase().includes(mapSearchFilter)) && !classSearchIdSet.has(s.id)) return false;
+    if(mapSearchFilter && !studioMatchesSearchText(mapSearchFilter,s) && !classSearchIdSet.has(s.id)) return false;
     if((adult||kids)&&!((adult&&s.adult)||(kids&&s.kids)))return false;
     if(coupon&&!s.coupon)return false;
     if(eventOnly&&!eventStudioIds.has(s.id))return false;
@@ -739,7 +740,7 @@ export default function Home() {
       if(Math.abs(s.lat-searchedRegion.latitude)>latSpan||Math.abs(s.lng-searchedRegion.longitude)>lngSpan)return false;
     }
     return true;
-  }),[mergedStudios,globalSearchIdSet,mapSearchFilter,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,level,dayFilter,timeFilter,durationFilter,hasClassLevelFilters,classFilterIdSet,maxDistance,areaLocked,searchedRegion,region]);
+  }),[mergedStudios,mapSearchFilter,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,level,dayFilter,timeFilter,durationFilter,hasClassLevelFilters,classFilterIdSet,maxDistance,areaLocked,searchedRegion,region]);
 
   const mapMarkers=useMemo(()=>{
     // Keep the initial map light; retain only explicitly searched results or a selected pin.
@@ -1005,13 +1006,8 @@ export default function Home() {
     const regionKey=Object.keys(REGIONAL_SEARCH).sort((a,b)=>b.length-a.length).find(key=>q.includes(key));
     const normalizedQuery=query.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
     const localMatches=rankStudioSearchResults(query,[...new Map([...studios,...directoryStudios,...globalSearchStudios]
-      .filter(studio=>{
-        const name=studio.name.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-        const address=String(studio.address||"").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-        const area=studio.area.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-        const tags=(studio.tags||[]).join(" ").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-        return name.includes(normalizedQuery)||address.includes(normalizedQuery)||area.includes(normalizedQuery)||tags.includes(normalizedQuery)||isSimilarStudioName(query,studio.name);
-      }).filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()]).slice(0,10);
+      .filter(studio=>studioMatchesSearchText(query,studio))
+      .filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()]).slice(0,10);
     // Resolve region names only from academy addresses/coordinates already stored on-device.
     // This intentionally avoids geocoding and any map remount or SDK reinitialization.
     const regionQuery=(query.trim().split(/\s+/).pop()||query).toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
@@ -1135,8 +1131,9 @@ export default function Home() {
         const earlyById=new Map<string,any>();
         dbResult.rows.forEach(row=>{if(row?.id)earlyById.set(String(row.id),row);});
         const earlyMapped=[...earlyById.values()].map(mapStudioRecord);
-        const earlyMatching=[...new Map([...earlyMapped,...studios,...directoryStudios]
-          .filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()];
+        const earlyMatching=rankStudioSearchResults(query,[...new Map([...earlyMapped,...studios,...directoryStudios]
+          .filter(studio=>studioMatchesSearchText(query,studio))
+          .filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()]);
         if(earlyMatching.length){
           applyMapSearchResults(rankStudioSearchResults(query,earlyMatching).slice(0,10));
           setSearchSubmitting(false);
@@ -1153,7 +1150,7 @@ export default function Home() {
     }
     const mapped:Studio[]=remoteRows.map(mapStudioRecord);
     let matchingClassIds=classSearchIds;
-    if(!mapped.length&&!localMatches.length&&supabase&&query.length>=2){try{matchingClassIds=await searchStudioIdsByClassName(query);}catch{matchingClassIds=classSearchIds;}if(requestId!==searchSubmitRequestId.current)return;setClassSearchIds(matchingClassIds);}
+    if(supabase&&query.length>=2){try{matchingClassIds=await searchStudioIdsByClassName(query);}catch{matchingClassIds=classSearchIds;}if(requestId!==searchSubmitRequestId.current)return;setClassSearchIds(matchingClassIds);}
     if(requestId!==searchSubmitRequestId.current)return;
     const matching=[...new Map([...localMatches,...mapped,...studios.filter(studio=>matchingClassIds.includes(studio.id)),...directoryStudios.filter(studio=>matchingClassIds.includes(studio.id))].filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()];
     if(!matching.length&&kakaoSearchFailure&&!regionKey){
@@ -1165,7 +1162,9 @@ export default function Home() {
     }
     if(matching.length){
       setAreaLocked(false);
-      const ordered=rankStudioSearchResults(query,matching).slice(0,10);
+      const textOrdered=rankStudioSearchResults(query,matching);
+      const classOnly=matching.filter(studio=>matchingClassIds.includes(studio.id)&&!studioMatchesSearchText(query,studio));
+      const ordered=[...textOrdered,...classOnly.filter(studio=>!textOrdered.some(item=>item.id===studio.id))].slice(0,10);
       if(ordered.length>1){
         applyMapSearchResults(ordered);
         setSearchSubmitting(false);
@@ -1557,15 +1556,18 @@ export default function Home() {
     const queryAtStart=search.trim();
     const normalizedTerm=queryAtStart.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
     const localPool=[...new Map([...directoryStudios,...studios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()];
+    let viewportClassIds:string[]=[];
+    if(queryAtStart.length>=2){try{viewportClassIds=await searchStudioIdsByClassName(queryAtStart);}catch{viewportClassIds=classSearchIds;}}
+    if(requestId!==areaSearchRequestId.current)return;
+    setClassSearchIds(viewportClassIds);
+    const viewportClassSet=new Set(viewportClassIds);
     const matches=localPool.filter(studio=>{
       const withinViewport=Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)
         &&Math.abs(studio.lat-target.latitude)<=target.latitudeDelta/2
         &&Math.abs(studio.lng-target.longitude)<=target.longitudeDelta/2;
       if(!withinViewport)return false;
       if(!normalizedTerm)return true;
-      const searchable=[studio.name,studio.area,studio.address||"",...(studio.tags||[])]
-        .join(" ").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-      return searchable.includes(normalizedTerm);
+      return studioMatchesSearchText(queryAtStart,studio)||viewportClassSet.has(studio.id);
     }).filter(studio=>!isExcludedStudioSearchResult(studio.name));
     setHasMapSearchRequested(true);
     setSearchedRegion(target);
