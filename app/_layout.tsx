@@ -113,8 +113,28 @@ export default function RootLayout() {
     void trackEvent("app_start");
   },[]);
   useEffect(()=>{
-    const timer=setTimeout(()=>setShowSplash(false),1600);
-    return()=>clearTimeout(timer);
+    let active=true;
+    let directoryReady=false;
+    let minimumElapsed=false;
+    const hideWhenReady=()=>{
+      if(active&&directoryReady&&minimumElapsed)setShowSplash(false);
+    };
+    const subscription=DeviceEventEmitter.addListener("balletmate:academy-directory-ready",()=>{
+      directoryReady=true;
+      hideWhenReady();
+    });
+    const minimumTimer=setTimeout(()=>{
+      minimumElapsed=true;
+      hideWhenReady();
+    },800);
+    // Do not trap users on the splash screen when the network or DB is slow.
+    const maximumTimer=setTimeout(()=>setShowSplash(false),2000);
+    return()=>{
+      active=false;
+      subscription.remove();
+      clearTimeout(minimumTimer);
+      clearTimeout(maximumTimer);
+    };
   },[]);
   useEffect(()=>{
     let active=true;
