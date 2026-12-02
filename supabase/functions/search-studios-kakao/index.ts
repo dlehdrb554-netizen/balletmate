@@ -114,8 +114,14 @@ Deno.serve(async (req) => {
       if (!id || !name) continue;
       const address = String(item.road_address_name || item.address_name || "").trim();
       const needle = normalize(query);
-      const searchable = normalize(name + " " + address);
-      if (!needle || !searchable.includes(needle)) continue;
+      const searchableName = normalize(name);
+      const searchableAddress = normalize(address);
+      const tokens = query.split(/\\s+/).map(normalize).filter(Boolean);
+      const nameMatch = searchableName.includes(needle);
+      const addressMatch = searchableAddress.includes(needle);
+      const addressTokenMatch = tokens.length > 1 && tokens.every(token => searchableAddress.includes(token));
+      if (!needle || (!nameMatch && !addressMatch && !addressTokenMatch)) continue;
+      const category = String(item.category_name ?? "");
       const relevantName = /(발레|무용|댄스|ballet|dance)/i.test(name);
       const educationCategory = /(발레|무용|댄스)/.test(category);
       const excludedCategory = /(숙박|모텔|호텔|음식|카페|주점|미용|병원|의료|의원|산부인과|약국|치과|한의원|보건|사우나|찜질방|목욕탕|부동산)/.test(category);
