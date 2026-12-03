@@ -42,7 +42,8 @@
     "expo-sharing": "~14.0.8",
     "xlsx": "^0.18.5",
     "@react-native-firebase/app": "23.8.8",
-    "@react-native-firebase/analytics": "23.8.8"
+    "@react-native-firebase/analytics": "23.8.8",
+    "expo-clipboard": "~8.0.8"
   },
   "devDependencies": {
     "@types/react": "~19.1.10",
