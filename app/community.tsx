@@ -278,7 +278,7 @@ export default function Community(){
  };
  const copyPostBody=async(post:Post)=>{
   const parsed=parsePostContent(post.content);
-  const text=parsed.blocks.map(block=>block.type==="image"?"\\n\\n":(block.value||"")).join("").replace(/\\n{3,}/g,"\\n\\n").trim();
+  const text=parsed.blocks.map(block=>block.type==="image"?"\n\n":(block.value||"")).join("").replace(/\n{3,}/g,"\n\n").trim();
   if(!text){Alert.alert("복사할 내용 없음","이 게시글에는 복사할 본문 텍스트가 없습니다.");return;}
   try{
    await Clipboard.setStringAsync(text);
