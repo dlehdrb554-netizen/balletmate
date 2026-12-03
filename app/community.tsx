@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState, useMemo} from "react";
+import * as Clipboard from "expo-clipboard";
 import { getUserErrorMessage } from "../lib/error-utils";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {Image as ExpoImage} from "expo-image";
@@ -274,6 +275,17 @@ export default function Community(){
   const rows=(data||[]) as Comment[];
    setComments(rows);
    void resolveCommunityAvatars([posts.find(post=>post.id===postId)?.author_id||"",...rows.map(comment=>comment.author_id)],supabase,value=>setAuthorAvatars(current=>({...current,...value}))).catch(error=>console.warn("Community comment avatars unavailable:",error));
+ };
+ const copyPostBody=async(post:Post)=>{
+  const parsed=parsePostContent(post.content);
+  const text=parsed.blocks.map(block=>block.type==="image"?"\\n\\n":(block.value||"")).join("").replace(/\\n{3,}/g,"\\n\\n").trim();
+  if(!text){Alert.alert("복사할 내용 없음","이 게시글에는 복사할 본문 텍스트가 없습니다.");return;}
+  try{
+   await Clipboard.setStringAsync(text);
+   Alert.alert("복사 완료","게시글 본문을 복사했습니다.");
+  }catch(error:any){
+   Alert.alert("복사 실패",getUserErrorMessage(error,"본문을 복사하지 못했습니다."));
+  }
  };
  const openPost=async(post:Post)=>{
   const requestId=++commentRequestId.current;
@@ -646,7 +658,7 @@ export default function Community(){
    <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":"height"} keyboardVerticalOffset={Platform.OS==="ios"?insets.top:0}><ScrollView ref={commentDetailScrollRef} onContentSizeChange={()=>{if(commentPhoto||keyboardVisible)requestAnimationFrame(()=>commentDetailScrollRef.current?.scrollToEnd({animated:true}));}} contentContainerStyle={s.detailContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
     <View style={s.postDetail}>
      <View style={s.categoryBadge}><Text style={s.categoryText}>{selected.category}</Text></View>
-     <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><Text style={[s.postTitle,{flex:1}]}>{selected.title}</Text><Pressable onPress={()=>void toggleBookmark(selected)} accessibilityRole="button" accessibilityLabel={bookmarkedIds.includes(selected.id)?"북마크 해제":"북마크 저장"}><Ionicons name={bookmarkedIds.includes(selected.id)?"bookmark":"bookmark-outline"} size={22} color={C.purple}/></Pressable></View>
+     <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:10}}><Text style={[s.postTitle,{flex:1}]}>{selected.title}</Text><View style={{flexDirection:"row",alignItems:"center",gap:12,marginTop:12}}><Pressable onPress={()=>void copyPostBody(selected)} accessibilityRole="button" accessibilityLabel="게시글 본문 복사" style={{minHeight:40,flexDirection:"row",alignItems:"center",gap:4,paddingHorizontal:8}}><Ionicons name="copy-outline" size={17} color={C.purple}/><Text style={{fontSize:11,fontWeight:"800",color:C.purple}}>본문 복사</Text></Pressable><Pressable onPress={()=>void toggleBookmark(selected)} accessibilityRole="button" accessibilityLabel={bookmarkedIds.includes(selected.id)?"북마크 해제":"북마크 저장"}><Ionicons name={bookmarkedIds.includes(selected.id)?"bookmark":"bookmark-outline"} size={22} color={C.purple}/></Pressable></View></View>
      <View style={s.authorIdentity}>{authorAvatars[selected.author_id]?<ExpoImage source={{uri:authorAvatars[selected.author_id]!}} cachePolicy="memory-disk" contentFit="cover" style={s.authorAvatar}/>:<View style={s.authorAvatarFallback}><Ionicons name="person" size={15} color={C.purple}/></View>}<Text style={s.meta}>{selected.author_name||"발레메이트 회원"} · {timeLabel(selected.created_at)}</Text></View>
      {parsePostContent(selected.content).hasInlineImages?<View style={s.inlinePostBody}>{parsePostContent(selected.content).blocks.map((block,index)=>block.type==="image"&&block.photoIndex!==undefined&&selected.image_urls[block.photoIndex]?<View key={"photo-"+index} style={s.detailPhotoItem}><Pressable onPress={()=>setViewerIndex(getPostImageIndices(selected).indexOf(block.photoIndex!))} accessibilityRole="button" accessibilityLabel={"사진 "+(block.photoIndex+1)+" 크게 보기"}><Image source={{uri:selected.image_urls[block.photoIndex]}} style={s.detailPhoto} resizeMode="cover"/></Pressable>{Boolean(parsePostContent(selected.content).captions[block.photoIndex])&&<Text style={s.photoCaption}>{parsePostContent(selected.content).captions[block.photoIndex]}</Text>}</View>:<React.Fragment key={"text-"+index}>{renderLinkedText(block.value||"",s.inlinePostText)}</React.Fragment>)}</View>:<>{renderLinkedText(parsePostContent(selected.content).body,s.postBody)}{!!selected.image_urls?.length&&<View style={s.detailPhotoList}>{selected.image_urls.map((url,index)=><View key={url} style={s.detailPhotoItem}><Pressable onPress={()=>setViewerIndex(index)} accessibilityRole="button" accessibilityLabel={"사진 "+(index+1)+" 크게 보기"}><Image source={{uri:url}} style={s.detailPhoto} resizeMode="cover"/></Pressable>{Boolean(parsePostContent(selected.content).captions[index])&&<Text style={s.photoCaption}>{parsePostContent(selected.content).captions[index]}</Text>}</View>)}</View>}</>}
      {selected.author_id===userId||isAdmin?<View style={{flexDirection:"row",alignItems:"center",gap:16,marginTop:14}}><Pressable onPress={()=>startEditPost(selected)}><Text style={[s.deleteText,{color:C.purple,marginTop:0}]}>수정</Text></Pressable><Pressable onPress={()=>removePost(selected)}><Text style={[s.deleteText,{marginTop:0}]}>{isAdmin&&selected.author_id!==userId?"관리자 삭제":"삭제"}</Text></Pressable></View>:<View style={s.moderationActions}><Pressable onPress={()=>reportContent("post",selected.id,selected.author_id)}><Text style={s.deleteText}>작성자·콘텐츠 신고</Text></Pressable><Pressable onPress={()=>blockUser(selected.author_id,selected.author_name||"해당")}><Text style={s.deleteText}>차단</Text></Pressable></View>}
