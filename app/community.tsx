@@ -139,6 +139,8 @@ export default function Community(){
  const [uploadedPhotoFiles,setUploadedPhotoFiles]=useState<Record<string,{url:string;path:string}>>({});
  const [composerPhotoPreview,setComposerPhotoPreview]=useState<number|null>(null);
  const [viewerIndex,setViewerIndex]=useState<number|null>(null);
+ const [viewerHintVisible,setViewerHintVisible]=useState(false);
+ const viewerHintShown=useRef(false);
  const [editingPhoto,setEditingPhoto]=useState(false);
  const [userId,setUserId]=useState<string|null>(null);
 
@@ -153,6 +155,17 @@ export default function Community(){
  const commentRequestId=useRef(0);
  const selectedPostIdRef=useRef<string|null>(null);
   useEffect(()=>{const subscription=DeviceEventEmitter.addListener("balletmate:profile-avatar-changed",(url:string|null)=>{if(!userId||!url)return;avatarMemoryCache[userId]=url;setAuthorAvatars(current=>({...current,[userId]:url}));void AsyncStorage.setItem(AVATAR_CACHE_KEY,JSON.stringify(avatarMemoryCache)).catch(()=>{});});return()=>subscription.remove();},[userId]);
+
+ useEffect(()=>{
+  if(viewerIndex===null||viewerHintShown.current)return;
+  viewerHintShown.current=true;
+  setViewerHintVisible(true);
+ },[viewerIndex]);
+ useEffect(()=>{
+  if(!viewerHintVisible)return;
+  const timer=setTimeout(()=>setViewerHintVisible(false),3500);
+  return()=>clearTimeout(timer);
+ },[viewerHintVisible]);
 
  const postRequestId=useRef(0);
  const loadPosts=useCallback(async()=>{
@@ -743,7 +756,7 @@ export default function Community(){
     {viewerIndex!==null&&selected&&getPostImageIndices(selected)[viewerIndex]!==undefined&&<ZoomablePhoto uri={selected.image_urls[getPostImageIndices(selected)[viewerIndex]]} onDismiss={()=>setViewerIndex(null)} onSwipeLeft={()=>setViewerIndex(index=>index===null?null:Math.min(getPostImageIndices(selected).length-1,index+1))} onSwipeRight={()=>setViewerIndex(index=>index===null?null:Math.max(0,index-1))}/>}
     <View style={s.viewerFooter}>
      <Pressable style={s.viewerNavButton} disabled={viewerIndex===null||viewerIndex===0} onPress={()=>setViewerIndex(index=>index===null?null:Math.max(0,index-1))}><Ionicons name="chevron-back" size={25} color={viewerIndex===0?"#777":"#FFFFFF"}/></Pressable>
-     <Text style={s.viewerHint}>두 손가락 확대 · 두 번 탭 · 좌우 넘김 · 아래로 닫기</Text>
+     {viewerHintVisible&&<Text style={s.viewerHint}>두 손가락 확대 · 두 번 탭 · 좌우 넘김 · 아래로 닫기</Text>}
      <Pressable style={s.viewerNavButton} disabled={viewerIndex===null||viewerIndex>=(selected?getPostImageIndices(selected).length:1)-1} onPress={()=>setViewerIndex(index=>index===null?null:Math.min((selected?getPostImageIndices(selected).length:1)-1,index+1))}><Ionicons name="chevron-forward" size={25} color={viewerIndex===(selected?getPostImageIndices(selected).length:1)-1?"#777":"#FFFFFF"}/></Pressable>
     </View>
    </View></GestureHandlerRootView>
