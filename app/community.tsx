@@ -24,6 +24,7 @@ type RenderBlock={type:"text"|"image";value?:string;photoIndex?:number};
 type EditPostPhoto={uri:string;existingUrl?:string;asset?:ImagePicker.ImagePickerAsset;originalIndex?:number;caption?:string};
 const C={bg:"#FAF9FC",ink:"#252238",muted:"#625E70",purple:"#653BB7",pale:"#F3F0FF",line:"#EAE7F0",red:"#D04444",green:"#18875B"};
 const AVATAR_CACHE_KEY="balletmate.community.avatars.v1";
+const VIEWER_HINT_SEEN_KEY="balletmate.community.viewerHintSeen.v1";
 const avatarMemoryCache:Record<string,string|null>={};
 let avatarCacheLoad:Promise<void>|null=null;
 const resolveCommunityAvatars=async(ids:string[],client:NonNullable<typeof supabase>,onUpdate:(value:Record<string,string|null>)=>void)=>{
@@ -159,8 +160,16 @@ export default function Community(){
  useEffect(()=>{
   if(viewerIndex===null||viewerHintShown.current)return;
   viewerHintShown.current=true;
-  setViewerHintVisible(true);
- },[viewerIndex]);
+  let active=true;
+  AsyncStorage.getItem(VIEWER_HINT_SEEN_KEY).then(seen=>{
+   if(!active||seen==="1")return;
+   setViewerHintVisible(true);
+   void AsyncStorage.setItem(VIEWER_HINT_SEEN_KEY,"1").catch(()=>{});
+  }).catch(()=>{
+   if(active)setViewerHintVisible(true);
+  });
+  return()=>{active=false;};
+ },[viewerIndex!==null]);
  useEffect(()=>{
   if(!viewerHintVisible)return;
   const timer=setTimeout(()=>setViewerHintVisible(false),3500);
