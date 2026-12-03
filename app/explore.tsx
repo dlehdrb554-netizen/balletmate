@@ -787,15 +787,16 @@ export default function Home() {
     return true;
   }),[mergedStudios,mapSearchFilter,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,level,dayFilter,timeFilter,durationFilter,hasClassLevelFilters,classFilterIdSet,maxDistance,areaLocked,searchedRegion,region]);
 
+  const hasActiveMapFilters=!!(adult||kids||coupon||eventOnly||level||dayFilter||timeFilter||durationFilter!==null||classTypeFilter||maxDistance!==null);
   const mapMarkers=useMemo(()=>{
     // Active filters take precedence over previously committed search pins.
-    const markerSource=activeFilters>0?results:(!areaLocked&&searchMatches.length?searchMatches:results);
+    const markerSource=hasActiveMapFilters?results:(!areaLocked&&searchMatches.length?searchMatches:results);
     const visible=new Map((hasMapSearchRequested?markerSource:[]).map(studio=>[studio.id,studio]));
-    if(selected&&(!activeFilters||results.some(studio=>studio.id===selected.id)))visible.set(selected.id,selected);
+    if(selected&&(!hasActiveMapFilters||results.some(studio=>studio.id===selected.id)))visible.set(selected.id,selected);
     return [...visible.values()].filter(studio=>!studio.isKakaoLiveSearch&&Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)&&Math.abs(studio.lat)<=90&&Math.abs(studio.lng)<=180)
       .map(studio=>({id:studio.id,name:studio.name,area:studio.area,latitude:studio.lat,longitude:studio.lng}));
-  },[results,searchMatches,areaLocked,selected,hasMapSearchRequested,activeFilters]);
-  const searchedStudioIds=useMemo(()=>activeFilters>0?[]:searchMatches.map(item=>item.id),[searchMatches,activeFilters]);
+  },[results,searchMatches,areaLocked,selected,hasMapSearchRequested,hasActiveMapFilters]);
+  const searchedStudioIds=useMemo(()=>hasActiveMapFilters?[]:searchMatches.map(item=>item.id),[searchMatches,hasActiveMapFilters]);
   const handleMapRegionChange=useCallback((next:Region,source:"programmatic"|"user"="user")=>{
     setRegion(next);
     if(source==="programmatic")return;
