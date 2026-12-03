@@ -788,15 +788,14 @@ export default function Home() {
   }),[mergedStudios,mapSearchFilter,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,level,dayFilter,timeFilter,durationFilter,hasClassLevelFilters,classFilterIdSet,maxDistance,areaLocked,searchedRegion,region]);
 
   const mapMarkers=useMemo(()=>{
-    // A committed global search owns its pins; unrelated active filters must not hide its exact matches.
-    // Viewport searches keep using the filtered result set, and nearby mode has no stale search matches.
-    const markerSource=!areaLocked&&searchMatches.length?searchMatches:results;
+    // Active filters take precedence over previously committed search pins.
+    const markerSource=activeFilters>0?results:(!areaLocked&&searchMatches.length?searchMatches:results);
     const visible=new Map((hasMapSearchRequested?markerSource:[]).map(studio=>[studio.id,studio]));
-    if(selected)visible.set(selected.id,selected);
+    if(selected&&(!activeFilters||results.some(studio=>studio.id===selected.id)))visible.set(selected.id,selected);
     return [...visible.values()].filter(studio=>!studio.isKakaoLiveSearch&&Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)&&Math.abs(studio.lat)<=90&&Math.abs(studio.lng)<=180)
       .map(studio=>({id:studio.id,name:studio.name,area:studio.area,latitude:studio.lat,longitude:studio.lng}));
-  },[results,searchMatches,areaLocked,selected,hasMapSearchRequested]);
-  const searchedStudioIds=useMemo(()=>searchMatches.map(item=>item.id),[searchMatches]);
+  },[results,searchMatches,areaLocked,selected,hasMapSearchRequested,activeFilters]);
+  const searchedStudioIds=useMemo(()=>activeFilters>0?[]:searchMatches.map(item=>item.id),[searchMatches,activeFilters]);
   const handleMapRegionChange=useCallback((next:Region,source:"programmatic"|"user"="user")=>{
     setRegion(next);
     if(source==="programmatic")return;
