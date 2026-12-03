@@ -283,14 +283,6 @@ export default function Community(){
   try{await Clipboard.setStringAsync(text);}
   catch(error:any){Alert.alert("복사 실패",getUserErrorMessage(error,"본문을 복사하지 못했습니다."));}
  };
- const showPostCopyMenu=(post:Post)=>{
-  const copy=()=>{void copyPostBody(post);};
-  if(Platform.OS==="ios"){
-   ActionSheetIOS.showActionSheetWithOptions({options:["취소","텍스트 복사"],cancelButtonIndex:0},index=>{if(index===1)copy();});
-  }else{
-   Alert.alert("게시글","",[{text:"취소",style:"cancel"},{text:"텍스트 복사",onPress:copy}]);
-  }
- };
 
  const openPost=async(post:Post)=>{
   const requestId=++commentRequestId.current;
@@ -661,7 +653,7 @@ export default function Community(){
   </View>
   {selected?
    <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":"height"} keyboardVerticalOffset={Platform.OS==="ios"?insets.top:0}><ScrollView ref={commentDetailScrollRef} onContentSizeChange={()=>{if(commentPhoto||keyboardVisible)requestAnimationFrame(()=>commentDetailScrollRef.current?.scrollToEnd({animated:true}));}} contentContainerStyle={s.detailContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
-    <Pressable style={s.postDetail} onLongPress={()=>showPostCopyMenu(selected)} delayLongPress={400}>
+    <Pressable style={s.postDetail} onLongPress={()=>void copyPostBody(selected)} delayLongPress={400}>
      <View style={s.categoryBadge}><Text style={s.categoryText}>{selected.category}</Text></View>
      <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:10}}><Text style={[s.postTitle,{flex:1}]}>{selected.title}</Text><View style={{flexDirection:"row",alignItems:"center",gap:12,marginTop:12}}><Pressable onPress={()=>void toggleBookmark(selected)} accessibilityRole="button" accessibilityLabel={bookmarkedIds.includes(selected.id)?"북마크 해제":"북마크 저장"}><Ionicons name={bookmarkedIds.includes(selected.id)?"bookmark":"bookmark-outline"} size={22} color={C.purple}/></Pressable></View></View>
      <View style={s.authorIdentity}>{authorAvatars[selected.author_id]?<ExpoImage source={{uri:authorAvatars[selected.author_id]!}} cachePolicy="memory-disk" contentFit="cover" style={s.authorAvatar}/>:<View style={s.authorAvatarFallback}><Ionicons name="person" size={15} color={C.purple}/></View>}<Text style={s.meta}>{selected.author_name||"발레메이트 회원"} · {timeLabel(selected.created_at)}</Text></View>
