@@ -1,7 +1,7 @@
 import React, {useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from "react";
 import { getUserErrorMessage } from "../lib/error-utils";
 import BottomSheet, {BottomSheetScrollView} from "@gorhom/bottom-sheet";
-import {Gesture, GestureDetector, GestureHandlerRootView, NativeViewGestureHandler} from "react-native-gesture-handler";
+import {Gesture, GestureDetector, GestureHandlerRootView} from "react-native-gesture-handler";
 import ReanimatedAnimated, {runOnJS,useSharedValue,useAnimatedStyle,withSpring} from "react-native-reanimated";
 import {themeStyles } from "../lib/theme";
 import { floatingNavClearance } from "../lib/layout";
