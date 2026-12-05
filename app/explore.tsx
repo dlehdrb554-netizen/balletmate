@@ -786,7 +786,7 @@ export default function Home() {
     return true;
   }),[mergedStudios,mapSearchFilter,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,level,dayFilters,timeFilter,durationFilter,hasClassLevelFilters,classFilterIdSet,maxDistance,areaLocked,searchedRegion,region]);
 
-  const hasActiveMapFilters=!!(adult||kids||coupon||eventOnly||level||dayFilters||timeFilter||durationFilter!==null||classTypeFilter||maxDistance!==null);
+  const hasActiveMapFilters=!!(adult||kids||coupon||eventOnly||level||dayFilters.length>0||timeFilter||durationFilter!==null||classTypeFilter||maxDistance!==null);
   const mapMarkers=useMemo(()=>{
     // Active filters take precedence over previously committed search pins.
     const markerSource=hasActiveMapFilters?results:(!areaLocked&&searchMatches.length?searchMatches:results);
