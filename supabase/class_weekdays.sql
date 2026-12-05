@@ -54,9 +54,10 @@ BEGIN
       RAISE EXCEPTION '이미 등록된 수업명입니다: %',v_title;
     END IF;
 
-    INSERT INTO public.classes(studio_id,title,audience,level,class_type,duration_minutes,price,instructor,is_active)
+    INSERT INTO public.classes(studio_id,title,audience,level,class_type,duration_minutes,price,instructor,weekdays,is_active)
     VALUES(p_studio_id,v_title,v_audience,nullif(trim(v_row->>'level'),''),nullif(trim(v_row->>'class_type'),''),
-      v_duration,v_price,nullif(trim(v_row->>'instructor'),''),true)
+      v_duration,v_price,nullif(trim(v_row->>'instructor'),''),
+      ARRAY(SELECT DISTINCT weekday_text::smallint FROM jsonb_array_elements_text(coalesce(v_row->'weekdays','[]'::jsonb)) AS weekday_values(weekday_text) ORDER BY weekday_text::smallint),true)
     RETURNING id INTO v_class_id;
 
     IF jsonb_typeof(v_row->'sessions') = 'array' THEN
