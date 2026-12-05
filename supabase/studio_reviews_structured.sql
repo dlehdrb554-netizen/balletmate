@@ -49,7 +49,7 @@ BEGIN
   NEW.pros := coalesce(btrim(NEW.pros), '');
   NEW.cons := coalesce(btrim(NEW.cons), '');
 
-  IF char_length(NEW.pros) > 500 OR char_length(NEW.cons) > 500 THEN
+  IF char_length(NEW.pros) > 500 OR char_length(NEW.cons) > 500 OR char_length(NEW.pros)+char_length(NEW.cons)>900 THEN
     RAISE EXCEPTION '좋았던 점과 아쉬웠던 점은 각각 500자 이내로 작성해 주세요.';
   END IF;
 
