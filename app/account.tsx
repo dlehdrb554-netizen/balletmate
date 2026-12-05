@@ -180,8 +180,8 @@ export default function Account(){
         <Pressable style={s.googleOfficialButton} disabled={!!loadingProvider||connected("google")} onPress={()=>linkSocial("google")} accessibilityRole="button" accessibilityLabel={connected("google")?"Google 계정 연결됨":"Google 계정 연결"} accessibilityState={{disabled:!!loadingProvider||connected("google")}}>
           <Image source={isDark?require("../assets/auth/Theme=Dark, Show text=Yes, Shape=Square, Platform=Android+Web.png"):require("../assets/auth/Theme=Light, Show text=Yes, Shape=Pill, Platform=Android+Web.png")} contentFit="contain" cachePolicy="memory-disk" style={s.googleOfficialImage}/>
          </Pressable>
-        <Pressable style={s.kakaoConnectButton} disabled={!!loadingProvider||connected("kakao")} onPress={()=>linkSocial("kakao")} accessibilityRole="button" accessibilityLabel="카카오 계정 연결">
-         <Image source={require("../assets/auth/kakao-login-icon.png")} contentFit="contain" style={{width:18,height:18}}/><Text style={s.kakaoConnectText}>{connected("kakao")?"카카오 계정 연결됨":loadingProvider==="kakao"?"연결 중…":"카카오 계정 연결"}</Text>
+        <Pressable style={s.kakaoBrandButton} disabled={!!loadingProvider||connected("kakao")} onPress={()=>linkSocial("kakao")} accessibilityRole="button" accessibilityLabel="카카오 계정 연결" accessibilityState={{disabled:!!loadingProvider||connected("kakao")}}>
+         <Image source={require("../assets/auth/kakao-login-icon.png")} contentFit="contain" style={s.kakaoBrandSymbol}/><Text style={s.kakaoBrandText}>{connected("kakao")?"카카오 계정 연결됨":loadingProvider==="kakao"?"연결 중…":"카카오 계정 연결"}</Text>
         </Pressable>
        </View>
       </View>
@@ -196,9 +196,8 @@ export default function Account(){
         <Pressable style={s.googleOfficialButton} disabled={!!loadingProvider} onPress={()=>signInSocial("google")} accessibilityRole="button" accessibilityLabel="Google 계정으로 계속하기" accessibilityState={{disabled:!!loadingProvider}}>
           <Image source={isDark?require("../assets/auth/Theme=Dark, Show text=Yes, Shape=Square, Platform=Android+Web.png"):require("../assets/auth/Theme=Light, Show text=Yes, Shape=Pill, Platform=Android+Web.png")} contentFit="contain" cachePolicy="memory-disk" style={s.googleOfficialImage}/>
          </Pressable>
-        <Pressable style={s.kakaoLoginButton} disabled={!!loadingProvider} onPress={()=>signInSocial("kakao")} accessibilityRole="button" accessibilityLabel={loadingProvider==="kakao"?"카카오 계정 연결 중":"카카오 계정으로 계속"}>
-         <Image source={require("../assets/auth/kakao-login-kr.png")} contentFit="contain" style={s.kakaoLoginImage}/>
-         
+        <Pressable style={s.kakaoBrandButton} disabled={!!loadingProvider} onPress={()=>signInSocial("kakao")} accessibilityRole="button" accessibilityLabel={loadingProvider==="kakao"?"카카오 계정 연결 중":"카카오 계정으로 계속"} accessibilityState={{disabled:!!loadingProvider}}>
+         <Image source={require("../assets/auth/kakao-login-icon.png")} contentFit="contain" style={s.kakaoBrandSymbol}/><Text style={s.kakaoBrandText}>{loadingProvider==="kakao"?"연결 중…":"카카오 로그인"}</Text>
         </Pressable>
        </View>
        <View style={s.separator}><View style={s.separatorLine}/><Text style={s.separatorText}>또는 이메일로 계속하기</Text><View style={s.separatorLine}/></View>
@@ -233,13 +232,12 @@ const createS = (dark:boolean) => StyleSheet.create(themeStyles({
  card:{backgroundColor:"#FFFFFF",borderRadius:22,borderWidth:1,borderColor:C.line,padding:20,marginTop:24},
  socialRow:{flexDirection:"column",alignItems:"stretch",justifyContent:"center",gap:12,marginTop:16,marginBottom:6},
  socialItem:{minWidth:52,alignItems:"center",gap:7},
-  googleOfficialButton:{width:"100%",height:52,minHeight:52,maxHeight:52,alignItems:"center",justifyContent:"center",backgroundColor:"transparent",padding:0,overflow:"hidden"},
-  googleOfficialImage:{width:"100%",height:52},
- kakaoLoginButton:{width:"100%",height:52,minHeight:52,maxHeight:52,justifyContent:"center",alignItems:"center",backgroundColor:"#FEE500",borderRadius:12,overflow:"hidden"},
- kakaoLoginImage:{width:"100%",height:52},
- kakaoConnectButton:{width:"100%",height:52,minHeight:52,maxHeight:52,paddingHorizontal:12,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8,backgroundColor:"#FEE500",borderRadius:12},
- kakaoConnectText:{fontSize:13,fontWeight:"800",color:"#000000"},
- socialIconButton:{width:52,height:52,borderRadius:26,alignItems:"center",justifyContent:"center",borderWidth:1},
+  googleOfficialButton:{width:"100%",aspectRatio:4.5,alignItems:"center",justifyContent:"center",backgroundColor:"transparent",padding:0,overflow:"hidden"},
+  googleOfficialImage:{width:"100%",height:"100%"},
+  kakaoBrandButton:{width:"100%",aspectRatio:4.5,paddingHorizontal:12,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:9,backgroundColor:"#FEE500",borderRadius:12,overflow:"hidden"},
+  kakaoBrandSymbol:{width:24,height:24},
+  kakaoBrandText:{fontSize:16,lineHeight:16,fontWeight:"600",color:"#000000"},
+  socialIconButton:{width:52,height:52,borderRadius:26,alignItems:"center",justifyContent:"center",borderWidth:1},
  googleIconCircle:{backgroundColor:"#FFFFFF",borderColor:"#DADCE0"},
  googleMark:{fontSize:23,fontWeight:"900",color:"#4285F4"},
  socialLabel:{fontSize:12,fontWeight:"700",color:dark?"#A1A1AA":C.muted},
