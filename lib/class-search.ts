@@ -105,21 +105,18 @@ export async function searchStudiosByClassFilters(filters: ClassSearchFilters): 
       if (filters.durationMinutes && Number(row.duration_minutes) !== filters.durationMinutes) continue;
 
       const sessions = Array.isArray(row.class_sessions) ? row.class_sessions : [];
-      if (filters.weekdays?.length) {
-        const selectedDays = new Set(filters.weekdays.map(Number));
-        if (!sessions.some((session: any) => selectedDays.has(Number(session.weekday)))) continue;
-      } else if (filters.weekdayGroup) {
-        const matchingDay = sessions.some((session: any) => {
+      if (filters.weekdays?.length || filters.weekdayGroup || filters.timeOfDay) {
+        const selectedDays = new Set((filters.weekdays || []).map(Number));
+        const matchingSession = sessions.some((session: any) => {
           const day = Number(session.weekday);
-          return filters.weekdayGroup === "평일" ? day >= 1 && day <= 5 : day === 0 || day === 6;
+          const dayMatches = filters.weekdays?.length
+            ? selectedDays.has(day)
+            : !filters.weekdayGroup || (filters.weekdayGroup === "평일" ? day >= 1 && day <= 5 : day === 0 || day === 6);
+          const timeMatches = !filters.timeOfDay ||
+            (typeof session.start_time === "string" && matchesTime(session.start_time, filters.timeOfDay));
+          return dayMatches && timeMatches;
         });
-        if (!matchingDay) continue;
-      }
-      if (filters.timeOfDay) {
-        const matchingTime = sessions.some((session: any) =>
-          typeof session.start_time === "string" && matchesTime(session.start_time, filters.timeOfDay!)
-        );
-        if (!matchingTime) continue;
+        if (!matchingSession) continue;
       }
       ids.add(row.studio_id);
     }
