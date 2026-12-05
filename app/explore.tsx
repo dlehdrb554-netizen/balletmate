@@ -1535,9 +1535,11 @@ export default function Home() {
       // GPS starts a fresh nearby search; do not carry over the previous text query.
       searchSubmitRequestId.current++;
       areaSearchRequestId.current++;
-      areaSearchLoadingRef.current=false;
-      setAreaSearchSubmitting(false);
-      setBackendState(current=>current==="loading"?"empty":current);
+      if(areaSearchLoadingRef.current){
+        areaSearchLoadingRef.current=false;
+        setAreaSearchSubmitting(false);
+        setBackendState(current=>current==="loading"?"empty":current);
+      }
       liveClassSearchRequestId.current++;
       Keyboard.dismiss();
       setSearch("");
@@ -1947,7 +1949,7 @@ export default function Home() {
     if(current!==filterCurrent)setFilterCurrent(current);
   };
   const visibleFilterSections=FILTER_SECTIONS.filter(section=>section.key!=="classType"||classTypeOptions.length>0||!!classTypeFilter);
-  const resetListFilters=()=>{areaSearchRequestId.current++;areaSearchLoadingRef.current=false;setAreaSearchSubmitting(false);setBackendState(current=>current==="loading"?"empty":current);searchSubmitRequestId.current++;setSearchSubmitting(false);resetFilters();setRegionProvince("전체");setRegionCity("전체");setSelectedListRegion("전체");setSearch("");setGlobalSearchStudios([]);setSearchMatches([]);setAreaLocked(false);Keyboard.dismiss();};
+  const resetListFilters=()=>{areaSearchRequestId.current++;if(areaSearchLoadingRef.current){areaSearchLoadingRef.current=false;setAreaSearchSubmitting(false);setBackendState(current=>current==="loading"?"empty":current);}searchSubmitRequestId.current++;setSearchSubmitting(false);resetFilters();setRegionProvince("전체");setRegionCity("전체");setSelectedListRegion("전체");setSearch("");setGlobalSearchStudios([]);setSearchMatches([]);setAreaLocked(false);Keyboard.dismiss();};
   const openDirections=async(studio:Studio,provider:"google"|"kakao")=>{
     const destination=studio.address||studio.name;
     const url=provider==="google"
