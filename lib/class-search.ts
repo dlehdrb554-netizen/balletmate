@@ -4,8 +4,9 @@ export type ClassSearchFilters = {
   audiences?: Array<"adult" | "kids">;
   level?: string | null;
   classType?: string | null;
+  weekdays?: number[] | null;
   weekdayGroup?: "평일" | "주말" | null;
-  timeOfDay?: "오전" | "오후" | "저녁" | null;
+  timeOfDay?: "오전" | "오후" | null;
   durationMinutes?: number | null;
 };
 
@@ -54,14 +55,13 @@ export async function searchStudioIdsByClassName(query: string): Promise<string[
 }
 
 const hasClassFilter = (f: ClassSearchFilters) =>
-  !!(f.audiences?.length || f.level || f.classType || f.weekdayGroup || f.timeOfDay || f.durationMinutes);
+  !!(f.audiences?.length || f.level || f.classType || f.weekdays?.length || f.weekdayGroup || f.timeOfDay || f.durationMinutes);
 
-function matchesTime(value: string, period: "오전" | "오후" | "저녁") {
+function matchesTime(value: string, period: "오전" | "오후") {
   const hour = Number(value.slice(0, 2));
-  if (!Number.isFinite(hour)) return false;
+  if (!Number.isFinite(hour) || hour < 0 || hour > 23) return false;
   if (period === "오전") return hour >= 5 && hour < 12;
-  if (period === "오후") return hour >= 12 && hour < 18;
-  return hour >= 18 && hour <= 23;
+  return hour >= 12;
 }
 
 /**
@@ -74,6 +74,7 @@ export async function searchStudiosByClassFilters(filters: ClassSearchFilters): 
     audiences: filters.audiences || [],
     level: filters.level || null,
     classType: filters.classType || null,
+    weekdays: filters.weekdays || [],
     weekdayGroup: filters.weekdayGroup || null,
     timeOfDay: filters.timeOfDay || null,
     durationMinutes: filters.durationMinutes ?? null,
@@ -104,7 +105,10 @@ export async function searchStudiosByClassFilters(filters: ClassSearchFilters): 
       if (filters.durationMinutes && Number(row.duration_minutes) !== filters.durationMinutes) continue;
 
       const sessions = Array.isArray(row.class_sessions) ? row.class_sessions : [];
-      if (filters.weekdayGroup) {
+      if (filters.weekdays?.length) {
+        const selectedDays = new Set(filters.weekdays.map(Number));
+        if (!sessions.some((session: any) => selectedDays.has(Number(session.weekday)))) continue;
+      } else if (filters.weekdayGroup) {
         const matchingDay = sessions.some((session: any) => {
           const day = Number(session.weekday);
           return filters.weekdayGroup === "평일" ? day >= 1 && day <= 5 : day === 0 || day === 6;
