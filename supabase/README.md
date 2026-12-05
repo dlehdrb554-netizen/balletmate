@@ -51,7 +51,7 @@ Run the base schema and feature setup scripts in dependency order:
 4. `neis_ballet_discovery.sql`, `neis_ballet_pipeline_upgrade.sql`, `neis_ballet_candidate_matching.sql`, `neis_source_status_map_fix.sql`
 5. `studio_public_prices.sql`, `studio_public_schedules.sql`
 6. `studio_owner_claim_and_management.sql`, then `studio_owner_privacy_minimal_claims.sql`
-7. `studio_reviews.sql`, `studio_user_reports.sql`, `studio_report_resolution.sql`
+7. `studio_reviews.sql`, then `studio_reviews_structured.sql`, `studio_user_reports.sql`, `studio_report_resolution.sql`
 8. `studio_regional_search_and_review_rank.sql`, `class_filter_indexes.sql`
 9. `simplify_data_sources.sql`, `app_hardening.sql`, `fix_studio_delete_audit_fk_v2.sql`, `admin_sequence_permissions.sql`, `crawl_scheduler.sql`
 10. `studio_public_material_images.sql`
