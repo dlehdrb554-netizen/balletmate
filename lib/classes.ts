@@ -7,6 +7,7 @@ export type StudioClass = {
   level: string | null;
   class_type: string | null;
   duration_minutes: number | null;
+  weekdays: number[];
   price: number | null;
   class_sessions: { weekday: number; start_time: string; end_time: string | null; note: string | null; is_active?: boolean }[];
 };
@@ -50,7 +51,7 @@ export async function fetchClassesForStudio(studioId: string): Promise<StudioCla
   const request = (async () => {
     const { data, error } = await client
       .from("classes")
-      .select("id,title,audience,level,class_type,duration_minutes,price,class_sessions(weekday,start_time,end_time,note,is_active)")
+      .select("id,title,audience,level,class_type,duration_minutes,weekdays,price,class_sessions(weekday,start_time,end_time,note,is_active)")
       .eq("studio_id", studioId)
       .eq("is_active", true)
       .limit(50);
