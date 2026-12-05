@@ -5,7 +5,7 @@ import {themeStyles } from "../lib/theme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme} from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter, usePathname } from "expo-router";
 import * as Linking from "expo-linking";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../lib/supabase";
@@ -19,6 +19,7 @@ export default function Account(){
  const isDark=useColorScheme()==="dark";
  const s=useMemo(()=>createS(isDark,fontsLoaded),[isDark,fontsLoaded]);
  const router=useRouter();
+ const pathname=usePathname();
  const routeParams=useLocalSearchParams<{returnTo?:string;studioId?:string;studioName?:string;consentProvider?:string}>();
  const [name,setName]=useState("");
  const [pw,setPw]=useState("");
@@ -63,6 +64,8 @@ export default function Account(){
   setLoadingProvider(provider);
   try{
    if(routeParams.returnTo)await AsyncStorage.setItem("balletmate.auth.returnTo",routeParams.returnTo);
+   // Return to the exact screen that initiated OAuth instead of resetting to the app root.
+   if(pathname&&pathname!=="/auth/callback"&&pathname!=="/account")await AsyncStorage.setItem("balletmate.auth.returnToPath",pathname);
    const {data,error}=await supabase.auth.signInWithOAuth({
     provider,
     options:{
@@ -189,7 +192,7 @@ export default function Account(){
       <>
        <Text style={s.legacyTitle}>소셜 계정으로 계속하기</Text>
        <View style={s.socialRow}>
-        <Pressable style={[s.googleLoginButton,isDark&&s.googleLoginButtonDark]} disabled={!!loadingProvider} onPress={()=>signInSocial("google")} accessibilityRole="button" accessibilityLabel="Google로 계속">
+        <Pressable style={[s.googleLoginButton,isDark&&s.googleLoginButtonDark]} disabled={!!loadingProvider} onPress={()=>signInSocial("google")} accessibilityRole="button" accessibilityLabel="Google 계정으로 계속하기">
          <Image source={require("../assets/auth/google-g-light.png")} contentFit="contain" cachePolicy="memory-disk" style={{width:20,height:20}}/>
          <Text style={[s.googleLoginText,isDark&&s.googleLoginTextDark]}>{loadingProvider==="google"?"연결 중…":"Google로 계속"}</Text>
         </Pressable>
@@ -233,7 +236,7 @@ const createS = (dark:boolean, fontsLoaded:boolean) => StyleSheet.create(themeSt
  googleLoginButton:{width:"100%",height:52,minHeight:52,maxHeight:52,paddingLeft:Platform.OS==="ios"?16:12,paddingRight:Platform.OS==="ios"?16:12,flexDirection:"row",alignItems:"center",justifyContent:"flex-start",gap:Platform.OS==="ios"?12:10,backgroundColor:"#FFFFFF",borderWidth:1,borderColor:"#747775",borderRadius:26},
  googleConnectButton:{width:"100%",height:52,minHeight:52,maxHeight:52,paddingLeft:Platform.OS==="ios"?16:12,paddingRight:Platform.OS==="ios"?16:12,flexDirection:"row",alignItems:"center",justifyContent:"flex-start",gap:Platform.OS==="ios"?12:10,backgroundColor:"#FFFFFF",borderWidth:1,borderColor:"#747775",borderRadius:26},
  googleLoginButtonDark:{backgroundColor:"#131314",borderColor:"#8E918F"},
- googleLoginText:{flexShrink:1,fontSize:14,lineHeight:20,fontWeight:"500",fontFamily:fontsLoaded?"GoogleRobotoMedium":undefined,color:"#1F1F1F"},
+ googleLoginText:{flexShrink:1,fontSize:14,lineHeight:20,fontWeight:"500",color:"#1F1F1F"},
  googleLoginTextDark:{color:"#E3E3E3"},
  kakaoLoginButton:{width:"100%",height:52,minHeight:52,maxHeight:52,justifyContent:"center",alignItems:"center",backgroundColor:"#FEE500",borderRadius:12,overflow:"hidden"},
  kakaoLoginImage:{width:"100%",height:52},
