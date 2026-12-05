@@ -1,5 +1,4 @@
 import React, {useEffect, useState, useMemo} from "react";
-import { useFonts } from "expo-font";
 import { getUserErrorMessage } from "../lib/error-utils";
 import {themeStyles } from "../lib/theme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -15,9 +14,8 @@ const C={bg:"#FAF9FC",ink:"#252238",muted:"#625E70",purple:"#653BB7",pale:"#F3F0
 const OAUTH_REDIRECT_URL="balletmate://auth/callback";
 
 export default function Account(){
- const [fontsLoaded]=useFonts({GoogleRobotoMedium:require("../assets/fonts/Roboto-Medium-UI.ttf")});
  const isDark=useColorScheme()==="dark";
- const s=useMemo(()=>createS(isDark,fontsLoaded),[isDark,fontsLoaded]);
+ const s=useMemo(()=>createS(isDark),[isDark]);
  const router=useRouter();
  const pathname=usePathname();
  const routeParams=useLocalSearchParams<{returnTo?:string;studioId?:string;studioName?:string;consentProvider?:string}>();
@@ -223,7 +221,7 @@ export default function Account(){
  </SafeAreaView>;
 }
 
-const createS = (dark:boolean, fontsLoaded:boolean) => StyleSheet.create(themeStyles({
+const createS = (dark:boolean) => StyleSheet.create(themeStyles({
  safe:{flex:1,backgroundColor:C.bg},
  content:{paddingHorizontal:20,paddingTop:12,paddingBottom:36},
  back:{color:C.muted,paddingVertical:12,fontSize:13,fontWeight:"700"},
