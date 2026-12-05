@@ -287,6 +287,7 @@ export default function StudioManager(){
   if(!supabase||!owner||classTitle.trim().length<2){Alert.alert("수업 정보","수업명은 2자 이상 입력해 주세요.");return;}
   const duration=Number(classDuration);
   if(!Number.isInteger(duration)||duration<10||duration>240){Alert.alert("수업 시간","수업 시간은 10~240분으로 입력해 주세요.");return;}
+  if(!classWeekdays.length){Alert.alert("수업 요일","수업 요일을 하나 이상 선택해 주세요.");return;}
   setSaving(true);
   try{
    const {error}=await supabase.from("classes").insert({studio_id:studioId,title:classTitle.trim(),audience:classAudience,level:classLevel.trim()||null,class_type:classType.trim()||null,duration_minutes:duration,is_active:true});
