@@ -6,7 +6,7 @@ import { supabase } from "../lib/supabase";
 
 type ReviewReport = {
   id:number; review_id:string; studio_id:string; studio_name:string|null;
-  reviewer_id:string; review_content:string; reason:string; details:string;
+  reviewer_id:string; review_content:string; pros?:string; cons?:string; age_group?:string|null; level?:string|null; weekdays?:number[]; time_band?:string|null; duration_minutes?:number|null; hands_on_frequency?:string|null; reason:string; details:string;
   status:"pending"|"actioned"|"dismissed"; created_at:string;
 };
 
@@ -53,7 +53,8 @@ export default function AdminStudioReviewReports(){
     <View style={s.head}><Text style={s.title}>학원 리뷰 신고 관리</Text><Pressable onPress={()=>{void load();}} disabled={loading}><Text style={s.refresh}>새로고침</Text></Pressable></View>
     {loading?<ActivityIndicator color="#653BB7" style={{margin:24}}/>:!rows.length?<Text style={s.empty}>접수된 리뷰 신고가 없습니다.</Text>:rows.map(row=><View key={row.id} style={s.card}>
       <Text style={s.meta}>#{row.id} · {row.studio_name||"학원 정보 없음"} · {row.reason}</Text>
-      <Text style={s.body}>{row.review_content}</Text>
+      <Text style={s.body}>{row.pros||row.cons?([row.pros?`좋았던 점: ${row.pros}`:null,row.cons?`아쉬웠던 점: ${row.cons}`:null].filter(Boolean).join("\n\n")):row.review_content}</Text>
+      <Text style={s.meta}>{[row.age_group,row.level,Array.isArray(row.weekdays)&&row.weekdays.length?row.weekdays.map(d=>["일","월","화","수","목","금","토"][d]).join("·"):null,row.time_band,row.duration_minutes?`${row.duration_minutes}분`:null,row.hands_on_frequency?`핸즈온 ${row.hands_on_frequency}`:null].filter(Boolean).join(" · ")}</Text>
       {!!row.details&&<Text style={s.meta}>신고 내용: {row.details}</Text>}
       <Text style={s.meta}>리뷰 작성자: {row.reviewer_id}</Text>
       <Text style={s.meta}>접수: {new Date(row.created_at).toLocaleString("ko-KR")} · 상태: {row.status}</Text>
