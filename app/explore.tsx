@@ -399,7 +399,7 @@ export default function Home() {
       const combinedReview=[reviewPros.trim()?"좋았던 점: "+reviewPros.trim():"",reviewCons.trim()?"아쉬웠던 점: "+reviewCons.trim():""].filter(Boolean).join("\n\n");
       if(combinedReview.length<5){Alert.alert("리뷰 내용 확인","좋았던 점 또는 아쉬웠던 점을 5자 이상 작성해 주세요.");return;}
       if(reviewPros.trim().length+reviewCons.trim().length>900){Alert.alert("리뷰 길이 확인","좋았던 점과 아쉬웠던 점을 합쳐 900자 이내로 작성해 주세요.");return;}
-      if(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i.test(combinedReview)||/01[016789][ -]?[0-9]{3,4}[ -]?[0-9]{4}/.test(combinedReview)||/[0-9]{6}-?[1-4][0-9]{6}/.test(combinedReview)||/(^|[^가-힣])(시발|씨발|병신|개새끼|좆같|씹새|지랄|꺼져|죽어)([^가-힣]|$)/i.test(combinedReview)){Alert.alert("작성 내용 확인","전화번호·이메일 등 개인정보와 욕설·비방 표현은 작성할 수 없습니다.");return;}
+      if(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(combinedReview)||/01[016789][ -]?[0-9]{3,4}[ -]?[0-9]{4}/.test(combinedReview)||/[0-9]{6}-?[1-4][0-9]{6}/.test(combinedReview)||/(^|[^가-힣])(시발|씨발|병신|개새끼|좆같|씹새|지랄|꺼져|죽어)([^가-힣]|$)/i.test(combinedReview)){Alert.alert("작성 내용 확인","전화번호·이메일 등 개인정보와 욕설·비방 표현은 작성할 수 없습니다.");return;}
       const {error}=await client.from("studio_reviews").upsert({studio_id:detailStudio!.id,user_id:session.user.id,rating:reviewRating,content:combinedReview,pros:reviewPros.trim(),cons:reviewCons.trim(),age_group:reviewAgeGroup,level:reviewLevel,weekdays:reviewWeekdays,time_band:reviewTimeBand,duration_minutes:reviewDuration,hands_on_frequency:reviewHandsOn,updated_at:new Date().toISOString()},{onConflict:"studio_id,user_id"});
       if(error)throw error;
       setReviewPros("");setReviewCons("");setReviewAgeGroup(null);setReviewLevel(null);setReviewWeekdays([]);setReviewTimeBand(null);setReviewDuration(null);setReviewHandsOn(null);
