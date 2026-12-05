@@ -27,10 +27,9 @@ BEGIN
     ALTER TABLE public.studio_reviews ADD CONSTRAINT studio_reviews_time_band_check
       CHECK (time_band IS NULL OR time_band IN ('오전','오후'));
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='studio_reviews_duration_check') THEN
-    ALTER TABLE public.studio_reviews ADD CONSTRAINT studio_reviews_duration_check
-      CHECK (duration_minutes IS NULL OR duration_minutes BETWEEN 20 AND 240);
-  END IF;
+  ALTER TABLE public.studio_reviews DROP CONSTRAINT IF EXISTS studio_reviews_duration_check;
+  ALTER TABLE public.studio_reviews ADD CONSTRAINT studio_reviews_duration_check
+    CHECK (duration_minutes IS NULL OR duration_minutes IN (40,50,60,70,80,90));
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='studio_reviews_hands_on_check') THEN
     ALTER TABLE public.studio_reviews ADD CONSTRAINT studio_reviews_hands_on_check
       CHECK (hands_on_frequency IS NULL OR hands_on_frequency IN ('자주 해요','가끔 해요','안 해요'));
