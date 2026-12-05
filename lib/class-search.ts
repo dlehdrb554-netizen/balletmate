@@ -107,13 +107,16 @@ export async function searchStudiosByClassFilters(filters: ClassSearchFilters): 
       const sessions = Array.isArray(row.class_sessions) ? row.class_sessions : [];
       if (filters.weekdays?.length || filters.weekdayGroup || filters.timeOfDay) {
         const selectedDays = new Set((filters.weekdays || []).map(Number));
+        const selectedTime = filters.timeOfDay;
+        const selectedWeekdayGroup = filters.weekdayGroup;
+        const hasSelectedWeekdays = !!filters.weekdays?.length;
         const matchingSession = sessions.some((session: any) => {
           const day = Number(session.weekday);
-          const dayMatches = filters.weekdays?.length
+          const dayMatches = hasSelectedWeekdays
             ? selectedDays.has(day)
-            : !filters.weekdayGroup || (filters.weekdayGroup === "평일" ? day >= 1 && day <= 5 : day === 0 || day === 6);
-          const timeMatches = !filters.timeOfDay ||
-            (typeof session.start_time === "string" && matchesTime(session.start_time, filters.timeOfDay));
+            : !selectedWeekdayGroup || (selectedWeekdayGroup === "평일" ? day >= 1 && day <= 5 : day === 0 || day === 6);
+          const timeMatches = !selectedTime ||
+            (typeof session.start_time === "string" && matchesTime(session.start_time, selectedTime));
           return dayMatches && timeMatches;
         });
         if (!matchingSession) continue;
