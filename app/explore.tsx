@@ -728,7 +728,7 @@ export default function Home() {
       setClassFilterLoading(true);
       searchStudiosByClassFilters({
         audiences:[adult?"adult":null,kids?"kids":null].filter((value):value is "adult"|"kids"=>value!==null),
-        classType:classTypeFilter,level,weekdays:dayFilters.map(label=>WEEKDAY_OPTIONS.find(day=>day.label===label)?.value).filter((value):value is number=>value!==undefined),
+        classType:classTypeFilter,level,weekdays:dayFilters.map(label=>WEEKDAY_OPTIONS.find(day=>day.label===label)?.value??null).filter((value):value is number=>value!==null),
         timeOfDay:timeFilter as "오전"|"오후"|null,
         durationMinutes:durationFilter,
       }).then(ids=>{if(active)setClassFilterIds(ids);})
