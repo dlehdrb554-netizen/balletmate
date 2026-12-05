@@ -2519,14 +2519,12 @@ export default function Home() {
 {detailShowTop&&<Pressable onPress={()=>detailScrollRef.current?.scrollTo({y:0,animated:true})} accessibilityRole="button" accessibilityLabel="학원 상세정보 맨 위로 이동" style={{position:"absolute",right:18,bottom:Math.max(22,insets.bottom+12),width:46,height:46,borderRadius:23,backgroundColor:isDark?"#3A2D50":"#FFFFFF",borderWidth:1,borderColor:isDark?"#66518B":"#DED7EB",alignItems:"center",justifyContent:"center",elevation:5,shadowColor:"#000000",shadowOpacity:0.16,shadowRadius:8,shadowOffset:{width:0,height:3},zIndex:30}}><Ionicons name="arrow-up" size={21} color={isDark?"#E0D5F7":COLORS.purple}/></Pressable>}
 </BottomSheet></View></View></GestureHandlerRootView></Modal>
 <Modal visible={reviewComposerOpen} animationType="slide" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={()=>setReviewComposerOpen(false)}>
- <GestureHandlerRootView style={{flex:1}}>
- <SafeAreaView style={{flex:1,backgroundColor:isDark?"#101014":"#FAF9FC"}}>
+  <SafeAreaView style={{flex:1,backgroundColor:isDark?"#101014":"#FAF9FC"}}>
   <View style={{minHeight:56,paddingHorizontal:18,flexDirection:"row",alignItems:"center",borderBottomWidth:1,borderBottomColor:isDark?"#383342":"#EAE7F0"}}>
    <Pressable onPress={()=>setReviewComposerOpen(false)} hitSlop={10} style={{paddingRight:14,paddingVertical:8}}><Ionicons name="chevron-back" size={24} color={isDark?"#F5F3FA":COLORS.ink}/></Pressable>
    <Text style={{fontSize:17,fontWeight:"900",color:isDark?"#F5F3FA":COLORS.ink}}>{editingReviewId?"리뷰 수정":"리뷰 작성"}</Text>
   </View>
-  <NativeViewGestureHandler disallowInterruption={false} shouldActivateOnStart>
-  <ScrollView style={{flex:1}} nestedScrollEnabled keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{flexGrow:1,padding:18,paddingBottom:Math.max(34,insets.bottom+28)}}>
+   <ScrollView style={{flex:1}} nestedScrollEnabled keyboardShouldPersistTaps="always" keyboardDismissMode="on-drag" contentContainerStyle={{padding:18,paddingBottom:Math.max(34,insets.bottom+28)}}>
    <Text style={{fontSize:15,fontWeight:"900",color:isDark?"#F5F3FA":COLORS.ink}}>{detailStudio?.name||"학원"}에 대한 경험을 들려주세요.</Text>
    <Text style={{fontSize:11,color:COLORS.muted,marginTop:5}}>실제 수강 경험을 바탕으로 작성해 주세요.</Text>
    <Text style={{fontSize:11,fontWeight:"800",color:reviewVerified?COLORS.purple:COLORS.muted,marginTop:5}}>{reviewVerified?"수강 인증 배지가 표시됩니다.":"일반 리뷰로 등록됩니다."}</Text>
@@ -2551,11 +2549,9 @@ export default function Home() {
    <Text style={{fontSize:10,lineHeight:16,color:COLORS.muted,marginTop:8}}>연락처·이메일·계좌번호 등 개인정보와 욕설·비방 표현은 등록할 수 없습니다.</Text>
    <Pressable disabled={reviewSubmitting||reviewPros.trim().length+reviewCons.trim().length<5} style={[styles.applyButton,{minHeight:50,marginTop:20,opacity:reviewSubmitting||reviewPros.trim().length+reviewCons.trim().length<5?0.5:1}]} onPress={()=>{void startStudioReviewSubmission();}}><Text style={styles.applyText}>{reviewSubmitting?(editingReviewId?"수정 중…":"등록 중…"):(editingReviewId?"리뷰 수정 완료":"리뷰 등록")}</Text></Pressable>
    {editingReviewId&&<Pressable disabled={reviewSubmitting} onPress={cancelStudioReviewEdit} style={{alignItems:"center",paddingVertical:12}}><Text style={{fontSize:12,fontWeight:"800",color:COLORS.muted}}>수정 취소</Text></Pressable>}
-  </ScrollView>
-  </NativeViewGestureHandler>
- </SafeAreaView>
- </GestureHandlerRootView>
-</Modal>
+   </ScrollView>
+  </SafeAreaView>
+ </Modal>
 <Modal visible={reportOpen} transparent animationType="none" onRequestClose={()=>setReportOpen(false)}>
       <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":"height"} keyboardVerticalOffset={0}><View style={[styles.modalShade,{paddingBottom:bottomInsetPadding}]}><View style={[styles.modal,{maxHeight:"88%",paddingBottom:Math.max(30,insets.bottom+18)}]}>
         <View style={styles.modalHead}><Text style={styles.modalTitle}>학원 정보 제보</Text><Pressable onPress={()=>setReportOpen(false)}><Text style={styles.dismissText}>×</Text></Pressable></View>
