@@ -432,7 +432,7 @@ export default function Home() {
   };
   const beginStudioReviewEdit=(item:any)=>{
     setEditingReviewId(String(item.id));setReviewRating(Math.max(1,Math.min(5,Number(item.rating)||5)));
-    setReviewPros(String(item.pros||item.content||"").replace(/^좋았던 점:\\s*/,""));setReviewCons(String(item.cons||"").replace(/^아쉬웠던 점:\\s*/,""));
+    setReviewPros(String(item.pros||item.content||"").replace(/^좋았던 점:\s*/,""));setReviewCons(String(item.cons||"").replace(/^아쉬웠던 점:\s*/,""));
     setReviewAgeGroup(item.age_group||null);setReviewLevel(item.level||null);setReviewWeekdays(Array.isArray(item.weekdays)?item.weekdays.map(Number):[]);
     setReviewTimeBand(item.time_band==="오전"||item.time_band==="오후"?item.time_band:null);setReviewDuration(item.duration_minutes?Number(item.duration_minutes):null);
     setReviewHandsOn(item.hands_on_frequency||null);void openReviewComposer();
@@ -2484,6 +2484,7 @@ export default function Home() {
   <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:18,paddingBottom:Math.max(34,insets.bottom+28)}}>
    <Text style={{fontSize:15,fontWeight:"900",color:isDark?"#F5F3FA":COLORS.ink}}>{detailStudio?.name||"학원"}에 대한 경험을 들려주세요.</Text>
    <Text style={{fontSize:11,color:COLORS.muted,marginTop:5}}>실제 수강 경험을 바탕으로 작성해 주세요.</Text>
+   <Text style={{fontSize:11,fontWeight:"800",color:reviewVerified?COLORS.purple:COLORS.muted,marginTop:5}}>{reviewVerified?"수강 인증 배지가 표시됩니다.":"일반 리뷰로 등록됩니다."}</Text>
    <Text style={[styles.sectionTitle,{marginTop:20}]}>별점</Text>
    <View style={{flexDirection:"row",gap:10,alignItems:"center",marginBottom:8}}>{[1,2,3,4,5].map(value=><Pressable key={value} onPress={()=>setReviewRating(value)} hitSlop={5}><Text style={{fontSize:32,color:value<=reviewRating?"#F2B544":"#D8D4E1"}}>★</Text></Pressable>)}</View>
    <Text style={[styles.sectionTitle,{marginTop:18}]}>수강 대상 연령</Text>
