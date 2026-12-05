@@ -156,6 +156,7 @@ export function parseClassExcel(base64: string): ClassExcelParseResult {
       errors.push({ row: sourceRow, reason: "수업 시간은 10~240분으로 입력해 주세요." }); return;
     }
     const days = parseDays(get(raw, "days"));
+    if (!days.length) { errors.push({ row: sourceRow, reason: "요일을 월/수처럼 하나 이상 입력해 주세요." }); return; }
     const startTime = parseTime(get(raw, "start_time"));
     const sessions: ParsedClassSession[] = [];
     if (days.length && startTime) {
