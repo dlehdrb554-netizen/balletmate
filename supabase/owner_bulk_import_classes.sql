@@ -1,3 +1,5 @@
+ALTER TABLE public.classes ADD COLUMN IF NOT EXISTS weekdays smallint[] NOT NULL DEFAULT '{}'::smallint[];
+
 -- Atomic class + weekly-session spreadsheet import for approved studio owners.
 -- Run once in the Supabase SQL Editor. Re-runnable.
 ALTER TABLE public.classes ADD COLUMN IF NOT EXISTS instructor text;
