@@ -17,20 +17,22 @@ Run these in Supabase SQL Editor, in this order:
 5. `studio_reviews.sql`
    - Enables reviews for all signed-in members; attendance verification is an optional trust badge.
    - Applies per-user rate limits, duplicate-report protection and automatic hiding after three independent reports.
-6. `app_hardening.sql`
+6. `studio_reviews_structured.sql`
+   - Adds structured review fields, 오전/오후 time bands, weekdays, 핸즈온 frequency and server-side profanity/PII validation.
+7. `app_hardening.sql`
    - Drops old photo/blog/evidence tables, functions, columns and storage policies.
    - Normalizes region into province → city → district and runs built-in region assertions.
    - Preserves open review posting and resets owner/admin write RLS policies.
    - Enables community post photo attachments.
-7. `fix_studio_delete_audit_fk_v2.sql`
+8. `fix_studio_delete_audit_fk_v2.sql`
    - Keeps academy deletion and owner edit history compatible with the new schema.
-8. `studio_discovery.sql`
+9. `studio_discovery.sql`
    - Applies the 123-region Seoul → Gyeonggi → Incheon → other discovery order and the branch-safe registration/retry RPCs.
-9. `crawl_scheduler.sql`
+10. `crawl_scheduler.sql`
    - Schedules Kakao discovery; NEIS discovery and name-only verification use their own schedules.
-10. `retire_neis_only_geocoding.sql`
+11. `retire_neis_only_geocoding.sql`
    - Removes the obsolete NEIS-address geocoding cron job without deleting historical candidate data.
-11. `studio_public_material_images.sql`
+12. `studio_public_material_images.sql`
    - Adds owner-only image uploads for public price lists and timetables; legacy text/number records remain stored but are hidden from the app's public material views.
 
 After SQL:
