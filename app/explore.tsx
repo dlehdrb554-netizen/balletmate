@@ -135,6 +135,7 @@ const districtOptionLabel=(area:string,citySelected:string)=>{const parsed=parse
 
 const INITIAL: Region = {latitude:37.5665,longitude:126.9780,latitudeDelta:0.06,longitudeDelta:0.06};
 const distanceKm=(lat1:number,lon1:number,lat2:number,lon2:number)=>{const rad=(n:number)=>n*Math.PI/180;const dLat=rad(lat2-lat1),dLon=rad(lon2-lon1);const a=Math.sin(dLat/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;return 6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));};
+const WEEKDAY_OPTIONS=[{label:"월",value:1},{label:"화",value:2},{label:"수",value:3},{label:"목",value:4},{label:"금",value:5},{label:"토",value:6},{label:"일",value:0}] as const;
 const FILTER_SECTIONS=[
   {key:"age",label:"연령"},
   {key:"level",label:"레벨"},
@@ -610,7 +611,7 @@ export default function Home() {
     return()=>{active=false;};
   },[eventOnly]);
   const [level,setLevel]=useState<string|null>(null);
-  const [dayFilter,setDayFilter]=useState<string|null>(null);
+  const [dayFilters,setDayFilters]=useState<string[]>([]);
   const [timeFilter,setTimeFilter]=useState<string|null>(null);
 
   const [durationFilter,setDurationFilter]=useState<number|null>(null);
@@ -719,7 +720,7 @@ export default function Home() {
     return()=>{active=false;};
   },[]);
 
-  const hasClassLevelFilters=!!(adult||kids||classTypeFilter||level||dayFilter||timeFilter||durationFilter!==null);
+  const hasClassLevelFilters=!!(adult||kids||classTypeFilter||level||dayFilters.length||timeFilter||durationFilter!==null);
   useEffect(()=>{
     if(!supabase||!hasClassLevelFilters){setClassFilterIds([]);setClassFilterLoading(false);return;}
     let active=true;
@@ -727,15 +728,15 @@ export default function Home() {
       setClassFilterLoading(true);
       searchStudiosByClassFilters({
         audiences:[adult?"adult":null,kids?"kids":null].filter((value):value is "adult"|"kids"=>value!==null),
-        classType:classTypeFilter,level,weekdayGroup:dayFilter as "평일"|"주말"|null,
-        timeOfDay:timeFilter as "오전"|"오후"|"저녁"|null,
+        classType:classTypeFilter,level,weekdays:dayFilters.map(label=>WEEKDAY_OPTIONS.find(day=>day.label===label)?.value).filter((value):value is number=>value!==undefined),
+        timeOfDay:timeFilter as "오전"|"오후"|null,
         durationMinutes:durationFilter,
       }).then(ids=>{if(active)setClassFilterIds(ids);})
         .catch(error=>{if(active){setClassFilterIds([]);console.warn("Class filter search failed:",error);}})
         .finally(()=>{if(active)setClassFilterLoading(false);});
     },250);
     return()=>{active=false;clearTimeout(timer);};
-  },[adult,kids,classTypeFilter,level,dayFilter,timeFilter,durationFilter,hasClassLevelFilters]);
+  },[adult,kids,classTypeFilter,level,dayFilters,timeFilter,durationFilter,hasClassLevelFilters]);
 
   // Class-name keyword lookup runs only after explicit search submission.
   // Typing must stay local so each keystroke cannot trigger a database request.
@@ -773,8 +774,6 @@ export default function Home() {
     if(eventOnly&&!eventStudioIds.has(s.id))return false;
     if(hasClassLevelFilters&&!classFilterIdSet.has(s.id))return false;
     if(level&&!s.level.includes(level))return false;
-    if(dayFilter&&!s.days.includes(dayFilter))return false;
-    if(timeFilter&&!s.time.includes(timeFilter))return false;
 
     if(durationFilter!==null&&!(s.classDurations?.length?s.classDurations.includes(durationFilter):s.duration===durationFilter))return false;
     if(maxDistance!==null&&(!Number.isFinite(s.lat)||!Number.isFinite(s.lng)||distanceKm(region.latitude,region.longitude,s.lat,s.lng)>maxDistance))return false;
@@ -785,9 +784,9 @@ export default function Home() {
       if(Math.abs(s.lat-searchedRegion.latitude)>latSpan||Math.abs(s.lng-searchedRegion.longitude)>lngSpan)return false;
     }
     return true;
-  }),[mergedStudios,mapSearchFilter,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,level,dayFilter,timeFilter,durationFilter,hasClassLevelFilters,classFilterIdSet,maxDistance,areaLocked,searchedRegion,region]);
+  }),[mergedStudios,mapSearchFilter,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,level,dayFilters,timeFilter,durationFilter,hasClassLevelFilters,classFilterIdSet,maxDistance,areaLocked,searchedRegion,region]);
 
-  const hasActiveMapFilters=!!(adult||kids||coupon||eventOnly||level||dayFilter||timeFilter||durationFilter!==null||classTypeFilter||maxDistance!==null);
+  const hasActiveMapFilters=!!(adult||kids||coupon||eventOnly||level||dayFilters||timeFilter||durationFilter!==null||classTypeFilter||maxDistance!==null);
   const mapMarkers=useMemo(()=>{
     // Active filters take precedence over previously committed search pins.
     const markerSource=hasActiveMapFilters?results:(!areaLocked&&searchMatches.length?searchMatches:results);
@@ -892,18 +891,16 @@ export default function Home() {
     if(eventOnly&&!eventStudioIds.has(s.id))return false;
     if(hasClassLevelFilters&&!classFilterIdSet.has(s.id))return false;
     if(level&&!s.level.includes(level))return false;
-    if(dayFilter&&!s.days.includes(dayFilter))return false;
-    if(timeFilter&&!s.time.includes(timeFilter))return false;
     if(durationFilter!==null&&!(s.classDurations?.length?s.classDurations.includes(durationFilter):s.duration===durationFilter))return false;
     if(maxDistance!==null&&distanceKm(region.latitude,region.longitude,s.lat,s.lng)>maxDistance)return false;
     return true;
-  }),[directoryStudios,globalSearchStudios,normalizedSearch,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,hasClassLevelFilters,classFilterIdSet,level,dayFilter,timeFilter,durationFilter,maxDistance,region]);
+  }),[directoryStudios,globalSearchStudios,normalizedSearch,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,hasClassLevelFilters,classFilterIdSet,level,dayFilters,timeFilter,durationFilter,maxDistance,region]);
   const listRows=useMemo(()=>{
     const rows=view==="favorites"?favoriteStudios:directoryResults.filter(studio=>selectedListRegion!=="전체"?canonicalArea(studio.area)===selectedListRegion:(regionProvince==="전체"||parseArea(studio.area).province===regionProvince)&&(regionCity==="전체"||parseArea(studio.area).city===regionCity));
     return [...rows].sort((a,b)=>distanceKm(region.latitude,region.longitude,a.lat,a.lng)-distanceKm(region.latitude,region.longitude,b.lat,b.lng));
    },[view,favoriteStudios,directoryResults,region,selectedListRegion,regionProvince,regionCity]);
    const visibleListRows=useMemo(()=>listRows.slice(0,visibleListCount),[listRows,visibleListCount]);
-   useEffect(()=>{setVisibleListCount(25);},[view,selectedListRegion,regionProvince,regionCity,search,adult,kids,coupon,eventOnly,hasClassLevelFilters,level,dayFilter,timeFilter,durationFilter,maxDistance]);
+   useEffect(()=>{setVisibleListCount(25);},[view,selectedListRegion,regionProvince,regionCity,search,adult,kids,coupon,eventOnly,hasClassLevelFilters,level,dayFilters,timeFilter,durationFilter,maxDistance]);
    const loadMoreListRows=useCallback(()=>{setVisibleListCount(current=>Math.min(current+25,listRows.length));},[listRows.length]);
   useEffect(()=>{
     if(view!=="list"||!supabase)return;
@@ -1779,7 +1776,7 @@ export default function Home() {
     return()=>{cancelled=true;clearTimeout(timer);};
   },[view,pendingMapTarget]);
   const isAreaChanged=Math.abs(region.latitude-searchedRegion.latitude)>Math.max(0.004,searchedRegion.latitudeDelta*0.12)||Math.abs(region.longitude-searchedRegion.longitude)>Math.max(0.004,searchedRegion.longitudeDelta*0.12)||Math.abs(region.latitudeDelta-searchedRegion.latitudeDelta)>searchedRegion.latitudeDelta*0.18||Math.abs(region.longitudeDelta-searchedRegion.longitudeDelta)>searchedRegion.longitudeDelta*0.18;
-  const activeFilters=(adult?1:0)+(kids?1:0)+(coupon?1:0)+(eventOnly?1:0)+(level?1:0)+(dayFilter?1:0)+(timeFilter?1:0)+(durationFilter!==null?1:0)+(classTypeFilter?1:0)+(maxDistance!==null?1:0);
+  const activeFilters=(adult?1:0)+(kids?1:0)+(coupon?1:0)+(eventOnly?1:0)+(level?1:0)+(dayFilters.length?1:0)+(timeFilter?1:0)+(durationFilter!==null?1:0)+(classTypeFilter?1:0)+(maxDistance!==null?1:0);
   const removeCompareStudio=useCallback((studioId:string)=>{
     // Lock briefly so a second row cannot inherit the same tap while the list reflows.
     if(compareRemovalLockRef.current||!compareIdsRef.current.includes(studioId))return;
@@ -1836,13 +1833,13 @@ export default function Home() {
       else client.from("user_favorites").upsert({user_id:uid,studio_id:studio.id,studio_snapshot:studio,updated_at:new Date().toISOString()},{onConflict:"user_id,studio_id"}).then(({error})=>{if(error)console.warn("Favorite save sync failed",error);});
     });
   },[favoriteIds,favoriteStudios]);
-  const resetFilters=()=>{setAdult(false);setKids(false);setCoupon(false);setEventOnly(false);setLevel(null);setDayFilter(null);setTimeFilter(null);setDurationFilter(null);setClassTypeFilter(null);setMaxDistance(null);};
+  const resetFilters=()=>{setAdult(false);setKids(false);setCoupon(false);setEventOnly(false);setLevel(null);setDayFilters([]);setTimeFilter(null);setDurationFilter(null);setClassTypeFilter(null);setMaxDistance(null);};
   const filterSectionCount=(key:FilterSectionKey)=>{
     switch(key){
       case "age":return (adult?1:0)+(kids?1:0);
       case "level":return level?1:0;
       case "classType":return classTypeFilter?1:0;
-      case "day":return dayFilter?1:0;
+      case "day":return dayFilters.length;
       case "time":return timeFilter?1:0;
       case "duration":return durationFilter!==null?1:0;
       case "distance":return maxDistance!==null?1:0;
@@ -1854,7 +1851,7 @@ export default function Home() {
       case "age":setAdult(false);setKids(false);break;
       case "level":setLevel(null);break;
       case "classType":setClassTypeFilter(null);break;
-      case "day":setDayFilter(null);break;
+      case "day":setDayFilters([]);break;
       case "time":setTimeFilter(null);break;
       case "duration":setDurationFilter(null);break;
       case "distance":setMaxDistance(null);break;
@@ -1866,8 +1863,8 @@ export default function Home() {
       case "age":return <View style={styles.filterChoices}><Chip label="성인" active={adult} onPress={()=>setAdult(!adult)}/><Chip label="키즈" active={kids} onPress={()=>setKids(!kids)}/></View>;
       case "level":return <View style={styles.filterChoices}>{["입문","초급","중급","고급"].map(v=><Chip key={v} label={v} active={level===v} onPress={()=>setLevel(level===v?null:v)}/>)}</View>;
       case "classType":return <><View style={styles.filterChoices}>{classTypeOptions.length?classTypeOptions.map(v=><Chip key={v} label={v} active={classTypeFilter===v} onPress={()=>setClassTypeFilter(classTypeFilter===v?null:v)}/>):<Text style={styles.filterHint}>등록된 수업 유형 정보가 없습니다.</Text>}</View>{classFilterLoading&&<Text style={styles.filterHint}>선택한 수업 조건을 확인하고 있습니다…</Text>}</>;
-      case "day":return <View style={styles.filterChoices}>{["평일","주말"].map(v=><Chip key={v} label={v} active={dayFilter===v} onPress={()=>setDayFilter(dayFilter===v?null:v)}/>)}</View>;
-      case "time":return <View style={styles.filterChoices}>{["오전","오후","저녁"].map(v=><Chip key={v} label={v} active={timeFilter===v} onPress={()=>setTimeFilter(timeFilter===v?null:v)}/>)}</View>;
+      case "day":return <View style={styles.filterChoices}>{WEEKDAY_OPTIONS.map(({label})=><Chip key={label} label={label} active={dayFilters.includes(label)} onPress={()=>setDayFilters(current=>current.includes(label)?current.filter(day=>day!==label):[...current,label])}/>)}</View>;
+      case "time":return <View style={styles.filterChoices}>{["오전","오후"].map(v=><Chip key={v} label={v} active={timeFilter===v} onPress={()=>setTimeFilter(timeFilter===v?null:v)}/>)}</View>;
       case "duration":return <View style={styles.filterChoices}>{[45,50,60,75,90].map(v=><Chip key={v} label={v+"분"} active={durationFilter===v} onPress={()=>setDurationFilter(durationFilter===v?null:v)}/>)}</View>;
       case "distance":return <><View style={styles.filterChoices}>{[1,3,5,10].map(v=><Chip key={v} label={v+"km"} active={maxDistance===v} onPress={()=>setMaxDistance(maxDistance===v?null:v)}/>)}</View><Text style={styles.filterHint}>현재 지도 중심을 기준으로 계산합니다.</Text></>;
       case "promo":return <View style={styles.filterChoices}><Chip label="1회 쿠폰" active={coupon} onPress={()=>setCoupon(!coupon)}/><Chip label="이벤트" active={eventOnly} onPress={()=>setEventOnly(!eventOnly)}/></View>;
