@@ -70,7 +70,7 @@ function parseDays(raw: unknown): number[] {
   if (/매일/.test(value)) return [0, 1, 2, 3, 4, 5, 6];
   if (/평일/.test(value)) return [1, 2, 3, 4, 5];
   if (/주말/.test(value)) return [0, 6];
-  const tokens = value.split(/[,·/\\s]+/).filter(Boolean);
+  const tokens = value.split(/[,·\/\s]+/).filter(Boolean);
   const found = new Set<number>();
   for (const token of tokens) {
     if (map[token] !== undefined) found.add(map[token]);
