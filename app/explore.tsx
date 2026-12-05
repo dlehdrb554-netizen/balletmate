@@ -1,7 +1,7 @@
 import React, {useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from "react";
 import { getUserErrorMessage } from "../lib/error-utils";
 import BottomSheet, {BottomSheetScrollView} from "@gorhom/bottom-sheet";
-import {Gesture, GestureDetector, GestureHandlerRootView, ScrollView as GestureScrollView} from "react-native-gesture-handler";
+import {Gesture, GestureDetector, GestureHandlerRootView} from "react-native-gesture-handler";
 import ReanimatedAnimated, {runOnJS,useSharedValue,useAnimatedStyle,withSpring} from "react-native-reanimated";
 import {themeStyles } from "../lib/theme";
 import { floatingNavClearance } from "../lib/layout";
@@ -386,6 +386,7 @@ export default function Home() {
     .onEnd(event=>{if(event.translationY < -45)runOnJS(openSelectedStudioFromCard)();}),[openSelectedStudioFromCard]);
   const detailSheetRef=useRef<BottomSheet|null>(null);
   useEffect(()=>{if(detailStudio)detailSheetRef.current?.snapToIndex(0);},[detailStudio?.id]);
+   useEffect(()=>{if(reviewComposerOpen)detailSheetRef.current?.snapToIndex(1);},[reviewComposerOpen]);
   useEffect(()=>{setDetailShowTop(false);detailScrollRef.current?.scrollTo({y:0,animated:false});},[detailTab,detailStudio?.id]);
   useEffect(()=>{AsyncStorage.getItem("balletmate.mapProvider.v1").then(value=>{if(value==="google"||value==="kakao")setMapProvider(value);}).catch(()=>{});},[]);
   const saveStudioReview=async()=>{
@@ -2383,7 +2384,7 @@ export default function Home() {
         </View>
       </View>
     </Modal>
-<Modal visible={!!detailStudio} animationType="none" transparent statusBarTranslucent onRequestClose={()=>{detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);}}>
+<Modal visible={!!detailStudio} animationType="none" transparent statusBarTranslucent onRequestClose={()=>{if(reviewComposerOpen){setReviewComposerOpen(false);return;}detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);}}>
 <GestureHandlerRootView style={{flex:1}}><View style={{flex:1}}>
 <View style={styles.modalShade}>
 <Pressable style={StyleSheet.absoluteFillObject} onPress={()=>{detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);}} accessibilityRole="button" accessibilityLabel="학원 상세정보 닫기"/>
@@ -2407,6 +2408,41 @@ export default function Home() {
   keyboardBehavior="interactive"
   android_keyboardInputMode="adjustResize"
 >
+ {reviewComposerOpen ? <>
+  <View style={{minHeight:56,paddingHorizontal:18,flexDirection:"row",alignItems:"center",borderBottomWidth:1,borderBottomColor:isDark?"#383342":"#EAE7F0"}}>
+   <Pressable onPress={()=>setReviewComposerOpen(false)} hitSlop={10} style={{paddingRight:14,paddingVertical:8}}><Ionicons name="chevron-back" size={24} color={isDark?"#F5F3FA":COLORS.ink}/></Pressable>
+   <Text style={{fontSize:17,fontWeight:"900",color:isDark?"#F5F3FA":COLORS.ink}}>{editingReviewId?"리뷰 수정":"리뷰 작성"}</Text>
+  </View>
+  <BottomSheetScrollView style={{flex:1}} keyboardShouldPersistTaps="always" keyboardDismissMode="on-drag" contentContainerStyle={{padding:18,paddingBottom:Math.max(34,insets.bottom+28)}}>
+
+   <Text style={{fontSize:15,fontWeight:"900",color:isDark?"#F5F3FA":COLORS.ink}}>{detailStudio?.name||"학원"}에 대한 경험을 들려주세요.</Text>
+   <Text style={{fontSize:11,color:COLORS.muted,marginTop:5}}>실제 수강 경험을 바탕으로 작성해 주세요.</Text>
+   <Text style={{fontSize:11,fontWeight:"800",color:reviewVerified?COLORS.purple:COLORS.muted,marginTop:5}}>{reviewVerified?"수강 인증 배지가 표시됩니다.":"일반 리뷰로 등록됩니다."}</Text>
+   <Text style={[styles.sectionTitle,{marginTop:20}]}>별점</Text>
+   <View style={{flexDirection:"row",gap:10,alignItems:"center",marginBottom:8}}>{[1,2,3,4,5].map(value=><Pressable key={value} onPress={()=>setReviewRating(value)} hitSlop={5}><Text style={{fontSize:32,color:value<=reviewRating?"#F2B544":"#D8D4E1"}}>★</Text></Pressable>)}</View>
+   <Text style={[styles.sectionTitle,{marginTop:18}]}>수강 대상 연령</Text>
+   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{["유아","초등","청소년","성인"].map(value=><Pressable key={value} onPress={()=>setReviewAgeGroup(reviewAgeGroup===value?null:value)} style={{paddingHorizontal:15,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewAgeGroup===value?COLORS.purple:COLORS.line,backgroundColor:reviewAgeGroup===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewAgeGroup===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}</Text></Pressable>)}</View>
+   <Text style={[styles.sectionTitle,{marginTop:18}]}>수강 레벨</Text>
+   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{["입문","초급","중급","고급"].map(value=><Pressable key={value} onPress={()=>setReviewLevel(reviewLevel===value?null:value)} style={{paddingHorizontal:15,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewLevel===value?COLORS.purple:COLORS.line,backgroundColor:reviewLevel===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewLevel===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}</Text></Pressable>)}</View>
+   <Text style={[styles.sectionTitle,{marginTop:18}]}>수업 요일 · 복수 선택</Text>
+   <View style={{flexDirection:"row",flexWrap:"wrap",gap:7}}>{[{label:"월",value:1},{label:"화",value:2},{label:"수",value:3},{label:"목",value:4},{label:"금",value:5},{label:"토",value:6},{label:"일",value:0}].map(day=><Pressable key={day.label} onPress={()=>setReviewWeekdays(current=>current.includes(day.value)?current.filter(value=>value!==day.value):[...current,day.value])} style={{minWidth:39,alignItems:"center",paddingHorizontal:11,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewWeekdays.includes(day.value)?COLORS.purple:COLORS.line,backgroundColor:reviewWeekdays.includes(day.value)?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewWeekdays.includes(day.value)?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{day.label}</Text></Pressable>)}</View>
+   <Text style={[styles.sectionTitle,{marginTop:18}]}>수업 시간대</Text>
+   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{(["오전","오후"] as const).map(value=><Pressable key={value} onPress={()=>setReviewTimeBand(reviewTimeBand===value?null:value)} style={{paddingHorizontal:18,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewTimeBand===value?COLORS.purple:COLORS.line,backgroundColor:reviewTimeBand===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewTimeBand===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}</Text></Pressable>)}</View>
+   <Text style={[styles.sectionTitle,{marginTop:18}]}>수업 길이</Text>
+   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{[40,50,60,70,80,90].map(value=><Pressable key={value} onPress={()=>setReviewDuration(reviewDuration===value?null:value)} style={{paddingHorizontal:15,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewDuration===value?COLORS.purple:COLORS.line,backgroundColor:reviewDuration===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewDuration===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}분</Text></Pressable>)}</View>
+   <Text style={[styles.sectionTitle,{marginTop:18}]}>핸즈온 빈도</Text>
+   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{(["자주 해요","가끔 해요","안 해요"] as const).map(value=><Pressable key={value} onPress={()=>setReviewHandsOn(reviewHandsOn===value?null:value)} style={{paddingHorizontal:13,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewHandsOn===value?COLORS.purple:COLORS.line,backgroundColor:reviewHandsOn===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewHandsOn===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}</Text></Pressable>)}</View>
+   <Text style={[styles.sectionTitle,{marginTop:20}]}>좋았던 점</Text>
+   <TextInput value={reviewPros} onChangeText={setReviewPros} placeholder="강사님의 지도, 수업 분위기, 시설 등 좋았던 점을 적어주세요." placeholderTextColor={isDark?"#8D879A":"#8A8494"} multiline maxLength={500} textAlignVertical="top" style={[styles.reportInput,{minHeight:112,marginBottom:4}]}/>
+   <Text style={[styles.sectionTitle,{marginTop:16}]}>아쉬웠던 점</Text>
+   <TextInput value={reviewCons} onChangeText={setReviewCons} placeholder="개선되었으면 하는 점을 적어주세요. (선택)" placeholderTextColor={isDark?"#8D879A":"#8A8494"} multiline maxLength={500} textAlignVertical="top" style={[styles.reportInput,{minHeight:112,marginBottom:4}]}/>
+   <Text style={{fontSize:10,lineHeight:16,color:COLORS.muted,marginTop:8}}>연락처·이메일·계좌번호 등 개인정보와 욕설·비방 표현은 등록할 수 없습니다.</Text>
+   <Pressable disabled={reviewSubmitting||reviewPros.trim().length+reviewCons.trim().length<5} style={[styles.applyButton,{minHeight:50,marginTop:20,opacity:reviewSubmitting||reviewPros.trim().length+reviewCons.trim().length<5?0.5:1}]} onPress={()=>{void startStudioReviewSubmission();}}><Text style={styles.applyText}>{reviewSubmitting?(editingReviewId?"수정 중…":"등록 중…"):(editingReviewId?"리뷰 수정 완료":"리뷰 등록")}</Text></Pressable>
+   {editingReviewId&&<Pressable disabled={reviewSubmitting} onPress={cancelStudioReviewEdit} style={{alignItems:"center",paddingVertical:12}}><Text style={{fontSize:12,fontWeight:"800",color:COLORS.muted}}>수정 취소</Text></Pressable>}
+   
+  </BottomSheetScrollView>
+ </> : <>
+
 <View style={[styles.dragHeader,{paddingTop:4,paddingHorizontal:12}]}><View style={styles.modalHead}><Text style={styles.modalTitle}>학원 상세 정보</Text><Pressable hitSlop={4} accessibilityRole="button" accessibilityLabel="학원 상세정보 닫기" style={{width:44,height:44,alignItems:"center",justifyContent:"center",borderRadius:14,backgroundColor:isDark?"#292633":"#F2EEF8"}} onPress={()=>{detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);}}><Ionicons name="close" size={24} color={isDark?"#E7E1F0":COLORS.ink}/></Pressable></View></View>
 <View style={{flexDirection:"row",gap:4,marginTop:8,marginBottom:4,marginHorizontal:12}}>{([{id:"home",label:"홈"},{id:"notices",label:"소식"},{id:"classes",label:"수업정보"},{id:"reviews",label:"리뷰"},{id:"photos",label:"사진"}] as const).map(tab=><Pressable key={tab.id} onPress={()=>{setDetailShowTop(false);detailScrollRef.current?.scrollTo({y:0,animated:false});setDetailTab(tab.id);}} accessibilityRole="tab" accessibilityState={{selected:detailTab===tab.id}} style={{flex:1,minWidth:0,minHeight:48,paddingHorizontal:2,paddingVertical:8,borderRadius:10,backgroundColor:detailTab===tab.id?(isDark?"#3A2D50":COLORS.pale):(isDark?"#252525":COLORS.bg),alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:detailTab===tab.id?COLORS.purple:COLORS.line}}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={{fontSize:12,fontWeight:"800",color:detailTab===tab.id?(isDark?"#D8C6FF":COLORS.purple):(isDark?"#D0D0D0":COLORS.muted)}}>{tab.label}</Text></Pressable>)}</View>
 {!!detailContentError&&<View style={{marginHorizontal:12,marginBottom:8,padding:9,borderRadius:9,backgroundColor:isDark?"#2A2418":"#FFF8E8"}}><Text style={{fontSize:11,color:"#8B641B"}}>{detailContentError}</Text></View>}{detailCanonicalLoading&&<View style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8,paddingVertical:8}}><ActivityIndicator size="small" color={COLORS.purple}/><Text style={styles.photoCredit}>학원 정보 동기화 중…</Text></View>}
@@ -2517,51 +2553,9 @@ export default function Home() {
 </View>):<Text style={styles.filterHint}>아직 등록된 리뷰가 없습니다.</Text>)}
 </>}</BottomSheetScrollView></>}
 {detailShowTop&&<Pressable onPress={()=>detailScrollRef.current?.scrollTo({y:0,animated:true})} accessibilityRole="button" accessibilityLabel="학원 상세정보 맨 위로 이동" style={{position:"absolute",right:18,bottom:Math.max(22,insets.bottom+12),width:46,height:46,borderRadius:23,backgroundColor:isDark?"#3A2D50":"#FFFFFF",borderWidth:1,borderColor:isDark?"#66518B":"#DED7EB",alignItems:"center",justifyContent:"center",elevation:5,shadowColor:"#000000",shadowOpacity:0.16,shadowRadius:8,shadowOffset:{width:0,height:3},zIndex:30}}><Ionicons name="arrow-up" size={21} color={isDark?"#E0D5F7":COLORS.purple}/></Pressable>}
+
+ </>}
 </BottomSheet></View></View></GestureHandlerRootView></Modal>
-<Modal visible={reviewComposerOpen} animationType="slide" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={()=>setReviewComposerOpen(false)}>
-  <GestureHandlerRootView style={{flex:1}}>
-  <SafeAreaView style={{flex:1,backgroundColor:isDark?"#101014":"#FAF9FC"}}>
-  <View style={{minHeight:56,paddingHorizontal:18,flexDirection:"row",alignItems:"center",borderBottomWidth:1,borderBottomColor:isDark?"#383342":"#EAE7F0"}}>
-   <Pressable onPress={()=>setReviewComposerOpen(false)} hitSlop={10} style={{paddingRight:14,paddingVertical:8}}><Ionicons name="chevron-back" size={24} color={isDark?"#F5F3FA":COLORS.ink}/></Pressable>
-   <Text style={{fontSize:17,fontWeight:"900",color:isDark?"#F5F3FA":COLORS.ink}}>{editingReviewId?"리뷰 수정":"리뷰 작성"}</Text>
-  </View>
-   <GestureScrollView style={{flex:1}} nestedScrollEnabled keyboardShouldPersistTaps="always" keyboardDismissMode="on-drag" contentContainerStyle={{padding:18,paddingBottom:Math.max(34,insets.bottom+28)}}>
-   <Text style={{fontSize:15,fontWeight:"900",color:isDark?"#F5F3FA":COLORS.ink}}>{detailStudio?.name||"학원"}에 대한 경험을 들려주세요.</Text>
-   <Text style={{fontSize:11,color:COLORS.muted,marginTop:5}}>실제 수강 경험을 바탕으로 작성해 주세요.</Text>
-   <Text style={{fontSize:11,fontWeight:"800",color:reviewVerified?COLORS.purple:COLORS.muted,marginTop:5}}>{reviewVerified?"수강 인증 배지가 표시됩니다.":"일반 리뷰로 등록됩니다."}</Text>
-   <Text style={[styles.sectionTitle,{marginTop:20}]}>별점</Text>
-   <View style={{flexDirection:"row",gap:10,alignItems:"center",marginBottom:8}}>{[1,2,3,4,5].map(value=><Pressable key={value} onPress={()=>setReviewRating(value)} hitSlop={5}><Text style={{fontSize:32,color:value<=reviewRating?"#F2B544":"#D8D4E1"}}>★</Text></Pressable>)}</View>
-   <Text style={[styles.sectionTitle,{marginTop:18}]}>수강 대상 연령</Text>
-   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{["유아","초등","청소년","성인"].map(value=><Pressable key={value} onPress={()=>setReviewAgeGroup(reviewAgeGroup===value?null:value)} style={{paddingHorizontal:15,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewAgeGroup===value?COLORS.purple:COLORS.line,backgroundColor:reviewAgeGroup===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewAgeGroup===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}</Text></Pressable>)}</View>
-   <Text style={[styles.sectionTitle,{marginTop:18}]}>수강 레벨</Text>
-   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{["입문","초급","중급","고급"].map(value=><Pressable key={value} onPress={()=>setReviewLevel(reviewLevel===value?null:value)} style={{paddingHorizontal:15,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewLevel===value?COLORS.purple:COLORS.line,backgroundColor:reviewLevel===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewLevel===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}</Text></Pressable>)}</View>
-   <Text style={[styles.sectionTitle,{marginTop:18}]}>수업 요일 · 복수 선택</Text>
-   <View style={{flexDirection:"row",flexWrap:"wrap",gap:7}}>{[{label:"월",value:1},{label:"화",value:2},{label:"수",value:3},{label:"목",value:4},{label:"금",value:5},{label:"토",value:6},{label:"일",value:0}].map(day=><Pressable key={day.label} onPress={()=>setReviewWeekdays(current=>current.includes(day.value)?current.filter(value=>value!==day.value):[...current,day.value])} style={{minWidth:39,alignItems:"center",paddingHorizontal:11,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewWeekdays.includes(day.value)?COLORS.purple:COLORS.line,backgroundColor:reviewWeekdays.includes(day.value)?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewWeekdays.includes(day.value)?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{day.label}</Text></Pressable>)}</View>
-   <Text style={[styles.sectionTitle,{marginTop:18}]}>수업 시간대</Text>
-   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{(["오전","오후"] as const).map(value=><Pressable key={value} onPress={()=>setReviewTimeBand(reviewTimeBand===value?null:value)} style={{paddingHorizontal:18,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewTimeBand===value?COLORS.purple:COLORS.line,backgroundColor:reviewTimeBand===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewTimeBand===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}</Text></Pressable>)}</View>
-   <Text style={[styles.sectionTitle,{marginTop:18}]}>수업 길이</Text>
-   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{[40,50,60,70,80,90].map(value=><Pressable key={value} onPress={()=>setReviewDuration(reviewDuration===value?null:value)} style={{paddingHorizontal:15,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewDuration===value?COLORS.purple:COLORS.line,backgroundColor:reviewDuration===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewDuration===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}분</Text></Pressable>)}</View>
-   <Text style={[styles.sectionTitle,{marginTop:18}]}>핸즈온 빈도</Text>
-   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{(["자주 해요","가끔 해요","안 해요"] as const).map(value=><Pressable key={value} onPress={()=>setReviewHandsOn(reviewHandsOn===value?null:value)} style={{paddingHorizontal:13,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewHandsOn===value?COLORS.purple:COLORS.line,backgroundColor:reviewHandsOn===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewHandsOn===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}</Text></Pressable>)}</View>
-   <Text style={[styles.sectionTitle,{marginTop:20}]}>좋았던 점</Text>
-   <TextInput value={reviewPros} onChangeText={setReviewPros} placeholder="강사님의 지도, 수업 분위기, 시설 등 좋았던 점을 적어주세요." placeholderTextColor={isDark?"#8D879A":"#8A8494"} multiline maxLength={500} textAlignVertical="top" style={[styles.reportInput,{minHeight:112,marginBottom:4}]}/>
-   <Text style={[styles.sectionTitle,{marginTop:16}]}>아쉬웠던 점</Text>
-   <TextInput value={reviewCons} onChangeText={setReviewCons} placeholder="개선되었으면 하는 점을 적어주세요. (선택)" placeholderTextColor={isDark?"#8D879A":"#8A8494"} multiline maxLength={500} textAlignVertical="top" style={[styles.reportInput,{minHeight:112,marginBottom:4}]}/>
-   <Text style={{fontSize:10,lineHeight:16,color:COLORS.muted,marginTop:8}}>연락처·이메일·계좌번호 등 개인정보와 욕설·비방 표현은 등록할 수 없습니다.</Text>
-   <Pressable disabled={reviewSubmitting||reviewPros.trim().length+reviewCons.trim().length<5} style={[styles.applyButton,{minHeight:50,marginTop:20,opacity:reviewSubmitting||reviewPros.trim().length+reviewCons.trim().length<5?0.5:1}]} onPress={()=>{void startStudioReviewSubmission();}}><Text style={styles.applyText}>{reviewSubmitting?(editingReviewId?"수정 중…":"등록 중…"):(editingReviewId?"리뷰 수정 완료":"리뷰 등록")}</Text></Pressable>
-   {editingReviewId&&<Pressable disabled={reviewSubmitting} onPress={cancelStudioReviewEdit} style={{alignItems:"center",paddingVertical:12}}><Text style={{fontSize:12,fontWeight:"800",color:COLORS.muted}}>수정 취소</Text></Pressable>}
-   </GestureScrollView>
-  </SafeAreaView>
-  </GestureHandlerRootView>
- </Modal>
-<Modal visible={reportOpen} transparent animationType="none" onRequestClose={()=>setReportOpen(false)}>
-      <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":"height"} keyboardVerticalOffset={0}><View style={[styles.modalShade,{paddingBottom:bottomInsetPadding}]}><View style={[styles.modal,{maxHeight:"88%",paddingBottom:Math.max(30,insets.bottom+18)}]}>
-        <View style={styles.modalHead}><Text style={styles.modalTitle}>학원 정보 제보</Text><Pressable onPress={()=>setReportOpen(false)}><Text style={styles.dismissText}>×</Text></Pressable></View>
-        <Text style={styles.sectionTitle}>제보 유형</Text><View style={styles.filterChoices}>{["폐업/이전","주소 오류","전화/홈페이지 오류","가격/시간표 오류","기타"].map(v=><Chip key={v} label={v} active={reportCategory===v} onPress={()=>setReportCategory(v)}/>)}</View>
-        <Text style={styles.sectionTitle}>상세 내용</Text><TextInput value={reportDescription} onChangeText={setReportDescription} placeholder={"잘못된 정보와 확인한 내용을 적어주세요. (5~1000자)"} multiline maxLength={1000} textAlignVertical="top" style={styles.reportInput}/>
-        <Pressable disabled={reportSubmitting||reportDescription.trim().length<5} style={[styles.applyButton,{opacity:reportSubmitting||reportDescription.trim().length<5?0.5:1}]} onPress={async()=>{const client=supabase;const target=detailStudio;if(!client||!target)return;setReportSubmitting(true);try{const {data:{session}}=await client.auth.getSession();if(!session){Alert.alert("로그인 필요","다시 로그인해 주세요.");setReportOpen(false);return;}const {error}=await client.from("studio_user_reports").insert({studio_id:target.id,reporter_id:session.user.id,category:reportCategory,description:reportDescription.trim()});if(error)throw error;setReportOpen(false);Alert.alert("제보 접수 완료","제보 내용을 관리자에게 전달했습니다.");}catch(e:any){Alert.alert("제보 실패",getUserErrorMessage(e,"잠시 후 다시 시도해 주세요."));}finally{setReportSubmitting(false);}}}><Text style={styles.applyText}>{reportSubmitting?"접수 중…":"제보 보내기"}</Text></Pressable>
-      </View></View></KeyboardAvoidingView>
-    </Modal>
 
     <Modal visible={filterOpen} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setFilterOpen(false)}>
       <View style={[styles.modalShade,{paddingTop:insets.top,paddingBottom:modalBottomInset}]}>
