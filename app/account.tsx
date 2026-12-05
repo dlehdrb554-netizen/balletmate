@@ -177,14 +177,12 @@ export default function Account(){
       <View style={s.connectedBox}>
        <Text style={s.connectedTitle}>소셜 계정 연결</Text>
        <View style={s.socialRow}>
-        <Pressable style={s.googleOfficialButton} disabled={!!loadingProvider||connected("google")} onPress={()=>linkSocial("google")} accessibilityRole="button" accessibilityLabel={connected("google")?"Google 계정 연결됨":"Google 계정 연결"} accessibilityState={{disabled:!!loadingProvider||connected("google")}}>
-          <Image source={isDark?require("../assets/auth/Theme=Dark, Show text=Yes, Shape=Square, Platform=Android+Web.png"):require("../assets/auth/Theme=Light, Show text=Yes, Shape=Pill, Platform=Android+Web.png")} contentFit="contain" cachePolicy="memory-disk" style={s.googleOfficialImage}/>
+        <Pressable style={s.socialButton} disabled={!!loadingProvider||connected("google")} onPress={()=>linkSocial("google")} accessibilityRole="button" accessibilityLabel={connected("google")?"Google 계정 연결됨":"Google 계정 연결"} accessibilityState={{disabled:!!loadingProvider||connected("google")}}>
+          <View style={s.googleButtonContent}><Image source={require("../assets/auth/google-g-light.png")} contentFit="contain" style={s.googleGIcon}/><Text style={s.googleButtonText}>Google 계정으로 계속</Text></View>
          </Pressable>
-        {connected("kakao")?
-         <Text style={s.connectedStatus}>카카오 계정 연결됨</Text>:
-         <Pressable style={s.kakaoOfficialButton} disabled={!!loadingProvider} onPress={()=>linkSocial("kakao")} accessibilityRole="button" accessibilityLabel="카카오 계정 연결" accessibilityState={{disabled:!!loadingProvider}}>
-          <Image source={require("../assets/auth/kakao-login-kr.png")} contentFit="contain" style={s.kakaoOfficialImage}/>
-         </Pressable>}
+        <Pressable style={s.socialButton} disabled={!!loadingProvider||connected("kakao")} onPress={()=>linkSocial("kakao")} accessibilityRole="button" accessibilityLabel={connected("kakao")?"카카오 계정 연결됨":"카카오 계정 연결"} accessibilityState={{disabled:!!loadingProvider||connected("kakao")}}>
+         <Image source={require("../assets/auth/kakao-login-kr.png")} contentFit="contain" style={s.kakaoOfficialImage}/>
+        </Pressable>
        </View>
       </View>
       <Pressable style={s.primary} disabled={loading} onPress={logout}><Text style={s.primaryText}>로그아웃</Text></Pressable>
@@ -195,10 +193,10 @@ export default function Account(){
       <>
        <Text style={s.legacyTitle}>소셜 계정으로 계속하기</Text>
        <View style={s.socialRow}>
-        <Pressable style={s.googleOfficialButton} disabled={!!loadingProvider} onPress={()=>signInSocial("google")} accessibilityRole="button" accessibilityLabel="Google 계정으로 계속하기" accessibilityState={{disabled:!!loadingProvider}}>
-          <Image source={isDark?require("../assets/auth/Theme=Dark, Show text=Yes, Shape=Square, Platform=Android+Web.png"):require("../assets/auth/Theme=Light, Show text=Yes, Shape=Pill, Platform=Android+Web.png")} contentFit="contain" cachePolicy="memory-disk" style={s.googleOfficialImage}/>
-         </Pressable>
-        <Pressable style={s.kakaoOfficialButton} disabled={!!loadingProvider} onPress={()=>signInSocial("kakao")} accessibilityRole="button" accessibilityLabel={loadingProvider==="kakao"?"카카오 로그인 중":"카카오 로그인"} accessibilityState={{disabled:!!loadingProvider}}>
+        <Pressable style={s.socialButton} disabled={!!loadingProvider} onPress={()=>signInSocial("google")} accessibilityRole="button" accessibilityLabel="Google 계정으로 계속하기" accessibilityState={{disabled:!!loadingProvider}}>
+         <View style={s.googleButtonContent}><Image source={require("../assets/auth/google-g-light.png")} contentFit="contain" style={s.googleGIcon}/><Text style={s.googleButtonText}>Google 계정으로 계속</Text></View>
+        </Pressable>
+        <Pressable style={s.socialButton} disabled={!!loadingProvider} onPress={()=>signInSocial("kakao")} accessibilityRole="button" accessibilityLabel={loadingProvider==="kakao"?"카카오 로그인 중":"카카오 로그인"} accessibilityState={{disabled:!!loadingProvider}}>
          <Image source={require("../assets/auth/kakao-login-kr.png")} contentFit="contain" style={s.kakaoOfficialImage}/>
         </Pressable>
        </View>
@@ -234,11 +232,11 @@ const createS = (dark:boolean) => StyleSheet.create(themeStyles({
  card:{backgroundColor:"#FFFFFF",borderRadius:22,borderWidth:1,borderColor:C.line,padding:20,marginTop:24},
  socialRow:{flexDirection:"column",alignItems:"stretch",justifyContent:"center",gap:12,marginTop:16,marginBottom:6},
  socialItem:{minWidth:52,alignItems:"center",gap:7},
-  googleOfficialButton:{width:"100%",aspectRatio:4.5,alignItems:"center",justifyContent:"center",backgroundColor:"transparent",padding:0,overflow:"hidden"},
-  googleOfficialImage:{width:"100%",height:"100%"},
-  kakaoOfficialButton:{width:"100%",alignItems:"stretch",justifyContent:"center",padding:0,backgroundColor:"transparent"},
-  kakaoOfficialImage:{width:"100%",aspectRatio:1008/138},
-  connectedStatus:{fontSize:12,fontWeight:"800",color:C.purple,textAlign:"center",paddingVertical:12},
+  socialButton:{width:"100%",height:44,alignItems:"center",justifyContent:"center",padding:0,borderRadius:6,overflow:"hidden"},
+  googleButtonContent:{width:"100%",height:"100%",flexDirection:"row",alignItems:"center",justifyContent:"center",backgroundColor:isDark?"#131314":"#FFFFFF",borderWidth:1,borderColor:isDark?"#8E918F":"#747775",borderRadius:6,paddingHorizontal:12},
+  googleGIcon:{width:20,height:20,marginRight:10,backgroundColor:"#FFFFFF"},
+  googleButtonText:{fontSize:14,lineHeight:20,fontWeight:"500",fontFamily:"Roboto",color:isDark?"#E3E3E3":"#1F1F1F"},
+  kakaoOfficialImage:{width:"100%",height:44},
   socialIconButton:{width:52,height:52,borderRadius:26,alignItems:"center",justifyContent:"center",borderWidth:1},
  googleIconCircle:{backgroundColor:"#FFFFFF",borderColor:"#DADCE0"},
  googleMark:{fontSize:23,fontWeight:"900",color:"#4285F4"},
