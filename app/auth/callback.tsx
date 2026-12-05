@@ -44,13 +44,17 @@ export default function AuthCallback(){
       if(!isAdmin&&!hasCompletedProfile&&!hasConsent)setNextRoute("/signup-consent?next=post-auth");
       else if(!isAdmin&&!hasCompletedProfile)setNextRoute("/onboarding");
       else{
-       const returnPath=await AsyncStorage.getItem("balletmate.auth.returnToPath");
        const destination=await AsyncStorage.getItem("balletmate.auth.returnTo");
-       if(returnPath&&returnPath.startsWith("/")&&!returnPath.startsWith("//")&&!returnPath.startsWith("/auth/"))setNextRoute(returnPath);
-       else if(destination==="mypage")setNextRoute("/mypage");
+       const returnPath=await AsyncStorage.getItem("balletmate.auth.returnToPath");
+       if(destination==="mypage")setNextRoute("/mypage");
        else if(destination==="mypage-settings")setNextRoute("/mypage?open=settings");
+       else if(destination==="studio-manager"){
+        const studioId=await AsyncStorage.getItem("balletmate.auth.returnToStudioId");
+        const studioName=await AsyncStorage.getItem("balletmate.auth.returnToStudioName");
+        if(studioId)setNextRoute("/studio-manager?studioId="+encodeURIComponent(studioId)+"&studioName="+encodeURIComponent(studioName||"선택한 학원"));
+       }else if(returnPath&&returnPath.startsWith("/")&&!returnPath.startsWith("//")&&!returnPath.startsWith("/auth/"))setNextRoute(returnPath);
       }
-      await AsyncStorage.multiRemove(["balletmate.auth.returnTo","balletmate.auth.returnToPath"]);
+      await AsyncStorage.multiRemove(["balletmate.auth.returnTo","balletmate.auth.returnToPath","balletmate.auth.returnToStudioId","balletmate.auth.returnToStudioName"]);
      }
      setMessage("로그인이 완료되었습니다.");
     }
