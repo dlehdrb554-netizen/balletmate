@@ -1,5 +1,4 @@
 import React, {useEffect, useState, useMemo} from "react";
-import { useFonts } from "expo-font";
 import { getUserErrorMessage } from "../lib/error-utils";
 import {themeStyles } from "../lib/theme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -16,7 +15,6 @@ const OAUTH_REDIRECT_URL="balletmate://auth/callback";
 
 export default function Account(){
  const isDark=useColorScheme()==="dark";
- const [googleFontLoaded]=useFonts({GoogleRobotoMedium:require("../assets/fonts/Roboto-Medium-UI.ttf")});
  const s=useMemo(()=>createS(isDark),[isDark]);
  const router=useRouter();
  const pathname=usePathname();
