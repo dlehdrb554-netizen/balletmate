@@ -1,7 +1,7 @@
 import React, {useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from "react";
 import { getUserErrorMessage } from "../lib/error-utils";
 import BottomSheet, {BottomSheetScrollView} from "@gorhom/bottom-sheet";
-import {Gesture, GestureDetector, GestureHandlerRootView} from "react-native-gesture-handler";
+import {Gesture, GestureDetector, GestureHandlerRootView, NativeViewGestureHandler} from "react-native-gesture-handler";
 import ReanimatedAnimated, {runOnJS,useSharedValue,useAnimatedStyle,withSpring} from "react-native-reanimated";
 import {themeStyles } from "../lib/theme";
 import { floatingNavClearance } from "../lib/layout";
@@ -2501,7 +2501,7 @@ export default function Home() {
  <Text style={styles.photoCredit}>{studioReviews.length?"평균 별점 "+(studioReviews.reduce((sum,row)=>sum+Number(row.rating),0)/studioReviews.length).toFixed(1)+" · 리뷰 "+studioReviews.length+"개":"첫 리뷰를 남겨주세요."}</Text>
  <View style={{flexDirection:"row",gap:8,marginTop:12}}>
   <Pressable onPress={()=>{setEditingReviewId(null);setReviewRating(5);setReviewPros("");setReviewCons("");setReviewAgeGroup(null);setReviewLevel(null);setReviewWeekdays([]);setReviewTimeBand(null);setReviewDuration(null);setReviewHandsOn(null);void openReviewComposer();}} style={[styles.applyButton,{flex:1,minHeight:46,justifyContent:"center"}]}><Text style={styles.applyText}>리뷰 작성</Text></Pressable>
-  {studioReviews.some((item:any)=>item.user_id===reviewUserId)&&<Pressable onPress={()=>beginStudioReviewEdit(studioReviews.find((item:any)=>item.user_id===reviewUserId))} style={{flex:1,minHeight:46,justifyContent:"center",alignItems:"center",borderRadius:10,borderWidth:1,borderColor:COLORS.purple,backgroundColor:isDark?"#292337":"#FFFFFF"}}><Text style={{fontSize:12,fontWeight:"900",color:COLORS.purple}}>내 리뷰 수정</Text></Pressable>}
+
  </View>
 </View>
 <Pressable onPress={()=>setVerifiedReviewsOnly(v=>!v)} style={{marginHorizontal:2,marginTop:8,marginBottom:12,minHeight:46,paddingVertical:12,borderRadius:10,backgroundColor:verifiedReviewsOnly?COLORS.pale:"#F8F7FA",alignItems:"center"}}><Text style={{fontSize:12,fontWeight:"800",color:COLORS.purple}}>{verifiedReviewsOnly?"전체 리뷰 보기":"인증 후기만 보기"}</Text></Pressable>
@@ -2525,6 +2525,7 @@ export default function Home() {
    <Pressable onPress={()=>setReviewComposerOpen(false)} hitSlop={10} style={{paddingRight:14,paddingVertical:8}}><Ionicons name="chevron-back" size={24} color={isDark?"#F5F3FA":COLORS.ink}/></Pressable>
    <Text style={{fontSize:17,fontWeight:"900",color:isDark?"#F5F3FA":COLORS.ink}}>{editingReviewId?"리뷰 수정":"리뷰 작성"}</Text>
   </View>
+  <NativeViewGestureHandler disallowInterruption={false} shouldActivateOnStart>
   <ScrollView style={{flex:1}} nestedScrollEnabled keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{flexGrow:1,padding:18,paddingBottom:Math.max(34,insets.bottom+28)}}>
    <Text style={{fontSize:15,fontWeight:"900",color:isDark?"#F5F3FA":COLORS.ink}}>{detailStudio?.name||"학원"}에 대한 경험을 들려주세요.</Text>
    <Text style={{fontSize:11,color:COLORS.muted,marginTop:5}}>실제 수강 경험을 바탕으로 작성해 주세요.</Text>
@@ -2551,6 +2552,7 @@ export default function Home() {
    <Pressable disabled={reviewSubmitting||reviewPros.trim().length+reviewCons.trim().length<5} style={[styles.applyButton,{minHeight:50,marginTop:20,opacity:reviewSubmitting||reviewPros.trim().length+reviewCons.trim().length<5?0.5:1}]} onPress={()=>{void startStudioReviewSubmission();}}><Text style={styles.applyText}>{reviewSubmitting?(editingReviewId?"수정 중…":"등록 중…"):(editingReviewId?"리뷰 수정 완료":"리뷰 등록")}</Text></Pressable>
    {editingReviewId&&<Pressable disabled={reviewSubmitting} onPress={cancelStudioReviewEdit} style={{alignItems:"center",paddingVertical:12}}><Text style={{fontSize:12,fontWeight:"800",color:COLORS.muted}}>수정 취소</Text></Pressable>}
   </ScrollView>
+  </NativeViewGestureHandler>
  </SafeAreaView>
  </GestureHandlerRootView>
 </Modal>
