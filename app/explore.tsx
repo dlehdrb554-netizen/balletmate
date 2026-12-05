@@ -200,6 +200,7 @@ export default function Home() {
   const [backendErrorMessage,setBackendErrorMessage]=useState("학원 정보를 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.");
   const [region,setRegion]=useState(INITIAL);
   const [mapMoved,setMapMoved]=useState(false);
+  const areaSearchLoadingRef=useRef(false);
   const [search,setSearch]=useState("");
  const [debouncedLiveSearch,setDebouncedLiveSearch]=useState("");
  const [searchFocused,setSearchFocused]=useState(false);
@@ -847,6 +848,12 @@ export default function Home() {
     setRegion(next);
     if(source==="programmatic")return;
     areaSearchRequestId.current++;searchSubmitRequestId.current++;setSearchSubmitting(false);setMapMoved(true);
+    // If the user moves the map while a bounds request is pending, invalidate its
+    // loading lock too; otherwise the area-search button remains disabled forever.
+    if(areaSearchLoadingRef.current){
+      areaSearchLoadingRef.current=false;
+      setBackendState(current=>current==="loading"?"empty":current);
+    }
   },[]);
   const handleMapMarkerPress=useCallback((id:string)=>{
     const studio=results.find(item=>item.id===id)||globalSearchStudios.find(item=>item.id===id);
@@ -1763,16 +1770,19 @@ export default function Home() {
     if(directoryLoadedRef.current){
       localPool=[...new Map([...directoryStudios,...studios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()];
     }else{
+      areaSearchLoadingRef.current=true;
       setBackendState("loading");
       try{
         const rows=await fetchStudiosInBounds(target);
         if(requestId!==areaSearchRequestId.current)return;
+        areaSearchLoadingRef.current=false;
         localPool=rows.map(mapStudioRecord);
       }catch(error){
         if(requestId===areaSearchRequestId.current){
+          areaSearchLoadingRef.current=false;
           setBackendState("error");
           setBackendErrorMessage(getStudioLoadErrorMessage(error));
-          Alert.alert("지도 검색 실패","현재 지도 범위의 학원 정보를 불러오지 못했습니다.");
+          Alert.alert("지도 검색 실패",getStudioLoadErrorMessage(error));
         }
         return;
       }
@@ -1804,7 +1814,10 @@ export default function Home() {
     if(!matches.length){
       Alert.alert("검색 결과 없음","현재 지도 범위에서 검색어와 일치하는 등록 학원을 찾지 못했습니다. 지도를 이동하거나 검색어를 바꿔 주세요.");
     }
-    if(requestId===areaSearchRequestId.current)setSearchSubmitting(false);
+    if(requestId===areaSearchRequestId.current){
+      areaSearchLoadingRef.current=false;
+      setSearchSubmitting(false);
+    }
   };
   useEffect(()=>{
     if(view!=="map"||!pendingMapTarget)return;
@@ -2488,18 +2501,22 @@ export default function Home() {
  <Text style={styles.photoCredit}>{item.user_id===reviewUserId?"내 리뷰":"방문자 리뷰"} · {item.verified_at?"수강 인증":"일반 리뷰"} · {new Date(item.created_at).toLocaleDateString("ko-KR")}</Text>
  {(item.age_group||item.level||item.time_band||item.duration_minutes||item.hands_on_frequency||(Array.isArray(item.weekdays)&&item.weekdays.length>0))&&<Text style={styles.classMeta}>{[item.age_group,item.level,Array.isArray(item.weekdays)&&item.weekdays.length?"요일 "+item.weekdays.map((d:number)=>["일","월","화","수","목","금","토"][d]).join("·"):null,item.time_band,item.duration_minutes?item.duration_minutes+"분":null,item.hands_on_frequency?"핸즈온 "+item.hands_on_frequency:null].filter(Boolean).join(" · ")}</Text>}
  {(item.pros||item.cons)?<>{!!item.pros&&<><Text style={{fontSize:12,fontWeight:"900",color:COLORS.purple,marginTop:10}}>좋았던 점</Text><Text style={styles.sessionText}>{item.pros}</Text></>}{!!item.cons&&<><Text style={{fontSize:12,fontWeight:"900",color:"#B66B77",marginTop:10}}>아쉬웠던 점</Text><Text style={styles.sessionText}>{item.cons}</Text></>}</>:<Text style={styles.sessionText}>{item.content}</Text>}
- {item.user_id!==reviewUserId&&<Pressable onPress={()=>Alert.alert("리뷰 신고","신고 사유를 선택해 주세요.",[{text:"광고/홍보",onPress:()=>submitReviewReport(item.id,"광고/홍보")},{text:"욕설/비방",onPress:()=>submitReviewReport(item.id,"욕설/비방")},{text:"허위 정보",onPress:()=>submitReviewReport(item.id,"허위 정보")},{text:"도배/스팸",onPress:()=>submitReviewReport(item.id,"도배/스팸")},{text:"개인정보 노출",onPress:()=>submitReviewReport(item.id,"개인정보 노출")},{text:"기타",onPress:()=>submitReviewReport(item.id,"기타")},{text:"취소",style:"cancel"}])} style={{alignSelf:"flex-end",paddingVertical:8}}><Text style={{fontSize:11,color:COLORS.muted}}>신고</Text></Pressable>}
+ {item.user_id===reviewUserId?<View style={{flexDirection:"row",justifyContent:"flex-end",gap:16,marginTop:10}}>
+  <Pressable onPress={()=>beginStudioReviewEdit(item)} hitSlop={8} accessibilityRole="button" accessibilityLabel="내 리뷰 수정"><Text style={{fontSize:12,fontWeight:"800",color:COLORS.purple}}>수정</Text></Pressable>
+  <Pressable onPress={()=>deleteStudioReview(item)} hitSlop={8} accessibilityRole="button" accessibilityLabel="내 리뷰 삭제"><Text style={{fontSize:12,fontWeight:"800",color:"#C65B65"}}>삭제</Text></Pressable>
+ </View>:<Pressable onPress={()=>Alert.alert("리뷰 신고","신고 사유를 선택해 주세요.",[{text:"광고/홍보",onPress:()=>submitReviewReport(item.id,"광고/홍보")},{text:"욕설/비방",onPress:()=>submitReviewReport(item.id,"욕설/비방")},{text:"허위 정보",onPress:()=>submitReviewReport(item.id,"허위 정보")},{text:"도배/스팸",onPress:()=>submitReviewReport(item.id,"도배/스팸")},{text:"개인정보 노출",onPress:()=>submitReviewReport(item.id,"개인정보 노출")},{text:"기타",onPress:()=>submitReviewReport(item.id,"기타")},{text:"취소",style:"cancel"}])} style={{alignSelf:"flex-end",paddingVertical:8}}><Text style={{fontSize:11,color:COLORS.muted}}>신고</Text></Pressable>}
 </View>):<Text style={styles.filterHint}>아직 등록된 리뷰가 없습니다.</Text>)}
 </>}</BottomSheetScrollView></>}
 {detailShowTop&&<Pressable onPress={()=>detailScrollRef.current?.scrollTo({y:0,animated:true})} accessibilityRole="button" accessibilityLabel="학원 상세정보 맨 위로 이동" style={{position:"absolute",right:18,bottom:Math.max(22,insets.bottom+12),width:46,height:46,borderRadius:23,backgroundColor:isDark?"#3A2D50":"#FFFFFF",borderWidth:1,borderColor:isDark?"#66518B":"#DED7EB",alignItems:"center",justifyContent:"center",elevation:5,shadowColor:"#000000",shadowOpacity:0.16,shadowRadius:8,shadowOffset:{width:0,height:3},zIndex:30}}><Ionicons name="arrow-up" size={21} color={isDark?"#E0D5F7":COLORS.purple}/></Pressable>}
 </BottomSheet></View></View></GestureHandlerRootView></Modal>
-<Modal visible={reviewComposerOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={()=>setReviewComposerOpen(false)}>
+<Modal visible={reviewComposerOpen} animationType="slide" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={()=>setReviewComposerOpen(false)}>
+ <GestureHandlerRootView style={{flex:1}}>
  <SafeAreaView style={{flex:1,backgroundColor:isDark?"#101014":"#FAF9FC"}}>
   <View style={{minHeight:56,paddingHorizontal:18,flexDirection:"row",alignItems:"center",borderBottomWidth:1,borderBottomColor:isDark?"#383342":"#EAE7F0"}}>
    <Pressable onPress={()=>setReviewComposerOpen(false)} hitSlop={10} style={{paddingRight:14,paddingVertical:8}}><Ionicons name="chevron-back" size={24} color={isDark?"#F5F3FA":COLORS.ink}/></Pressable>
    <Text style={{fontSize:17,fontWeight:"900",color:isDark?"#F5F3FA":COLORS.ink}}>{editingReviewId?"리뷰 수정":"리뷰 작성"}</Text>
   </View>
-  <ScrollView style={{flex:1}} nestedScrollEnabled keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:18,paddingBottom:Math.max(34,insets.bottom+28)}}>
+  <ScrollView style={{flex:1}} nestedScrollEnabled keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{flexGrow:1,padding:18,paddingBottom:Math.max(34,insets.bottom+28)}}>
    <Text style={{fontSize:15,fontWeight:"900",color:isDark?"#F5F3FA":COLORS.ink}}>{detailStudio?.name||"학원"}에 대한 경험을 들려주세요.</Text>
    <Text style={{fontSize:11,color:COLORS.muted,marginTop:5}}>실제 수강 경험을 바탕으로 작성해 주세요.</Text>
    <Text style={{fontSize:11,fontWeight:"800",color:reviewVerified?COLORS.purple:COLORS.muted,marginTop:5}}>{reviewVerified?"수강 인증 배지가 표시됩니다.":"일반 리뷰로 등록됩니다."}</Text>
@@ -2526,6 +2543,7 @@ export default function Home() {
    {editingReviewId&&<Pressable disabled={reviewSubmitting} onPress={cancelStudioReviewEdit} style={{alignItems:"center",paddingVertical:12}}><Text style={{fontSize:12,fontWeight:"800",color:COLORS.muted}}>수정 취소</Text></Pressable>}
   </ScrollView>
  </SafeAreaView>
+ </GestureHandlerRootView>
 </Modal>
 <Modal visible={reportOpen} transparent animationType="none" onRequestClose={()=>setReportOpen(false)}>
       <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":"height"} keyboardVerticalOffset={0}><View style={[styles.modalShade,{paddingBottom:bottomInsetPadding}]}><View style={[styles.modal,{maxHeight:"88%",paddingBottom:Math.max(30,insets.bottom+18)}]}>
