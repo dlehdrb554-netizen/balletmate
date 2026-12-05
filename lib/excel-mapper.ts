@@ -15,6 +15,7 @@ export type ParsedClass = {
   duration_minutes: number;
   price: number | null;
   sessions: ParsedClassSession[];
+  weekdays: number[];
   instructor: string | null;
   source_row: number;
   warnings: string[];
@@ -171,7 +172,7 @@ export function parseClassExcel(base64: string): ClassExcelParseResult {
     rows.push({
       title: title.slice(0, 100), audience, level: parseLevel(get(raw, "level")),
       class_type: String(get(raw, "type") ?? "").trim() || null,
-      duration_minutes: durationNumber, price, sessions,
+      duration_minutes: durationNumber, price, sessions, weekdays: days,
       instructor: String(get(raw, "instructor") ?? "").trim() || null,
       source_row: sourceRow, warnings, selected: true,
     });
