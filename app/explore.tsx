@@ -200,6 +200,7 @@ export default function Home() {
   const [backendErrorMessage,setBackendErrorMessage]=useState("학원 정보를 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.");
   const [region,setRegion]=useState(INITIAL);
   const [mapMoved,setMapMoved]=useState(false);
+  const [areaSearchSubmitting,setAreaSearchSubmitting]=useState(false);
   const areaSearchLoadingRef=useRef(false);
   const [search,setSearch]=useState("");
  const [debouncedLiveSearch,setDebouncedLiveSearch]=useState("");
@@ -847,11 +848,12 @@ export default function Home() {
   const handleMapRegionChange=useCallback((next:Region,source:"programmatic"|"user"="user")=>{
     setRegion(next);
     if(source==="programmatic")return;
-    areaSearchRequestId.current++;searchSubmitRequestId.current++;setSearchSubmitting(false);setMapMoved(true);
+    areaSearchRequestId.current++;searchSubmitRequestId.current++;setSearchSubmitting(false);setAreaSearchSubmitting(false);setMapMoved(true);
     // If the user moves the map while a bounds request is pending, invalidate its
     // loading lock too; otherwise the area-search button remains disabled forever.
     if(areaSearchLoadingRef.current){
       areaSearchLoadingRef.current=false;
+      setAreaSearchSubmitting(false);
       setBackendState(current=>current==="loading"?"empty":current);
     }
   },[]);
@@ -1766,57 +1768,59 @@ export default function Home() {
     const target=region;
     const queryAtStart=search.trim();
     const normalizedTerm=queryAtStart.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-    let localPool:Studio[];
-    if(directoryLoadedRef.current){
-      localPool=[...new Map([...directoryStudios,...studios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()];
-    }else{
-      areaSearchLoadingRef.current=true;
-      setBackendState("loading");
-      try{
-        const rows=await fetchStudiosInBounds(target);
-        if(requestId!==areaSearchRequestId.current)return;
-        areaSearchLoadingRef.current=false;
-        localPool=rows.map(mapStudioRecord);
-      }catch(error){
-        if(requestId===areaSearchRequestId.current){
-          areaSearchLoadingRef.current=false;
-          setBackendState("error");
-          setBackendErrorMessage(getStudioLoadErrorMessage(error));
-          Alert.alert("지도 검색 실패",getStudioLoadErrorMessage(error));
+    areaSearchLoadingRef.current=true;
+    setAreaSearchSubmitting(true);
+    try{
+      let localPool:Studio[];
+      if(directoryLoadedRef.current){
+        localPool=[...new Map([...directoryStudios,...studios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()];
+      }else{
+        setBackendState("loading");
+        try{
+          const rows=await fetchStudiosInBounds(target);
+          if(requestId!==areaSearchRequestId.current)return;
+          localPool=rows.map(mapStudioRecord);
+        }catch(error){
+          if(requestId===areaSearchRequestId.current){
+            setBackendState("error");
+            setBackendErrorMessage(getStudioLoadErrorMessage(error));
+            Alert.alert("지도 검색 실패",getStudioLoadErrorMessage(error));
+          }
+          return;
         }
-        return;
       }
-    }
-    let viewportClassIds:string[]=[];
-    setClassSearchIds([]);
-    if(queryAtStart.length>=2){try{viewportClassIds=await searchStudioIdsByClassName(queryAtStart);}catch{viewportClassIds=[];}}
-    if(requestId!==areaSearchRequestId.current)return;
-    setClassSearchIds(viewportClassIds);
-    const viewportClassSet=new Set(viewportClassIds);
-    const matches=localPool.filter(studio=>{
-      const withinViewport=Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)
-        &&Math.abs(studio.lat-target.latitude)<=target.latitudeDelta/2
-        &&Math.abs(studio.lng-target.longitude)<=target.longitudeDelta/2;
-      if(!withinViewport)return false;
-      if(!normalizedTerm)return true;
-      return studioMatchesSearchText(queryAtStart,studio)||viewportClassSet.has(studio.id);
-    }).filter(studio=>!isExcludedStudioSearchResult(studio.name));
-    setHasMapSearchRequested(true);
-    setSearchedRegion(target);
-    setCommittedSearch(queryAtStart);
-    setAreaLocked(true);
-    setMapMoved(false);
-    setSelected(null);
-    setSearchSubmitting(true);
-    setClassSearchLoading(false);
-    setGlobalSearchStudios(matches);
-    setBackendState(matches.length?"connected":"empty");
-    if(!matches.length){
-      Alert.alert("검색 결과 없음","현재 지도 범위에서 검색어와 일치하는 등록 학원을 찾지 못했습니다. 지도를 이동하거나 검색어를 바꿔 주세요.");
-    }
-    if(requestId===areaSearchRequestId.current){
-      areaSearchLoadingRef.current=false;
-      setSearchSubmitting(false);
+      let viewportClassIds:string[]=[];
+      setClassSearchIds([]);
+      if(queryAtStart.length>=2){try{viewportClassIds=await searchStudioIdsByClassName(queryAtStart);}catch{viewportClassIds=[];}}
+      if(requestId!==areaSearchRequestId.current)return;
+      setClassSearchIds(viewportClassIds);
+      const viewportClassSet=new Set(viewportClassIds);
+      const matches=localPool.filter(studio=>{
+        const withinViewport=Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)
+          &&Math.abs(studio.lat-target.latitude)<=target.latitudeDelta/2
+          &&Math.abs(studio.lng-target.longitude)<=target.longitudeDelta/2;
+        if(!withinViewport)return false;
+        if(!normalizedTerm)return true;
+        return studioMatchesSearchText(queryAtStart,studio)||viewportClassSet.has(studio.id);
+      }).filter(studio=>!isExcludedStudioSearchResult(studio.name));
+      setHasMapSearchRequested(true);
+      setSearchedRegion(target);
+      setCommittedSearch(queryAtStart);
+      setAreaLocked(true);
+      setMapMoved(false);
+      setSelected(null);
+      setClassSearchLoading(false);
+      setGlobalSearchStudios(matches);
+      setBackendState(matches.length?"connected":"empty");
+      if(!matches.length){
+        Alert.alert("검색 결과 없음","현재 지도 범위에서 검색어와 일치하는 등록 학원을 찾지 못했습니다. 지도를 이동하거나 검색어를 바꿔 주세요.");
+      }
+    }finally{
+      if(requestId===areaSearchRequestId.current){
+        areaSearchLoadingRef.current=false;
+        setAreaSearchSubmitting(false);
+        setSearchSubmitting(false);
+      }
     }
   };
   useEffect(()=>{
@@ -2100,7 +2104,7 @@ export default function Home() {
       <View style={styles.mapWrap}>
         <KakaoMap ref={map} initialRegion={region} markers={mapMarkers} selectedId={selected?.id??null} searchedIds={searchedStudioIds} compareIds={compareIds} currentLocation={locationGranted?currentLocation:null} onRegionChangeComplete={handleMapRegionChange} onMarkerPress={handleMapMarkerPress} darkMode={isDark} />
         {view==="map"&&<>
-        {(!hasMapSearchRequested||mapMoved&&isAreaChanged)&&<Pressable style={styles.areaSearch} disabled={backendState==="loading"||searchSubmitting} onPress={searchArea} accessibilityRole="button"><Image source={UI_ICONS.refresh} style={[{width:16,height:16},isDark&&{tintColor:"#E4E4E7"}]}/><Text style={styles.areaSearchText}>{searchSubmitting?"검색 중…":"현 지도에서 검색"}</Text></Pressable>}
+        {(!hasMapSearchRequested||mapMoved&&isAreaChanged)&&<Pressable style={styles.areaSearch} disabled={areaSearchSubmitting} onPress={searchArea} accessibilityRole="button"><Image source={UI_ICONS.refresh} style={[{width:16,height:16},isDark&&{tintColor:"#E4E4E7"}]}/><Text style={styles.areaSearchText}>{areaSearchSubmitting?"검색 중…":"현 지도에서 검색"}</Text></Pressable>}
         {backendState==="error"&&<View style={{position:"absolute",top:12,left:16,right:16,zIndex:5,alignItems:"center",padding:12,borderRadius:12,backgroundColor:isDark?"#302323":"#FFF1F0",borderWidth:1,borderColor:isDark?"#68403D":"#F0C8C4"}}><Text style={{fontSize:12,color:isDark?"#FFDAD6":"#9B302A",textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:8,borderRadius:9,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"900",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></View>}
         <View style={[styles.locateButton,{bottom:mapOverlayBottom+(selected?selectedCardHeight+8:0)}]}><Pressable style={{width:40,height:40,alignItems:"center",justifyContent:"center"}} hitSlop={4} accessibilityRole="button" accessibilityLabel="현재 위치로 이동" onPress={()=>{void trackEvent("gps_locate_tap");void locate();}}>{locationLoading?<ActivityIndicator size="small" color={COLORS.purple}/>:<Image source={UI_ICONS.locate} style={[{width:20,height:20},isDark&&{tintColor:"#F4F4F5"}]}/>}</Pressable></View>
         <Pressable style={[styles.mapCount,{bottom:mapOverlayBottom+(selected?selectedCardHeight+8:0)}]} onPress={()=>{if(backendState==="error"){Alert.alert("학원 정보",backendErrorMessage);return;}const rows=results;if(rows.length){setSearchMatches(rows);setSearchResultsOpen(true);}}}><Text style={styles.mapCountText}>{search.trim()?"검색 결과 ":"주변 학원 "}<Text style={{color:COLORS.purple,fontWeight:"800"}}>{results.length}곳</Text>{results.length>1?" · 목록 보기":backendState==="loading"?" · 불러오는 중":backendState==="error"?" · 연결 오류":backendState==="empty"?" · 등록된 학원 없음":""}</Text></Pressable>
