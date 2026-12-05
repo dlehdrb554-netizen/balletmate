@@ -65,7 +65,7 @@ export default function Account(){
   try{
    if(routeParams.returnTo)await AsyncStorage.setItem("balletmate.auth.returnTo",routeParams.returnTo);
    // Return to the exact screen that initiated OAuth instead of resetting to the app root.
-   if(pathname&&pathname!=="/auth/callback"&&pathname!=="/account")await AsyncStorage.setItem("balletmate.auth.returnToPath",pathname);
+   if(pathname&&pathname!=="/auth/callback")await AsyncStorage.setItem("balletmate.auth.returnToPath",pathname);
    const {data,error}=await supabase.auth.signInWithOAuth({
     provider,
     options:{
