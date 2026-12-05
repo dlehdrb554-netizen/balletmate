@@ -44,11 +44,13 @@ export default function AuthCallback(){
       if(!isAdmin&&!hasCompletedProfile&&!hasConsent)setNextRoute("/signup-consent?next=post-auth");
       else if(!isAdmin&&!hasCompletedProfile)setNextRoute("/onboarding");
       else{
+       const returnPath=await AsyncStorage.getItem("balletmate.auth.returnToPath");
        const destination=await AsyncStorage.getItem("balletmate.auth.returnTo");
-       if(destination==="mypage")setNextRoute("/mypage");
+       if(returnPath&&returnPath.startsWith("/")&&!returnPath.startsWith("//")&&!returnPath.startsWith("/auth/"))setNextRoute(returnPath);
+       else if(destination==="mypage")setNextRoute("/mypage");
        else if(destination==="mypage-settings")setNextRoute("/mypage?open=settings");
       }
-      await AsyncStorage.removeItem("balletmate.auth.returnTo");
+      await AsyncStorage.multiRemove(["balletmate.auth.returnTo","balletmate.auth.returnToPath"]);
      }
      setMessage("로그인이 완료되었습니다.");
     }
