@@ -18,7 +18,7 @@ BEGIN
   END IF;
 
   IF p_image_path IS NOT NULL THEN
-    IF p_image_path !~ ('^'||p_studio_id::text||'/gallery/[A-Za-z0-9._-]+\\.jpg$') THEN
+    IF p_image_path !~ ('^'||p_studio_id::text||'/gallery/[A-Za-z0-9._-]+\.jpg$') THEN
       RAISE EXCEPTION '갤러리에 등록된 사진만 로고로 지정할 수 있습니다.';
     END IF;
     IF NOT EXISTS (
