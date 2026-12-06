@@ -27,6 +27,16 @@ export type StudioRecord = {
   class_durations?: number[] | null;
 };
 
+async function attachStudioLogoPaths(rows: StudioRecord[]): Promise<StudioRecord[]> {
+  if (!supabase || !rows.length) return rows;
+  const ids=[...new Set(rows.map(row=>row.id).filter(Boolean))];
+  if (!ids.length) return rows;
+  const {data,error}=await supabase.from("studios").select("id,logo_image_path").in("id",ids);
+  if(error){console.warn("Studio logo lookup unavailable:",error.message);return rows;}
+  const paths=new Map((data||[]).map((row:any)=>[String(row.id),row.logo_image_path||null]));
+  return rows.map(row=>({...row,logo_image_path:paths.get(row.id)??null}));
+}
+
 const studioCache = new Map<string, StudioRecord[]>();
 const MAX_NETWORK_SEARCHES_PER_APP_SESSION = 40;
 
@@ -170,8 +180,8 @@ export function searchStudiosByName(query:string, options?:{limit?:number;center
       if(fallback.error)throw fallback.error;
       data=fallback.data||[];
     }
-    const rows=(data||[]).filter((row:any)=>studioMatchesSearchText(term,row)&&!isExcludedStudioSearchResult(row.name))
-      .map((row:any)=>({...row,class_durations:[]})) as StudioRecord[];
+    const rows=await attachStudioLogoPaths((data||[]).filter((row:any)=>studioMatchesSearchText(term,row)&&!isExcludedStudioSearchResult(row.name))
+      .map((row:any)=>({...row,class_durations:[]})) as StudioRecord[]);
     if(studioNameSearchCache.size>=100)studioNameSearchCache.delete(studioNameSearchCache.keys().next().value!);
     studioNameSearchCache.set(cacheKey,{savedAt:Date.now(),rows});
     return rows;
@@ -379,7 +389,7 @@ export async function fetchStudiosInBounds(bounds: {
   let rows:any[];
   if(!derived.error){
     rows=derived.data||[];
-    return rows.map(row=>({
+    return attachStudioLogoPaths(rows.map(row=>({
       ...row,
       days:[...new Set([...(row.days||[]),...(row.search_days||[])])],
       time_slots:[...new Set([...(row.time_slots||[]),...(row.search_time_slots||[])])],
@@ -387,12 +397,12 @@ export async function fetchStudiosInBounds(bounds: {
       adult_classes:!!row.adult_classes||!!row.search_adult,
       kids_classes:!!row.kids_classes||!!row.search_kids,
       class_durations:row.search_class_durations||[],
-    })) as StudioRecord[];
+    })) as StudioRecord[]);
   }
   logStudioFallback("fetch-studios-in-bounds-view",derived.error);
   const fallback=await applyBounds(supabase.from("studios").select(columns).eq("is_active",true));
   if(fallback.error)throw fallback.error;
-  return (fallback.data||[]).map((row:any)=>({...row,class_durations:[]})) as StudioRecord[];
+  return attachStudioLogoPaths((fallback.data||[]).map((row:any)=>({...row,class_durations:[]})) as StudioRecord[]);
 }
 
 /** Fetch a small set of canonical academy rows by ID without loading the full directory. */
@@ -405,7 +415,7 @@ export async function fetchStudiosByIds(studioIds: string[]): Promise<StudioReco
   const derived=await supabase.from("studio_map_search_app_with_source")
     .select(columns+","+derivedColumns).in("id",ids).limit(10);
   if(!derived.error){
-    return (derived.data||[]).map((row:any)=>({
+    return attachStudioLogoPaths((derived.data||[]).map((row:any)=>({
       ...row,
       days:[...new Set([...(row.days||[]),...(row.search_days||[])])],
       time_slots:[...new Set([...(row.time_slots||[]),...(row.search_time_slots||[])])],
@@ -413,25 +423,25 @@ export async function fetchStudiosByIds(studioIds: string[]): Promise<StudioReco
       adult_classes:!!row.adult_classes||!!row.search_adult,
       kids_classes:!!row.kids_classes||!!row.search_kids,
       class_durations:row.search_class_durations||[],
-    })) as StudioRecord[];
+    })) as StudioRecord[]);
   }
   logStudioFallback("fetch-studios-by-ids-view",derived.error);
   const fallback=await supabase.from("studios").select(columns).in("id",ids).eq("is_active",true).limit(10);
   if(fallback.error)throw fallback.error;
-  return (fallback.data||[]).map((row:any)=>({...row,class_durations:[]})) as StudioRecord[];
+  return attachStudioLogoPaths((fallback.data||[]).map((row:any)=>({...row,class_durations:[]})) as StudioRecord[]);
 }
 
 /** Fetch the canonical academy row by primary key before opening its detail panel. */
 export async function fetchStudioById(studioId: string): Promise<StudioRecord | null> {
   if (!supabase) return null;
-  const baseColumns = "id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at";
+  const baseColumns = "id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at,logo_image_path";
   const initialDetail = await supabase.from("studios").select(baseColumns + ",representative_image_path")
     .eq("id", studioId).eq("is_active", true).maybeSingle();
   let data: any = initialDetail.data;
   let error: any = initialDetail.error;
   // Representative-image SQL is an optional enhancement; older DB schemas must still open details.
   if (error && /representative_image_path|column .* does not exist/i.test(error.message)) {
-    const fallbackDetail = await supabase.from("studios").select(baseColumns)
+    const fallbackDetail = await supabase.from("studios").select(baseColumns.replace(",logo_image_path",""))
       .eq("id", studioId).eq("is_active", true).maybeSingle();
     data = fallbackDetail.data;
     error = fallbackDetail.error;
