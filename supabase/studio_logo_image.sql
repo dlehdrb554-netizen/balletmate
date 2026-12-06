@@ -1,4 +1,4 @@
--- Add an independent studio logo used only by map/search cards.
+-- Store the map/search-card logo as a role assigned to an active gallery photo.
 -- Safe to re-run. Uses the existing public studio materials bucket.
 ALTER TABLE public.studios
   ADD COLUMN IF NOT EXISTS logo_image_path text;
@@ -18,15 +18,16 @@ BEGIN
   END IF;
 
   IF p_image_path IS NOT NULL THEN
-    IF (storage.foldername(p_image_path))[1] <> p_studio_id::text
-       OR p_image_path !~ ('^'||p_studio_id::text||'/logo/[A-Za-z0-9._-]+\.(jpg|png|webp)$') THEN
-      RAISE EXCEPTION '로고 이미지 경로가 올바르지 않습니다.';
+    IF p_image_path !~ ('^'||p_studio_id::text||'/gallery/[A-Za-z0-9._-]+\\.jpg$') THEN
+      RAISE EXCEPTION '갤러리에 등록된 사진만 로고로 지정할 수 있습니다.';
     END IF;
     IF NOT EXISTS (
-      SELECT 1 FROM storage.objects
-      WHERE bucket_id='studio-public-materials' AND name=p_image_path
+      SELECT 1 FROM public.studio_gallery_images
+      WHERE studio_id=p_studio_id
+        AND image_path=p_image_path
+        AND is_active=true
     ) THEN
-      RAISE EXCEPTION '업로드된 로고 이미지를 찾을 수 없습니다.';
+      RAISE EXCEPTION '활성화된 갤러리 사진만 로고로 지정할 수 있습니다.';
     END IF;
   END IF;
 
@@ -41,4 +42,4 @@ REVOKE ALL ON FUNCTION public.owner_update_studio_logo_image(uuid,text) FROM pub
 GRANT EXECUTE ON FUNCTION public.owner_update_studio_logo_image(uuid,text) TO authenticated;
 
 COMMENT ON COLUMN public.studios.logo_image_path IS
-  'Independent academy logo shown in map/search cards; separate from representative_image_path.';
+  'Gallery photo selected as the academy logo for map/search cards.';
