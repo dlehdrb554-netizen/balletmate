@@ -370,6 +370,7 @@ export default function Home() {
   const [editingReviewId,setEditingReviewId]=useState<string|null>(null);
   const [reviewSubmitting,setReviewSubmitting]=useState(false);
   const [reviewUserId,setReviewUserId]=useState<string|null>(null);
+  const [reviewReportTarget,setReviewReportTarget]=useState<string|null>(null);
   const [reviewVerified,setReviewVerified]=useState(false);
   const [verifiedReviewsOnly,setVerifiedReviewsOnly]=useState(false);
   const [mapProvider,setMapProvider]=useState<"google"|"kakao"|null>(null);
@@ -586,6 +587,7 @@ export default function Home() {
   useFocusEffect(useCallback(()=>{
     const subscription=BackHandler.addEventListener("hardwareBackPress",()=>{
       // Close transient UI before handling map-level back navigation.
+      if(reviewReportTarget){setReviewReportTarget(null);return true;}
       if(mapSettingsOpen){setMapSettingsOpen(false);setPendingDirectionsStudio(null);return true;}
       if(menuOpen){setMenuOpen(false);return true;}
       if(compareResultOpen){setCompareResultOpen(false);return true;}
@@ -2546,10 +2548,11 @@ export default function Home() {
  <Text style={styles.photoCredit}>{item.user_id===reviewUserId?"내 리뷰":"방문자 리뷰"} · {item.verified_at?"수강 인증":"일반 리뷰"} · {new Date(item.created_at).toLocaleDateString("ko-KR")}</Text>
  {(item.age_group||item.level||item.time_band||item.duration_minutes||item.hands_on_frequency||(Array.isArray(item.weekdays)&&item.weekdays.length>0))&&<Text style={styles.classMeta}>{[item.age_group,item.level,Array.isArray(item.weekdays)&&item.weekdays.length?"요일 "+item.weekdays.map((d:number)=>["일","월","화","수","목","금","토"][d]).join("·"):null,item.time_band,item.duration_minutes?item.duration_minutes+"분":null,item.hands_on_frequency?"핸즈온 "+item.hands_on_frequency:null].filter(Boolean).join(" · ")}</Text>}
  {(item.pros||item.cons)?<>{!!item.pros&&<><Text style={{fontSize:12,fontWeight:"900",color:COLORS.purple,marginTop:10}}>좋았던 점</Text><Text style={styles.sessionText}>{item.pros}</Text></>}{!!item.cons&&<><Text style={{fontSize:12,fontWeight:"900",color:"#B66B77",marginTop:10}}>아쉬웠던 점</Text><Text style={styles.sessionText}>{item.cons}</Text></>}</>:<Text style={styles.sessionText}>{item.content}</Text>}
- {item.user_id===reviewUserId?<View style={{flexDirection:"row",justifyContent:"flex-end",gap:16,marginTop:10}}>
-  <Pressable onPress={()=>beginStudioReviewEdit(item)} hitSlop={8} accessibilityRole="button" accessibilityLabel="내 리뷰 수정"><Text style={{fontSize:12,fontWeight:"800",color:COLORS.purple}}>수정</Text></Pressable>
-  <Pressable onPress={()=>deleteStudioReview(item)} hitSlop={8} accessibilityRole="button" accessibilityLabel="내 리뷰 삭제"><Text style={{fontSize:12,fontWeight:"800",color:"#C65B65"}}>삭제</Text></Pressable>
- </View>:<Pressable onPress={()=>Alert.alert("리뷰 신고","신고 사유를 선택해 주세요.",[{text:"광고/홍보",onPress:()=>submitReviewReport(item.id,"광고/홍보")},{text:"욕설/비방",onPress:()=>submitReviewReport(item.id,"욕설/비방")},{text:"허위 정보",onPress:()=>submitReviewReport(item.id,"허위 정보")},{text:"도배/스팸",onPress:()=>submitReviewReport(item.id,"도배/스팸")},{text:"개인정보 노출",onPress:()=>submitReviewReport(item.id,"개인정보 노출")},{text:"기타",onPress:()=>submitReviewReport(item.id,"기타")},{text:"취소",style:"cancel"}])} style={{alignSelf:"flex-end",flexDirection:"row",alignItems:"center",gap:5,minHeight:36,paddingHorizontal:12,paddingVertical:7,marginTop:10,borderRadius:9,borderWidth:1,borderColor:isDark?"#66518B":"#D8C9F2",backgroundColor:isDark?"#30263D":"#F7F2FF"}} accessibilityRole="button" accessibilityLabel="리뷰 신고"><Ionicons name="flag-outline" size={14} color={isDark?"#D8C6FF":COLORS.purple}/><Text style={{fontSize:12,fontWeight:"700",color:isDark?"#D8C6FF":COLORS.purple}}>신고</Text></Pressable>}
+ <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center",gap:10,marginTop:10}}>
+   {item.user_id===reviewUserId&&<><Pressable onPress={()=>beginStudioReviewEdit(item)} hitSlop={8} accessibilityRole="button" accessibilityLabel="내 리뷰 수정" style={{minHeight:36,paddingHorizontal:12,justifyContent:"center"}}><Text style={{fontSize:12,fontWeight:"800",color:COLORS.purple}}>수정</Text></Pressable>
+   <Pressable onPress={()=>deleteStudioReview(item)} hitSlop={8} accessibilityRole="button" accessibilityLabel="내 리뷰 삭제" style={{minHeight:36,paddingHorizontal:12,justifyContent:"center"}}><Text style={{fontSize:12,fontWeight:"800",color:"#C65B65"}}>삭제</Text></Pressable></>}
+   <Pressable onPress={()=>setReviewReportTarget(String(item.id))} style={{flexDirection:"row",alignItems:"center",gap:5,minHeight:36,paddingHorizontal:12,paddingVertical:7,borderRadius:9,borderWidth:1,borderColor:isDark?"#66518B":"#D8C9F2",backgroundColor:isDark?"#30263D":"#F7F2FF"}} accessibilityRole="button" accessibilityLabel="리뷰 신고"><Ionicons name="flag-outline" size={14} color={isDark?"#D8C6FF":COLORS.purple}/><Text style={{fontSize:12,fontWeight:"700",color:isDark?"#D8C6FF":COLORS.purple}}>신고</Text></Pressable>
+  </View>
 </View>):<Text style={styles.filterHint}>아직 등록된 리뷰가 없습니다.</Text>)}
 </>}</BottomSheetScrollView></>}
 {detailShowTop&&!reviewComposerOpen&&<Pressable onPress={()=>detailScrollRef.current?.scrollTo({y:0,animated:true})} accessibilityRole="button" accessibilityLabel="학원 상세정보 맨 위로 이동" style={{position:"absolute",right:18,bottom:Math.max(22,insets.bottom+12),width:46,height:46,borderRadius:23,backgroundColor:isDark?"#3A2D50":"#FFFFFF",borderWidth:1,borderColor:isDark?"#66518B":"#DED7EB",alignItems:"center",justifyContent:"center",elevation:5,shadowColor:"#000000",shadowOpacity:0.16,shadowRadius:8,shadowOffset:{width:0,height:3},zIndex:30}}><Ionicons name="arrow-up" size={21} color={isDark?"#E0D5F7":COLORS.purple}/></Pressable>}
@@ -2557,6 +2560,16 @@ export default function Home() {
  </>}
 </BottomSheet></View></View></GestureHandlerRootView></Modal>
 
+    <Modal visible={!!reviewReportTarget} transparent animationType="fade" statusBarTranslucent onRequestClose={()=>setReviewReportTarget(null)}>
+      <View style={{flex:1,backgroundColor:"rgba(20,16,32,0.55)",justifyContent:"center",padding:24}}>
+        <View style={{backgroundColor:isDark?"#24212D":"#FFFFFF",borderRadius:18,padding:18,borderWidth:1,borderColor:isDark?"#514568":COLORS.line}}>
+          <Text style={{fontSize:17,fontWeight:"900",color:isDark?"#F3EFFA":COLORS.ink,marginBottom:6}}>리뷰 신고</Text>
+          <Text style={{fontSize:12,color:isDark?"#B9B1C5":COLORS.muted,marginBottom:14}}>신고 사유를 선택해 주세요.</Text>
+          {["광고/홍보","욕설/비방","허위 정보","도배/스팸","개인정보 노출","기타"].map(reason=><Pressable key={reason} onPress={()=>{const target=reviewReportTarget;setReviewReportTarget(null);if(target)void submitReviewReport(target,reason);}} style={{minHeight:46,justifyContent:"center",borderTopWidth:1,borderTopColor:isDark?"#393342":COLORS.line}}><Text style={{fontSize:14,fontWeight:"700",color:isDark?"#F3EFFA":COLORS.ink}}>{reason}</Text></Pressable>)}
+          <Pressable onPress={()=>setReviewReportTarget(null)} style={{minHeight:44,marginTop:8,borderRadius:10,backgroundColor:isDark?"#393342":"#F2EFF7",alignItems:"center",justifyContent:"center"}}><Text style={{fontSize:13,fontWeight:"800",color:isDark?"#E0D4FF":COLORS.purple}}>취소</Text></Pressable>
+        </View>
+      </View>
+    </Modal>
     <Modal visible={filterOpen} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setFilterOpen(false)}>
       <View style={[styles.modalShade,{paddingTop:insets.top,paddingBottom:modalBottomInset}]}>
         <View style={[styles.modal,modalSheetStyle]}>
