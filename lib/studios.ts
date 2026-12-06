@@ -31,9 +31,13 @@ async function attachStudioLogoPaths(rows: StudioRecord[]): Promise<StudioRecord
   if (!supabase || !rows.length) return rows;
   const ids=[...new Set(rows.map(row=>row.id).filter(Boolean))];
   if (!ids.length) return rows;
-  const {data,error}=await supabase.from("studios").select("id,logo_image_path").in("id",ids);
-  if(error){console.warn("Studio logo lookup unavailable:",error.message);return rows;}
-  const paths=new Map((data||[]).map((row:any)=>[String(row.id),row.logo_image_path||null]));
+  const paths=new Map<string,string|null>();
+  for(let offset=0;offset<ids.length;offset+=200){
+    const batch=ids.slice(offset,offset+200);
+    const {data,error}=await supabase.from("studios").select("id,logo_image_path").in("id",batch);
+    if(error){console.warn("Studio logo lookup unavailable:",error.message);return rows;}
+    for(const row of data||[])paths.set(String(row.id),row.logo_image_path||null);
+  }
   return rows.map(row=>({...row,logo_image_path:paths.get(row.id)??null}));
 }
 
@@ -140,6 +144,11 @@ async function fetchStudiosInternal(): Promise<StudioRecord[]> {
 const studioNameSearchCache = new Map<string, { savedAt: number; rows: StudioRecord[] }>();
 const studioNameSearchInFlight = new Map<string, Promise<StudioRecord[]>>();
 const STUDIO_NAME_SEARCH_CACHE_MS = 5 * 60_000;
+
+export function invalidateStudioDirectoryCache(): void {
+  studioCache.clear();
+  studioNameSearchCache.clear();
+}
 
 export function searchStudiosByName(query:string, options?:{limit?:number;center?:{latitude:number;longitude:number};bounds?:{north:number;south:number;east:number;west:number}}):Promise<StudioRecord[]> {
   if(!supabase)return Promise.resolve([]);
