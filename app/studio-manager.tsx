@@ -476,12 +476,12 @@ export default function StudioManager(){
   setSaving(true);
   let uploadedPath:string|null=null;
   try{
-   const optimized=await ImageManipulator.manipulateAsync(picked.assets[0].uri,[{resize:{width:1200}}],{compress:0.9,format:ImageManipulator.SaveFormat.JPEG});
+   const optimized=await ImageManipulator.manipulateAsync(picked.assets[0].uri,[{resize:{width:1200}}],{compress:0.9,format:ImageManipulator.SaveFormat.PNG});
    const response=await fetch(optimized.uri);
    if(!response.ok)throw new Error("로고 이미지를 읽지 못했습니다.");
    const bytes=await response.arrayBuffer();
-   uploadedPath=`${studioId}/logo/${Date.now()}-${Math.random().toString(36).slice(2,9)}.jpg`;
-   const {error:uploadError}=await supabase.storage.from("studio-public-materials").upload(uploadedPath,bytes,{contentType:"image/jpeg",upsert:false});
+   uploadedPath=`${studioId}/logo/${Date.now()}-${Math.random().toString(36).slice(2,9)}.png`;
+   const {error:uploadError}=await supabase.storage.from("studio-public-materials").upload(uploadedPath,bytes,{contentType:"image/png",upsert:false});
    if(uploadError)throw uploadError;
    const {error}=await supabase.rpc("owner_update_studio_logo_image",{p_studio_id:studioId,p_image_path:uploadedPath});
    if(error)throw error;
