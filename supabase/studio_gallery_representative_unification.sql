@@ -19,7 +19,7 @@ BEGIN
       RAISE EXCEPTION '대표 이미지 경로가 올바르지 않습니다.';
     END IF;
 
-    IF p_image_path ~ ('^'||p_studio_id::text||'/gallery/[A-Za-z0-9._-]+\\.jpg$') THEN
+    IF p_image_path ~ ('^'||p_studio_id::text||'/gallery/[A-Za-z0-9._-]+\.jpg$') THEN
       IF NOT EXISTS (
         SELECT 1
         FROM public.studio_gallery_images
@@ -29,7 +29,7 @@ BEGIN
       ) THEN
         RAISE EXCEPTION '활성화된 갤러리 사진만 대표 사진으로 지정할 수 있습니다.';
       END IF;
-    ELSIF p_image_path !~ ('^'||p_studio_id::text||'/representative/[A-Za-z0-9._-]+\\.jpg$') THEN
+    ELSIF p_image_path !~ ('^'||p_studio_id::text||'/representative/[A-Za-z0-9._-]+\.jpg$') THEN
       RAISE EXCEPTION '대표 이미지 경로가 올바르지 않습니다.';
     END IF;
   END IF;
