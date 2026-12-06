@@ -246,9 +246,9 @@ const createS = (dark:boolean) => StyleSheet.create(themeStyles({
 
 
 
-  googleButton:{width:"100%",height:48,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:12,paddingHorizontal:16,borderRadius:4,borderWidth:1,borderColor:"#747775",backgroundColor:"#FFFFFF"},
+  googleButton:{width:"100%",height:48,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:Platform.OS==="ios"?12:10,paddingHorizontal:Platform.OS==="ios"?16:12,borderRadius:4,borderWidth:1,borderColor:"#747775",backgroundColor:"#FFFFFF"},
   googleButtonDark:{backgroundColor:"#131314",borderColor:"#8E918F"},
-  googleText:{fontFamily:Platform.OS==="android"?"Roboto":undefined,fontSize:14,fontWeight:"500",letterSpacing:0.1,color:"#1F1F1F"},
+  googleText:{fontFamily:"Roboto",fontSize:14,lineHeight:20,fontWeight:"500",letterSpacing:0,color:"#1F1F1F"},
   googleTextDark:{color:"#E3E3E3"},
   kakaoOfficialImage:{width:"100%",height:48},
   socialIconButton:{width:52,height:52,borderRadius:26,alignItems:"center",justifyContent:"center",borderWidth:1},
