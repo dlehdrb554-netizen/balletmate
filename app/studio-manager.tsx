@@ -365,14 +365,8 @@ export default function StudioManager(){
    }
    const {error:galleryError}=await supabase.from("studio_gallery_images").insert(uploadedGalleryPaths.map(image_path=>({studio_id:studioId,image_path,created_by:session.user.id,is_active:true})));
    if(galleryError)throw galleryError;
-   if(uploadedGalleryPaths.length&&!representativeImagePath){
-    const firstGalleryPath=uploadedGalleryPaths[0];
-    const {error:representativeError}=await supabase.rpc("owner_update_studio_representative_image",{p_studio_id:studioId,p_image_path:firstGalleryPath});
-    if(representativeError)throw representativeError;
-    setRepresentativeImagePath(firstGalleryPath);
-   }
    setGalleryImagesToUpload([]);
-   Alert.alert("사진 등록 완료",uploadedGalleryPaths.length+"장의 사진을 등록했습니다."+(representativeImagePath?"":" 첫 번째 사진을 대표 사진으로 설정했습니다."));
+   Alert.alert("사진 등록 완료",uploadedGalleryPaths.length+"장의 사진을 갤러리에 등록했습니다. 필요한 사진을 눌러 로고나 대표 사진으로 지정해 주세요.");
    await load();
   }catch(error:any){
    if(uploadedGalleryPaths.length){
@@ -616,7 +610,7 @@ export default function StudioManager(){
      </View>
      <View style={[s.item,{marginTop:18}]}><Text style={s.cardTitle}>전체 사진</Text><Text style={s.body}>사진을 누르면 로고·대표 사진 설정 또는 삭제를 선택할 수 있습니다. 지정된 사진에는 표시가 붙습니다.</Text>
       {activeGalleryCount?<View style={{flexDirection:"row",flexWrap:"wrap",gap:8,marginTop:12}}>{galleryImages.filter(x=>x.is_active).map(item=><Pressable key={item.id} disabled={saving} onPress={()=>showGalleryActions(item)} style={{width:"31.5%",aspectRatio:1,borderRadius:10,overflow:"hidden",backgroundColor:isDark?"#292633":"#F2F0F6",borderWidth:representativeImagePath===item.image_path?3:0,borderColor:C.purple}}><Image source={{uri:supabase?.storage.from("studio-public-materials").getPublicUrl(item.image_path).data.publicUrl}} style={{width:"100%",height:"100%"}} resizeMode="cover"/>{(representativeImagePath===item.image_path||logoImagePath===item.image_path)&&<View style={{position:"absolute",left:5,top:5,right:5,flexDirection:"row",gap:3,flexWrap:"wrap"}}>{logoImagePath===item.image_path&&<Text style={{fontSize:9,fontWeight:"900",color:"#FFFFFF",backgroundColor:"#287A62",paddingHorizontal:5,paddingVertical:4,borderRadius:5}}>로고</Text>}{representativeImagePath===item.image_path&&<Text style={{fontSize:9,fontWeight:"900",color:"#FFFFFF",backgroundColor:C.purple,paddingHorizontal:5,paddingVertical:4,borderRadius:5}}>대표</Text>}</View>}</Pressable>)}</View>:<Text style={s.body}>등록된 갤러리 사진이 없습니다.</Text>}
-      {galleryImagesToUpload.length>0&&<View style={{marginTop:14}}><Text style={s.label}>업로드 대기 · {galleryImagesToUpload.length}장</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingVertical:8}}>{galleryImagesToUpload.map((asset,index)=><View key={asset.assetId||asset.uri} style={{width:96}}><Image source={{uri:asset.uri}} style={{width:96,height:88,borderRadius:9}}/><Text style={s.body}>{index===0&&!representativeImagePath?"대표 사진":"사진 "+(index+1)}</Text></View>)}</ScrollView></View>}
+      {galleryImagesToUpload.length>0&&<View style={{marginTop:14}}><Text style={s.label}>업로드 대기 · {galleryImagesToUpload.length}장</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingVertical:8}}>{galleryImagesToUpload.map((asset,index)=><View key={asset.assetId||asset.uri} style={{width:96}}><Image source={{uri:asset.uri}} style={{width:96,height:88,borderRadius:9}}/><Text style={s.body}>{"사진 "+(index+1)}</Text></View>)}</ScrollView></View>}
       {button("갤러리 사진 추가",pickStudioPhotos,saving||activeGalleryCount>=10)}{button("선택 사진 등록",saveStudioPhotos,saving||!galleryImagesToUpload.length)}
      </View></View>}
     {activeTab==="classes"&&<>
