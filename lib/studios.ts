@@ -23,6 +23,7 @@ export type StudioRecord = {
   source_name: string | null;
   is_kakao_live_search?: boolean;
   representative_image_path?: string | null;
+  logo_image_path?: string | null;
   verified_at: string | null;
   class_durations?: number[] | null;
 };
@@ -130,6 +131,7 @@ async function fetchStudiosInternal(): Promise<StudioRecord[]> {
   } else {
     rows=(result.data??[]).map((row:any)=>({...row,days:[...new Set([...(row.days||[]),...(row.search_days||[])])],time_slots:[...new Set([...(row.time_slots||[]),...(row.search_time_slots||[])])],levels:[...new Set([...(row.levels||[]),...(row.search_levels||[])])],adult_classes:!!row.adult_classes||!!row.search_adult,kids_classes:!!row.kids_classes||!!row.search_kids,class_durations:row.search_class_durations||[]})) as StudioRecord[];
   }
+  rows=await attachStudioLogoPaths(rows);
   // Keep the complete academy directory in memory for the lifetime of this app process.
   studioCache.set(key, rows);
   return rows;
