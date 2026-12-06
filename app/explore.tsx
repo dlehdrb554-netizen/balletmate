@@ -622,7 +622,7 @@ export default function Home() {
       return false;
     });
     return()=>subscription.remove();
-  },[mapSettingsOpen,menuOpen,compareResultOpen,regionPickerOpen,expandedProvince,expandedCity,filterOpen,detailStudio,searchFocused,selected,view,enterMap]));
+  },[reviewReportTarget,mapSettingsOpen,menuOpen,compareResultOpen,regionPickerOpen,expandedProvince,expandedCity,filterOpen,detailStudio,searchFocused,selected,view,enterMap]));
   useEffect(()=>{
     if(!compareResultOpen||compareIds.length<2){setCompareMaterialError(null);setCompareClassLoading(false);return;}
     let active=true;
