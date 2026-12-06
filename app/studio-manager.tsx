@@ -498,17 +498,18 @@ export default function StudioManager(){
  };
  const deleteStudioLogo=async()=>{
   if(!supabase||!owner||!logoImagePath)return;
+  const client=supabase;
   Alert.alert("로고 삭제","학원 로고를 삭제할까요? 지도 검색 카드에는 기본 발레 아이콘이 표시됩니다.",[
    {text:"취소",style:"cancel"},
    {text:"삭제",style:"destructive",onPress:async()=>{
     setSaving(true);
     try{
      const previous=logoImagePath;
-     const {error}=await supabase.rpc("owner_update_studio_logo_image",{p_studio_id:studioId,p_image_path:null});
+     const {error}=await client.rpc("owner_update_studio_logo_image",{p_studio_id:studioId,p_image_path:null});
      if(error)throw error;
      setLogoImagePath(null);
      invalidateStudioDirectoryCache();
-     const {error:removeError}=await supabase.storage.from("studio-public-materials").remove([previous]);
+     const {error:removeError}=await client.storage.from("studio-public-materials").remove([previous]);
      if(removeError)console.warn("Studio logo storage cleanup failed:",removeError.message);
      Alert.alert("로고 삭제 완료","지도 검색 카드가 기본 아이콘으로 변경됩니다.");
     }catch(error:any){Alert.alert("로고 삭제 실패",getUserErrorMessage(error,"로고를 삭제하지 못했습니다."));}
