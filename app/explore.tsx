@@ -357,10 +357,11 @@ export default function Home() {
   const [failedGalleryImageIds,setFailedGalleryImageIds]=useState<string[]>([]);
   const [photoViewerUrl,setPhotoViewerUrl]=useState<string|null>(null);
   const photoViewerScale=useSharedValue(1);
-  const photoViewerPinch=useMemo(()=>Gesture.Pinch().onUpdate(event=>{photoViewerScale.value=Math.min(4,Math.max(1,event.scale));}).onEnd(()=>{if(photoViewerScale.value<1.05)photoViewerScale.value=withSpring(1);}),[]);
+  const photoViewerBaseScale=useSharedValue(1);
+  const photoViewerPinch=useMemo(()=>Gesture.Pinch().onUpdate(event=>{photoViewerScale.value=Math.min(4,Math.max(1,photoViewerBaseScale.value*event.scale));}).onEnd(()=>{if(photoViewerScale.value<1.05){photoViewerScale.value=withSpring(1);photoViewerBaseScale.value=1;}else photoViewerBaseScale.value=photoViewerScale.value;}),[]);
   const photoViewerAnimatedStyle=useAnimatedStyle(()=>({transform:[{scale:photoViewerScale.value}]}));
-  const openPhotoViewer=useCallback((url:string)=>{photoViewerScale.value=1;setPhotoViewerUrl(url);},[]);
-  const closePhotoViewer=useCallback(()=>{setPhotoViewerUrl(null);photoViewerScale.value=1;},[]);
+  const openPhotoViewer=useCallback((url:string)=>{photoViewerScale.value=1;photoViewerBaseScale.value=1;setPhotoViewerUrl(url);},[]);
+  const closePhotoViewer=useCallback(()=>{setPhotoViewerUrl(null);photoViewerScale.value=1;photoViewerBaseScale.value=1;},[]);
   const [studioGalleryLoading,setStudioGalleryLoading]=useState(false);
   const [reviewsLoading,setReviewsLoading]=useState(false);
   const [reviewRating,setReviewRating]=useState(5);
