@@ -19,7 +19,7 @@ BEGIN
 
   IF p_image_path IS NOT NULL THEN
     IF (storage.foldername(p_image_path))[1] <> p_studio_id::text
-       OR p_image_path !~ ('^'||p_studio_id::text||'/logo/[A-Za-z0-9._-]+\.jpg$') THEN
+       OR p_image_path !~ ('^'||p_studio_id::text||'/logo/[A-Za-z0-9._-]+\.(jpg|png|webp)$') THEN
       RAISE EXCEPTION '로고 이미지 경로가 올바르지 않습니다.';
     END IF;
     IF NOT EXISTS (
