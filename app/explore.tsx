@@ -389,6 +389,7 @@ export default function Home() {
   useEffect(()=>{if(detailStudio)detailSheetRef.current?.snapToIndex(0);},[detailStudio?.id]);
    useEffect(()=>{if(reviewComposerOpen)detailSheetRef.current?.snapToIndex(1);},[reviewComposerOpen]);
   useEffect(()=>{setDetailShowTop(false);detailScrollRef.current?.scrollTo({y:0,animated:false});},[detailTab,detailStudio?.id]);
+  useEffect(()=>{detailScrollRef.current?.scrollTo({y:0,animated:false});},[reviewComposerOpen]);
   useEffect(()=>{AsyncStorage.getItem("balletmate.mapProvider.v1").then(value=>{if(value==="google"||value==="kakao")setMapProvider(value);}).catch(()=>{});},[]);
   const saveStudioReview=async()=>{
     const client=supabase;
@@ -2410,12 +2411,12 @@ export default function Home() {
   keyboardBehavior="interactive"
   android_keyboardInputMode="adjustResize"
 >
- {reviewComposerOpen ? <>
+ <BottomSheetScrollView ref={detailScrollRef} removeClippedSubviews={false} onScroll={event=>{if(!reviewComposerOpen){handleDetailScroll(event);if(detailTab==="notices"){const {layoutMeasurement,contentOffset,contentSize}=event.nativeEvent;if(contentSize.height-layoutMeasurement.height-contentOffset.y<220)void loadMoreStudioOwnerNotices();}}}} scrollEventThrottle={16} nestedScrollEnabled={Platform.OS==="android"} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{flex:1,minHeight:0}} contentContainerStyle={{paddingHorizontal:reviewComposerOpen?18:12,paddingTop:reviewComposerOpen?18:0,paddingBottom:Math.max(72,insets.bottom+72)}}>{reviewComposerOpen ? <>
   <View style={{minHeight:56,paddingHorizontal:18,flexDirection:"row",alignItems:"center",borderBottomWidth:1,borderBottomColor:isDark?"#383342":"#EAE7F0"}}>
    <Pressable onPress={()=>setReviewComposerOpen(false)} hitSlop={10} style={{paddingRight:14,paddingVertical:8}}><Ionicons name="chevron-back" size={24} color={isDark?"#F5F3FA":COLORS.ink}/></Pressable>
    <Text style={{fontSize:17,fontWeight:"900",color:isDark?"#F5F3FA":COLORS.ink}}>{editingReviewId?"리뷰 수정":"리뷰 작성"}</Text>
   </View>
-  <BottomSheetScrollView style={{flex:1}} keyboardShouldPersistTaps="always" keyboardDismissMode="on-drag" contentContainerStyle={{padding:18,paddingBottom:Math.max(34,insets.bottom+28)}}>
+
 
    <Text style={{fontSize:15,fontWeight:"900",color:isDark?"#F5F3FA":COLORS.ink}}>{detailStudio?.name||"학원"}에 대한 경험을 들려주세요.</Text>
    <Text style={{fontSize:11,color:COLORS.muted,marginTop:5}}>실제 수강 경험을 바탕으로 작성해 주세요.</Text>
@@ -2442,14 +2443,13 @@ export default function Home() {
    <Pressable disabled={reviewSubmitting||reviewPros.trim().length+reviewCons.trim().length<5} style={[styles.applyButton,{minHeight:50,marginTop:20,opacity:reviewSubmitting||reviewPros.trim().length+reviewCons.trim().length<5?0.5:1}]} onPress={()=>{void startStudioReviewSubmission();}}><Text style={styles.applyText}>{reviewSubmitting?(editingReviewId?"수정 중…":"등록 중…"):(editingReviewId?"리뷰 수정 완료":"리뷰 등록")}</Text></Pressable>
    {editingReviewId&&<Pressable disabled={reviewSubmitting} onPress={cancelStudioReviewEdit} style={{alignItems:"center",paddingVertical:12}}><Text style={{fontSize:12,fontWeight:"800",color:COLORS.muted}}>수정 취소</Text></Pressable>}
    
-  </BottomSheetScrollView>
  </> : <>
 
 <View style={[styles.dragHeader,{paddingTop:4,paddingHorizontal:12}]}><View style={styles.modalHead}><Text style={styles.modalTitle}>학원 상세 정보</Text><Pressable hitSlop={4} accessibilityRole="button" accessibilityLabel="학원 상세정보 닫기" style={{width:44,height:44,alignItems:"center",justifyContent:"center",borderRadius:14,backgroundColor:isDark?"#292633":"#F2EEF8"}} onPress={()=>{detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);}}><Ionicons name="close" size={24} color={isDark?"#E7E1F0":COLORS.ink}/></Pressable></View></View>
 <View style={{flexDirection:"row",gap:4,marginTop:8,marginBottom:4,marginHorizontal:12}}>{([{id:"home",label:"홈"},{id:"notices",label:"소식"},{id:"classes",label:"수업정보"},{id:"reviews",label:"리뷰"},{id:"photos",label:"사진"}] as const).map(tab=><Pressable key={tab.id} onPress={()=>{setDetailShowTop(false);detailScrollRef.current?.scrollTo({y:0,animated:false});setDetailTab(tab.id);}} accessibilityRole="tab" accessibilityState={{selected:detailTab===tab.id}} style={{flex:1,minWidth:0,minHeight:48,paddingHorizontal:2,paddingVertical:8,borderRadius:10,backgroundColor:detailTab===tab.id?(isDark?"#3A2D50":COLORS.pale):(isDark?"#252525":COLORS.bg),alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:detailTab===tab.id?COLORS.purple:COLORS.line}}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={{fontSize:12,fontWeight:"800",color:detailTab===tab.id?(isDark?"#D8C6FF":COLORS.purple):(isDark?"#D0D0D0":COLORS.muted)}}>{tab.label}</Text></Pressable>)}</View>
 {!!detailContentError&&<View style={{marginHorizontal:12,marginBottom:8,padding:9,borderRadius:9,backgroundColor:isDark?"#2A2418":"#FFF8E8"}}><Text style={{fontSize:11,color:"#8B641B"}}>{detailContentError}</Text></View>}{detailCanonicalLoading&&<View style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8,paddingVertical:8}}><ActivityIndicator size="small" color={COLORS.purple}/><Text style={styles.photoCredit}>학원 정보 동기화 중…</Text></View>}
 {!!detailCanonicalError&&<View style={{marginHorizontal:12,marginBottom:8,padding:10,borderRadius:10,backgroundColor:isDark?"#2A1C1C":"#FFF1F0",flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><Text style={{flex:1,fontSize:12,color:"#A53A35"}}>일부 상세 정보 갱신 실패</Text><Pressable disabled={detailCanonicalLoading} onPress={()=>retryCanonicalDetail(detailStudio!.id,detailRequestId.current)} style={{paddingHorizontal:10,paddingVertical:6,backgroundColor:"#FCE1DE",borderRadius:8}}><Text style={{fontSize:12,fontWeight:"800",color:"#A53A35"}}>재시도</Text></Pressable></View>}
-{detailStudio&&<><BottomSheetScrollView ref={detailScrollRef} removeClippedSubviews={false} onScroll={event=>{handleDetailScroll(event);if(detailTab==="notices"){const {layoutMeasurement,contentOffset,contentSize}=event.nativeEvent;if(contentSize.height-layoutMeasurement.height-contentOffset.y<220)void loadMoreStudioOwnerNotices();}}} nestedScrollEnabled={Platform.OS==="android"} style={{flex:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:12,paddingBottom:Math.max(detailTab==="reviews"?112:72,insets.bottom+(detailTab==="reviews"?112:72))}}>
+{detailStudio&&<>
  {detailTab==="home"&&<>
    <Pressable onPress={()=>setDetailTab("photos")} style={{height:detailStudio.representativeImageUrl&&failedRepresentativeImageUrl!==detailStudio.representativeImageUrl?164:76,marginHorizontal:0,marginTop:6,borderRadius:14,overflow:"hidden",backgroundColor:isDark?"#292633":"#EAE7F0",alignItems:"center",justifyContent:"center"}}>
      {detailStudio.representativeImageUrl&&failedRepresentativeImageUrl!==detailStudio.representativeImageUrl?<Image source={{uri:detailStudio.representativeImageUrl}} style={{width:"100%",height:"100%",position:"absolute"}} resizeMode="cover" onError={()=>setFailedRepresentativeImageUrl(detailStudio.representativeImageUrl??null)}/>:<View style={{flexDirection:"row",alignItems:"center",gap:10}}><Ionicons name="images-outline" size={25} color={isDark?"#B7A7D5":COLORS.purple}/><Text style={{fontSize:12,color:isDark?"#C7C1D3":COLORS.muted}}>학원 사진이 아직 등록되지 않았어요</Text></View>}
@@ -2554,7 +2554,8 @@ export default function Home() {
    <Pressable onPress={()=>setReviewReportTarget(String(item.id))} style={{flexDirection:"row",alignItems:"center",gap:5,minHeight:36,paddingHorizontal:12,paddingVertical:7,borderRadius:9,borderWidth:1,borderColor:isDark?"#66518B":"#D8C9F2",backgroundColor:isDark?"#30263D":"#F7F2FF"}} accessibilityRole="button" accessibilityLabel="리뷰 신고"><Ionicons name="flag-outline" size={14} color={isDark?"#D8C6FF":COLORS.purple}/><Text style={{fontSize:12,fontWeight:"700",color:isDark?"#D8C6FF":COLORS.purple}}>신고</Text></Pressable>
   </View>
 </View>):<Text style={styles.filterHint}>아직 등록된 리뷰가 없습니다.</Text>)}
-</>}</BottomSheetScrollView></>}
+</>}</>}
+</BottomSheetScrollView>
 {detailShowTop&&!reviewComposerOpen&&<Pressable onPress={()=>detailScrollRef.current?.scrollTo({y:0,animated:true})} accessibilityRole="button" accessibilityLabel="학원 상세정보 맨 위로 이동" style={{position:"absolute",right:18,bottom:Math.max(22,insets.bottom+12),width:46,height:46,borderRadius:23,backgroundColor:isDark?"#3A2D50":"#FFFFFF",borderWidth:1,borderColor:isDark?"#66518B":"#DED7EB",alignItems:"center",justifyContent:"center",elevation:5,shadowColor:"#000000",shadowOpacity:0.16,shadowRadius:8,shadowOffset:{width:0,height:3},zIndex:30}}><Ionicons name="arrow-up" size={21} color={isDark?"#E0D5F7":COLORS.purple}/></Pressable>}
 
  </>}
