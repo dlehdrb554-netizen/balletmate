@@ -2,6 +2,7 @@ import React, {useEffect, useState, useMemo} from "react";
 import { getUserErrorMessage } from "../lib/error-utils";
 import {themeStyles } from "../lib/theme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import Svg, { Path } from "react-native-svg";
 import { Image } from "expo-image";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme} from "react-native";
 import { useLocalSearchParams, useRouter, usePathname } from "expo-router";
@@ -12,6 +13,15 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const C={bg:"#FAF9FC",ink:"#252238",muted:"#625E70",purple:"#653BB7",pale:"#F3F0FF",line:"#EAE7F0",green:"#18875B",yellow:"#FEE500"};
 const OAUTH_REDIRECT_URL="balletmate://auth/callback";
+
+function GoogleMark(){
+ return <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
+  <Path d="M19.6 10.227c0-.709-.064-1.39-.182-2.045H10v3.868h5.382a4.6 4.6 0 01-1.996 3.018v2.51h3.232c1.891-1.742 2.982-4.305 2.982-7.35z" fill="#4285F4"/>
+  <Path d="M10 20c2.7 0 4.964-.895 6.618-2.423l-3.232-2.509c-.895.6-2.04.955-3.386.955-2.605 0-4.81-1.76-5.595-4.123H1.064v2.59A9.996 9.996 0 0010 20z" fill="#34A853"/>
+  <Path d="M4.405 11.9A6.01 6.01 0 014.09 10c0-.663.114-1.305.314-1.9V5.51H1.064A9.996 9.996 0 000 10c0 1.614.386 3.14 1.064 4.49L4.405 11.9z" fill="#FBBC05"/>
+  <Path d="M10 3.977c1.468 0 2.786.505 3.822 1.496l2.868-2.868C14.959.99 12.695 0 10 0A9.996 9.996 0 001.064 5.51l3.34 2.59C5.192 5.736 7.396 3.977 10 3.977z" fill="#EA4335"/>
+ </Svg>;
+}
 
 export default function Account(){
  const isDark=useColorScheme()==="dark";
@@ -178,7 +188,7 @@ export default function Account(){
        <Text style={s.connectedTitle}>소셜 계정 연결</Text>
        <View style={s.socialRow}>
         <Pressable style={s.socialButton} disabled={!!loadingProvider||connected("google")} onPress={()=>linkSocial("google")} accessibilityRole="button" accessibilityLabel={connected("google")?"Google 계정 연결됨":"Google 계정 연결"} accessibilityState={{disabled:!!loadingProvider||connected("google")}}>
-          <Image source={isDark ? require("../assets/Theme=Dark, Show text=Yes, Shape=Square, Platform=Android+Web.png") : require("../assets/Theme=Light, Show text=Yes, Shape=Square, Platform=Android+Web.png")} contentFit="contain" style={s.googleOfficialImage}/>
+          <View style={[s.googleButton,isDark&&s.googleButtonDark]}><GoogleMark/><Text style={[s.googleText,isDark&&s.googleTextDark]} numberOfLines={1} adjustsFontSizeToFit={false}>Sign in with Google</Text></View>
          </Pressable>
         <Pressable style={s.socialButton} disabled={!!loadingProvider||connected("kakao")} onPress={()=>linkSocial("kakao")} accessibilityRole="button" accessibilityLabel={connected("kakao")?"카카오 계정 연결됨":"카카오 계정 연결"} accessibilityState={{disabled:!!loadingProvider||connected("kakao")}}>
          <Image source={require("../assets/auth/kakao-login-kr.png")} contentFit="contain" style={s.kakaoOfficialImage}/>
@@ -194,7 +204,7 @@ export default function Account(){
        <Text style={s.legacyTitle}>소셜 계정으로 계속하기</Text>
        <View style={s.socialRow}>
         <Pressable style={s.socialButton} disabled={!!loadingProvider} onPress={()=>signInSocial("google")} accessibilityRole="button" accessibilityLabel="Google 계정으로 계속하기" accessibilityState={{disabled:!!loadingProvider}}>
-         <Image source={isDark ? require("../assets/Theme=Dark, Show text=Yes, Shape=Square, Platform=Android+Web.png") : require("../assets/Theme=Light, Show text=Yes, Shape=Square, Platform=Android+Web.png")} contentFit="contain" style={s.googleOfficialImage}/>
+         <View style={[s.googleButton,isDark&&s.googleButtonDark]}><GoogleMark/><Text style={[s.googleText,isDark&&s.googleTextDark]} numberOfLines={1} adjustsFontSizeToFit={false}>Sign in with Google</Text></View>
         </Pressable>
         <Pressable style={s.socialButton} disabled={!!loadingProvider} onPress={()=>signInSocial("kakao")} accessibilityRole="button" accessibilityLabel={loadingProvider==="kakao"?"카카오 로그인 중":"카카오 로그인"} accessibilityState={{disabled:!!loadingProvider}}>
          <Image source={require("../assets/auth/kakao-login-kr.png")} contentFit="contain" style={s.kakaoOfficialImage}/>
@@ -236,7 +246,10 @@ const createS = (dark:boolean) => StyleSheet.create(themeStyles({
 
 
 
-  googleOfficialImage:{width:"100%",height:48},
+  googleButton:{width:"100%",height:48,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:12,paddingHorizontal:16,borderRadius:4,borderWidth:1,borderColor:"#747775",backgroundColor:"#FFFFFF"},
+  googleButtonDark:{backgroundColor:"#131314",borderColor:"#8E918F"},
+  googleText:{fontFamily:Platform.OS==="android"?"Roboto":undefined,fontSize:14,fontWeight:"500",letterSpacing:0.1,color:"#1F1F1F"},
+  googleTextDark:{color:"#E3E3E3"},
   kakaoOfficialImage:{width:"100%",height:48},
   socialIconButton:{width:52,height:52,borderRadius:26,alignItems:"center",justifyContent:"center",borderWidth:1},
  googleIconCircle:{backgroundColor:"#FFFFFF",borderColor:"#DADCE0"},
