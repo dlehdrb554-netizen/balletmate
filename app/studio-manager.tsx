@@ -121,7 +121,7 @@ export default function StudioManager(){
    supabase.from("studio_owner_applications").select("id,status,auto_match_status,auto_match_details,review_note,created_at,verification_url,verification_code,verification_method").eq("studio_id",studioId).eq("user_id",current.user.id).order("created_at",{ascending:false}).limit(1).maybeSingle(),
    supabase.from("studios").select("name,district,address,phone,website_url,description,representative_image_path,logo_image_path,coupon_available").eq("id",studioId).maybeSingle()
   ]);
-  let studioData=studioResult.data;
+  let studioData:any=studioResult.data;
   if(studioResult.error&&/logo_image_path|column .* does not exist/i.test(studioResult.error.message)){
    const fallback=await supabase.from("studios").select("name,district,address,phone,website_url,description,representative_image_path,coupon_available").eq("id",studioId).maybeSingle();
    studioData=fallback.data;
