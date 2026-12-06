@@ -42,7 +42,7 @@ type Studio = {
   id: string; name: string; lat: number; lng: number; area: string;
   tags: string[]; coupon: boolean; adult: boolean; kids: boolean;
   level: string[]; days: string[]; time: string; duration: number; rating: number;
-  description: string; address?: string; phone?: string; websiteUrl?: string; representativeImageUrl?: string; sourceUrl?: string; sourceName?: string; isKakaoLiveSearch?: boolean; verifiedAt?: string; classDurations?: number[];
+  description: string; address?: string; phone?: string; websiteUrl?: string; representativeImageUrl?: string; representativeImagePath?: string; sourceUrl?: string; sourceName?: string; isKakaoLiveSearch?: boolean; verifiedAt?: string; classDurations?: number[];
 };
 const LEGACY_ACADEMY_SEARCH_CACHE_KEY="balletmate.academy-search-cache.v1";
 let legacySearchCacheCleanup:Promise<void>|null=null;
@@ -78,7 +78,7 @@ const mapStudioRecord = (r: StudioRecord): Studio => {
   adult:!!r.adult_classes,kids:!!r.kids_classes,level:r.levels||[],days:r.days||[],
   time:(r.time_slots||[]).join(" · "),duration:r.duration_minutes||0,rating:Number(r.rating||0),
   description:r.description||"등록된 소개가 없습니다.",phone:r.phone||undefined,
-  websiteUrl:r.website_url||undefined,representativeImageUrl:r.representative_image_path&&supabase?supabase.storage.from("studio-representative-images").getPublicUrl(r.representative_image_path).data.publicUrl:undefined,sourceUrl:r.source_url||undefined,
+  websiteUrl:r.website_url||undefined,representativeImagePath:r.representative_image_path||undefined,representativeImageUrl:r.representative_image_path&&supabase?supabase.storage.from(r.representative_image_path.includes("/gallery/")?"studio-public-materials":"studio-representative-images").getPublicUrl(r.representative_image_path).data.publicUrl:undefined,sourceUrl:r.source_url||undefined,
    sourceName:r.source_name||undefined,isKakaoLiveSearch:!!r.is_kakao_live_search,verifiedAt:r.verified_at||undefined,
    classDurations:r.class_durations||[]
   };
@@ -355,6 +355,12 @@ export default function Home() {
   const [studioReviews,setStudioReviews]=useState<any[]>([]);
   const [studioGalleryImages,setStudioGalleryImages]=useState<any[]>([]);
   const [failedGalleryImageIds,setFailedGalleryImageIds]=useState<string[]>([]);
+  const [photoViewerUrl,setPhotoViewerUrl]=useState<string|null>(null);
+  const photoViewerScale=useSharedValue(1);
+  const photoViewerPinch=useMemo(()=>Gesture.Pinch().onUpdate(event=>{photoViewerScale.value=Math.min(4,Math.max(1,event.scale));}).onEnd(()=>{if(photoViewerScale.value<1.05)photoViewerScale.value=withSpring(1);}),[]);
+  const photoViewerAnimatedStyle=useAnimatedStyle(()=>({transform:[{scale:photoViewerScale.value}]}));
+  const openPhotoViewer=useCallback((url:string)=>{photoViewerScale.value=1;setPhotoViewerUrl(url);},[]);
+  const closePhotoViewer=useCallback(()=>{setPhotoViewerUrl(null);photoViewerScale.value=1;},[]);
   const [studioGalleryLoading,setStudioGalleryLoading]=useState(false);
   const [reviewsLoading,setReviewsLoading]=useState(false);
   const [reviewRating,setReviewRating]=useState(5);
@@ -718,11 +724,19 @@ export default function Home() {
     client.from("studio_gallery_images").select("id,image_path,created_at").eq("studio_id",studioId).eq("is_active",true).order("created_at",{ascending:false}).limit(60).then(({data,error})=>{
       if(!active)return;
       if(error){console.warn("Studio gallery unavailable:",error.message);setStudioGalleryImages([]);}
-      else setStudioGalleryImages((data||[]).map((item:any)=>({...item,image_url:client.storage.from("studio-public-materials").getPublicUrl(item.image_path).data.publicUrl})));
+      else {
+        const representativePath=detailStudio?.representativeImagePath||null;
+        const galleryRows=(data||[]).map((item:any)=>({...item,image_url:client.storage.from("studio-public-materials").getPublicUrl(item.image_path).data.publicUrl}));
+        if(representativePath&&!galleryRows.some((item:any)=>item.image_path===representativePath)){
+          const bucket=representativePath.includes("/gallery/")?"studio-public-materials":"studio-representative-images";
+          galleryRows.unshift({id:"representative-"+representativePath,image_path:representativePath,created_at:null,image_url:client.storage.from(bucket).getPublicUrl(representativePath).data.publicUrl,is_representative:true});
+        }
+        setStudioGalleryImages(galleryRows.map((item:any)=>({...item,is_representative:item.image_path===representativePath||!!item.is_representative})));
+      }
       setStudioGalleryLoading(false);
     });
     return()=>{active=false;};
-  },[detailStudio?.id,detailTab]);
+  },[detailStudio?.id,detailStudio?.representativeImagePath,detailTab]);
 
   useEffect(()=>{
     const client=supabase;
@@ -2532,7 +2546,7 @@ export default function Home() {
           {!!(detailStudio.websiteUrl&&/(blog\.naver\.com|m\.blog\.naver\.com|blog\.daum\.net|tistory\.com)/i.test(detailStudio.websiteUrl)?detailStudio.websiteUrl:detailStudio.sourceUrl&&/(blog\.naver\.com|m\.blog\.naver\.com|blog\.daum\.net|tistory\.com)/i.test(detailStudio.sourceUrl)?detailStudio.sourceUrl:null)&&<View style={styles.infoRow}><Text style={styles.infoLabel}>공식 블로그</Text><Pressable style={{flex:1,alignItems:"flex-end",justifyContent:"center",minHeight:38,paddingVertical:6}} onPress={()=>Linking.openURL((detailStudio.websiteUrl&&/(blog\.naver\.com|m\.blog\.naver\.com|blog\.daum\.net|tistory\.com)/i.test(detailStudio.websiteUrl)?detailStudio.websiteUrl:detailStudio.sourceUrl!)!).catch(()=>Alert.alert("블로그 연결","블로그를 열 수 없습니다."))}><Text style={[styles.photoSourceLink,{textAlign:"right",lineHeight:18}]} numberOfLines={2}>공식 블로그 방문 ›</Text></Pressable></View>}
           {!detailStudio.websiteUrl&&!(detailStudio.sourceUrl&&/(blog\.naver\.com|m\.blog\.naver\.com|blog\.daum\.net|tistory\.com)/i.test(detailStudio.sourceUrl))&&<View style={styles.infoRow}><Text style={styles.infoLabel}>공식 홈페이지·블로그</Text><Text style={{fontSize:12,color:COLORS.muted,flex:1}}>없음 · 학원에서 등록하면 표시됩니다.</Text></View>}
 
-          <Text style={styles.sectionTitle}>공지사항</Text><View style={{marginHorizontal:2,marginTop:10,padding:16,borderRadius:12,backgroundColor:isDark?"#1E1E2E":"#F0EEFF",borderWidth:1,borderColor:isDark?"#4A3F7A":"#C4B5FD"}}><Text style={{fontSize:13,fontWeight:"900",color:isDark?"#E2D9FF":"#3B1FA3"}}>공지사항</Text>{studioOwnerNotices.length?studioOwnerNotices.map(item=><View key={"owner-notice-"+String(item?.id??"notice")} style={{borderTopWidth:1,borderTopColor:isDark?"#4A3F7A":"#C4B5FD",paddingTop:10,marginTop:9}}><View style={{flexDirection:"row",alignItems:"center",gap:7,marginBottom:7}}><View style={{width:34,height:34,borderRadius:17,backgroundColor:"#EEE9FF",alignItems:"center",justifyContent:"center",overflow:"hidden"}}>{item.author_avatar_url?<Image source={{uri:item.author_avatar_url}} style={{width:34,height:34,borderRadius:17}}/>:<Ionicons name="person" size={17} color={COLORS.purple}/>}</View><View style={{flex:1}}><Text style={{fontSize:11,fontWeight:"900",color:COLORS.ink}}>{item.author_display_name||detailStudio.name}</Text><Text style={{fontSize:9,color:COLORS.muted}}>{detailStudio.name} · 학원 관리자</Text></View><Text style={{fontSize:10,color:COLORS.muted}}>{item?.created_at&&Number.isFinite(Date.parse(item.created_at))?new Date(item.created_at).toLocaleDateString("ko-KR"):"날짜 미확인"}</Text></View><Text style={{fontSize:13,fontWeight:"800",color:isDark?"#E2D9FF":"#3B1FA3"}}>{cleanPublicText(item?.title)||"공지"}</Text><Text style={{fontSize:12,lineHeight:18,color:isDark?"#B8ADDD":"#5B4FCF",marginTop:4}}>{cleanPublicText(item?.body)||"내용이 없습니다."}</Text><Text style={{fontSize:10,color:COLORS.muted,marginTop:5}}>{item?.created_at&&Number.isFinite(Date.parse(item.created_at))?new Date(item.created_at).toLocaleDateString("ko-KR"):"날짜 미확인"}</Text></View>):studioOwnerNoticesLoading?<ActivityIndicator color={COLORS.purple} style={{marginTop:12}}/>:<Text style={{fontSize:11,color:"#81798D",marginTop:7}}>등록된 공지사항이 없습니다.</Text>}{studioOwnerNoticesLoading&&studioOwnerNotices.length>0&&<ActivityIndicator color={COLORS.purple} style={{marginTop:12}}/>}{!studioOwnerNoticesLoading&&!studioOwnerNoticesHasMore&&studioOwnerNotices.length>0&&<Text style={{fontSize:10,color:COLORS.muted,textAlign:"center",marginTop:14}}>모든 공지를 확인했습니다.</Text>}</View></>}{detailTab==="photos"&&(studioGalleryLoading?<ActivityIndicator color={COLORS.purple} style={{margin:24}}/>:studioGalleryImages.length?<View style={{flexDirection:"row",flexWrap:"wrap",paddingHorizontal:0,gap:8,justifyContent:"space-between"}}>{studioGalleryImages.map((item:any)=>failedGalleryImageIds.includes(String(item.id))?<View key={String(item.id)} style={{width:"47%",height:170,borderRadius:10,backgroundColor:isDark?"#292633":"#F2F0F6",alignItems:"center",justifyContent:"center",padding:8}}><Text style={{fontSize:11,color:isDark?"#C7C1D3":"#777180",textAlign:"center"}}>사진을 불러오지 못했습니다.</Text></View>:<Image key={String(item.id)} source={{uri:item.image_url}} style={{width:"47%",height:170,borderRadius:10,backgroundColor:"#F2F0F6"}} resizeMode="cover" onError={()=>setFailedGalleryImageIds(current=>current.includes(String(item.id))?current:[...current,String(item.id)])}/>)}</View>:<Text style={[styles.filterHint,{marginHorizontal:2}]}>등록된 학원 사진이 없습니다.</Text>)}
+          <Text style={styles.sectionTitle}>공지사항</Text><View style={{marginHorizontal:2,marginTop:10,padding:16,borderRadius:12,backgroundColor:isDark?"#1E1E2E":"#F0EEFF",borderWidth:1,borderColor:isDark?"#4A3F7A":"#C4B5FD"}}><Text style={{fontSize:13,fontWeight:"900",color:isDark?"#E2D9FF":"#3B1FA3"}}>공지사항</Text>{studioOwnerNotices.length?studioOwnerNotices.map(item=><View key={"owner-notice-"+String(item?.id??"notice")} style={{borderTopWidth:1,borderTopColor:isDark?"#4A3F7A":"#C4B5FD",paddingTop:10,marginTop:9}}><View style={{flexDirection:"row",alignItems:"center",gap:7,marginBottom:7}}><View style={{width:34,height:34,borderRadius:17,backgroundColor:"#EEE9FF",alignItems:"center",justifyContent:"center",overflow:"hidden"}}>{item.author_avatar_url?<Image source={{uri:item.author_avatar_url}} style={{width:34,height:34,borderRadius:17}}/>:<Ionicons name="person" size={17} color={COLORS.purple}/>}</View><View style={{flex:1}}><Text style={{fontSize:11,fontWeight:"900",color:COLORS.ink}}>{item.author_display_name||detailStudio.name}</Text><Text style={{fontSize:9,color:COLORS.muted}}>{detailStudio.name} · 학원 관리자</Text></View><Text style={{fontSize:10,color:COLORS.muted}}>{item?.created_at&&Number.isFinite(Date.parse(item.created_at))?new Date(item.created_at).toLocaleDateString("ko-KR"):"날짜 미확인"}</Text></View><Text style={{fontSize:13,fontWeight:"800",color:isDark?"#E2D9FF":"#3B1FA3"}}>{cleanPublicText(item?.title)||"공지"}</Text><Text style={{fontSize:12,lineHeight:18,color:isDark?"#B8ADDD":"#5B4FCF",marginTop:4}}>{cleanPublicText(item?.body)||"내용이 없습니다."}</Text><Text style={{fontSize:10,color:COLORS.muted,marginTop:5}}>{item?.created_at&&Number.isFinite(Date.parse(item.created_at))?new Date(item.created_at).toLocaleDateString("ko-KR"):"날짜 미확인"}</Text></View>):studioOwnerNoticesLoading?<ActivityIndicator color={COLORS.purple} style={{marginTop:12}}/>:<Text style={{fontSize:11,color:"#81798D",marginTop:7}}>등록된 공지사항이 없습니다.</Text>}{studioOwnerNoticesLoading&&studioOwnerNotices.length>0&&<ActivityIndicator color={COLORS.purple} style={{marginTop:12}}/>}{!studioOwnerNoticesLoading&&!studioOwnerNoticesHasMore&&studioOwnerNotices.length>0&&<Text style={{fontSize:10,color:COLORS.muted,textAlign:"center",marginTop:14}}>모든 공지를 확인했습니다.</Text>}</View></>}{detailTab==="photos"&&(studioGalleryLoading?<ActivityIndicator color={COLORS.purple} style={{margin:24}}/>:studioGalleryImages.length?<View style={{flexDirection:"row",flexWrap:"wrap",paddingHorizontal:0,gap:8,justifyContent:"space-between"}}>{studioGalleryImages.map((item:any)=>failedGalleryImageIds.includes(String(item.id))?<View key={String(item.id)} style={{width:"47%",height:170,borderRadius:10,backgroundColor:isDark?"#292633":"#F2F0F6",alignItems:"center",justifyContent:"center",padding:8}}><Text style={{fontSize:11,color:isDark?"#C7C1D3":"#777180",textAlign:"center"}}>사진을 불러오지 못했습니다.</Text></View>:<Pressable key={String(item.id)} onPress={()=>openPhotoViewer(item.image_url)} style={{width:"47%",height:170,borderRadius:10,overflow:"hidden",backgroundColor:"#F2F0F6",borderWidth:item.is_representative?2:0,borderColor:COLORS.purple}}><Image source={{uri:item.image_url}} style={{width:"100%",height:"100%"}} resizeMode="cover" onError={()=>setFailedGalleryImageIds(current=>current.includes(String(item.id))?current:[...current,String(item.id)])}/>{item.is_representative&&<View style={{position:"absolute",left:7,top:7,paddingHorizontal:8,paddingVertical:5,borderRadius:7,backgroundColor:COLORS.purple}}><Text style={{fontSize:10,fontWeight:"900",color:"#FFFFFF"}}>대표 사진</Text></View>}</Pressable>)}</View>:<Text style={[styles.filterHint,{marginHorizontal:2}]}>등록된 학원 사진이 없습니다.</Text>)}
 {detailTab==="reviews"&&<>
 <View style={[styles.classBlock,{marginHorizontal:0}]}>
  <Text style={styles.classTitle}>이 학원 리뷰</Text>
@@ -2655,6 +2669,13 @@ export default function Home() {
             </>}
           </View>
         </KeyboardAvoidingView>
+      </View>
+    </Modal>
+    <Modal visible={!!photoViewerUrl} transparent={false} animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closePhotoViewer}>
+      <View style={{flex:1,backgroundColor:"#000000",justifyContent:"center",alignItems:"center"}}>
+        <Pressable onPress={closePhotoViewer} hitSlop={12} style={{position:"absolute",top:insets.top+10,right:18,zIndex:5,width:44,height:44,borderRadius:22,backgroundColor:"rgba(35,35,35,0.78)",alignItems:"center",justifyContent:"center"}} accessibilityRole="button" accessibilityLabel="사진 확대 보기 닫기"><Ionicons name="close" size={26} color="#FFFFFF"/></Pressable>
+        {photoViewerUrl&&<GestureDetector gesture={photoViewerPinch}><ReanimatedAnimated.View style={{width:"100%",height:"82%",alignItems:"center",justifyContent:"center",overflow:"hidden"}}><ReanimatedAnimated.Image source={{uri:photoViewerUrl}} resizeMode="contain" style={[{width:"100%",height:"100%"},photoViewerAnimatedStyle]}/></ReanimatedAnimated.View></GestureDetector>}
+        <Text style={{position:"absolute",bottom:Math.max(24,insets.bottom+18),fontSize:12,color:"#FFFFFF",opacity:0.82}}>두 손가락으로 확대하거나 축소하세요</Text>
       </View>
     </Modal>
   </KeyboardAvoidingView></SafeAreaView>;
