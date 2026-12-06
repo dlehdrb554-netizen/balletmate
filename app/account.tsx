@@ -232,7 +232,7 @@ const createS = (dark:boolean) => StyleSheet.create(themeStyles({
  card:{backgroundColor:"#FFFFFF",borderRadius:22,borderWidth:1,borderColor:C.line,padding:20,marginTop:24},
  socialRow:{flexDirection:"column",alignItems:"stretch",justifyContent:"center",gap:12,marginTop:16,marginBottom:6},
  socialItem:{minWidth:52,alignItems:"center",gap:7},
-  socialButton:{width:"100%",height:48,alignItems:"center",justifyContent:"center",padding:0,borderRadius:12,overflow:"hidden"},
+  socialButton:{width:"100%",height:48,alignItems:"center",justifyContent:"center",padding:0},
 
 
 
