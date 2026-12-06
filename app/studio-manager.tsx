@@ -383,19 +383,25 @@ export default function StudioManager(){
   }finally{setSaving(false);}
  };
  const deactivateGalleryImage=async(item:any)=>{
-  if(!supabase||!owner)return;
+  if(!supabase||!owner||saving)return;
   setSaving(true);
   try{
    if(representativeImagePath===item.image_path){
-    const {error:representativeError}=await supabase.rpc("owner_update_studio_representative_image",{p_studio_id:studioId,p_image_path:null});
-    if(representativeError)throw representativeError;
+    const {error}=await supabase.rpc("owner_update_studio_representative_image",{p_studio_id:studioId,p_image_path:null});
+    if(error)throw error;
     setRepresentativeImagePath(null);
+   }
+   if(logoImagePath===item.image_path){
+    const {error}=await supabase.rpc("owner_update_studio_logo_image",{p_studio_id:studioId,p_image_path:null});
+    if(error)throw error;
+    setLogoImagePath(null);
+    invalidateStudioDirectoryCache();
    }
    const {error}=await supabase.from("studio_gallery_images").update({is_active:false}).eq("id",item.id).eq("studio_id",studioId);
    if(error)throw error;
    const {error:storageError}=await supabase.storage.from("studio-public-materials").remove([item.image_path]);
    if(storageError)throw storageError;
-   Alert.alert("사진 삭제 완료","학원 사진에서 삭제했습니다.");
+   Alert.alert("사진 삭제 완료","갤러리에서 삭제하고 연결된 로고·대표 사진 설정도 해제했습니다.");
    await load();
   }catch(error:any){Alert.alert("사진 삭제 실패",getUserErrorMessage(error,"사진을 삭제하지 못했습니다."));}
   finally{setSaving(false);}
@@ -469,73 +475,38 @@ export default function StudioManager(){
   }catch(error:any){if(uploadedPath)await supabase.storage.from("studio-public-materials").remove([uploadedPath]);Alert.alert("이미지 변경 실패",getUserErrorMessage(error,"이미지를 공개하지 못했습니다."));}
   finally{setSaving(false);}
  };
- const saveStudioLogo=async()=>{
-  if(!supabase||!owner)return;
-  const picked=await ImagePicker.launchImageLibraryAsync({mediaTypes:["images"],allowsMultipleSelection:false,quality:0.9});
-  if(picked.canceled||!picked.assets[0])return;
-  setSaving(true);
-  let uploadedPath:string|null=null;
-  try{
-   const optimized=await ImageManipulator.manipulateAsync(picked.assets[0].uri,[{resize:{width:1200}}],{compress:0.9,format:ImageManipulator.SaveFormat.PNG});
-   const response=await fetch(optimized.uri);
-   if(!response.ok)throw new Error("로고 이미지를 읽지 못했습니다.");
-   const bytes=await response.arrayBuffer();
-   uploadedPath=`${studioId}/logo/${Date.now()}-${Math.random().toString(36).slice(2,9)}.png`;
-   const {error:uploadError}=await supabase.storage.from("studio-public-materials").upload(uploadedPath,bytes,{contentType:"image/png",upsert:false});
-   if(uploadError)throw uploadError;
-   const {error}=await supabase.rpc("owner_update_studio_logo_image",{p_studio_id:studioId,p_image_path:uploadedPath});
-   if(error)throw error;
-   const previous=logoImagePath;
-   setLogoImagePath(uploadedPath);
-   invalidateStudioDirectoryCache();
-   uploadedPath=null;
-   if(previous){const {error:removeError}=await supabase.storage.from("studio-public-materials").remove([previous]);if(removeError)console.warn("Previous studio logo cleanup failed:",removeError.message);}
-   Alert.alert("로고 등록 완료","지도 검색 카드에 새 로고가 표시됩니다.");
-  }catch(error:any){
-   if(uploadedPath)await supabase.storage.from("studio-public-materials").remove([uploadedPath]);
-   Alert.alert("로고 등록 실패",getUserErrorMessage(error,"로고를 등록하지 못했습니다."));
-  }finally{setSaving(false);}
- };
- const deleteStudioLogo=async()=>{
-  if(!supabase||!owner||!logoImagePath)return;
-  const client=supabase;
-  Alert.alert("로고 삭제","학원 로고를 삭제할까요? 지도 검색 카드에는 기본 발레 아이콘이 표시됩니다.",[
-   {text:"취소",style:"cancel"},
-   {text:"삭제",style:"destructive",onPress:async()=>{
-    setSaving(true);
-    try{
-     const previous=logoImagePath;
-     const {error}=await client.rpc("owner_update_studio_logo_image",{p_studio_id:studioId,p_image_path:null});
-     if(error)throw error;
-     setLogoImagePath(null);
-     invalidateStudioDirectoryCache();
-     const {error:removeError}=await client.storage.from("studio-public-materials").remove([previous]);
-     if(removeError)console.warn("Studio logo storage cleanup failed:",removeError.message);
-     Alert.alert("로고 삭제 완료","지도 검색 카드가 기본 아이콘으로 변경됩니다.");
-    }catch(error:any){Alert.alert("로고 삭제 실패",getUserErrorMessage(error,"로고를 삭제하지 못했습니다."));}
-    finally{setSaving(false);}
-   }}
-  ]);
- };
- const setGalleryAsRepresentative=async(item:any)=>{
-  if(!supabase||!owner)return;
+ const setGalleryRole=async(item:any,role:"logo"|"representative")=>{
+  if(!supabase||!owner||!item?.is_active)return;
   setSaving(true);
   try{
-   const {error}=await supabase.rpc("owner_update_studio_representative_image",{p_studio_id:studioId,p_image_path:item.image_path});
+   const rpc=role==="logo"?"owner_update_studio_logo_image":"owner_update_studio_representative_image";
+   const {error}=await supabase.rpc(rpc,{p_studio_id:studioId,p_image_path:item.image_path});
    if(error)throw error;
-   const previous=representativeImagePath;
-   setRepresentativeImagePath(item.image_path);
-   if(previous&&previous!==item.image_path&&previous.includes("/representative/")){
-    const {error:cleanupError}=await supabase.storage.from("studio-representative-images").remove([previous]);
-    if(cleanupError)console.warn("Legacy representative image cleanup failed:",cleanupError.message);
+   if(role==="logo"){
+    const previous=logoImagePath;
+    setLogoImagePath(item.image_path);
+    invalidateStudioDirectoryCache();
+    if(previous&&previous!==item.image_path&&previous.includes("/logo/")){
+     const {error:cleanupError}=await supabase.storage.from("studio-public-materials").remove([previous]);
+     if(cleanupError)console.warn("Legacy logo cleanup failed:",cleanupError.message);
+    }
+    Alert.alert("로고 설정 완료","선택한 갤러리 사진이 지도 검색 카드의 로고로 지정되었습니다.");
+   }else{
+    const previous=representativeImagePath;
+    setRepresentativeImagePath(item.image_path);
+    if(previous&&previous!==item.image_path&&previous.includes("/representative/")){
+     const {error:cleanupError}=await supabase.storage.from("studio-representative-images").remove([previous]);
+     if(cleanupError)console.warn("Legacy representative cleanup failed:",cleanupError.message);
+    }
+    Alert.alert("대표 사진 설정 완료","선택한 갤러리 사진이 대표 사진으로 지정되었습니다.");
    }
-   Alert.alert("대표 사진 변경 완료","선택한 갤러리 사진이 대표 사진으로 설정되었습니다.");
-  }catch(error:any){Alert.alert("대표 사진 변경 실패",getUserErrorMessage(error,"대표 사진을 변경하지 못했습니다."));}
+  }catch(error:any){Alert.alert(role==="logo"?"로고 설정 실패":"대표 사진 설정 실패",getUserErrorMessage(error,"사진 설정을 변경하지 못했습니다."));}
   finally{setSaving(false);}
  };
- const showGalleryActions=(item:any)=>Alert.alert("사진 관리","이 사진으로 할 작업을 선택하세요.",[
-  {text:"대표 사진으로 설정",onPress:()=>void setGalleryAsRepresentative(item)},
-  {text:"갤러리에서 삭제",style:"destructive",onPress:()=>Alert.alert("사진 삭제","학원 사진에서 삭제할까요?",[{text:"취소",style:"cancel"},{text:"삭제",style:"destructive",onPress:()=>deactivateGalleryImage(item)}])},
+ const showGalleryActions=(item:any)=>Alert.alert("사진 설정","선택한 사진에 적용할 기능을 선택하세요.",[
+  {text:logoImagePath===item.image_path?"로고로 지정됨":"로고로 설정",onPress:()=>void setGalleryRole(item,"logo")},
+  {text:representativeImagePath===item.image_path?"대표 사진으로 지정됨":"대표 사진으로 설정",onPress:()=>void setGalleryRole(item,"representative")},
+  {text:"갤러리에서 삭제",style:"destructive",onPress:()=>Alert.alert("사진 삭제","삭제하면 로고·대표 사진 설정도 함께 해제됩니다. 계속할까요?",[{text:"취소",style:"cancel"},{text:"삭제",style:"destructive",onPress:()=>deactivateGalleryImage(item)}])},
   {text:"취소",style:"cancel"}
  ]);
  const deactivateMaterial=async(item:any)=>{
@@ -621,23 +592,30 @@ export default function StudioManager(){
   :(isAdmin||owner)?
    <>
     
-    <View style={{paddingVertical:7,paddingHorizontal:3}}><Text style={s.body}>{activeTab==="profile"?"학원 기본 정보와 운영 변경 이력을 관리합니다.":activeTab==="photos"?"학원 로고, 대표 사진과 갤러리 사진을 각각 관리합니다.":activeTab==="classes"?"시간표·가격표, 수업, 혜택과 수강 인증을 관리합니다.":"공지 목록을 확인하고 작성·수정·공개 여부를 관리합니다."}</Text></View>
+    <View style={{paddingVertical:7,paddingHorizontal:3}}><Text style={s.body}>{activeTab==="profile"?"학원 기본 정보와 운영 변경 이력을 관리합니다.":activeTab==="photos"?"사진 갤러리에서 로고와 대표 사진을 함께 관리합니다.":activeTab==="classes"?"시간표·가격표, 수업, 혜택과 수강 인증을 관리합니다.":"공지 목록을 확인하고 작성·수정·공개 여부를 관리합니다."}</Text></View>
     {activeTab==="profile"&&<>
      <View style={s.card}><Text style={s.cardTitle}>학원 기본 정보</Text>{field("학원명",profileName,setProfileName,"학원명")}{field("지역/구",profileDistrict,setProfileDistrict,"예: 서울 강남구")}{field("주소",profileAddress,setProfileAddress,"사업장 주소")}{field("전화번호",profilePhone,setProfilePhone,"연락처","phone-pad")}{field("대표 홈페이지 URL",profileWebsite,setProfileWebsite,"일반 홈페이지·네이버 블로그·인스타그램 URL (https://)")}<TextInput value={profileDescription} onChangeText={setProfileDescription} placeholder="학원 소개를 입력하세요." multiline style={[s.input,{height:110,textAlignVertical:"top",paddingTop:12,marginTop:12}]}/><View style={{marginTop:16,padding:13,borderRadius:12,borderWidth:1,borderColor:C.line,backgroundColor:isDark?"#292633":"#FFFFFF"}}><Text style={s.itemTitle}>1회 쿠폰 제공 여부</Text><Text style={[s.body,{marginTop:4}]}>학원 상세 정보와 검색 카드에 표시되는 1회 쿠폰 제공 여부입니다. 할인·혜택 등록과는 별도로 관리됩니다.</Text><View style={{flexDirection:"row",gap:8,marginTop:12}}><Pressable onPress={()=>setProfileCouponAvailable(true)} style={{flex:1,paddingVertical:11,borderRadius:9,alignItems:"center",backgroundColor:profileCouponAvailable?C.purple:(isDark?"#383342":"#F2F0F6")}}><Text style={{fontWeight:"800",color:profileCouponAvailable?"#FFFFFF":C.ink}}>제공</Text></Pressable><Pressable onPress={()=>setProfileCouponAvailable(false)} style={{flex:1,paddingVertical:11,borderRadius:9,alignItems:"center",backgroundColor:!profileCouponAvailable?C.purple:(isDark?"#383342":"#F2F0F6")}}><Text style={{fontWeight:"800",color:!profileCouponAvailable?"#FFFFFF":C.ink}}>미제공</Text></Pressable></View></View>{button("기본 정보 저장",saveProfile,saving)}</View>
      <View style={s.card}><Text style={s.cardTitle}>최근 수정 이력</Text>{editHistory.length?editHistory.map(item=><View key={item.id} style={s.item}><Text style={s.itemTitle}>{item.entity==="studios"?"학원 기본 정보":item.entity==="studio_public_prices"?"가격표":item.entity==="studio_public_schedules"?"시간표":"공지사항"} · {item.action==="insert"?"등록":item.action==="delete"?"삭제":"수정"}</Text><Text style={s.body}>{new Date(item.created_at).toLocaleString("ko-KR")} · {(item.changed_fields||[]).map((field:string)=>(({name:"학원명",district:"지역",address:"주소",phone:"전화번호",website_url:"홈페이지",description:"소개",schedule_text:"시간표",amount_krw:"가격",price_period:"가격 기간",frequency_per_week:"주당 횟수",title:"공지 제목",body:"공지 내용",is_active:"공개 상태",expires_at:"만료일"} as Record<string,string>)[field]||field)).join(", ")||"변경 내용"}</Text></View>):<Text style={s.body}>수정 이력이 없습니다.</Text>}</View>
     </>}
     {activeTab==="photos"&&<View style={s.card}>
-     <Text style={s.cardTitle}>학원 로고</Text>
-     <Text style={s.body}>지도 검색 카드의 아이콘으로만 사용됩니다. 대표 사진과 별도로 등록해 주세요.</Text>
-     <View style={{height:116,marginTop:10,borderRadius:12,borderWidth:1,borderColor:C.line,backgroundColor:isDark?"#292633":"#F7F5FA",alignItems:"center",justifyContent:"center",overflow:"hidden"}}>
-      {logoImageUrl?<Image source={{uri:logoImageUrl}} style={{width:"82%",height:"82%"}} resizeMode="contain"/>:<Text style={s.body}>등록된 로고가 없습니다.</Text>}
+     <Text style={s.cardTitle}>학원 사진 관리 · {activeGalleryCount} / 10</Text>
+     <Text style={s.body}>사진은 이 갤러리에서만 등록·삭제합니다. 사진을 누르면 로고 또는 대표 사진으로 지정할 수 있습니다.</Text>
+     <View style={{flexDirection:"row",gap:10,marginTop:12}}>
+      <View style={{flex:1}}>
+       <Text style={s.label}>지도 검색 카드 로고</Text>
+       <View style={{height:92,borderRadius:10,borderWidth:1,borderColor:C.line,backgroundColor:isDark?"#292633":"#F7F5FA",alignItems:"center",justifyContent:"center",overflow:"hidden"}}>
+        {logoImageUrl?<Image source={{uri:logoImageUrl}} style={{width:"82%",height:"82%"}} resizeMode="contain"/>:<Text style={s.body}>미지정</Text>}
+       </View>
+      </View>
+      <View style={{flex:1}}>
+       <Text style={s.label}>학원 대표 사진</Text>
+       <View style={{height:92,borderRadius:10,borderWidth:1,borderColor:C.line,backgroundColor:isDark?"#292633":"#F2F0F6",alignItems:"center",justifyContent:"center",overflow:"hidden"}}>
+        {representativeImageUrl?<Image source={{uri:representativeImageUrl}} style={{width:"100%",height:"100%"}} resizeMode="cover"/>:<Text style={s.body}>미지정</Text>}
+       </View>
+      </View>
      </View>
-     {button(logoImagePath?"로고 사진 변경":"로고 사진 등록",saveStudioLogo,saving)}
-     {logoImagePath&&button("로고 삭제",deleteStudioLogo,saving,true)}
-     <View style={{height:1,backgroundColor:C.line,marginVertical:18}}/>
-     <Text style={s.cardTitle}>대표 사진</Text>{representativeImageUrl?<Image source={{uri:representativeImageUrl}} style={{width:"100%",height:205,borderRadius:12,marginTop:8,backgroundColor:isDark?"#292633":"#F2F0F6"}} resizeMode="cover"/>:<View style={{height:150,borderRadius:12,marginTop:8,backgroundColor:isDark?"#292633":"#F2F0F6",alignItems:"center",justifyContent:"center"}}><Text style={s.body}>대표 사진이 등록되지 않았습니다.</Text></View>}<Text style={s.body}>아래 갤러리에서 사진을 선택한 뒤 ‘대표 사진으로 설정’을 누르세요. 대표 사진은 학원 상세 홈과 사진 탭에 함께 표시됩니다.</Text>
-     <View style={[s.item,{marginTop:18}]}><Text style={s.cardTitle}>갤러리 사진 · {activeGalleryCount} / 10</Text><Text style={s.body}>사진을 누르면 대표 사진 지정 또는 삭제를 선택할 수 있습니다. 대표 사진에는 표시가 붙습니다.</Text>
-      {activeGalleryCount?<View style={{flexDirection:"row",flexWrap:"wrap",gap:8,marginTop:12}}>{galleryImages.filter(x=>x.is_active).map(item=><Pressable key={item.id} disabled={saving} onPress={()=>showGalleryActions(item)} style={{width:"31.5%",aspectRatio:1,borderRadius:10,overflow:"hidden",backgroundColor:isDark?"#292633":"#F2F0F6",borderWidth:representativeImagePath===item.image_path?3:0,borderColor:C.purple}}><Image source={{uri:supabase?.storage.from("studio-public-materials").getPublicUrl(item.image_path).data.publicUrl}} style={{width:"100%",height:"100%"}} resizeMode="cover"/>{representativeImagePath===item.image_path&&<View style={{position:"absolute",left:5,top:5,paddingHorizontal:8,paddingVertical:5,borderRadius:7,backgroundColor:C.purple}}><Text style={{fontSize:10,fontWeight:"900",color:"#FFFFFF"}}>대표 사진</Text></View>}</Pressable>)}</View>:<Text style={s.body}>등록된 갤러리 사진이 없습니다.</Text>}
+     <View style={[s.item,{marginTop:18}]}><Text style={s.cardTitle}>전체 사진</Text><Text style={s.body}>사진을 누르면 로고·대표 사진 설정 또는 삭제를 선택할 수 있습니다. 지정된 사진에는 표시가 붙습니다.</Text>
+      {activeGalleryCount?<View style={{flexDirection:"row",flexWrap:"wrap",gap:8,marginTop:12}}>{galleryImages.filter(x=>x.is_active).map(item=><Pressable key={item.id} disabled={saving} onPress={()=>showGalleryActions(item)} style={{width:"31.5%",aspectRatio:1,borderRadius:10,overflow:"hidden",backgroundColor:isDark?"#292633":"#F2F0F6",borderWidth:representativeImagePath===item.image_path?3:0,borderColor:C.purple}}><Image source={{uri:supabase?.storage.from("studio-public-materials").getPublicUrl(item.image_path).data.publicUrl}} style={{width:"100%",height:"100%"}} resizeMode="cover"/>{(representativeImagePath===item.image_path||logoImagePath===item.image_path)&&<View style={{position:"absolute",left:5,top:5,right:5,flexDirection:"row",gap:3,flexWrap:"wrap"}}>{logoImagePath===item.image_path&&<Text style={{fontSize:9,fontWeight:"900",color:"#FFFFFF",backgroundColor:"#287A62",paddingHorizontal:5,paddingVertical:4,borderRadius:5}}>로고</Text>}{representativeImagePath===item.image_path&&<Text style={{fontSize:9,fontWeight:"900",color:"#FFFFFF",backgroundColor:C.purple,paddingHorizontal:5,paddingVertical:4,borderRadius:5}}>대표</Text>}</View>}</Pressable>)}</View>:<Text style={s.body}>등록된 갤러리 사진이 없습니다.</Text>}
       {galleryImagesToUpload.length>0&&<View style={{marginTop:14}}><Text style={s.label}>업로드 대기 · {galleryImagesToUpload.length}장</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingVertical:8}}>{galleryImagesToUpload.map((asset,index)=><View key={asset.assetId||asset.uri} style={{width:96}}><Image source={{uri:asset.uri}} style={{width:96,height:88,borderRadius:9}}/><Text style={s.body}>{index===0&&!representativeImagePath?"대표 사진":"사진 "+(index+1)}</Text></View>)}</ScrollView></View>}
       {button("갤러리 사진 추가",pickStudioPhotos,saving||activeGalleryCount>=10)}{button("선택 사진 등록",saveStudioPhotos,saving||!galleryImagesToUpload.length)}
      </View></View>}
