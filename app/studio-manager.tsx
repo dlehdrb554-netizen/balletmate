@@ -10,7 +10,7 @@ import * as Sharing from "expo-sharing";
 import * as XLSX from "xlsx";
 import { parseClassExcel, type ParsedClass } from "../lib/excel-mapper";
 import { invalidateStudioPublicMaterials } from "../lib/studio-public-materials";
-import { searchStudiosByName } from "../lib/studios";
+import { searchStudiosByName, invalidateStudioDirectoryCache } from "../lib/studios";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
@@ -482,6 +482,7 @@ export default function StudioManager(){
    if(error)throw error;
    const previous=logoImagePath;
    setLogoImagePath(uploadedPath);
+   invalidateStudioDirectoryCache();
    uploadedPath=null;
    if(previous){const {error:removeError}=await supabase.storage.from("studio-public-materials").remove([previous]);if(removeError)console.warn("Previous studio logo cleanup failed:",removeError.message);}
    Alert.alert("로고 등록 완료","지도 검색 카드에 새 로고가 표시됩니다.");
@@ -501,6 +502,7 @@ export default function StudioManager(){
      const {error}=await supabase.rpc("owner_update_studio_logo_image",{p_studio_id:studioId,p_image_path:null});
      if(error)throw error;
      setLogoImagePath(null);
+     invalidateStudioDirectoryCache();
      const {error:removeError}=await supabase.storage.from("studio-public-materials").remove([previous]);
      if(removeError)console.warn("Studio logo storage cleanup failed:",removeError.message);
      Alert.alert("로고 삭제 완료","지도 검색 카드가 기본 아이콘으로 변경됩니다.");
