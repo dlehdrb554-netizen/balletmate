@@ -167,8 +167,6 @@ export default function Home() {
   // 학원 목록 바텀시트: 접힘 높이 = 하단 탭이 가리는 영역 + 헤더(손잡이 + "주변 학원 N곳"). 지도 위 버튼·카드는 그 위에 놓인다.
   const mapListSheetCollapsedHeight=mapOverlayBottom-8+54;
   const mapSheetOverlayBottom=mapListSheetCollapsedHeight+12;
-  // 학원 하나를 보여줄 때: "‹ 목록" + 학원 행 + "상세 보기" 버튼.
-  const mapListSheetSelectedHeight=mapListSheetCollapsedHeight+156;
   const listSheetRef=useRef<StudioListSheetHandle|null>(null);
   const [mapListSheetRaised,setMapListSheetRaised]=useState(false);
   const [mapWrapHeight,setMapWrapHeight]=useState(0);
@@ -895,10 +893,10 @@ export default function Home() {
   },[]);
   // Pans (no zoom change, no new search) so the studio sits in the middle of the map area the studio sheet leaves visible.
   const centerStudioAboveSheet=useCallback((studio:Studio)=>{
-    const covered=mapWrapHeight>0?Math.min(mapListSheetSelectedHeight,mapWrapHeight*0.8):0;
-    const shift=mapWrapHeight>0?(covered/2)/mapWrapHeight*region.latitudeDelta:0;
+    // The studio card rests at the sheet's middle snap point (50% of the map area), so centre it in the top half.
+    const shift=mapWrapHeight>0?region.latitudeDelta*0.25:0;
     map.current?.panTo(studio.lat-shift,studio.lng);
-  },[mapWrapHeight,mapListSheetSelectedHeight,region.latitudeDelta]);
+  },[mapWrapHeight,region.latitudeDelta]);
   const handleMapMarkerPress=useCallback((id:string)=>{
     const studio=results.find(item=>item.id===id)||globalSearchStudios.find(item=>item.id===id);
     if(!studio)return;
@@ -1861,6 +1859,8 @@ export default function Home() {
       setClassSearchLoading(false);
       setGlobalSearchStudios(matches);
       setBackendState(matches.length?"connected":"empty");
+      // Show the results right away: the list sheet rises to the middle.
+      if(matches.length)listSheetRef.current?.raise();
       if(!matches.length){
         Alert.alert("검색 결과 없음","현재 지도 범위에서 검색어와 일치하는 등록 학원을 찾지 못했습니다. 지도를 이동하거나 검색어를 바꿔 주세요.");
       }
@@ -2162,12 +2162,11 @@ export default function Home() {
         {view==="map"&&<>
         {(!hasMapSearchRequested||mapMoved&&isAreaChanged)&&<Pressable style={styles.areaSearch} disabled={areaSearchSubmitting} onPress={searchArea} accessibilityRole="button"><Image source={UI_ICONS.refresh} style={[{width:16,height:16},isDark&&{tintColor:"#E4E4E7"}]}/><Text style={styles.areaSearchText}>{areaSearchSubmitting?"검색 중…":"현 지도에서 검색"}</Text></Pressable>}
         {backendState==="error"&&<View style={{position:"absolute",top:12,left:16,right:16,zIndex:5,alignItems:"center",padding:12,borderRadius:12,backgroundColor:isDark?"#302323":"#FFF1F0",borderWidth:1,borderColor:isDark?"#68403D":"#F0C8C4"}}><Text style={{fontSize:12,color:isDark?"#FFDAD6":"#9B302A",textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:8,borderRadius:9,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"900",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></View>}
-        <View style={[styles.locateButton,{bottom:selected?mapListSheetSelectedHeight+12:mapSheetOverlayBottom}]}><Pressable style={{width:40,height:40,alignItems:"center",justifyContent:"center"}} hitSlop={4} accessibilityRole="button" accessibilityLabel="현재 위치로 이동" onPress={()=>{void trackEvent("gps_locate_tap");void locate();}}>{locationLoading?<ActivityIndicator size="small" color={COLORS.purple}/>:<Image source={UI_ICONS.locate} style={[{width:20,height:20},isDark&&{tintColor:"#F4F4F5"}]}/>}</Pressable></View>
+        <View style={[styles.locateButton,{bottom:mapSheetOverlayBottom}]}><Pressable style={{width:40,height:40,alignItems:"center",justifyContent:"center"}} hitSlop={4} accessibilityRole="button" accessibilityLabel="현재 위치로 이동" onPress={()=>{void trackEvent("gps_locate_tap");void locate();}}>{locationLoading?<ActivityIndicator size="small" color={COLORS.purple}/>:<Image source={UI_ICONS.locate} style={[{width:20,height:20},isDark&&{tintColor:"#F4F4F5"}]}/>}</Pressable></View>
         <StudioListSheet
           ref={listSheetRef}
           studios={results}
           selected={selected}
-          selectedHeight={mapListSheetSelectedHeight}
           onSelectStudio={selectStudioOnMap}
           onClearSelected={clearSelectedStudio}
           onOpenDetail={openStudioDetailFromSheet}

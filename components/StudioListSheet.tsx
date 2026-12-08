@@ -1,7 +1,7 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Alert, Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import BottomSheet, { BottomSheetFlatList, type BottomSheetBackgroundProps, type BottomSheetHandleProps } from "@gorhom/bottom-sheet";
-import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Animated, { Extrapolation, FadeIn, interpolate, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { fetchStudioSortCounts, type StudioSortCounts } from "../lib/studioSortCounts";
 
 /**
@@ -10,7 +10,8 @@ import { fetchStudioSortCounts, type StudioSortCounts } from "../lib/studioSortC
  *  ① 접힘: 하단 탭 위로 "주변 학원 N · 거리순" 헤더만 보임
  *  ② 중간 / ③ 펼침: 하단 탭을 덮고 올라옴. 펼침은 손잡이·둥근 모서리 없이 전체 화면, "지도보기"로 접힘
  *  ④ 정렬: "거리순 ⌄"을 누르면 정렬 선택 시트
- * 학원 모드: 핀이나 목록의 학원을 누르면 같은 시트에 그 학원만 보임. "‹ 목록"으로 돌아가고 "상세 보기"로 상세 열기
+ * 학원 모드: 핀이나 목록의 학원을 누르면 같은 시트(다시 띄우지 않음)에 그 학원만 보임. 시트가 접혀 있거나 끝까지 올라가 있으면 중간으로.
+ *  "‹ 목록"으로 돌아가면 시트 높이는 그대로, 목록은 보던 스크롤 위치 그대로. "상세 보기"로 상세 열기
  * 행(`List / 학원 행`): 학원명, 지역 · 거리, 태그, 쿠폰·이벤트 배지, 저장(하트)·비교(순번 배지) 버튼.
  */
 
@@ -29,6 +30,8 @@ export type StudioListItem = {
 
 export type StudioListSheetHandle = {
   collapse: () => void;
+  /** Raise the list to the middle (e.g. after "현 지도에서 검색"). */
+  raise: () => void;
 };
 
 type SortKey = "distance" | "views" | "favorites" | "reviews";
@@ -53,8 +56,6 @@ type Props<T extends StudioListItem> = {
   eventStudioIds: Set<string>;
   /** Height of the collapsed sheet: the header plus the space the floating tab bar covers. */
   collapsedHeight: number;
-  /** Height of the sheet while one studio is shown. */
-  selectedHeight: number;
   bottomInset: number;
   isDark: boolean;
   onSelectStudio: (studio: T) => void;
@@ -185,7 +186,7 @@ function StudioRow<T extends StudioListItem>({
 function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: React.Ref<StudioListSheetHandle>) {
   const {
     studios, titlePrefix, statusText, origin, selected, favoriteIds, compareIds, eventStudioIds,
-    collapsedHeight, selectedHeight, bottomInset, isDark,
+    collapsedHeight, bottomInset, isDark,
     onSelectStudio, onClearSelected, onOpenDetail, onToggleFavorite, onToggleCompare, onRaisedChange,
   } = props;
   const sheetRef = useRef<BottomSheet>(null);
@@ -194,12 +195,14 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
   const [sortOpen, setSortOpen] = useState(false);
   const [sortCounts, setSortCounts] = useState<Record<string, StudioSortCounts>>({});
   const mode: "list" | "studio" = selected ? "studio" : "list";
-  // List: collapsed / half / full. Studio: collapsed (dragging down there returns to the list) / studio card.
-  const snapPoints = useMemo(
-    () => (mode === "studio" ? [collapsedHeight, selectedHeight] : [collapsedHeight, "50%", "100%"]),
-    [mode, collapsedHeight, selectedHeight],
-  );
-  useImperativeHandle(ref, () => ({ collapse: () => sheetRef.current?.snapToIndex(0) }), []);
+  // One sheet for both the list and a picked studio: collapsed / half / full.
+  const snapPoints = useMemo(() => [collapsedHeight, "50%", "100%"], [collapsedHeight]);
+  useImperativeHandle(ref, () => ({
+    collapse: () => sheetRef.current?.snapToIndex(0),
+    raise: () => sheetRef.current?.snapToIndex(1),
+  }), []);
+  const listRef = useRef<any>(null);
+  const listOffset = useRef(0);
 
   // Rows fade in as soon as the list leaves the collapsed state, so nothing shows through the floating tab bar.
   const animatedIndex = useSharedValue(0);
@@ -207,26 +210,34 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
     opacity: interpolate(animatedIndex.value, [0, 0.12], [0, 1], Extrapolation.CLAMP),
   }));
 
-  // Switching between the list and a studio re-mounts the sheet (key={mode}) at that mode's resting point:
-  // changing snap points and snapping in the same frame is unreliable in @gorhom/bottom-sheet.
-  const initialIndex = mode === "studio" ? 1 : 0;
+  // List → studio: the studio card rests at the middle (from collapsed it rises, from full it lowers so the map shows).
+  // Studio → list: the sheet stays where it is and the list comes back at the scroll position it had.
+  const indexRef = useRef(0);
+  // Starts as "list" so a sheet that mounts with a studio already picked still rises to show it.
+  const previousMode = useRef<"list" | "studio">("list");
   useEffect(() => {
-    setIndex(initialIndex);
-    onRaisedChange?.(false);
-  }, [initialIndex, onRaisedChange]);
+    if (previousMode.current === mode) return;
+    previousMode.current = mode;
+    if (mode === "studio") {
+      requestAnimationFrame(() => { if (indexRef.current !== 1) sheetRef.current?.snapToIndex(1); });
+    } else {
+      const offset = listOffset.current;
+      requestAnimationFrame(() => listRef.current?.scrollToOffset?.({ offset, animated: false }));
+    }
+  }, [mode]);
 
   const handleChange = useCallback((next: number) => {
     setIndex(next);
-    if (mode === "studio") {
-      if (next === 0) onClearSelected();
-      onRaisedChange?.(false);
-      return;
-    }
+    indexRef.current = next;
     onRaisedChange?.(next > 0);
+    // Pulling the studio card all the way down goes back to the (collapsed) list.
+    if (mode === "studio" && next === 0) onClearSelected();
   }, [mode, onClearSelected, onRaisedChange]);
 
   // Popularity sorts need per-studio counts from Supabase.
   const studioIdsKey = useMemo(() => studios.map(s => s.id).join(","), [studios]);
+  // A new result set or order starts from the top.
+  useEffect(() => { listOffset.current = 0; }, [studioIdsKey, sortKey]);
   useEffect(() => {
     if (sortKey === "distance") return;
     let active = true;
@@ -281,9 +292,9 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
   return (
     <>
       <BottomSheet
-        key={mode}
         ref={sheetRef}
-        index={initialIndex}
+        // Opens at the middle if a studio is already picked when the sheet appears (e.g. coming back to the map).
+        index={mode === "studio" ? 1 : 0}
         snapPoints={snapPoints}
         enableDynamicSizing={false}
         onChange={handleChange}
@@ -293,8 +304,8 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
         style={styles.sheetShadow}
         containerStyle={{ zIndex: 20, elevation: 20 }}
       >
-        {mode === "studio" && selected ? (
-          <View>
+        {mode === "studio" && selected && (
+          <Animated.View key={selected.id} entering={FadeIn.duration(180)}>
             <View style={styles.studioTop}>
               <Pressable onPress={onClearSelected} hitSlop={10} style={styles.backButton} accessibilityRole="button" accessibilityLabel="학원 목록으로 돌아가기">
                 <Image source={ICONS.chevron} style={[styles.backIcon, { tintColor: colors.muted }]} />
@@ -317,9 +328,10 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
             <Pressable onPress={() => onOpenDetail(selected)} style={styles.detailButton} accessibilityRole="button" accessibilityLabel={`${selected.name} 상세 보기`}>
               <Text style={styles.detailButtonText}>상세 보기</Text>
             </Pressable>
-          </View>
-        ) : (
-          <>
+          </Animated.View>
+        )}
+        {/* The list stays mounted while a studio is shown, so it comes back exactly where it was. */}
+        <View style={{ flex: 1, display: mode === "studio" ? "none" : "flex" }}>
             <View style={styles.header}>
               <Text style={[styles.headerTitle, { color: colors.ink }]}>
                 {titlePrefix} {statusText ? <Text style={[styles.headerStatus, { color: colors.muted }]}>{statusText}</Text> : <Text style={{ color: PURPLE }}>{studios.length}</Text>}
@@ -331,6 +343,10 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
             </View>
             <Animated.View style={[{ flex: 1 }, listStyle]} pointerEvents={index === 0 ? "none" : "auto"}>
               <BottomSheetFlatList
+                ref={listRef}
+                // BottomSheetFlatList owns onScroll; remember where scrolling settled instead.
+                onScrollEndDrag={(event: { nativeEvent: { contentOffset: { y: number } } }) => { listOffset.current = event.nativeEvent.contentOffset.y; }}
+                onMomentumScrollEnd={(event: { nativeEvent: { contentOffset: { y: number } } }) => { listOffset.current = event.nativeEvent.contentOffset.y; }}
                 data={rows}
                 keyExtractor={(item: { studio: T; km: number | null }) => item.studio.id}
                 renderItem={renderItem}
@@ -339,8 +355,7 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
                 windowSize={7}
               />
             </Animated.View>
-          </>
-        )}
+        </View>
       </BottomSheet>
       {/* The tab bar is hidden whenever the list is raised, so "지도보기" takes its place. */}
       {mode === "list" && index > 0 && (
