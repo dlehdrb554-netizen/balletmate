@@ -16,6 +16,10 @@ export type KakaoMapMarker = {
   area: string;
   latitude: number;
   longitude: number;
+  /** 저장(찜)한 학원: 하트 점 핀 */
+  saved?: boolean;
+  /** 1회 쿠폰 또는 진행 중인 이벤트가 있는 학원: 노란 점 배지 */
+  promotion?: boolean;
 };
 export type KakaoMapHandle = {
   animateToRegion: (region: MapRegion, duration?: number) => void;
@@ -48,34 +52,130 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
 <body><div id="map"></div><div id="load" class="load">지도를 불러오는 중…</div>
 <script>
 (function(){
-  var map=null, markers={}, markerMeta={}, markerListeners={}, clusterer=null, currentMarker=null, currentLocationMeta=null, pending=[], currentSelected=null, currentSearched=[], currentCompared=[], darkModeEnabled=${JSON.stringify(initialDarkMode)}, regionTimer=null;
+  var map=null, markers={}, markerMeta={}, markerListeners={}, clusterOverlays=[], currentMarker=null, currentLocationMeta=null, pending=[], currentSelected=null, currentSearched=[], currentCompared=[], darkModeEnabled=${JSON.stringify(initialDarkMode)}, regionTimer=null;
   var cachedPinImages={};
   function post(data){ try{ window.ReactNativeWebView.postMessage(JSON.stringify(data)); }catch(e){} }
   function levelFor(delta){ return Math.max(1,Math.min(14,Math.round(7+Math.log2(Math.max(delta,0.001)/0.06)))); }
-  function markerState(id, selectedId, searchedIds, compareIds){
-    if(id===selectedId)return 'selected';
-    return 'default';
+
+  // ---- Pin design (Figma "Pin / 최종") -------------------------------------
+  // 평소엔 보라 점, 선택하면 물방울 핀. 저장=하트 점, 프로모션=노란 점 배지, 비교=흰 원+순번.
+  var PIN_PURPLE='#7A5CF8', PROMO_YELLOW='#FFE100', MY_LOCATION='#FF7A45';
+  var PIN_SHADOW='<defs><filter id="s" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1A0D40" flood-opacity="0.25"/></filter></defs>';
+  var HEART_PATH='M3.30117 4.23104C5.01492 2.85761 7.48433 2.98004 9.05379 4.51625L10.0003 5.44271L10.9448 4.51758C12.5141 2.9805 14.9841 2.85755 16.6983 4.23117C18.7195 5.85083 18.8823 8.86846 17.0471 10.6961L10.3679 17.348C10.1647 17.5504 9.83613 17.5505 9.63288 17.3481L2.95275 10.6959C1.11749 8.86838 1.28012 5.85079 3.30117 4.23104Z';
+  function svgImage(body,w,h,ox,oy){
+    var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'+PIN_SHADOW+body+'</svg>';
+    return new kakao.maps.MarkerImage('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg),new kakao.maps.Size(w,h),{offset:new kakao.maps.Point(ox,oy)});
   }
+  // Each image keeps ~10px of transparent padding for the drop shadow; offsets point at the dot centre or the pin tip.
   function pinImage(state){
     state=state||'default';
     if(cachedPinImages[state])return cachedPinImages[state];
-    var colors={selected:'#FF5A1F',default:'#B99CFF'};
-    var color=colors[state]||colors.default;
-    var svg='<svg xmlns="http://www.w3.org/2000/svg" width="34" height="42" viewBox="0 0 34 42"><path d="M17 1C8.2 1 1 8.2 1 17c0 11 16 24 16 24s16-13 16-24C33 8.2 25.8 1 17 1z" fill="'+color+'" stroke="white" stroke-width="2.5"/><circle cx="17" cy="17" r="5" fill="white"/></svg>';
-    cachedPinImages[state]=new kakao.maps.MarkerImage('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg),new kakao.maps.Size(34,42),{offset:new kakao.maps.Point(17,42)});
-    return cachedPinImages[state];
+    var img;
+    if(state==='selected'){
+      // 28x34 teardrop (Figma 기본 크기), tip at the bottom.
+      img=svgImage('<g filter="url(#s)" transform="translate(8 6) scale(0.8235)"><path d="M17 1C8.2 1 1 8.2 1 17c0 11 16 24 16 24s16-13 16-24C33 8.2 25.8 1 17 1z" fill="'+PIN_PURPLE+'" stroke="#FFFFFF" stroke-width="2.5"/><circle cx="17" cy="17" r="5" fill="#FFFFFF"/></g>',44,50,22,40);
+    }else if(state==='saved'){
+      img=svgImage('<g filter="url(#s)"><circle cx="21" cy="21" r="10" fill="'+PIN_PURPLE+'" stroke="#FFFFFF" stroke-width="2"/></g><g transform="translate(15 15.5) scale(0.6)"><path d="'+HEART_PATH+'" fill="#FFFFFF"/></g>',42,42,21,21);
+    }else if(state.indexOf('compare')===0){
+      var order=state.slice(7)||'1';
+      img=svgImage('<g filter="url(#s)"><circle cx="21" cy="21" r="10" fill="#FFFFFF" stroke="'+PIN_PURPLE+'" stroke-width="2"/></g><text x="21" y="25" text-anchor="middle" font-family="-apple-system,Roboto,sans-serif" font-size="11" font-weight="700" fill="'+PIN_PURPLE+'">'+order+'</text>',42,42,21,21);
+    }else{
+      var badge=state==='promotion'?'<circle cx="24" cy="12" r="3.25" fill="'+PROMO_YELLOW+'" stroke="#FFFFFF" stroke-width="1.5"/>':'';
+      img=svgImage('<g filter="url(#s)"><circle cx="18" cy="18" r="7" fill="'+PIN_PURPLE+'" stroke="#FFFFFF" stroke-width="2"/></g>'+badge,36,36,18,18);
+    }
+    cachedPinImages[state]=img;
+    return img;
   }
-  function refreshMarkerImages(force){
-    Object.keys(markers).forEach(function(id){
-      var state=markerState(id,currentSelected,currentSearched,currentCompared);
-      var meta=markerMeta[id]||{};
-      if(force||meta.state!==state){
-        markers[id].setImage(pinImage(state));
-        if(force&&map)markers[id].setMap(map);
-        meta.state=state;
-        markerMeta[id]=meta;
-      }
+  function markerState(id){
+    if(id===currentSelected)return 'selected';
+    var compareIndex=currentCompared.indexOf(id);
+    if(compareIndex>=0)return 'compare'+(compareIndex+1);
+    var meta=markerMeta[id]||{};
+    if(meta.saved)return 'saved';
+    if(meta.promotion)return 'promotion';
+    return 'default';
+  }
+  function zIndexFor(state){ return state==='selected'?300:state.indexOf('compare')===0?200:100; }
+  function applyState(id){
+    var marker=markers[id], meta=markerMeta[id];
+    if(!marker||!meta)return;
+    var state=markerState(id);
+    if(meta.state!==state){marker.setImage(pinImage(state));meta.state=state;}
+    // Keep studio pins above map tiles and ordinary map overlays after theme changes.
+    if(typeof marker.setZIndex==='function')marker.setZIndex(zIndexFor(state));
+  }
+
+  // ---- Clustering ---------------------------------------------------------
+  // Pins closer than CLUSTER_RADIUS px are drawn as one numbered circle. Selected and compared
+  // studios are never folded into a cluster. Pins stay plain Marker.setMap(map) objects
+  // (no Kakao MarkerClusterer): its batching left newly searched pins invisible until the map moved.
+  var CLUSTER_RADIUS=36, CLUSTER_MAX_LEVEL_SHOWING_ALL=3;
+  function clearClusters(){ clusterOverlays.forEach(function(o){o.setMap(null);}); clusterOverlays=[]; }
+  function clusterElement(count,center){
+    var inner=count<10?32:count<50?40:48, outer=inner+12;
+    var el=document.createElement('div');
+    el.style.cssText='width:'+outer+'px;height:'+outer+'px;border-radius:50%;background:rgba(122,92,248,0.22);display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;';
+    var dot=document.createElement('div');
+    dot.style.cssText='width:'+inner+'px;height:'+inner+'px;border-radius:50%;background:'+PIN_PURPLE+';box-sizing:border-box;border:2px solid #FFFFFF;color:#FFFFFF;font:700 '+(inner>40?14:12)+'px -apple-system,Roboto,sans-serif;display:flex;align-items:center;justify-content:center;';
+    dot.textContent=count>99?'99+':String(count);
+    el.appendChild(dot);
+    el.addEventListener('click',function(){
+      if(!map)return;
+      map.setLevel(Math.max(1,map.getLevel()-2),{anchor:center,animate:true});
     });
+    return el;
+  }
+  function recluster(){
+    if(!map)return;
+    clearClusters();
+    var ids=Object.keys(markers);
+    var level=map.getLevel();
+    var projection=typeof map.getProjection==='function'?map.getProjection():null;
+    var showAll=level<=CLUSTER_MAX_LEVEL_SHOWING_ALL||!projection;
+    var cells={}, points={}, free=[];
+    ids.forEach(function(id){
+      var state=(markerMeta[id]||{}).state||'default';
+      if(showAll||state==='selected'||state.indexOf('compare')===0){
+        if(markers[id].getMap()!==map)markers[id].setMap(map);
+        return;
+      }
+      var p=projection.containerPointFromCoords(markers[id].getPosition());
+      points[id]=p;
+      var key=Math.floor(p.x/CLUSTER_RADIUS)+':'+Math.floor(p.y/CLUSTER_RADIUS);
+      (cells[key]=cells[key]||[]).push(id);
+      free.push(id);
+    });
+    var taken={};
+    free.forEach(function(id){
+      if(taken[id])return;
+      var p=points[id], cx=Math.floor(p.x/CLUSTER_RADIUS), cy=Math.floor(p.y/CLUSTER_RADIUS), group=[id];
+      taken[id]=true;
+      for(var dx=-1;dx<=1;dx++)for(var dy=-1;dy<=1;dy++){
+        (cells[(cx+dx)+':'+(cy+dy)]||[]).forEach(function(other){
+          if(taken[other])return;
+          var q=points[other];
+          if(Math.abs(q.x-p.x)<=CLUSTER_RADIUS&&Math.abs(q.y-p.y)<=CLUSTER_RADIUS){taken[other]=true;group.push(other);}
+        });
+      }
+      if(group.length===1){
+        if(markers[id].getMap()!==map)markers[id].setMap(map);
+        return;
+      }
+      var lat=0,lng=0;
+      group.forEach(function(member){
+        var pos=markers[member].getPosition();lat+=pos.getLat();lng+=pos.getLng();
+        if(markers[member].getMap())markers[member].setMap(null);
+      });
+      var center=new kakao.maps.LatLng(lat/group.length,lng/group.length);
+      var overlay=new kakao.maps.CustomOverlay({position:center,content:clusterElement(group.length,center),xAnchor:0.5,yAnchor:0.5,zIndex:150,clickable:true});
+      overlay.setMap(map);
+      clusterOverlays.push(overlay);
+    });
+  }
+
+  function refreshMarkerImages(){
+    Object.keys(markers).forEach(applyState);
+    recluster();
   }
   function updateSelectedMarker(id){
     currentSelected=id||null;
@@ -90,35 +190,33 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
     (list||[]).forEach(function(item){
       keep[item.id]=true;
       var pos=new kakao.maps.LatLng(item.latitude,item.longitude);
+      var previous=markerMeta[item.id]||{};
+      markerMeta[item.id]={latitude:item.latitude,longitude:item.longitude,name:item.name,saved:!!item.saved,promotion:!!item.promotion,state:previous.state};
       if(!markers[item.id]){
-        var marker=new kakao.maps.Marker({position:pos,image:pinImage(markerState(item.id,selectedId,currentSearched,currentCompared)),title:item.name,zIndex:100});
-        // Render pins directly on the Kakao map. Clusterer batching caused
-        // newly searched markers to remain invisible until the map was moved.
-        marker.setMap(map);
+        var marker=new kakao.maps.Marker({position:pos,title:item.name,zIndex:100});
+        markers[item.id]=marker;
         markerListeners[item.id]=function(){updateSelectedMarker(item.id);post({type:'marker',id:item.id});};
         kakao.maps.event.addListener(marker,'click',markerListeners[item.id]);
-        markers[item.id]=marker;
-        markerMeta[item.id]={latitude:item.latitude,longitude:item.longitude,name:item.name,state:markerState(item.id,selectedId,currentSearched,currentCompared)};
+        // Visibility (map / cluster) is decided by recluster() below.
       }else{
-        var marker=markers[item.id], meta=markerMeta[item.id]||{};
-        // Android may detach Kakao overlays while the native screen is covered.
-        if(typeof marker.getMap==='function'&&marker.getMap()!==map)marker.setMap(map);
-        if(meta.latitude!==item.latitude||meta.longitude!==item.longitude)marker.setPosition(pos);
-        // Keep studio pins above map tiles and ordinary map overlays after theme changes.
-        if(typeof marker.setZIndex==='function')marker.setZIndex(100);
-        var state=markerState(item.id,selectedId,currentSearched,currentCompared);
-        if(meta.state!==state)marker.setImage(pinImage(state));
-        if(meta.name!==item.name)marker.setTitle(item.name);
-        markerMeta[item.id]={latitude:item.latitude,longitude:item.longitude,name:item.name,state:state};
+        var marker=markers[item.id];
+        if(previous.latitude!==item.latitude||previous.longitude!==item.longitude)marker.setPosition(pos);
+        if(previous.name!==item.name)marker.setTitle(item.name);
       }
+      applyState(item.id);
     });
-    // Batch marker registration to avoid repeated clusterer work for large search results.
-    // Direct markers are already attached to the map; no clusterer redraw needed.
-    Object.keys(markers).forEach(function(id){if(!keep[id]){if(clusterer)clusterer.removeMarker(markers[id],true);kakao.maps.event.removeListener(markers[id],'click',markerListeners[id]);markers[id].setMap(null);delete markers[id];delete markerMeta[id];delete markerListeners[id];}});
+    Object.keys(markers).forEach(function(id){if(!keep[id]){kakao.maps.event.removeListener(markers[id],'click',markerListeners[id]);markers[id].setMap(null);delete markers[id];delete markerMeta[id];delete markerListeners[id];}});
+    // Re-attaches every visible pin (Android may detach Kakao overlays while the native screen is covered).
+    recluster();
 
     if(location && location.latitude!=null && location.longitude!=null){
       var here=new kakao.maps.LatLng(location.latitude,location.longitude);
-      if(!currentMarker){var locationSvg='<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="#ffffff" stroke="#3478F6" stroke-width="3"/><circle cx="18" cy="18" r="7" fill="#3478F6"/><circle cx="18" cy="18" r="3" fill="#ffffff"/></svg>';currentMarker=new kakao.maps.Marker({position:here,image:new kakao.maps.MarkerImage('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(locationSvg),new kakao.maps.Size(36,36),{offset:new kakao.maps.Point(18,18)}),zIndex:1000});currentMarker.setMap(map);}
+      if(!currentMarker){
+        // 내 위치: 주황 점 + 반투명 원 (Figma "Pin / 내 위치").
+        var locationSvg='<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44">'+PIN_SHADOW+'<circle cx="22" cy="22" r="22" fill="'+MY_LOCATION+'" fill-opacity="0.16"/><g filter="url(#s)"><circle cx="22" cy="22" r="9.5" fill="'+MY_LOCATION+'" stroke="#FFFFFF" stroke-width="3"/></g></svg>';
+        currentMarker=new kakao.maps.Marker({position:here,image:new kakao.maps.MarkerImage('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(locationSvg),new kakao.maps.Size(44,44),{offset:new kakao.maps.Point(22,22)}),zIndex:1000,clickable:false});
+        currentMarker.setMap(map);
+      }
       else {
         if(typeof currentMarker.getMap==='function'&&currentMarker.getMap()!==map)currentMarker.setMap(map);
         if(!currentLocationMeta||currentLocationMeta.latitude!==location.latitude||currentLocationMeta.longitude!==location.longitude)currentMarker.setPosition(here);
@@ -179,14 +277,12 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
   function resumeMap(){
     if(!map)return;
     var center=map.getCenter();
-    Object.keys(markers).forEach(function(id){
-      var marker=markers[id];
-      if(marker&&typeof marker.getMap==='function'&&marker.getMap()!==map)marker.setMap(map);
-    });
     if(currentMarker&&typeof currentMarker.getMap==='function'&&currentMarker.getMap()!==map)currentMarker.setMap(map);
     kakao.maps.event.trigger(map,'resize');
     if(typeof map.relayout==='function')map.relayout();
     if(center)map.setCenter(center);
+    // Re-attach visible pins and rebuild clusters for the restored viewport.
+    recluster();
   }
   function apply(message){
     if(!map){pending.push(message);return;}
@@ -215,11 +311,13 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
     try{
       var mapEl=document.getElementById('map');
       map=new kakao.maps.Map(mapEl,{center:new kakao.maps.LatLng(${center}.lat,${center}.lng),level:${level},tileAnimation:false});
-      // Clusterer disabled: direct Marker.setMap(map) keeps search results immediately visible.
+      // Pins are clustered by recluster() below (no Kakao MarkerClusterer).
       kakao.maps.event.addListener(map,'dragstart',function(){if(programmaticMoveTimer){clearTimeout(programmaticMoveTimer);programmaticMoveTimer=null;}programmaticMove=false;});
       kakao.maps.event.addListener(map,'zoom_start',function(){if(programmaticMoveTimer){clearTimeout(programmaticMoveTimer);programmaticMoveTimer=null;}programmaticMove=false;});
       kakao.maps.event.addListener(map,'dragend',emitRegion);
       kakao.maps.event.addListener(map,'zoom_changed',emitRegion);
+      // Cluster membership depends on pixel distance, so it only changes with the zoom level.
+      kakao.maps.event.addListener(map,'zoom_changed',recluster);
       // Kakao's idle event also fires when panTo/setCenter completes without a dragend.
       kakao.maps.event.addListener(map,'idle',emitRegion);
       // WebView can initially report a very small height on compact devices.
@@ -250,7 +348,7 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
     return;
   }
   var sdk=document.createElement('script');
-  sdk.src='https://dapi.kakao.com/v2/maps/sdk.js?appkey=${JS_KEY}&autoload=false&libraries=clusterer';
+  sdk.src='https://dapi.kakao.com/v2/maps/sdk.js?appkey=${JS_KEY}&autoload=false';
   sdk.onload=function(){
     if(!window.kakao || !window.kakao.maps){fail('SDK 응답은 받았지만 kakao.maps 객체가 없습니다. JavaScript 키 종류와 카카오맵 사용 설정을 확인해주세요.');return;}
     try{kakao.maps.load(initMap);}catch(e){fail('SDK 실행 오류: '+(e&&e.message?e.message:String(e)));}
