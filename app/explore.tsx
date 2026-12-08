@@ -2161,6 +2161,18 @@ export default function Home() {
   // 학원 상세: 지도에서는 목록 시트 안에(같은 시트), 다른 화면(찜 목록 등)에서는 기존 상세 창에 보여준다.
   const detailInSheet=view==="map"&&!searchResultsOpen&&!compareResultOpen;
   if(detailStudio&&detailInSheet)detailWasOpenOnMap.current=true;
+  // Changing filters means a new search: when the filter window closes with different conditions,
+  // close a detail shown in the map sheet and raise the list to the middle to show the filtered results.
+  const filterSignature=JSON.stringify([adult,kids,coupon,eventOnly,level,dayFilters,timeFilter,durationFilter,classTypeFilter,maxDistance]);
+  const filterSignatureAtOpen=useRef<string|null>(null);
+  useEffect(()=>{
+    if(filterOpen){filterSignatureAtOpen.current=filterSignature;return;}
+    const before=filterSignatureAtOpen.current;
+    filterSignatureAtOpen.current=null;
+    if(before===null||before===filterSignature||view!=="map")return;
+    if(detailStudio)clearSelectedStudio();
+    requestAnimationFrame(()=>listSheetRef.current?.raise());
+  },[filterOpen]);
   // Dragging or pinching the map lowers the list so the map is easy to see. A detail being read stays open.
   const handleMapUserGesture=()=>{if(!(detailInSheet&&detailStudio))listSheetRef.current?.collapse();};
   useEffect(()=>{
@@ -2677,7 +2689,7 @@ export default function Home() {
           </ScrollView>
           <View style={[styles.modalActions,{marginTop:10,paddingBottom:4}]}>
             <Pressable style={styles.resetButton} onPress={resetFilters}><Text style={styles.resetText}>초기화</Text></Pressable>
-            <Pressable style={styles.applyButton} onPress={()=>setFilterOpen(false)}><Text style={styles.applyText}>결과 {results.length}곳 보기</Text></Pressable>
+            <Pressable style={[styles.applyButton,!results.length&&{backgroundColor:isDark?"#3A3546":"#D9D2F5"}]} onPress={()=>setFilterOpen(false)} accessibilityRole="button" accessibilityLabel={results.length?`${results.length}개 학원 보기`:"조건에 맞는 학원이 없어요. 필터 닫기"}><Text style={[styles.applyText,!results.length&&{color:isDark?"#B9B2C6":"#6B5FA8"}]}>{results.length?`${results.length}개 학원 보기`:"조건에 맞는 학원이 없어요"}</Text></Pressable>
           </View>
         </View>
       </View>
