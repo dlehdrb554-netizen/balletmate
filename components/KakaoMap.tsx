@@ -131,6 +131,15 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
   }
   function recluster(){
     if(!map)return;
+    try{ reclusterUnsafe(); }
+    catch(e){
+      // Never leave pins hidden: drop the clusters, show every pin and report the error to the app.
+      try{ clearClusters(); }catch(_){}
+      Object.keys(markers).forEach(function(id){ try{ if(markers[id].getMap()!==map)markers[id].setMap(map); }catch(_){} });
+      post({type:'error',message:'cluster: '+(e&&e.message?e.message:String(e))});
+    }
+  }
+  function reclusterUnsafe(){
     clearClusters();
     var ids=Object.keys(markers);
     var level=map.getLevel();
@@ -198,10 +207,11 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
       markerMeta[item.id]={latitude:item.latitude,longitude:item.longitude,name:item.name,saved:!!item.saved,promotion:!!item.promotion,state:previous.state};
       if(!markers[item.id]){
         var marker=new kakao.maps.Marker({position:pos,title:item.name,zIndex:100});
+        // Attach right away: pins must show even if clustering below fails.
+        marker.setMap(map);
         markers[item.id]=marker;
         markerListeners[item.id]=function(){updateSelectedMarker(item.id);post({type:'marker',id:item.id});};
         kakao.maps.event.addListener(marker,'click',markerListeners[item.id]);
-        // Visibility (map / cluster) is decided by recluster() below.
       }else{
         var marker=markers[item.id];
         if(previous.latitude!==item.latitude||previous.longitude!==item.longitude)marker.setPosition(pos);
@@ -297,6 +307,10 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
   }
   function apply(message){
     if(!map){pending.push(message);return;}
+    try{ applyUnsafe(message); }
+    catch(e){ post({type:'error',message:(message&&message.type||'?')+': '+(e&&e.message?e.message:String(e))}); }
+  }
+  function applyUnsafe(message){
     if(message.type==='markers')updateMarkers(message.markers,message.selectedId,message.searchedIds,message.compareIds,message.currentLocation);
     if(message.type==='animate')moveTo(message.region,message.duration);
     if(message.type==='pan')panOnly(message.latitude,message.longitude);
@@ -457,6 +471,8 @@ const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
       }
       if (message.type === "marker" && typeof message.id === "string") onMarkerPress?.(message.id);
       if (message.type === "userGesture") onUserGesture?.();
+      // Errors inside the map page are otherwise invisible; surface them in the Metro / device log.
+      if (message.type === "error") console.warn("[KakaoMap]", message.message);
     } catch {
       // Ignore malformed messages from the map page.
     }
