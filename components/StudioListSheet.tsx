@@ -375,6 +375,12 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
                 contentContainerStyle={{ paddingBottom: bottomInset + 72 }}
                 initialNumToRender={12}
                 windowSize={7}
+                ListEmptyComponent={statusText ? null : (
+                  <View style={styles.empty}>
+                    <Text style={[styles.emptyTitle, { color: colors.ink }]}>조건에 맞는 학원이 없어요</Text>
+                    <Text style={[styles.emptyBody, { color: colors.muted }]}>필터를 바꾸거나 지도를 옮겨서 다시 검색해 보세요.</Text>
+                  </View>
+                )}
               />
             </Animated.View>
         </View>
@@ -459,6 +465,9 @@ const styles = StyleSheet.create({
   backText: { fontSize: 13, fontWeight: "500" },
   detailButton: { marginHorizontal: 16, marginTop: 2, height: 44, borderRadius: 12, backgroundColor: PURPLE, alignItems: "center", justifyContent: "center" },
   detailButtonText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
+  empty: { alignItems: "center", paddingTop: 36, paddingHorizontal: 24, gap: 6 },
+  emptyTitle: { fontSize: 15, fontWeight: "700" },
+  emptyBody: { fontSize: 13, textAlign: "center", lineHeight: 19 },
   mapButton: {
     position: "absolute", alignSelf: "center", paddingHorizontal: 18, height: 40, borderRadius: 20,
     backgroundColor: PURPLE, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center",

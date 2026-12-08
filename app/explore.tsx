@@ -1863,8 +1863,9 @@ export default function Home() {
       setClassSearchLoading(false);
       setGlobalSearchStudios(matches);
       setBackendState(matches.length?"connected":"empty");
-      // Show the results right away: the list sheet rises to the middle.
-      if(matches.length)listSheetRef.current?.raise();
+      // Show the results right away: close a detail shown in the map sheet and raise the list to the middle.
+      if(detailStudio)clearSelectedStudio();
+      if(matches.length)requestAnimationFrame(()=>listSheetRef.current?.raise());
       if(!matches.length){
         Alert.alert("검색 결과 없음","현재 지도 범위에서 검색어와 일치하는 등록 학원을 찾지 못했습니다. 지도를 이동하거나 검색어를 바꿔 주세요.");
       }
