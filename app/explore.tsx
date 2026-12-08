@@ -167,19 +167,23 @@ export default function Home() {
   // 학원 목록 바텀시트: 접힘 높이 = 하단 탭이 가리는 영역 + 헤더(손잡이 + "주변 학원 N곳"). 지도 위 버튼·카드는 그 위에 놓인다.
   const mapListSheetCollapsedHeight=mapOverlayBottom-8+54;
   const mapSheetOverlayBottom=mapListSheetCollapsedHeight+12;
+  // 학원 하나를 보여줄 때: "‹ 목록" + 학원 행 + "상세 보기" 버튼.
+  const mapListSheetSelectedHeight=mapListSheetCollapsedHeight+156;
   const listSheetRef=useRef<StudioListSheetHandle|null>(null);
   const [mapListSheetRaised,setMapListSheetRaised]=useState(false);
+  const [mapWrapHeight,setMapWrapHeight]=useState(0);
   const { height: windowHeight } = useWindowDimensions();
   const modalBottomInset = Math.max(insets.bottom, Platform.OS === "android" ? 24 : 0);
   const modalAvailableHeight = Math.max(1, windowHeight - insets.top - modalBottomInset - 16);
   const modalSheetHeight = Math.min(windowHeight * 0.88, modalAvailableHeight);
   const modalSheetStyle = {
-    height: modalSheetHeight,
-    maxHeight: modalSheetHeight,
+    // The sheet itself covers the system navigation area, so nothing shows under it.
+    height: modalSheetHeight + modalBottomInset,
+    maxHeight: modalSheetHeight + modalBottomInset,
     minHeight: 0,
     flexShrink: 1,
     padding: 16,
-    paddingBottom: 12,
+    paddingBottom: 12 + modalBottomInset,
   } as const;
   const bottomInsetPadding = useBottomPadding(0);
   const map = useRef<KakaoMapHandle | null>(null);
@@ -889,6 +893,12 @@ export default function Home() {
       setBackendState(current=>current==="loading"?"empty":current);
     }
   },[]);
+  // Pans (no zoom change, no new search) so the studio sits in the middle of the map area the studio sheet leaves visible.
+  const centerStudioAboveSheet=useCallback((studio:Studio)=>{
+    const covered=mapWrapHeight>0?Math.min(mapListSheetSelectedHeight,mapWrapHeight*0.8):0;
+    const shift=mapWrapHeight>0?(covered/2)/mapWrapHeight*region.latitudeDelta:0;
+    map.current?.panTo(studio.lat-shift,studio.lng);
+  },[mapWrapHeight,mapListSheetSelectedHeight,region.latitudeDelta]);
   const handleMapMarkerPress=useCallback((id:string)=>{
     const studio=results.find(item=>item.id===id)||globalSearchStudios.find(item=>item.id===id);
     if(!studio)return;
@@ -896,10 +906,10 @@ export default function Home() {
       if(studio.sourceUrl)void Linking.openURL(studio.sourceUrl).catch(()=>Alert.alert("카카오맵 연결","장소 페이지를 열 수 없습니다."));
       return;
     }
+    // The list sheet switches to this studio (same sheet, list hidden).
     setSelected(studio);
-    // Show the picked pin's card above the collapsed list sheet.
-    listSheetRef.current?.collapse();
-  },[results,globalSearchStudios]);
+    centerStudioAboveSheet(studio);
+  },[results,globalSearchStudios,centerStudioAboveSheet]);
   const allListAreas=useMemo(()=>[...new Set([...directoryAreas,...studios.map(studio=>studio.area)].filter(area=>area&&area!=="지역 정보 없음").map(canonicalArea))].sort((a,b)=>a.localeCompare(b,"ko")),[directoryAreas,studios]);
   const directoryLoadRequestId=useRef(0);
   const directoryLoadedRef=useRef(false);
@@ -2077,6 +2087,13 @@ export default function Home() {
   };
   openDetailAction.current=openDetail;
     const cleanScheduleDisplay=(value:string)=>String(value||"").replace(/\s*(오픈\s*예정|개강\s*예정|모집\s*예정|모집\s*중|신설\s*예정)\s*$/g,"").trim();
+  // 지도 목록 시트: 학원을 고르면 같은 시트에 그 학원이 뜨고 지도가 그 위치로 이동한다.
+  const selectStudioOnMap=useCallback((studio:Studio)=>{
+    setSelected(studio);
+    centerStudioAboveSheet(studio);
+  },[centerStudioAboveSheet]);
+  const clearSelectedStudio=useCallback(()=>setSelected(null),[]);
+  const openStudioDetailFromSheet=useCallback((studio:Studio)=>{void openDetail(studio);},[openDetail]);
   const handleStudioCardPress=(studio:Studio)=>{
     const pending=studioCardTapRef.current;
     if(pending.timer&&pending.id===studio.id){
@@ -2140,16 +2157,20 @@ export default function Home() {
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0,flexShrink:0}} contentContainerStyle={styles.quickFilters}><Pressable accessibilityRole="button" accessibilityLabel={activeFilters>0?`필터, ${activeFilters}개 적용됨`:"필터"} onPress={()=>openFilters(null)} style={[styles.chip,activeFilters>0&&styles.chipActive]}><Image source={activeFilters>0?UI_ICONS.filterActive:UI_ICONS.filter} style={[{width:14,height:14},{tintColor:activeFilters>0?(isDark?"#E0D4FF":"#7A5AF9"):(isDark?"#D0CBD8":"#676767")}]}/><Text style={[styles.chipText,activeFilters>0&&styles.chipTextActive]}>필터</Text>{activeFilters>0&&<View style={styles.filterCount}><Text style={styles.filterCountText}>{activeFilters}</Text></View>}</Pressable>{visibleFilterSections.map(section=>{const count=filterSectionCount(section.key);const on=count>0;return <Pressable key={section.key} accessibilityRole="button" accessibilityLabel={on?`${section.label}, ${count}개 선택됨`:section.label} onPress={()=>openFilters(section.key)} style={[styles.chip,on&&styles.chipActive]}><Text style={[styles.chipText,on&&styles.chipTextActive]}>{section.label}{on&&<Text style={styles.chipCount}> {count}</Text>}</Text><Image source={on?UI_ICONS.chevronDownActive:UI_ICONS.chevronDown} style={[{width:12,height:12},isDark&&{tintColor:on?"#E0D4FF":"#D0CBD8"}]}/></Pressable>;})}</ScrollView>
     </View>
     <View style={styles.content}>
-      <View style={styles.mapWrap}>
+      <View style={styles.mapWrap} onLayout={event=>{const height=Math.round(event.nativeEvent.layout.height);setMapWrapHeight(current=>current===height?current:height);}}>
         <KakaoMap ref={map} initialRegion={region} markers={mapMarkers} selectedId={selected?.id??null} searchedIds={searchedStudioIds} compareIds={compareIds} currentLocation={locationGranted?currentLocation:null} onRegionChangeComplete={handleMapRegionChange} onMarkerPress={handleMapMarkerPress} darkMode={isDark} />
         {view==="map"&&<>
         {(!hasMapSearchRequested||mapMoved&&isAreaChanged)&&<Pressable style={styles.areaSearch} disabled={areaSearchSubmitting} onPress={searchArea} accessibilityRole="button"><Image source={UI_ICONS.refresh} style={[{width:16,height:16},isDark&&{tintColor:"#E4E4E7"}]}/><Text style={styles.areaSearchText}>{areaSearchSubmitting?"검색 중…":"현 지도에서 검색"}</Text></Pressable>}
         {backendState==="error"&&<View style={{position:"absolute",top:12,left:16,right:16,zIndex:5,alignItems:"center",padding:12,borderRadius:12,backgroundColor:isDark?"#302323":"#FFF1F0",borderWidth:1,borderColor:isDark?"#68403D":"#F0C8C4"}}><Text style={{fontSize:12,color:isDark?"#FFDAD6":"#9B302A",textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:8,borderRadius:9,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"900",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></View>}
-        <View style={[styles.locateButton,{bottom:mapSheetOverlayBottom+(selected?selectedCardHeight+8:0)}]}><Pressable style={{width:40,height:40,alignItems:"center",justifyContent:"center"}} hitSlop={4} accessibilityRole="button" accessibilityLabel="현재 위치로 이동" onPress={()=>{void trackEvent("gps_locate_tap");void locate();}}>{locationLoading?<ActivityIndicator size="small" color={COLORS.purple}/>:<Image source={UI_ICONS.locate} style={[{width:20,height:20},isDark&&{tintColor:"#F4F4F5"}]}/>}</Pressable></View>
-        {selected&&<GestureDetector gesture={selectedCardGesture}><View style={[styles.selectedCard,{bottom:mapSheetOverlayBottom}]} onLayout={event=>{const height=event.nativeEvent.layout.height;setSelectedCardHeight(current=>Math.abs(current-height)>1?height:current);}}>{studioCard(selected,true)}</View></GestureDetector>}
+        <View style={[styles.locateButton,{bottom:selected?mapListSheetSelectedHeight+12:mapSheetOverlayBottom}]}><Pressable style={{width:40,height:40,alignItems:"center",justifyContent:"center"}} hitSlop={4} accessibilityRole="button" accessibilityLabel="현재 위치로 이동" onPress={()=>{void trackEvent("gps_locate_tap");void locate();}}>{locationLoading?<ActivityIndicator size="small" color={COLORS.purple}/>:<Image source={UI_ICONS.locate} style={[{width:20,height:20},isDark&&{tintColor:"#F4F4F5"}]}/>}</Pressable></View>
         <StudioListSheet
           ref={listSheetRef}
           studios={results}
+          selected={selected}
+          selectedHeight={mapListSheetSelectedHeight}
+          onSelectStudio={selectStudioOnMap}
+          onClearSelected={clearSelectedStudio}
+          onOpenDetail={openStudioDetailFromSheet}
           titlePrefix={search.trim()?"검색 결과":"주변 학원"}
           statusText={results.length?null:backendState==="loading"?"불러오는 중":backendState==="error"?"연결 오류":hasMapSearchRequested?null:"현 지도에서 검색해 주세요"}
           origin={locationGranted&&currentLocation?currentLocation:{latitude:region.latitude,longitude:region.longitude}}
@@ -2159,7 +2180,6 @@ export default function Home() {
           collapsedHeight={mapListSheetCollapsedHeight}
           bottomInset={insets.bottom}
           isDark={isDark}
-          onPressStudio={handleStudioCardPress}
           onToggleFavorite={toggleFavorite}
           onToggleCompare={toggleCompare}
           onRaisedChange={setMapListSheetRaised}
@@ -2391,7 +2411,7 @@ export default function Home() {
       </SafeAreaView>
     </Modal>
     <Modal visible={regionPickerOpen} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={handleRegionPickerBack}>
-      <View style={[styles.modalShade,{paddingTop:insets.top,paddingBottom:modalBottomInset}]}>
+      <View style={[styles.modalShade,{paddingTop:insets.top}]}>
         <View style={[styles.modal,modalSheetStyle]}>
           <View style={styles.modalHead}>
             <Text style={styles.modalTitle}>지역 선택</Text>
@@ -2616,7 +2636,7 @@ export default function Home() {
       </View>
     </Modal>
     <Modal visible={filterOpen} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setFilterOpen(false)}>
-      <View style={[styles.modalShade,{paddingTop:insets.top,paddingBottom:modalBottomInset}]}>
+      <View style={[styles.modalShade,{paddingTop:insets.top}]}>
         <View style={[styles.modal,modalSheetStyle]}>
           <View style={styles.modalHead}>
             <Text style={styles.modalTitle}>검색 필터</Text>

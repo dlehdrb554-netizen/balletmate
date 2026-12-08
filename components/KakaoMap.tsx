@@ -23,6 +23,8 @@ export type KakaoMapMarker = {
 };
 export type KakaoMapHandle = {
   animateToRegion: (region: MapRegion, duration?: number) => void;
+  /** Moves the map centre without changing the zoom level. */
+  panTo: (latitude: number, longitude: number) => void;
 };
 type Props = {
   initialRegion: MapRegion;
@@ -241,6 +243,13 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
       map.panTo(center);
     }
   }
+  function panOnly(latitude,longitude){
+    if(!map)return;
+    programmaticMove=true;
+    if(programmaticMoveTimer)clearTimeout(programmaticMoveTimer);
+    programmaticMoveTimer=setTimeout(function(){programmaticMove=false;programmaticMoveTimer=null;},900);
+    map.panTo(new kakao.maps.LatLng(latitude,longitude));
+  }
   function emitRegion(){
     if(!map)return;
     if(regionTimer)clearTimeout(regionTimer);
@@ -288,6 +297,7 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
     if(!map){pending.push(message);return;}
     if(message.type==='markers')updateMarkers(message.markers,message.selectedId,message.searchedIds,message.compareIds,message.currentLocation);
     if(message.type==='animate')moveTo(message.region,message.duration);
+    if(message.type==='pan')panOnly(message.latitude,message.longitude);
     if(message.type==='setTheme')setDarkMode(!!message.isDark);
     if(message.type==='resume')resumeMap();
   }
@@ -401,6 +411,9 @@ const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
     animateToRegion: (region, duration = 400) => {
       lastRegionRef.current = region;
       sendToMap({ type: "animate", region, duration });
+    },
+    panTo: (latitude, longitude) => {
+      sendToMap({ type: "pan", latitude, longitude });
     },
   }), [sendToMap]);
   useEffect(() => {
