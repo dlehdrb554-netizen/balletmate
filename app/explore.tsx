@@ -2453,7 +2453,7 @@ export default function Home() {
         <View style={[styles.modal,{width:"100%",maxHeight:"82%",padding:16,paddingBottom:Math.max(24,insets.bottom+12)}]}>
           <View style={styles.modalHead}>
             <View style={{flex:1,minWidth:0}}>
-              <Text style={styles.modalTitle}>검색 결과 {searchMatches.length}곳</Text>
+              <Text style={styles.modalTitle}>검색 결과 <Text style={{color:"#7A5CF8"}}>{searchMatches.length}</Text></Text>
               <Text style={styles.searchResultSub}>학원명과 주소를 확인하고 지점을 선택해 주세요</Text>
             </View>
             <Pressable onPress={closeSearchResults} style={styles.drawerClose}><Ionicons name="close" size={21} color={COLORS.muted}/></Pressable>
@@ -2737,7 +2737,7 @@ export default function Home() {
               </View>} ListEmptyComponent={<View style={{alignItems:"center",paddingTop:28}}><Ionicons name="time-outline" size={28} color={COLORS.muted}/><Text style={{fontSize:13,color:isDark?"#B9B1C5":COLORS.muted,marginTop:10}}>최근 검색어가 없습니다.</Text></View>}/>
             </>:<>
               <View style={styles.liveSearchHeading}>
-                <Text style={{fontSize:13,fontWeight:"800",color:isDark?"#F3EFFA":COLORS.ink}}>{searchSubmitting?"검색 중…":`검색 결과 ${liveSearchMatches.length}곳`}</Text>
+                <Text style={{fontSize:13,fontWeight:"800",color:isDark?"#F3EFFA":COLORS.ink}}>{searchSubmitting?"검색 중…":<>검색 결과 <Text style={{color:"#7A5CF8"}}>{liveSearchMatches.length}</Text></>}</Text>
                 {(classSearchLoading||liveSearchLoading)&&<ActivityIndicator size="small" color={COLORS.purple}/>}
               </View>
               <FlatList data={liveSearchMatches} keyExtractor={item=>item.id} keyboardShouldPersistTaps="handled" style={{flexGrow:0,flexShrink:1,maxHeight:Math.min(windowHeight*0.52,440)}} contentContainerStyle={{paddingHorizontal:16,paddingBottom:0}} ItemSeparatorComponent={()=><View style={{height:1,backgroundColor:isDark?"#393342":COLORS.line}}/>} ListEmptyComponent={<View style={{paddingHorizontal:20,paddingVertical:18}}><Text style={{fontSize:12,lineHeight:19,color:isDark?"#B9B1C5":COLORS.muted}}>{searchSubmitting||liveSearchLoading?"학원 정보를 검색하고 있어요.":"일치하는 학원이 없습니다. 학원 이름과 지역을 확인하거나 새 학원을 제보해 주세요."}</Text>{!searchSubmitting&&!liveSearchLoading&&<Pressable onPress={()=>{closeSearchOverlay();router.push("/studio-report");}} style={{marginTop:13,minHeight:44,borderRadius:11,backgroundColor:isDark?"#49336B":COLORS.pale,alignItems:"center",justifyContent:"center"}}><Text style={{fontSize:13,fontWeight:"900",color:isDark?"#E0D4FF":COLORS.purple}}>검색되지 않는 학원 등록 제보</Text></Pressable>}</View>} renderItem={({item})=><Pressable style={styles.liveSearchRow} onPress={()=>{
