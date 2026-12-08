@@ -2689,7 +2689,7 @@ export default function Home() {
           </ScrollView>
           <View style={[styles.modalActions,{marginTop:10,paddingBottom:4}]}>
             <Pressable style={styles.resetButton} onPress={resetFilters}><Text style={styles.resetText}>초기화</Text></Pressable>
-            <Pressable style={styles.applyButton} onPress={()=>setFilterOpen(false)}><Text style={styles.applyText}>결과 {results.length}곳 보기</Text></Pressable>
+            <Pressable style={[styles.applyButton,!results.length&&{backgroundColor:isDark?"#3A3546":"#D9D2F5"}]} onPress={()=>setFilterOpen(false)} accessibilityRole="button" accessibilityLabel={results.length?`${results.length}개 학원 보기`:"조건에 맞는 학원이 없어요. 필터 닫기"}><Text style={[styles.applyText,!results.length&&{color:isDark?"#B9B2C6":"#6B5FA8"}]}>{results.length?`${results.length}개 학원 보기`:"조건에 맞는 학원이 없어요"}</Text></Pressable>
           </View>
         </View>
       </View>
