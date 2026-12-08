@@ -21,6 +21,12 @@ function BottomNavigation(){
   const insets=useSafeAreaInsets();
   const dark=useColorScheme()==="dark";
   const [compareCount,setCompareCount]=useState(0);
+  // The map's studio list sheet covers the tab bar while it is raised (Figma 학원 목록 ②·③).
+  const [mapSheetRaised,setMapSheetRaised]=useState(false);
+  useEffect(()=>{
+    const listener=DeviceEventEmitter.addListener("balletmate:map-sheet-raised",(raised:boolean)=>setMapSheetRaised(!!raised));
+    return()=>listener.remove();
+  },[]);
   const [avatarUrl,setAvatarUrl]=useState<string|null>(null);
   const [avatarUserId,setAvatarUserId]=useState<string|null>(null);
   useEffect(()=>{
@@ -85,6 +91,7 @@ function BottomNavigation(){
       </Pressable>;
     })}
   </View>;
+  if(isMapHome&&mapSheetRaised)return null;
   if(isMapHome)return <View pointerEvents="box-none" style={{position:"absolute",left:FLOATING_NAV_SIDE,right:FLOATING_NAV_SIDE,bottom}}>{pill}</View>;
   return <View style={{backgroundColor:dark?"#101010":"#FAF9FC",paddingHorizontal:FLOATING_NAV_SIDE,paddingTop:8,paddingBottom:bottom}}>{pill}</View>;
 }

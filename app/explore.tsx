@@ -5,6 +5,7 @@ import {Gesture, GestureDetector, GestureHandlerRootView} from "react-native-ges
 import ReanimatedAnimated, {runOnJS,useSharedValue,useAnimatedStyle,withSpring} from "react-native-reanimated";
 import {themeStyles } from "../lib/theme";
 import { floatingNavClearance } from "../lib/layout";
+import StudioListSheet, { type StudioListSheetHandle } from "../components/StudioListSheet";
 
 const UI_ICONS={
   wordmark:require("../assets/ui/wordmark.png"),
@@ -163,6 +164,11 @@ export default function Home() {
   const routeParams = useLocalSearchParams<{studioId?:string;studioTab?:string;searchQuery?:string;view?:string;openCompare?:string;compareCount?:string}>();
   const insets = useSafeAreaInsets();
   const mapOverlayBottom=floatingNavClearance(insets.bottom);
+  // 학원 목록 바텀시트: 접힘 높이 = 하단 탭이 가리는 영역 + 헤더(손잡이 + "주변 학원 N곳"). 지도 위 버튼·카드는 그 위에 놓인다.
+  const mapListSheetCollapsedHeight=mapOverlayBottom-8+54;
+  const mapSheetOverlayBottom=mapListSheetCollapsedHeight+12;
+  const listSheetRef=useRef<StudioListSheetHandle|null>(null);
+  const [mapListSheetRaised,setMapListSheetRaised]=useState(false);
   const { height: windowHeight } = useWindowDimensions();
   const modalBottomInset = Math.max(insets.bottom, Platform.OS === "android" ? 24 : 0);
   const modalAvailableHeight = Math.max(1, windowHeight - insets.top - modalBottomInset - 16);
@@ -258,6 +264,12 @@ export default function Home() {
   // The route parameter is the single source of truth for map/list/favorites.
   // Do not mirror it in useState: mirrored state can leave the tab highlight and content out of sync.
   const view: "map"|"list"|"favorites" = routeParams.view==="favorites" ? "favorites" : routeParams.view==="list" ? "list" : "map";
+  // While the list sheet is raised it covers the floating tab bar (Figma ②·③); tell the root layout to hide it.
+  const mapListSheetCovering=view==="map"&&mapListSheetRaised;
+  useFocusEffect(useCallback(()=>{
+    DeviceEventEmitter.emit("balletmate:map-sheet-raised",mapListSheetCovering);
+    return()=>{DeviceEventEmitter.emit("balletmate:map-sheet-raised",false);};
+  },[mapListSheetCovering]));
   const setView = useCallback((next: "map"|"list"|"favorites")=>{
     router.setParams({view:next,openCompare:undefined});
   },[router]);
@@ -885,6 +897,8 @@ export default function Home() {
       return;
     }
     setSelected(studio);
+    // Show the picked pin's card above the collapsed list sheet.
+    listSheetRef.current?.collapse();
   },[results,globalSearchStudios]);
   const allListAreas=useMemo(()=>[...new Set([...directoryAreas,...studios.map(studio=>studio.area)].filter(area=>area&&area!=="지역 정보 없음").map(canonicalArea))].sort((a,b)=>a.localeCompare(b,"ko")),[directoryAreas,studios]);
   const directoryLoadRequestId=useRef(0);
@@ -2131,9 +2145,25 @@ export default function Home() {
         {view==="map"&&<>
         {(!hasMapSearchRequested||mapMoved&&isAreaChanged)&&<Pressable style={styles.areaSearch} disabled={areaSearchSubmitting} onPress={searchArea} accessibilityRole="button"><Image source={UI_ICONS.refresh} style={[{width:16,height:16},isDark&&{tintColor:"#E4E4E7"}]}/><Text style={styles.areaSearchText}>{areaSearchSubmitting?"검색 중…":"현 지도에서 검색"}</Text></Pressable>}
         {backendState==="error"&&<View style={{position:"absolute",top:12,left:16,right:16,zIndex:5,alignItems:"center",padding:12,borderRadius:12,backgroundColor:isDark?"#302323":"#FFF1F0",borderWidth:1,borderColor:isDark?"#68403D":"#F0C8C4"}}><Text style={{fontSize:12,color:isDark?"#FFDAD6":"#9B302A",textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:8,borderRadius:9,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"900",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></View>}
-        <View style={[styles.locateButton,{bottom:mapOverlayBottom+(selected?selectedCardHeight+8:0)}]}><Pressable style={{width:40,height:40,alignItems:"center",justifyContent:"center"}} hitSlop={4} accessibilityRole="button" accessibilityLabel="현재 위치로 이동" onPress={()=>{void trackEvent("gps_locate_tap");void locate();}}>{locationLoading?<ActivityIndicator size="small" color={COLORS.purple}/>:<Image source={UI_ICONS.locate} style={[{width:20,height:20},isDark&&{tintColor:"#F4F4F5"}]}/>}</Pressable></View>
-        <Pressable style={[styles.mapCount,{bottom:mapOverlayBottom+(selected?selectedCardHeight+8:0)}]} onPress={()=>{if(backendState==="error"){Alert.alert("학원 정보",backendErrorMessage);return;}const rows=results;if(rows.length){setSearchMatches(rows);setSearchResultsOpen(true);}}}><Text style={styles.mapCountText}>{search.trim()?"검색 결과 ":"주변 학원 "}<Text style={{color:COLORS.purple,fontWeight:"800"}}>{results.length}곳</Text>{results.length>1?" · 목록 보기":backendState==="loading"?" · 불러오는 중":backendState==="error"?" · 연결 오류":backendState==="empty"?" · 등록된 학원 없음":""}</Text></Pressable>
-        {selected&&<GestureDetector gesture={selectedCardGesture}><View style={[styles.selectedCard,{bottom:mapOverlayBottom}]} onLayout={event=>{const height=event.nativeEvent.layout.height;setSelectedCardHeight(current=>Math.abs(current-height)>1?height:current);}}>{studioCard(selected,true)}</View></GestureDetector>}
+        <View style={[styles.locateButton,{bottom:mapSheetOverlayBottom+(selected?selectedCardHeight+8:0)}]}><Pressable style={{width:40,height:40,alignItems:"center",justifyContent:"center"}} hitSlop={4} accessibilityRole="button" accessibilityLabel="현재 위치로 이동" onPress={()=>{void trackEvent("gps_locate_tap");void locate();}}>{locationLoading?<ActivityIndicator size="small" color={COLORS.purple}/>:<Image source={UI_ICONS.locate} style={[{width:20,height:20},isDark&&{tintColor:"#F4F4F5"}]}/>}</Pressable></View>
+        {selected&&<GestureDetector gesture={selectedCardGesture}><View style={[styles.selectedCard,{bottom:mapSheetOverlayBottom}]} onLayout={event=>{const height=event.nativeEvent.layout.height;setSelectedCardHeight(current=>Math.abs(current-height)>1?height:current);}}>{studioCard(selected,true)}</View></GestureDetector>}
+        <StudioListSheet
+          ref={listSheetRef}
+          studios={results}
+          titlePrefix={search.trim()?"검색 결과":"주변 학원"}
+          statusText={results.length?null:backendState==="loading"?"불러오는 중":backendState==="error"?"연결 오류":hasMapSearchRequested?"0곳":"현 지도에서 검색해 주세요"}
+          origin={locationGranted&&currentLocation?currentLocation:{latitude:region.latitude,longitude:region.longitude}}
+          favoriteIds={favoriteIds}
+          compareIds={compareIds}
+          eventStudioIds={eventStudioIds}
+          collapsedHeight={mapListSheetCollapsedHeight}
+          bottomInset={insets.bottom}
+          isDark={isDark}
+          onPressStudio={handleStudioCardPress}
+          onToggleFavorite={toggleFavorite}
+          onToggleCompare={toggleCompare}
+          onRaisedChange={setMapListSheetRaised}
+        />
         </>}
       </View>
       {view!=="map"&&<View style={[StyleSheet.absoluteFillObject,{backgroundColor:isDark?"#17151D":COLORS.bg,zIndex:2,elevation:2}]}><View style={styles.listSortRow}><Text style={styles.listSortLabel}>{view==="favorites"?"찜한 학원":"학원 목록"} · {listRows.length}곳</Text><Text style={styles.listSortChipText}>거리순</Text></View>{view==="list"&&<View style={{paddingHorizontal:12,paddingBottom:9}}>
