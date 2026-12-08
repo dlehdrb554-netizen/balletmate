@@ -5,7 +5,7 @@ import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue 
 
 /**
  * 지도 위 학원 목록 바텀시트 (Figma `mian` › "학원 목록 — 지도 위 바텀시트로 통합").
- * ① 접힘: 하단 탭 위로 "주변 학원 N곳" 헤더만 보임
+ * ① 접힘: 하단 탭 위로 "주변 학원 N" 헤더만 보임
  * ② 중간 / ③ 펼침: 하단 탭을 덮고 올라옴. 펼침에서는 "지도보기" 버튼으로 접힘으로 돌아감
  * 행(`List / 학원 행`): 학원명, 지역 · 거리, 태그, 쿠폰·이벤트 배지, 저장(하트)·비교(순번 배지) 버튼.
  */
@@ -188,7 +188,7 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
       >
         <View style={styles.header}>
           <Text style={[styles.headerTitle, { color: colors.ink }]}>
-            {titlePrefix} {statusText ? <Text style={[styles.headerStatus, { color: colors.muted }]}>{statusText}</Text> : <Text style={{ color: PURPLE }}>{studios.length}곳</Text>}
+            {titlePrefix} {statusText ? <Text style={[styles.headerStatus, { color: colors.muted }]}>{statusText}</Text> : <Text style={{ color: PURPLE }}>{studios.length}</Text>}
           </Text>
           <Text style={[styles.sortLabel, { color: colors.muted }]}>거리순</Text>
         </View>

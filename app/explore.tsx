@@ -2151,7 +2151,7 @@ export default function Home() {
           ref={listSheetRef}
           studios={results}
           titlePrefix={search.trim()?"검색 결과":"주변 학원"}
-          statusText={results.length?null:backendState==="loading"?"불러오는 중":backendState==="error"?"연결 오류":hasMapSearchRequested?"0곳":"현 지도에서 검색해 주세요"}
+          statusText={results.length?null:backendState==="loading"?"불러오는 중":backendState==="error"?"연결 오류":hasMapSearchRequested?null:"현 지도에서 검색해 주세요"}
           origin={locationGranted&&currentLocation?currentLocation:{latitude:region.latitude,longitude:region.longitude}}
           favoriteIds={favoriteIds}
           compareIds={compareIds}
