@@ -35,6 +35,8 @@ type Props = {
   currentLocation?: { latitude: number; longitude: number } | null;
   onRegionChangeComplete?: (region: MapRegion, source: "programmatic" | "user") => void;
   onMarkerPress?: (id: string) => void;
+  /** The person started dragging or pinch-zooming the map. */
+  onUserGesture?: () => void;
   darkMode?: boolean;
 };
 
@@ -322,8 +324,9 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
       var mapEl=document.getElementById('map');
       map=new kakao.maps.Map(mapEl,{center:new kakao.maps.LatLng(${center}.lat,${center}.lng),level:${level},tileAnimation:false});
       // Pins are clustered by recluster() below (no Kakao MarkerClusterer).
-      kakao.maps.event.addListener(map,'dragstart',function(){if(programmaticMoveTimer){clearTimeout(programmaticMoveTimer);programmaticMoveTimer=null;}programmaticMove=false;});
-      kakao.maps.event.addListener(map,'zoom_start',function(){if(programmaticMoveTimer){clearTimeout(programmaticMoveTimer);programmaticMoveTimer=null;}programmaticMove=false;});
+      // 'userGesture' tells the app the person is exploring the map (drag or pinch), not a programmatic move.
+      kakao.maps.event.addListener(map,'dragstart',function(){if(programmaticMoveTimer){clearTimeout(programmaticMoveTimer);programmaticMoveTimer=null;}programmaticMove=false;post({type:'userGesture'});});
+      kakao.maps.event.addListener(map,'zoom_start',function(){var byUser=!programmaticMove;if(programmaticMoveTimer){clearTimeout(programmaticMoveTimer);programmaticMoveTimer=null;}programmaticMove=false;if(byUser)post({type:'userGesture'});});
       kakao.maps.event.addListener(map,'dragend',emitRegion);
       kakao.maps.event.addListener(map,'zoom_changed',emitRegion);
       // Cluster membership depends on pixel distance, so it only changes with the zoom level.
@@ -370,7 +373,7 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
 }
 
 const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
-  { initialRegion, markers, selectedId, searchedIds, compareIds, currentLocation, onRegionChangeComplete, onMarkerPress, darkMode = false },
+  { initialRegion, markers, selectedId, searchedIds, compareIds, currentLocation, onRegionChangeComplete, onMarkerPress, onUserGesture, darkMode = false },
   ref
 ) {
   const webRef = useRef<WebView>(null);
@@ -453,6 +456,7 @@ const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
         onRegionChangeComplete?.(message.region, message.source === "programmatic" ? "programmatic" : "user");
       }
       if (message.type === "marker" && typeof message.id === "string") onMarkerPress?.(message.id);
+      if (message.type === "userGesture") onUserGesture?.();
     } catch {
       // Ignore malformed messages from the map page.
     }

@@ -170,6 +170,9 @@ export default function Home() {
   const listSheetRef=useRef<StudioListSheetHandle|null>(null);
   const [mapListSheetRaised,setMapListSheetRaised]=useState(false);
   const [mapWrapHeight,setMapWrapHeight]=useState(0);
+  const openDetailRef=useRef<((studio:Studio)=>void)|null>(null);
+  // Closing a detail that was shown in the map sheet (×, back button) also clears the highlighted pin.
+  const detailWasOpenOnMap=useRef(false);
   const { height: windowHeight } = useWindowDimensions();
   const modalBottomInset = Math.max(insets.bottom, Platform.OS === "android" ? 24 : 0);
   const modalAvailableHeight = Math.max(1, windowHeight - insets.top - modalBottomInset - 16);
@@ -408,7 +411,7 @@ export default function Home() {
     .onEnd(event=>{if(event.translationY < -45)runOnJS(openSelectedStudioFromCard)();}),[openSelectedStudioFromCard]);
   const detailSheetRef=useRef<BottomSheet|null>(null);
   useEffect(()=>{if(detailStudio)detailSheetRef.current?.snapToIndex(0);},[detailStudio?.id]);
-   useEffect(()=>{if(reviewComposerOpen)detailSheetRef.current?.snapToIndex(1);},[reviewComposerOpen]);
+   useEffect(()=>{if(!reviewComposerOpen)return;if(view==="map"&&!searchResultsOpen&&!compareResultOpen)listSheetRef.current?.expand();else detailSheetRef.current?.snapToIndex(1);},[reviewComposerOpen]);
   useEffect(()=>{setDetailShowTop(false);detailScrollRef.current?.scrollTo({y:0,animated:false});},[detailTab,detailStudio?.id]);
   useEffect(()=>{detailScrollRef.current?.scrollTo({y:0,animated:false});},[reviewComposerOpen]);
   useEffect(()=>{AsyncStorage.getItem("balletmate.mapProvider.v1").then(value=>{if(value==="google"||value==="kakao")setMapProvider(value);}).catch(()=>{});},[]);
@@ -904,9 +907,10 @@ export default function Home() {
       if(studio.sourceUrl)void Linking.openURL(studio.sourceUrl).catch(()=>Alert.alert("카카오맵 연결","장소 페이지를 열 수 없습니다."));
       return;
     }
-    // The list sheet switches to this studio (same sheet, list hidden).
+    // The list sheet switches straight to this studio's detail (same sheet, list hidden).
     setSelected(studio);
     centerStudioAboveSheet(studio);
+    openDetailRef.current?.(studio);
   },[results,globalSearchStudios,centerStudioAboveSheet]);
   const allListAreas=useMemo(()=>[...new Set([...directoryAreas,...studios.map(studio=>studio.area)].filter(area=>area&&area!=="지역 정보 없음").map(canonicalArea))].sort((a,b)=>a.localeCompare(b,"ko")),[directoryAreas,studios]);
   const directoryLoadRequestId=useRef(0);
@@ -2088,12 +2092,20 @@ export default function Home() {
   openDetailAction.current=openDetail;
     const cleanScheduleDisplay=(value:string)=>String(value||"").replace(/\s*(오픈\s*예정|개강\s*예정|모집\s*예정|모집\s*중|신설\s*예정)\s*$/g,"").trim();
   // 지도 목록 시트: 학원을 고르면 같은 시트에 그 학원이 뜨고 지도가 그 위치로 이동한다.
+  openDetailRef.current=(studio:Studio)=>{void openDetail(studio);};
   const selectStudioOnMap=useCallback((studio:Studio)=>{
     setSelected(studio);
     centerStudioAboveSheet(studio);
+    openDetailRef.current?.(studio);
   },[centerStudioAboveSheet]);
-  const clearSelectedStudio=useCallback(()=>setSelected(null),[]);
-  const openStudioDetailFromSheet=useCallback((studio:Studio)=>{void openDetail(studio);},[openDetail]);
+  // "‹ 목록" or pulling the sheet down: close the detail and go back to the list.
+  const clearSelectedStudio=useCallback(()=>{
+    detailRequestId.current++;
+    setReviewComposerOpen(false);
+    setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);
+    setSelected(null);
+  },[]);
+  const openStudioDetailFromSheet=useCallback((studio:Studio)=>{openDetailRef.current?.(studio);},[]);
   const handleStudioCardPress=(studio:Studio)=>{
     const pending=studioCardTapRef.current;
     if(pending.timer&&pending.id===studio.id){
@@ -2146,6 +2158,163 @@ export default function Home() {
   },[]);
 
 
+  // 학원 상세: 지도에서는 목록 시트 안에(같은 시트), 다른 화면(찜 목록 등)에서는 기존 상세 창에 보여준다.
+  const detailInSheet=view==="map"&&!searchResultsOpen&&!compareResultOpen;
+  if(detailStudio&&detailInSheet)detailWasOpenOnMap.current=true;
+  // Dragging or pinching the map lowers the list so the map is easy to see. A detail being read stays open.
+  const handleMapUserGesture=()=>{if(!(detailInSheet&&detailStudio))listSheetRef.current?.collapse();};
+  useEffect(()=>{
+    if(detailStudio||!detailWasOpenOnMap.current)return;
+    detailWasOpenOnMap.current=false;
+    setSelected(null);
+  },[detailStudio]);
+  const detailBody=detailStudio?(
+ <BottomSheetScrollView ref={detailScrollRef} removeClippedSubviews={false} onScroll={event=>{if(!reviewComposerOpen){handleDetailScroll(event);if(detailTab==="notices"){const {layoutMeasurement,contentOffset,contentSize}=event.nativeEvent;if(contentSize.height-layoutMeasurement.height-contentOffset.y<220)void loadMoreStudioOwnerNotices();}}}} nestedScrollEnabled={Platform.OS==="android"} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{flex:1,minHeight:0}} contentContainerStyle={{paddingHorizontal:reviewComposerOpen?18:12,paddingTop:reviewComposerOpen?18:0,paddingBottom:reviewComposerOpen?Math.max(34,insets.bottom+28):Math.max(detailTab==="reviews"?112:72,insets.bottom+(detailTab==="reviews"?112:72))}}>{reviewComposerOpen ? <>
+  <View style={{minHeight:56,paddingHorizontal:18,flexDirection:"row",alignItems:"center",borderBottomWidth:1,borderBottomColor:isDark?"#383342":"#EAE7F0"}}>
+   <Pressable onPress={()=>setReviewComposerOpen(false)} hitSlop={10} style={{paddingRight:14,paddingVertical:8}}><Ionicons name="chevron-back" size={24} color={isDark?"#F5F3FA":COLORS.ink}/></Pressable>
+   <Text style={{fontSize:17,fontWeight:"900",color:isDark?"#F5F3FA":COLORS.ink}}>{editingReviewId?"리뷰 수정":"리뷰 작성"}</Text>
+  </View>
+
+
+   <Text style={{fontSize:15,fontWeight:"900",color:isDark?"#F5F3FA":COLORS.ink}}>{detailStudio?.name||"학원"}에 대한 경험을 들려주세요.</Text>
+   <Text style={{fontSize:11,color:COLORS.muted,marginTop:5}}>실제 수강 경험을 바탕으로 작성해 주세요.</Text>
+   <Text style={{fontSize:11,fontWeight:"800",color:reviewVerified?COLORS.purple:COLORS.muted,marginTop:5}}>{reviewVerified?"수강 인증 배지가 표시됩니다.":"일반 리뷰로 등록됩니다."}</Text>
+   <Text style={[styles.sectionTitle,{marginTop:20}]}>별점</Text>
+   <View style={{flexDirection:"row",gap:10,alignItems:"center",marginBottom:8}}>{[1,2,3,4,5].map(value=><Pressable key={value} onPress={()=>setReviewRating(value)} hitSlop={5}><Text style={{fontSize:32,color:value<=reviewRating?"#F2B544":"#D8D4E1"}}>★</Text></Pressable>)}</View>
+   <Text style={[styles.sectionTitle,{marginTop:18}]}>수강 대상 연령</Text>
+   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{["유아","초등","청소년","성인"].map(value=><Pressable key={value} onPress={()=>setReviewAgeGroup(reviewAgeGroup===value?null:value)} style={{paddingHorizontal:15,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewAgeGroup===value?COLORS.purple:COLORS.line,backgroundColor:reviewAgeGroup===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewAgeGroup===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}</Text></Pressable>)}</View>
+   <Text style={[styles.sectionTitle,{marginTop:18}]}>수강 레벨</Text>
+   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{["입문","초급","중급","고급"].map(value=><Pressable key={value} onPress={()=>setReviewLevel(reviewLevel===value?null:value)} style={{paddingHorizontal:15,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewLevel===value?COLORS.purple:COLORS.line,backgroundColor:reviewLevel===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewLevel===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}</Text></Pressable>)}</View>
+   <Text style={[styles.sectionTitle,{marginTop:18}]}>수업 요일 · 복수 선택</Text>
+   <View style={{flexDirection:"row",flexWrap:"wrap",gap:7}}>{[{label:"월",value:1},{label:"화",value:2},{label:"수",value:3},{label:"목",value:4},{label:"금",value:5},{label:"토",value:6},{label:"일",value:0}].map(day=><Pressable key={day.label} onPress={()=>setReviewWeekdays(current=>current.includes(day.value)?current.filter(value=>value!==day.value):[...current,day.value])} style={{minWidth:39,alignItems:"center",paddingHorizontal:11,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewWeekdays.includes(day.value)?COLORS.purple:COLORS.line,backgroundColor:reviewWeekdays.includes(day.value)?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewWeekdays.includes(day.value)?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{day.label}</Text></Pressable>)}</View>
+   <Text style={[styles.sectionTitle,{marginTop:18}]}>수업 시간대</Text>
+   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{(["오전","오후"] as const).map(value=><Pressable key={value} onPress={()=>setReviewTimeBand(reviewTimeBand===value?null:value)} style={{paddingHorizontal:18,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewTimeBand===value?COLORS.purple:COLORS.line,backgroundColor:reviewTimeBand===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewTimeBand===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}</Text></Pressable>)}</View>
+   <Text style={[styles.sectionTitle,{marginTop:18}]}>수업 길이</Text>
+   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{[40,50,60,70,80,90].map(value=><Pressable key={value} onPress={()=>setReviewDuration(reviewDuration===value?null:value)} style={{paddingHorizontal:15,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewDuration===value?COLORS.purple:COLORS.line,backgroundColor:reviewDuration===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewDuration===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}분</Text></Pressable>)}</View>
+   <Text style={[styles.sectionTitle,{marginTop:18}]}>핸즈온 빈도</Text>
+   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{(["자주 해요","가끔 해요","안 해요"] as const).map(value=><Pressable key={value} onPress={()=>setReviewHandsOn(reviewHandsOn===value?null:value)} style={{paddingHorizontal:13,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewHandsOn===value?COLORS.purple:COLORS.line,backgroundColor:reviewHandsOn===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewHandsOn===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}</Text></Pressable>)}</View>
+   <Text style={[styles.sectionTitle,{marginTop:20}]}>좋았던 점</Text>
+   <TextInput value={reviewPros} onChangeText={setReviewPros} placeholder="강사님의 지도, 수업 분위기, 시설 등 좋았던 점을 적어주세요." placeholderTextColor={isDark?"#8D879A":"#8A8494"} multiline maxLength={500} textAlignVertical="top" style={[styles.reportInput,{minHeight:112,marginBottom:4}]}/>
+   <Text style={[styles.sectionTitle,{marginTop:16}]}>아쉬웠던 점</Text>
+   <TextInput value={reviewCons} onChangeText={setReviewCons} placeholder="개선되었으면 하는 점을 적어주세요. (선택)" placeholderTextColor={isDark?"#8D879A":"#8A8494"} multiline maxLength={500} textAlignVertical="top" style={[styles.reportInput,{minHeight:112,marginBottom:4}]}/>
+   <Text style={{fontSize:10,lineHeight:16,color:COLORS.muted,marginTop:8}}>연락처·이메일·계좌번호 등 개인정보와 욕설·비방 표현은 등록할 수 없습니다.</Text>
+   <Pressable disabled={reviewSubmitting||reviewPros.trim().length+reviewCons.trim().length<5} style={[styles.applyButton,{minHeight:50,marginTop:20,opacity:reviewSubmitting||reviewPros.trim().length+reviewCons.trim().length<5?0.5:1}]} onPress={()=>{void startStudioReviewSubmission();}}><Text style={styles.applyText}>{reviewSubmitting?(editingReviewId?"수정 중…":"등록 중…"):(editingReviewId?"리뷰 수정 완료":"리뷰 등록")}</Text></Pressable>
+   {editingReviewId&&<Pressable disabled={reviewSubmitting} onPress={cancelStudioReviewEdit} style={{alignItems:"center",paddingVertical:12}}><Text style={{fontSize:12,fontWeight:"800",color:COLORS.muted}}>수정 취소</Text></Pressable>}
+   
+ </> : <>
+
+<View style={[styles.dragHeader,{paddingTop:4,paddingHorizontal:12}]}><View style={styles.modalHead}><Text style={styles.modalTitle}>학원 상세 정보</Text><Pressable hitSlop={4} accessibilityRole="button" accessibilityLabel="학원 상세정보 닫기" style={{width:44,height:44,alignItems:"center",justifyContent:"center",borderRadius:14,backgroundColor:isDark?"#292633":"#F2EEF8"}} onPress={()=>{detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);}}><Ionicons name="close" size={24} color={isDark?"#E7E1F0":COLORS.ink}/></Pressable></View></View>
+<View style={{flexDirection:"row",gap:4,marginTop:8,marginBottom:4,marginHorizontal:12}}>{([{id:"home",label:"홈"},{id:"notices",label:"소식"},{id:"classes",label:"수업정보"},{id:"reviews",label:"리뷰"},{id:"photos",label:"사진"}] as const).map(tab=><Pressable key={tab.id} onPress={()=>{setDetailShowTop(false);detailScrollRef.current?.scrollTo({y:0,animated:false});setDetailTab(tab.id);}} accessibilityRole="tab" accessibilityState={{selected:detailTab===tab.id}} style={{flex:1,minWidth:0,minHeight:48,paddingHorizontal:2,paddingVertical:8,borderRadius:10,backgroundColor:detailTab===tab.id?(isDark?"#3A2D50":COLORS.pale):(isDark?"#252525":COLORS.bg),alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:detailTab===tab.id?COLORS.purple:COLORS.line}}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={{fontSize:12,fontWeight:"800",color:detailTab===tab.id?(isDark?"#D8C6FF":COLORS.purple):(isDark?"#D0D0D0":COLORS.muted)}}>{tab.label}</Text></Pressable>)}</View>
+{!!detailContentError&&<View style={{marginHorizontal:12,marginBottom:8,padding:9,borderRadius:9,backgroundColor:isDark?"#2A2418":"#FFF8E8"}}><Text style={{fontSize:11,color:"#8B641B"}}>{detailContentError}</Text></View>}{detailCanonicalLoading&&<View style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8,paddingVertical:8}}><ActivityIndicator size="small" color={COLORS.purple}/><Text style={styles.photoCredit}>학원 정보 동기화 중…</Text></View>}
+{!!detailCanonicalError&&<View style={{marginHorizontal:12,marginBottom:8,padding:10,borderRadius:10,backgroundColor:isDark?"#2A1C1C":"#FFF1F0",flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><Text style={{flex:1,fontSize:12,color:"#A53A35"}}>일부 상세 정보 갱신 실패</Text><Pressable disabled={detailCanonicalLoading} onPress={()=>retryCanonicalDetail(detailStudio!.id,detailRequestId.current)} style={{paddingHorizontal:10,paddingVertical:6,backgroundColor:"#FCE1DE",borderRadius:8}}><Text style={{fontSize:12,fontWeight:"800",color:"#A53A35"}}>재시도</Text></Pressable></View>}
+{detailStudio&&<>
+ {detailTab==="home"&&<>
+   <Pressable onPress={()=>setDetailTab("photos")} style={{height:detailStudio.representativeImageUrl&&failedRepresentativeImageUrl!==detailStudio.representativeImageUrl?164:76,marginHorizontal:0,marginTop:6,borderRadius:14,overflow:"hidden",backgroundColor:isDark?"#292633":"#EAE7F0",alignItems:"center",justifyContent:"center"}}>
+     {detailStudio.representativeImageUrl&&failedRepresentativeImageUrl!==detailStudio.representativeImageUrl?<Image source={{uri:detailStudio.representativeImageUrl}} style={{width:"100%",height:"100%",position:"absolute"}} resizeMode="cover" onError={()=>setFailedRepresentativeImageUrl(detailStudio.representativeImageUrl??null)}/>:<View style={{flexDirection:"row",alignItems:"center",gap:10}}><Ionicons name="images-outline" size={25} color={isDark?"#B7A7D5":COLORS.purple}/><Text style={{fontSize:12,color:isDark?"#C7C1D3":COLORS.muted}}>학원 사진이 아직 등록되지 않았어요</Text></View>}
+     <View style={{position:"absolute",right:10,bottom:10,backgroundColor:"rgba(20,16,32,0.76)",paddingHorizontal:10,paddingVertical:7,borderRadius:18,flexDirection:"row",alignItems:"center",gap:5}}><Ionicons name="images-outline" size={13} color="#FFFFFF"/><Text style={{fontSize:10,color:"#FFFFFF",fontWeight:"800"}}>사진 보기</Text></View>
+   </Pressable>
+   <View style={{marginHorizontal:0,marginTop:10,padding:13,borderRadius:14,backgroundColor:isDark?"#29292F":"#FFFFFF",borderWidth:1,borderColor:isDark?"#3B3B44":"#E5E2EB"}}>
+     <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
+       <View style={{flex:1,minWidth:0}}><Text numberOfLines={2} style={{fontSize:18,lineHeight:24,fontWeight:"900",color:isDark?"#F4F0FA":COLORS.ink}}>{detailStudio.name}</Text><Text numberOfLines={2} style={{fontSize:11,lineHeight:16,color:isDark?"#B9B9C2":COLORS.muted,marginTop:3}}>{detailStudio.address||detailStudio.area}</Text></View>
+       <View style={{flexDirection:"row",alignItems:"center",gap:2}}>
+         <Pressable onPress={()=>toggleFavorite(detailStudio)} hitSlop={5} style={{width:40,height:42,alignItems:"center",justifyContent:"center"}} accessibilityRole="button" accessibilityLabel={favoriteIds.includes(detailStudio.id)?"찜 해제":"찜하기"}><Ionicons name={favoriteIds.includes(detailStudio.id)?"heart":"heart-outline"} size={22} color={favoriteIds.includes(detailStudio.id)?"#E64B72":COLORS.purple}/></Pressable>
+         <Pressable onPress={()=>toggleCompare(detailStudio)} hitSlop={5} style={{width:40,height:42,alignItems:"center",justifyContent:"center"}} accessibilityRole="button" accessibilityLabel="학원 비교"><Ionicons name={compareIds.includes(detailStudio.id)?"checkmark-circle":"swap-horizontal-outline"} size={22} color={compareIds.includes(detailStudio.id)?"#15966A":COLORS.purple}/></Pressable>
+       </View>
+     </View>
+     <View style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:6,marginTop:8}}>
+       <Text style={{fontSize:11,fontWeight:"800",color:isDark?"#E6D9FF":COLORS.purple}}>{detailStudio.rating>0?"★ "+detailStudio.rating.toFixed(1):"평점 미등록"}</Text>
+       {!!detailStudio.area&&<Text style={{fontSize:11,color:isDark?"#B9B9C2":COLORS.muted}}>· {detailStudio.area}</Text>}
+       {detailStudio.adult&&<Text style={{fontSize:10,color:isDark?"#D0D0D8":"#66636F"}}>성인반</Text>}
+       {detailStudio.kids&&<Text style={{fontSize:10,color:isDark?"#D0D0D8":"#66636F"}}>키즈반</Text>}
+     </View>
+   </View>
+   <View style={{marginHorizontal:0,marginTop:12,padding:14,borderRadius:14,backgroundColor:isDark?"#29292F":"#E9E9ED",borderWidth:1,borderColor:isDark?"#3B3B44":"#DEDEE4"}}>
+     <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}>
+       <View style={{flexDirection:"row",alignItems:"center",gap:7}}><Ionicons name="ticket-outline" size={19} color={isDark?"#F2F2F5":"#454550"}/><Text style={{fontSize:14,fontWeight:"900",color:isDark?"#F2F2F5":"#34343D"}}>1회 쿠폰 여부</Text></View>
+       <View style={{paddingHorizontal:10,paddingVertical:5,borderRadius:8,backgroundColor:detailStudio.coupon?(isDark?"#214536":"#E4F5EB"):(isDark?"#38383F":"#EEEEF1")}}><Text style={{fontSize:12,fontWeight:"800",color:detailStudio.coupon?(isDark?"#8FE0B0":"#18794E"):(isDark?"#B9B9C2":"#777783")}}>{detailStudio.coupon?"제공":"미제공"}</Text></View>
+     </View>
+   </View>
+   {detailEvents.length>0&&<View style={{marginTop:10,padding:14,borderRadius:14,backgroundColor:isDark?"#2A2340":"#F3EBFF",borderWidth:1,borderColor:isDark?"#4A3D6B":"#E2D6FF",gap:10}}>
+     <View style={{flexDirection:"row",alignItems:"center",gap:7}}><Ionicons name="gift-outline" size={19} color={isDark?"#E0D4FF":COLORS.purple}/><Text style={{fontSize:14,fontWeight:"900",color:isDark?"#F2F2F5":"#34343D"}}>진행 중인 이벤트</Text></View>
+     {detailEvents.map(event=>{const end=event.ends_at?new Date(event.ends_at):null;const endLabel=end&&Number.isFinite(end.getTime())?`${end.getMonth()+1}/${end.getDate()}까지`:"상시";return <View key={event.id} style={{gap:3}}>
+       <View style={{flexDirection:"row",alignItems:"center",gap:6,flexWrap:"wrap"}}><Text style={{fontSize:13,fontWeight:"800",color:isDark?"#F3EFFA":COLORS.ink}}>{event.title}</Text>{!!event.discount_text&&<Text style={{fontSize:12,fontWeight:"900",color:isDark?"#E0D4FF":COLORS.purple}}>{event.discount_text}</Text>}</View>
+       {!!event.description&&<Text style={{fontSize:12,lineHeight:18,color:isDark?"#C9C2D6":COLORS.muted}}>{event.description}</Text>}
+       <Text style={{fontSize:11,color:isDark?"#AAA3B5":"#8F899B"}}>{endLabel}</Text>
+     </View>;})}
+   </View>}
+   {(()=>{const durations=Array.from(new Set([...studioClasses.map(item=>Number(item.duration_minutes||0)),...(detailStudio.classDurations||[]).map(Number),Number(detailStudio.duration||0)].filter(value=>value>0))).sort((a,b)=>a-b);const classPrices=studioClasses.map(item=>Number(item.price||0)).filter(value=>value>0);const publicPrices=studioPublicPrices.map(item=>Number(item.amount_krw||0)).filter(value=>value>0);const amounts=classPrices.length?classPrices:publicPrices;const priceLabel=amounts.length?(amounts.length===1?"₩"+amounts[0].toLocaleString("ko-KR"):"₩"+Math.min(...amounts).toLocaleString("ko-KR")+" ~ ₩"+Math.max(...amounts).toLocaleString("ko-KR")):"가격표 확인 필요";const pricePeriod=classPrices.length?"수업 등록 가격":(studioPublicPrices.find(item=>Number(item.amount_krw||0)>0)?.price_period||"등록된 가격표");return <View style={{marginHorizontal:0,marginTop:14}}>
+     <Text style={{fontSize:15,fontWeight:"900",color:isDark?"#F4F0FA":COLORS.ink,marginBottom:9}}>등록 전 핵심 정보</Text>
+     <View style={{flexDirection:"row",gap:8}}>
+       <Pressable onPress={()=>{setDetailInfoTab("schedule");setDetailTab("classes");}} style={{flex:1,minHeight:94,padding:11,borderRadius:13,backgroundColor:isDark?"#29292F":"#E9E9ED",borderWidth:1,borderColor:isDark?"#3B3B44":"#DEDEE4"}}><Ionicons name="time-outline" size={19} color={isDark?"#E2E2E8":"#555560"}/><Text style={{fontSize:11,color:isDark?"#C1C1CA":"#666671",marginTop:6}}>수업 시간</Text><Text numberOfLines={1} style={{fontSize:17,fontWeight:"900",color:isDark?"#F2F2F5":"#34343D",marginTop:2}}>{durations.length?durations.map(value=>value+"분").join(" · "):"정보 미등록"}</Text></Pressable>
+       <Pressable onPress={()=>{setDetailInfoTab("price");setDetailTab("classes");}} style={{flex:1,minHeight:94,padding:11,borderRadius:13,backgroundColor:isDark?"#29292F":"#E9E9ED",borderWidth:1,borderColor:isDark?"#3B3B44":"#DEDEE4"}}><Ionicons name="wallet-outline" size={19} color={isDark?"#E2E2E8":"#555560"}/><Text style={{fontSize:11,color:isDark?"#C1C1CA":"#666671",marginTop:6}}>수업 가격</Text><Text numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit={false} style={{fontSize:16,fontWeight:"900",color:isDark?"#F2F2F5":"#34343D",marginTop:2}}>{amounts.length?priceLabel:"정보 미등록"}</Text><Text numberOfLines={1} style={{fontSize:10,color:isDark?"#C1C1CA":"#666671",marginTop:2}}>{amounts.length?pricePeriod:"학원 문의 필요"}</Text></Pressable>
+     </View>
+     <View style={{flexDirection:"row",gap:8,marginTop:8}}>
+       <Pressable onPress={()=>setDetailTab("photos")} style={{flex:1,minHeight:44,padding:11,borderRadius:12,backgroundColor:isDark?"#29292F":"#E9E9ED",flexDirection:"row",alignItems:"center",gap:7}}><Ionicons name="images-outline" size={18} color={isDark?"#E2E2E8":"#555560"}/><Text style={{fontSize:12,fontWeight:"800",color:isDark?"#F2F2F5":"#34343D"}}>학원 사진 보기</Text></Pressable>
+       <Pressable onPress={()=>{setDetailInfoTab("schedule");setDetailTab("classes");}} style={{flex:1,minHeight:44,padding:11,borderRadius:12,backgroundColor:isDark?"#29292F":"#E9E9ED",flexDirection:"row",alignItems:"center",gap:7}}><Ionicons name="calendar-outline" size={18} color={isDark?"#E2E2E8":"#555560"}/><Text style={{fontSize:12,fontWeight:"800",color:isDark?"#F2F2F5":"#34343D"}}>시간표 확인</Text></Pressable>
+     </View>
+   </View>})()}
+   <View style={{marginHorizontal:0,marginTop:16}}>
+     {detailStudio.address&&<View style={styles.infoRow}><Text style={styles.infoLabel}>주소</Text><Text style={styles.infoValue}>{detailStudio.address}</Text></View>}
+     {(detailStudio.address||detailStudio.lat)&&<Pressable style={styles.detailBtn} onPress={()=>requestDirections(detailStudio)}><Text style={styles.detailBtnText}>길찾기 열기 · {mapProvider==="kakao"?"카카오맵":mapProvider==="google"?"구글 지도":"앱 선택"}</Text></Pressable>}
+     <View style={styles.infoRow}><Text style={styles.infoLabel}>연령</Text><Text style={styles.infoValue}>{[detailStudio.adult?"성인":null,detailStudio.kids?"키즈":null].filter(Boolean).join(" · ")||"미등록"}</Text></View>
+     <View style={styles.infoRow}><Text style={styles.infoLabel}>레벨</Text><Text style={styles.infoValue}>{detailStudio.level.join(" · ")||"미등록"}</Text></View>
+     <View style={styles.infoRow}><Text style={styles.infoLabel}>전화</Text><Text style={styles.infoValue}>{detailStudio.phone||"미등록"}</Text></View>
+     {detailStudio.phone&&<Pressable style={styles.detailBtn} onPress={()=>Linking.openURL("tel:"+detailStudio.phone).catch(()=>Alert.alert("전화 연결","전화 앱을 열 수 없습니다."))}><Text style={styles.detailBtnText}>전화 문의 · {detailStudio.phone}</Text></Pressable>}
+     <Text style={styles.detailDisclaimer}>가격과 시간표는 학원 또는 관리자에게 확인된 등록 정보만 표시합니다. 최신 여부를 확인해 주세요.</Text>
+     <Pressable style={styles.detailBtn} onPress={async()=>{if(!supabase){Alert.alert("제보","로그인이 필요한 기능입니다.");return;}const {data}=await supabase.auth.getSession();if(!data.session){Alert.alert("로그인 필요","학원 정보 제보는 로그인 후 이용할 수 있어요.",[{text:"취소",style:"cancel"},{text:"로그인",onPress:()=>router.push("/account")}]);return;}setReportCategory("기타");setReportDescription("");setReportOpen(true);}}><Text style={styles.detailBtnText}>학원 정보 오류 제보</Text></Pressable>
+   </View>
+ </>}
+{detailTab==="classes"&&
+ <View style={{marginHorizontal:0,marginTop:8}}>
+  <Text style={styles.sectionTitle}>수업 정보</Text>
+  <View style={{flexDirection:"row",gap:8,marginBottom:10}}>{([{id:"price",label:"가격 정보"},{id:"schedule",label:"시간표"}] as const).map(tab=><Pressable key={tab.id} onPress={()=>setDetailInfoTab(tab.id)} style={{flex:1,paddingVertical:11,borderRadius:10,borderWidth:1,borderColor:detailInfoTab===tab.id?COLORS.purple:COLORS.line,backgroundColor:isDark?"#242424":detailInfoTab===tab.id?COLORS.pale:"#FFFFFF",alignItems:"center"}}><Text style={{fontSize:13,fontWeight:"800",color:detailInfoTab===tab.id?COLORS.purple:COLORS.muted}}>{tab.label}</Text></Pressable>)}</View>
+  {detailInfoTab==="price"&&<View>
+   {studioClasses.filter(item=>Number(item.price||0)>0).map(item=><View key={"class-price-"+item.id} style={styles.classBlock}><Text style={styles.classTitle}>{item.title}</Text><Text style={{fontSize:15,fontWeight:"900",color:COLORS.purple,marginTop:5}}>₩{Number(item.price).toLocaleString("ko-KR")}</Text><Text style={styles.classMeta}>{[item.duration_minutes?item.duration_minutes+"분":null,item.audience==="adult"?"성인":item.audience==="kids"?"키즈":null,item.level].filter(Boolean).join(" · ")}</Text></View>)}
+   {studioPublicPrices.map(item=><View key={"public-price-"+item.id} style={styles.classBlock}>{item.amount_krw!==null&&<Text style={styles.classTitle}>{item.price_period||"등록 가격"} · ₩{Number(item.amount_krw).toLocaleString("ko-KR")}</Text>}<Image source={{uri:item.image_url}} style={{width:"100%",height:230,borderRadius:10,backgroundColor:"#FFFFFF",marginTop:6}} resizeMode="contain"/></View>)}
+   {!studioClasses.some(item=>Number(item.price||0)>0)&&!studioPublicPrices.length&&<Text style={styles.filterHint}>가격 정보가 아직 등록되지 않았습니다. 정확한 금액은 학원에 문의해 주세요.</Text>}
+  </View>}
+  {detailInfoTab==="schedule"&&<View>
+   {studioClasses.map(item=><View key={"class-schedule-"+item.id} style={styles.classBlock}><Text style={styles.classTitle}>{item.title}</Text><Text style={styles.classMeta}>{[item.duration_minutes?item.duration_minutes+"분":null,item.audience==="adult"?"성인":item.audience==="kids"?"키즈":null,item.level,item.class_type].filter(Boolean).join(" · ")||"수업 세부 정보"}</Text>{item.class_sessions.map((session,index)=><Text key={item.id+"-session-"+index} style={styles.sessionText}>{session.start_time}{session.end_time?" ~ "+session.end_time:""}{session.note?" · "+session.note:""}</Text>)}</View>)}
+   {studioPublicSchedules.map(item=><View key={"public-schedule-"+item.id} style={styles.classBlock}>{!!item.schedule_text&&<Text style={styles.classTitle}>{item.schedule_text}</Text>}<Image source={{uri:item.image_url}} style={{width:"100%",height:230,borderRadius:10,backgroundColor:"#FFFFFF",marginTop:6}} resizeMode="contain"/></View>)}
+   {!studioClasses.length&&!studioPublicSchedules.length&&<Text style={styles.filterHint}>시간표가 아직 등록되지 않았습니다. 수업 요일과 시간은 학원에 문의해 주세요.</Text>}
+  </View>}
+  <View style={{marginTop:16}}><Text style={styles.sectionTitle}>연령 및 레벨</Text>
+   <View style={styles.infoRow}><Text style={styles.infoLabel}>연령</Text><Text style={styles.infoValue}>{[detailStudio.adult?"성인":null,detailStudio.kids?"키즈":null].filter(Boolean).join(" · ")||"미등록"}</Text></View>
+   <View style={styles.infoRow}><Text style={styles.infoLabel}>레벨</Text><Text style={styles.infoValue}>{detailStudio.level.join(" · ")||"미등록"}</Text></View>
+   <Text style={styles.detailDisclaimer}>가격과 시간표는 학원 또는 관리자에게 확인된 등록 정보만 표시합니다. 최신 여부를 확인해 주세요.</Text>
+  </View>
+ </View>
+}
+{detailTab==="notices"&&<><Text style={[styles.sectionTitle,{marginHorizontal:2}]}>학원 안내</Text>{String(detailStudio.description||"").trim().length>0&&<><Text style={[styles.sectionTitle,{marginHorizontal:2}]}>학원 소개</Text><Text style={styles.detailDescription}>{cleanPublicText(detailStudio.description)}</Text></>}
+          {!!detailStudio.websiteUrl&&!/(blog\.naver\.com|m\.blog\.naver\.com|blog\.daum\.net|tistory\.com)/i.test(detailStudio.websiteUrl)&&<View style={styles.infoRow}><Text style={styles.infoLabel}>공식 홈페이지</Text><Pressable onPress={()=>Linking.openURL(detailStudio.websiteUrl!).catch(()=>Alert.alert("홈페이지 연결","사이트를 열 수 없습니다."))}><Text style={styles.photoSourceLink}>홈페이지 방문 ›</Text></Pressable></View>}
+          {!!(detailStudio.websiteUrl&&/(blog\.naver\.com|m\.blog\.naver\.com|blog\.daum\.net|tistory\.com)/i.test(detailStudio.websiteUrl)?detailStudio.websiteUrl:detailStudio.sourceUrl&&/(blog\.naver\.com|m\.blog\.naver\.com|blog\.daum\.net|tistory\.com)/i.test(detailStudio.sourceUrl)?detailStudio.sourceUrl:null)&&<View style={styles.infoRow}><Text style={styles.infoLabel}>공식 블로그</Text><Pressable style={{flex:1,alignItems:"flex-end",justifyContent:"center",minHeight:38,paddingVertical:6}} onPress={()=>Linking.openURL((detailStudio.websiteUrl&&/(blog\.naver\.com|m\.blog\.naver\.com|blog\.daum\.net|tistory\.com)/i.test(detailStudio.websiteUrl)?detailStudio.websiteUrl:detailStudio.sourceUrl!)!).catch(()=>Alert.alert("블로그 연결","블로그를 열 수 없습니다."))}><Text style={[styles.photoSourceLink,{textAlign:"right",lineHeight:18}]} numberOfLines={2}>공식 블로그 방문 ›</Text></Pressable></View>}
+          {!detailStudio.websiteUrl&&!(detailStudio.sourceUrl&&/(blog\.naver\.com|m\.blog\.naver\.com|blog\.daum\.net|tistory\.com)/i.test(detailStudio.sourceUrl))&&<View style={styles.infoRow}><Text style={styles.infoLabel}>공식 홈페이지·블로그</Text><Text style={{fontSize:12,color:COLORS.muted,flex:1}}>없음 · 학원에서 등록하면 표시됩니다.</Text></View>}
+
+          <Text style={styles.sectionTitle}>공지사항</Text><View style={{marginHorizontal:2,marginTop:10,padding:16,borderRadius:12,backgroundColor:isDark?"#1E1E2E":"#F0EEFF",borderWidth:1,borderColor:isDark?"#4A3F7A":"#C4B5FD"}}><Text style={{fontSize:13,fontWeight:"900",color:isDark?"#E2D9FF":"#3B1FA3"}}>공지사항</Text>{studioOwnerNotices.length?studioOwnerNotices.map(item=><View key={"owner-notice-"+String(item?.id??"notice")} style={{borderTopWidth:1,borderTopColor:isDark?"#4A3F7A":"#C4B5FD",paddingTop:10,marginTop:9}}><View style={{flexDirection:"row",alignItems:"center",gap:7,marginBottom:7}}><View style={{width:34,height:34,borderRadius:17,backgroundColor:"#EEE9FF",alignItems:"center",justifyContent:"center",overflow:"hidden"}}>{item.author_avatar_url?<Image source={{uri:item.author_avatar_url}} style={{width:34,height:34,borderRadius:17}}/>:<Ionicons name="person" size={17} color={COLORS.purple}/>}</View><View style={{flex:1}}><Text style={{fontSize:11,fontWeight:"900",color:COLORS.ink}}>{item.author_display_name||detailStudio.name}</Text><Text style={{fontSize:9,color:COLORS.muted}}>{detailStudio.name} · 학원 관리자</Text></View><Text style={{fontSize:10,color:COLORS.muted}}>{item?.created_at&&Number.isFinite(Date.parse(item.created_at))?new Date(item.created_at).toLocaleDateString("ko-KR"):"날짜 미확인"}</Text></View><Text style={{fontSize:13,fontWeight:"800",color:isDark?"#E2D9FF":"#3B1FA3"}}>{cleanPublicText(item?.title)||"공지"}</Text><Text style={{fontSize:12,lineHeight:18,color:isDark?"#B8ADDD":"#5B4FCF",marginTop:4}}>{cleanPublicText(item?.body)||"내용이 없습니다."}</Text><Text style={{fontSize:10,color:COLORS.muted,marginTop:5}}>{item?.created_at&&Number.isFinite(Date.parse(item.created_at))?new Date(item.created_at).toLocaleDateString("ko-KR"):"날짜 미확인"}</Text></View>):studioOwnerNoticesLoading?<ActivityIndicator color={COLORS.purple} style={{marginTop:12}}/>:<Text style={{fontSize:11,color:"#81798D",marginTop:7}}>등록된 공지사항이 없습니다.</Text>}{studioOwnerNoticesLoading&&studioOwnerNotices.length>0&&<ActivityIndicator color={COLORS.purple} style={{marginTop:12}}/>}{!studioOwnerNoticesLoading&&!studioOwnerNoticesHasMore&&studioOwnerNotices.length>0&&<Text style={{fontSize:10,color:COLORS.muted,textAlign:"center",marginTop:14}}>모든 공지를 확인했습니다.</Text>}</View></>}{detailTab==="photos"&&(studioGalleryLoading?<ActivityIndicator color={COLORS.purple} style={{margin:24}}/>:studioGalleryImages.length?<View style={{flexDirection:"row",flexWrap:"wrap",paddingHorizontal:0,gap:8,justifyContent:"space-between"}}>{studioGalleryImages.map((item:any)=>failedGalleryImageIds.includes(String(item.id))?<View key={String(item.id)} style={{width:"47%",height:170,borderRadius:10,backgroundColor:isDark?"#292633":"#F2F0F6",alignItems:"center",justifyContent:"center",padding:8}}><Text style={{fontSize:11,color:isDark?"#C7C1D3":"#777180",textAlign:"center"}}>사진을 불러오지 못했습니다.</Text></View>:<Pressable key={String(item.id)} onPress={()=>openPhotoViewer(item.image_url)} style={{width:"47%",height:170,borderRadius:10,overflow:"hidden",backgroundColor:"#F2F0F6",borderWidth:item.is_representative?2:0,borderColor:COLORS.purple}}><Image source={{uri:item.image_url}} style={{width:"100%",height:"100%"}} resizeMode="cover" onError={()=>setFailedGalleryImageIds(current=>current.includes(String(item.id))?current:[...current,String(item.id)])}/>{item.is_representative&&<View style={{position:"absolute",left:7,top:7,paddingHorizontal:8,paddingVertical:5,borderRadius:7,backgroundColor:COLORS.purple}}><Text style={{fontSize:10,fontWeight:"900",color:"#FFFFFF"}}>대표 사진</Text></View>}</Pressable>)}</View>:<Text style={[styles.filterHint,{marginHorizontal:2}]}>등록된 학원 사진이 없습니다.</Text>)}
+{detailTab==="reviews"&&<>
+<View style={[styles.classBlock,{marginHorizontal:0}]}>
+ <Text style={styles.classTitle}>이 학원 리뷰</Text>
+ <Text style={styles.photoCredit}>{studioReviews.length?"평균 별점 "+(studioReviews.reduce((sum,row)=>sum+Number(row.rating),0)/studioReviews.length).toFixed(1)+" · 리뷰 "+studioReviews.length+"개":"첫 리뷰를 남겨주세요."}</Text>
+ <View style={{flexDirection:"row",gap:8,marginTop:12}}>
+  <Pressable onPress={()=>{setEditingReviewId(null);setReviewRating(5);setReviewPros("");setReviewCons("");setReviewAgeGroup(null);setReviewLevel(null);setReviewWeekdays([]);setReviewTimeBand(null);setReviewDuration(null);setReviewHandsOn(null);void openReviewComposer();}} style={[styles.applyButton,{flex:1,minHeight:46,justifyContent:"center"}]}><Text style={styles.applyText}>리뷰 작성</Text></Pressable>
+
+ </View>
+</View>
+<Pressable onPress={()=>setVerifiedReviewsOnly(v=>!v)} style={{marginHorizontal:2,marginTop:8,marginBottom:12,minHeight:46,paddingVertical:12,borderRadius:10,backgroundColor:verifiedReviewsOnly?COLORS.pale:"#F8F7FA",alignItems:"center"}}><Text style={{fontSize:12,fontWeight:"800",color:COLORS.purple}}>{verifiedReviewsOnly?"전체 리뷰 보기":"인증 후기만 보기"}</Text></Pressable>
+{reviewsLoading?<ActivityIndicator color={COLORS.purple} style={{margin:20}}/>:((verifiedReviewsOnly?studioReviews.filter((item:any)=>!!item.verified_at):studioReviews).length?(verifiedReviewsOnly?studioReviews.filter((item:any)=>!!item.verified_at):studioReviews).map((item:any)=><View key={String(item.id)} style={[styles.classBlock,{marginHorizontal:0}]}>
+ <Text style={styles.classTitle}>{"★".repeat(Number(item.rating))}{"☆".repeat(5-Number(item.rating))}</Text>
+ <Text style={styles.photoCredit}>{item.user_id===reviewUserId?"내 리뷰":"방문자 리뷰"} · {item.verified_at?"수강 인증":"일반 리뷰"} · {new Date(item.created_at).toLocaleDateString("ko-KR")}</Text>
+ {(item.age_group||item.level||item.time_band||item.duration_minutes||item.hands_on_frequency||(Array.isArray(item.weekdays)&&item.weekdays.length>0))&&<Text style={styles.classMeta}>{[item.age_group,item.level,Array.isArray(item.weekdays)&&item.weekdays.length?"요일 "+item.weekdays.map((d:number)=>["일","월","화","수","목","금","토"][d]).join("·"):null,item.time_band,item.duration_minutes?item.duration_minutes+"분":null,item.hands_on_frequency?"핸즈온 "+item.hands_on_frequency:null].filter(Boolean).join(" · ")}</Text>}
+ {(item.pros||item.cons)?<>{!!item.pros&&<><Text style={{fontSize:12,fontWeight:"900",color:COLORS.purple,marginTop:10}}>좋았던 점</Text><Text style={styles.sessionText}>{item.pros}</Text></>}{!!item.cons&&<><Text style={{fontSize:12,fontWeight:"900",color:"#B66B77",marginTop:10}}>아쉬웠던 점</Text><Text style={styles.sessionText}>{item.cons}</Text></>}</>:<Text style={styles.sessionText}>{item.content}</Text>}
+ <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center",gap:10,marginTop:10}}>
+   {item.user_id===reviewUserId&&<><Pressable onPress={()=>beginStudioReviewEdit(item)} hitSlop={8} accessibilityRole="button" accessibilityLabel="내 리뷰 수정" style={{minHeight:36,paddingHorizontal:12,justifyContent:"center"}}><Text style={{fontSize:12,fontWeight:"800",color:COLORS.purple}}>수정</Text></Pressable>
+   <Pressable onPress={()=>deleteStudioReview(item)} hitSlop={8} accessibilityRole="button" accessibilityLabel="내 리뷰 삭제" style={{minHeight:36,paddingHorizontal:12,justifyContent:"center"}}><Text style={{fontSize:12,fontWeight:"800",color:"#C65B65"}}>삭제</Text></Pressable></>}
+   <Pressable onPress={()=>setReviewReportTarget(String(item.id))} style={{flexDirection:"row",alignItems:"center",gap:5,minHeight:36,paddingHorizontal:12,paddingVertical:7,borderRadius:9,borderWidth:1,borderColor:isDark?"#66518B":"#D8C9F2",backgroundColor:isDark?"#30263D":"#F7F2FF"}} accessibilityRole="button" accessibilityLabel="리뷰 신고"><Ionicons name="flag-outline" size={14} color={isDark?"#D8C6FF":COLORS.purple}/><Text style={{fontSize:12,fontWeight:"700",color:isDark?"#D8C6FF":COLORS.purple}}>신고</Text></Pressable>
+  </View>
+</View>):<Text style={styles.filterHint}>아직 등록된 리뷰가 없습니다.</Text>)}
+</>}</>}</>}
+</BottomSheetScrollView>
+  ):null;
   return <SafeAreaView edges={["top","left","right"]} style={styles.safe}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":undefined}>
     <View style={styles.topBar}>
     <View style={styles.header}>
@@ -2158,7 +2327,7 @@ export default function Home() {
     </View>
     <View style={styles.content}>
       <View style={styles.mapWrap} onLayout={event=>{const height=Math.round(event.nativeEvent.layout.height);setMapWrapHeight(current=>current===height?current:height);}}>
-        <KakaoMap ref={map} initialRegion={region} markers={mapMarkers} selectedId={selected?.id??null} searchedIds={searchedStudioIds} compareIds={compareIds} currentLocation={locationGranted?currentLocation:null} onRegionChangeComplete={handleMapRegionChange} onMarkerPress={handleMapMarkerPress} darkMode={isDark} />
+        <KakaoMap ref={map} initialRegion={region} markers={mapMarkers} selectedId={selected?.id??null} searchedIds={searchedStudioIds} compareIds={compareIds} currentLocation={locationGranted?currentLocation:null} onRegionChangeComplete={handleMapRegionChange} onMarkerPress={handleMapMarkerPress} onUserGesture={handleMapUserGesture} darkMode={isDark} />
         {view==="map"&&<>
         {(!hasMapSearchRequested||mapMoved&&isAreaChanged)&&<Pressable style={styles.areaSearch} disabled={areaSearchSubmitting} onPress={searchArea} accessibilityRole="button"><Image source={UI_ICONS.refresh} style={[{width:16,height:16},isDark&&{tintColor:"#E4E4E7"}]}/><Text style={styles.areaSearchText}>{areaSearchSubmitting?"검색 중…":"현 지도에서 검색"}</Text></Pressable>}
         {backendState==="error"&&<View style={{position:"absolute",top:12,left:16,right:16,zIndex:5,alignItems:"center",padding:12,borderRadius:12,backgroundColor:isDark?"#302323":"#FFF1F0",borderWidth:1,borderColor:isDark?"#68403D":"#F0C8C4"}}><Text style={{fontSize:12,color:isDark?"#FFDAD6":"#9B302A",textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:8,borderRadius:9,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"900",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></View>}
@@ -2166,7 +2335,9 @@ export default function Home() {
         <StudioListSheet
           ref={listSheetRef}
           studios={results}
-          selected={selected}
+          selected={detailInSheet&&detailStudio?detailStudio:null}
+          studioContent={detailInSheet?detailBody:null}
+          studioBackground={isDark?"#1D1D22":"#F0F0F3"}
           onSelectStudio={selectStudioOnMap}
           onClearSelected={clearSelectedStudio}
           onOpenDetail={openStudioDetailFromSheet}
@@ -2452,7 +2623,7 @@ export default function Home() {
         </View>
       </View>
     </Modal>
-<Modal visible={!!detailStudio} animationType="none" transparent statusBarTranslucent onRequestClose={()=>{if(reviewComposerOpen){setReviewComposerOpen(false);return;}detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);}}>
+<Modal visible={!!detailStudio&&!detailInSheet} animationType="none" transparent statusBarTranslucent onRequestClose={()=>{if(reviewComposerOpen){setReviewComposerOpen(false);return;}detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);}}>
 <GestureHandlerRootView style={{flex:1}}><View style={{flex:1}}>
 <View style={styles.modalShade}>
 <Pressable style={StyleSheet.absoluteFillObject} onPress={()=>{detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);}} accessibilityRole="button" accessibilityLabel="학원 상세정보 닫기"/>
@@ -2476,151 +2647,7 @@ export default function Home() {
   keyboardBehavior="interactive"
   android_keyboardInputMode="adjustResize"
 >
- <BottomSheetScrollView ref={detailScrollRef} removeClippedSubviews={false} onScroll={event=>{if(!reviewComposerOpen){handleDetailScroll(event);if(detailTab==="notices"){const {layoutMeasurement,contentOffset,contentSize}=event.nativeEvent;if(contentSize.height-layoutMeasurement.height-contentOffset.y<220)void loadMoreStudioOwnerNotices();}}}} nestedScrollEnabled={Platform.OS==="android"} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{flex:1,minHeight:0}} contentContainerStyle={{paddingHorizontal:reviewComposerOpen?18:12,paddingTop:reviewComposerOpen?18:0,paddingBottom:reviewComposerOpen?Math.max(34,insets.bottom+28):Math.max(detailTab==="reviews"?112:72,insets.bottom+(detailTab==="reviews"?112:72))}}>{reviewComposerOpen ? <>
-  <View style={{minHeight:56,paddingHorizontal:18,flexDirection:"row",alignItems:"center",borderBottomWidth:1,borderBottomColor:isDark?"#383342":"#EAE7F0"}}>
-   <Pressable onPress={()=>setReviewComposerOpen(false)} hitSlop={10} style={{paddingRight:14,paddingVertical:8}}><Ionicons name="chevron-back" size={24} color={isDark?"#F5F3FA":COLORS.ink}/></Pressable>
-   <Text style={{fontSize:17,fontWeight:"900",color:isDark?"#F5F3FA":COLORS.ink}}>{editingReviewId?"리뷰 수정":"리뷰 작성"}</Text>
-  </View>
-
-
-   <Text style={{fontSize:15,fontWeight:"900",color:isDark?"#F5F3FA":COLORS.ink}}>{detailStudio?.name||"학원"}에 대한 경험을 들려주세요.</Text>
-   <Text style={{fontSize:11,color:COLORS.muted,marginTop:5}}>실제 수강 경험을 바탕으로 작성해 주세요.</Text>
-   <Text style={{fontSize:11,fontWeight:"800",color:reviewVerified?COLORS.purple:COLORS.muted,marginTop:5}}>{reviewVerified?"수강 인증 배지가 표시됩니다.":"일반 리뷰로 등록됩니다."}</Text>
-   <Text style={[styles.sectionTitle,{marginTop:20}]}>별점</Text>
-   <View style={{flexDirection:"row",gap:10,alignItems:"center",marginBottom:8}}>{[1,2,3,4,5].map(value=><Pressable key={value} onPress={()=>setReviewRating(value)} hitSlop={5}><Text style={{fontSize:32,color:value<=reviewRating?"#F2B544":"#D8D4E1"}}>★</Text></Pressable>)}</View>
-   <Text style={[styles.sectionTitle,{marginTop:18}]}>수강 대상 연령</Text>
-   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{["유아","초등","청소년","성인"].map(value=><Pressable key={value} onPress={()=>setReviewAgeGroup(reviewAgeGroup===value?null:value)} style={{paddingHorizontal:15,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewAgeGroup===value?COLORS.purple:COLORS.line,backgroundColor:reviewAgeGroup===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewAgeGroup===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}</Text></Pressable>)}</View>
-   <Text style={[styles.sectionTitle,{marginTop:18}]}>수강 레벨</Text>
-   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{["입문","초급","중급","고급"].map(value=><Pressable key={value} onPress={()=>setReviewLevel(reviewLevel===value?null:value)} style={{paddingHorizontal:15,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewLevel===value?COLORS.purple:COLORS.line,backgroundColor:reviewLevel===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewLevel===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}</Text></Pressable>)}</View>
-   <Text style={[styles.sectionTitle,{marginTop:18}]}>수업 요일 · 복수 선택</Text>
-   <View style={{flexDirection:"row",flexWrap:"wrap",gap:7}}>{[{label:"월",value:1},{label:"화",value:2},{label:"수",value:3},{label:"목",value:4},{label:"금",value:5},{label:"토",value:6},{label:"일",value:0}].map(day=><Pressable key={day.label} onPress={()=>setReviewWeekdays(current=>current.includes(day.value)?current.filter(value=>value!==day.value):[...current,day.value])} style={{minWidth:39,alignItems:"center",paddingHorizontal:11,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewWeekdays.includes(day.value)?COLORS.purple:COLORS.line,backgroundColor:reviewWeekdays.includes(day.value)?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewWeekdays.includes(day.value)?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{day.label}</Text></Pressable>)}</View>
-   <Text style={[styles.sectionTitle,{marginTop:18}]}>수업 시간대</Text>
-   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{(["오전","오후"] as const).map(value=><Pressable key={value} onPress={()=>setReviewTimeBand(reviewTimeBand===value?null:value)} style={{paddingHorizontal:18,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewTimeBand===value?COLORS.purple:COLORS.line,backgroundColor:reviewTimeBand===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewTimeBand===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}</Text></Pressable>)}</View>
-   <Text style={[styles.sectionTitle,{marginTop:18}]}>수업 길이</Text>
-   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{[40,50,60,70,80,90].map(value=><Pressable key={value} onPress={()=>setReviewDuration(reviewDuration===value?null:value)} style={{paddingHorizontal:15,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewDuration===value?COLORS.purple:COLORS.line,backgroundColor:reviewDuration===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewDuration===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}분</Text></Pressable>)}</View>
-   <Text style={[styles.sectionTitle,{marginTop:18}]}>핸즈온 빈도</Text>
-   <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{(["자주 해요","가끔 해요","안 해요"] as const).map(value=><Pressable key={value} onPress={()=>setReviewHandsOn(reviewHandsOn===value?null:value)} style={{paddingHorizontal:13,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:reviewHandsOn===value?COLORS.purple:COLORS.line,backgroundColor:reviewHandsOn===value?COLORS.pale:(isDark?"#24212D":"#FFFFFF")}}><Text style={{fontSize:12,fontWeight:"800",color:reviewHandsOn===value?COLORS.purple:(isDark?"#F5F3FA":COLORS.ink)}}>{value}</Text></Pressable>)}</View>
-   <Text style={[styles.sectionTitle,{marginTop:20}]}>좋았던 점</Text>
-   <TextInput value={reviewPros} onChangeText={setReviewPros} placeholder="강사님의 지도, 수업 분위기, 시설 등 좋았던 점을 적어주세요." placeholderTextColor={isDark?"#8D879A":"#8A8494"} multiline maxLength={500} textAlignVertical="top" style={[styles.reportInput,{minHeight:112,marginBottom:4}]}/>
-   <Text style={[styles.sectionTitle,{marginTop:16}]}>아쉬웠던 점</Text>
-   <TextInput value={reviewCons} onChangeText={setReviewCons} placeholder="개선되었으면 하는 점을 적어주세요. (선택)" placeholderTextColor={isDark?"#8D879A":"#8A8494"} multiline maxLength={500} textAlignVertical="top" style={[styles.reportInput,{minHeight:112,marginBottom:4}]}/>
-   <Text style={{fontSize:10,lineHeight:16,color:COLORS.muted,marginTop:8}}>연락처·이메일·계좌번호 등 개인정보와 욕설·비방 표현은 등록할 수 없습니다.</Text>
-   <Pressable disabled={reviewSubmitting||reviewPros.trim().length+reviewCons.trim().length<5} style={[styles.applyButton,{minHeight:50,marginTop:20,opacity:reviewSubmitting||reviewPros.trim().length+reviewCons.trim().length<5?0.5:1}]} onPress={()=>{void startStudioReviewSubmission();}}><Text style={styles.applyText}>{reviewSubmitting?(editingReviewId?"수정 중…":"등록 중…"):(editingReviewId?"리뷰 수정 완료":"리뷰 등록")}</Text></Pressable>
-   {editingReviewId&&<Pressable disabled={reviewSubmitting} onPress={cancelStudioReviewEdit} style={{alignItems:"center",paddingVertical:12}}><Text style={{fontSize:12,fontWeight:"800",color:COLORS.muted}}>수정 취소</Text></Pressable>}
-   
- </> : <>
-
-<View style={[styles.dragHeader,{paddingTop:4,paddingHorizontal:12}]}><View style={styles.modalHead}><Text style={styles.modalTitle}>학원 상세 정보</Text><Pressable hitSlop={4} accessibilityRole="button" accessibilityLabel="학원 상세정보 닫기" style={{width:44,height:44,alignItems:"center",justifyContent:"center",borderRadius:14,backgroundColor:isDark?"#292633":"#F2EEF8"}} onPress={()=>{detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);}}><Ionicons name="close" size={24} color={isDark?"#E7E1F0":COLORS.ink}/></Pressable></View></View>
-<View style={{flexDirection:"row",gap:4,marginTop:8,marginBottom:4,marginHorizontal:12}}>{([{id:"home",label:"홈"},{id:"notices",label:"소식"},{id:"classes",label:"수업정보"},{id:"reviews",label:"리뷰"},{id:"photos",label:"사진"}] as const).map(tab=><Pressable key={tab.id} onPress={()=>{setDetailShowTop(false);detailScrollRef.current?.scrollTo({y:0,animated:false});setDetailTab(tab.id);}} accessibilityRole="tab" accessibilityState={{selected:detailTab===tab.id}} style={{flex:1,minWidth:0,minHeight:48,paddingHorizontal:2,paddingVertical:8,borderRadius:10,backgroundColor:detailTab===tab.id?(isDark?"#3A2D50":COLORS.pale):(isDark?"#252525":COLORS.bg),alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:detailTab===tab.id?COLORS.purple:COLORS.line}}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={{fontSize:12,fontWeight:"800",color:detailTab===tab.id?(isDark?"#D8C6FF":COLORS.purple):(isDark?"#D0D0D0":COLORS.muted)}}>{tab.label}</Text></Pressable>)}</View>
-{!!detailContentError&&<View style={{marginHorizontal:12,marginBottom:8,padding:9,borderRadius:9,backgroundColor:isDark?"#2A2418":"#FFF8E8"}}><Text style={{fontSize:11,color:"#8B641B"}}>{detailContentError}</Text></View>}{detailCanonicalLoading&&<View style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8,paddingVertical:8}}><ActivityIndicator size="small" color={COLORS.purple}/><Text style={styles.photoCredit}>학원 정보 동기화 중…</Text></View>}
-{!!detailCanonicalError&&<View style={{marginHorizontal:12,marginBottom:8,padding:10,borderRadius:10,backgroundColor:isDark?"#2A1C1C":"#FFF1F0",flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><Text style={{flex:1,fontSize:12,color:"#A53A35"}}>일부 상세 정보 갱신 실패</Text><Pressable disabled={detailCanonicalLoading} onPress={()=>retryCanonicalDetail(detailStudio!.id,detailRequestId.current)} style={{paddingHorizontal:10,paddingVertical:6,backgroundColor:"#FCE1DE",borderRadius:8}}><Text style={{fontSize:12,fontWeight:"800",color:"#A53A35"}}>재시도</Text></Pressable></View>}
-{detailStudio&&<>
- {detailTab==="home"&&<>
-   <Pressable onPress={()=>setDetailTab("photos")} style={{height:detailStudio.representativeImageUrl&&failedRepresentativeImageUrl!==detailStudio.representativeImageUrl?164:76,marginHorizontal:0,marginTop:6,borderRadius:14,overflow:"hidden",backgroundColor:isDark?"#292633":"#EAE7F0",alignItems:"center",justifyContent:"center"}}>
-     {detailStudio.representativeImageUrl&&failedRepresentativeImageUrl!==detailStudio.representativeImageUrl?<Image source={{uri:detailStudio.representativeImageUrl}} style={{width:"100%",height:"100%",position:"absolute"}} resizeMode="cover" onError={()=>setFailedRepresentativeImageUrl(detailStudio.representativeImageUrl??null)}/>:<View style={{flexDirection:"row",alignItems:"center",gap:10}}><Ionicons name="images-outline" size={25} color={isDark?"#B7A7D5":COLORS.purple}/><Text style={{fontSize:12,color:isDark?"#C7C1D3":COLORS.muted}}>학원 사진이 아직 등록되지 않았어요</Text></View>}
-     <View style={{position:"absolute",right:10,bottom:10,backgroundColor:"rgba(20,16,32,0.76)",paddingHorizontal:10,paddingVertical:7,borderRadius:18,flexDirection:"row",alignItems:"center",gap:5}}><Ionicons name="images-outline" size={13} color="#FFFFFF"/><Text style={{fontSize:10,color:"#FFFFFF",fontWeight:"800"}}>사진 보기</Text></View>
-   </Pressable>
-   <View style={{marginHorizontal:0,marginTop:10,padding:13,borderRadius:14,backgroundColor:isDark?"#29292F":"#FFFFFF",borderWidth:1,borderColor:isDark?"#3B3B44":"#E5E2EB"}}>
-     <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
-       <View style={{flex:1,minWidth:0}}><Text numberOfLines={2} style={{fontSize:18,lineHeight:24,fontWeight:"900",color:isDark?"#F4F0FA":COLORS.ink}}>{detailStudio.name}</Text><Text numberOfLines={2} style={{fontSize:11,lineHeight:16,color:isDark?"#B9B9C2":COLORS.muted,marginTop:3}}>{detailStudio.address||detailStudio.area}</Text></View>
-       <View style={{flexDirection:"row",alignItems:"center",gap:2}}>
-         <Pressable onPress={()=>toggleFavorite(detailStudio)} hitSlop={5} style={{width:40,height:42,alignItems:"center",justifyContent:"center"}} accessibilityRole="button" accessibilityLabel={favoriteIds.includes(detailStudio.id)?"찜 해제":"찜하기"}><Ionicons name={favoriteIds.includes(detailStudio.id)?"heart":"heart-outline"} size={22} color={favoriteIds.includes(detailStudio.id)?"#E64B72":COLORS.purple}/></Pressable>
-         <Pressable onPress={()=>toggleCompare(detailStudio)} hitSlop={5} style={{width:40,height:42,alignItems:"center",justifyContent:"center"}} accessibilityRole="button" accessibilityLabel="학원 비교"><Ionicons name={compareIds.includes(detailStudio.id)?"checkmark-circle":"swap-horizontal-outline"} size={22} color={compareIds.includes(detailStudio.id)?"#15966A":COLORS.purple}/></Pressable>
-       </View>
-     </View>
-     <View style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:6,marginTop:8}}>
-       <Text style={{fontSize:11,fontWeight:"800",color:isDark?"#E6D9FF":COLORS.purple}}>{detailStudio.rating>0?"★ "+detailStudio.rating.toFixed(1):"평점 미등록"}</Text>
-       {!!detailStudio.area&&<Text style={{fontSize:11,color:isDark?"#B9B9C2":COLORS.muted}}>· {detailStudio.area}</Text>}
-       {detailStudio.adult&&<Text style={{fontSize:10,color:isDark?"#D0D0D8":"#66636F"}}>성인반</Text>}
-       {detailStudio.kids&&<Text style={{fontSize:10,color:isDark?"#D0D0D8":"#66636F"}}>키즈반</Text>}
-     </View>
-   </View>
-   <View style={{marginHorizontal:0,marginTop:12,padding:14,borderRadius:14,backgroundColor:isDark?"#29292F":"#E9E9ED",borderWidth:1,borderColor:isDark?"#3B3B44":"#DEDEE4"}}>
-     <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}>
-       <View style={{flexDirection:"row",alignItems:"center",gap:7}}><Ionicons name="ticket-outline" size={19} color={isDark?"#F2F2F5":"#454550"}/><Text style={{fontSize:14,fontWeight:"900",color:isDark?"#F2F2F5":"#34343D"}}>1회 쿠폰 여부</Text></View>
-       <View style={{paddingHorizontal:10,paddingVertical:5,borderRadius:8,backgroundColor:detailStudio.coupon?(isDark?"#214536":"#E4F5EB"):(isDark?"#38383F":"#EEEEF1")}}><Text style={{fontSize:12,fontWeight:"800",color:detailStudio.coupon?(isDark?"#8FE0B0":"#18794E"):(isDark?"#B9B9C2":"#777783")}}>{detailStudio.coupon?"제공":"미제공"}</Text></View>
-     </View>
-   </View>
-   {detailEvents.length>0&&<View style={{marginTop:10,padding:14,borderRadius:14,backgroundColor:isDark?"#2A2340":"#F3EBFF",borderWidth:1,borderColor:isDark?"#4A3D6B":"#E2D6FF",gap:10}}>
-     <View style={{flexDirection:"row",alignItems:"center",gap:7}}><Ionicons name="gift-outline" size={19} color={isDark?"#E0D4FF":COLORS.purple}/><Text style={{fontSize:14,fontWeight:"900",color:isDark?"#F2F2F5":"#34343D"}}>진행 중인 이벤트</Text></View>
-     {detailEvents.map(event=>{const end=event.ends_at?new Date(event.ends_at):null;const endLabel=end&&Number.isFinite(end.getTime())?`${end.getMonth()+1}/${end.getDate()}까지`:"상시";return <View key={event.id} style={{gap:3}}>
-       <View style={{flexDirection:"row",alignItems:"center",gap:6,flexWrap:"wrap"}}><Text style={{fontSize:13,fontWeight:"800",color:isDark?"#F3EFFA":COLORS.ink}}>{event.title}</Text>{!!event.discount_text&&<Text style={{fontSize:12,fontWeight:"900",color:isDark?"#E0D4FF":COLORS.purple}}>{event.discount_text}</Text>}</View>
-       {!!event.description&&<Text style={{fontSize:12,lineHeight:18,color:isDark?"#C9C2D6":COLORS.muted}}>{event.description}</Text>}
-       <Text style={{fontSize:11,color:isDark?"#AAA3B5":"#8F899B"}}>{endLabel}</Text>
-     </View>;})}
-   </View>}
-   {(()=>{const durations=Array.from(new Set([...studioClasses.map(item=>Number(item.duration_minutes||0)),...(detailStudio.classDurations||[]).map(Number),Number(detailStudio.duration||0)].filter(value=>value>0))).sort((a,b)=>a-b);const classPrices=studioClasses.map(item=>Number(item.price||0)).filter(value=>value>0);const publicPrices=studioPublicPrices.map(item=>Number(item.amount_krw||0)).filter(value=>value>0);const amounts=classPrices.length?classPrices:publicPrices;const priceLabel=amounts.length?(amounts.length===1?"₩"+amounts[0].toLocaleString("ko-KR"):"₩"+Math.min(...amounts).toLocaleString("ko-KR")+" ~ ₩"+Math.max(...amounts).toLocaleString("ko-KR")):"가격표 확인 필요";const pricePeriod=classPrices.length?"수업 등록 가격":(studioPublicPrices.find(item=>Number(item.amount_krw||0)>0)?.price_period||"등록된 가격표");return <View style={{marginHorizontal:0,marginTop:14}}>
-     <Text style={{fontSize:15,fontWeight:"900",color:isDark?"#F4F0FA":COLORS.ink,marginBottom:9}}>등록 전 핵심 정보</Text>
-     <View style={{flexDirection:"row",gap:8}}>
-       <Pressable onPress={()=>{setDetailInfoTab("schedule");setDetailTab("classes");}} style={{flex:1,minHeight:94,padding:11,borderRadius:13,backgroundColor:isDark?"#29292F":"#E9E9ED",borderWidth:1,borderColor:isDark?"#3B3B44":"#DEDEE4"}}><Ionicons name="time-outline" size={19} color={isDark?"#E2E2E8":"#555560"}/><Text style={{fontSize:11,color:isDark?"#C1C1CA":"#666671",marginTop:6}}>수업 시간</Text><Text numberOfLines={1} style={{fontSize:17,fontWeight:"900",color:isDark?"#F2F2F5":"#34343D",marginTop:2}}>{durations.length?durations.map(value=>value+"분").join(" · "):"정보 미등록"}</Text></Pressable>
-       <Pressable onPress={()=>{setDetailInfoTab("price");setDetailTab("classes");}} style={{flex:1,minHeight:94,padding:11,borderRadius:13,backgroundColor:isDark?"#29292F":"#E9E9ED",borderWidth:1,borderColor:isDark?"#3B3B44":"#DEDEE4"}}><Ionicons name="wallet-outline" size={19} color={isDark?"#E2E2E8":"#555560"}/><Text style={{fontSize:11,color:isDark?"#C1C1CA":"#666671",marginTop:6}}>수업 가격</Text><Text numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit={false} style={{fontSize:16,fontWeight:"900",color:isDark?"#F2F2F5":"#34343D",marginTop:2}}>{amounts.length?priceLabel:"정보 미등록"}</Text><Text numberOfLines={1} style={{fontSize:10,color:isDark?"#C1C1CA":"#666671",marginTop:2}}>{amounts.length?pricePeriod:"학원 문의 필요"}</Text></Pressable>
-     </View>
-     <View style={{flexDirection:"row",gap:8,marginTop:8}}>
-       <Pressable onPress={()=>setDetailTab("photos")} style={{flex:1,minHeight:44,padding:11,borderRadius:12,backgroundColor:isDark?"#29292F":"#E9E9ED",flexDirection:"row",alignItems:"center",gap:7}}><Ionicons name="images-outline" size={18} color={isDark?"#E2E2E8":"#555560"}/><Text style={{fontSize:12,fontWeight:"800",color:isDark?"#F2F2F5":"#34343D"}}>학원 사진 보기</Text></Pressable>
-       <Pressable onPress={()=>{setDetailInfoTab("schedule");setDetailTab("classes");}} style={{flex:1,minHeight:44,padding:11,borderRadius:12,backgroundColor:isDark?"#29292F":"#E9E9ED",flexDirection:"row",alignItems:"center",gap:7}}><Ionicons name="calendar-outline" size={18} color={isDark?"#E2E2E8":"#555560"}/><Text style={{fontSize:12,fontWeight:"800",color:isDark?"#F2F2F5":"#34343D"}}>시간표 확인</Text></Pressable>
-     </View>
-   </View>})()}
-   <View style={{marginHorizontal:0,marginTop:16}}>
-     {detailStudio.address&&<View style={styles.infoRow}><Text style={styles.infoLabel}>주소</Text><Text style={styles.infoValue}>{detailStudio.address}</Text></View>}
-     {(detailStudio.address||detailStudio.lat)&&<Pressable style={styles.detailBtn} onPress={()=>requestDirections(detailStudio)}><Text style={styles.detailBtnText}>길찾기 열기 · {mapProvider==="kakao"?"카카오맵":mapProvider==="google"?"구글 지도":"앱 선택"}</Text></Pressable>}
-     <View style={styles.infoRow}><Text style={styles.infoLabel}>연령</Text><Text style={styles.infoValue}>{[detailStudio.adult?"성인":null,detailStudio.kids?"키즈":null].filter(Boolean).join(" · ")||"미등록"}</Text></View>
-     <View style={styles.infoRow}><Text style={styles.infoLabel}>레벨</Text><Text style={styles.infoValue}>{detailStudio.level.join(" · ")||"미등록"}</Text></View>
-     <View style={styles.infoRow}><Text style={styles.infoLabel}>전화</Text><Text style={styles.infoValue}>{detailStudio.phone||"미등록"}</Text></View>
-     {detailStudio.phone&&<Pressable style={styles.detailBtn} onPress={()=>Linking.openURL("tel:"+detailStudio.phone).catch(()=>Alert.alert("전화 연결","전화 앱을 열 수 없습니다."))}><Text style={styles.detailBtnText}>전화 문의 · {detailStudio.phone}</Text></Pressable>}
-     <Text style={styles.detailDisclaimer}>가격과 시간표는 학원 또는 관리자에게 확인된 등록 정보만 표시합니다. 최신 여부를 확인해 주세요.</Text>
-     <Pressable style={styles.detailBtn} onPress={async()=>{if(!supabase){Alert.alert("제보","로그인이 필요한 기능입니다.");return;}const {data}=await supabase.auth.getSession();if(!data.session){Alert.alert("로그인 필요","학원 정보 제보는 로그인 후 이용할 수 있어요.",[{text:"취소",style:"cancel"},{text:"로그인",onPress:()=>router.push("/account")}]);return;}setReportCategory("기타");setReportDescription("");setReportOpen(true);}}><Text style={styles.detailBtnText}>학원 정보 오류 제보</Text></Pressable>
-   </View>
- </>}
-{detailTab==="classes"&&
- <View style={{marginHorizontal:0,marginTop:8}}>
-  <Text style={styles.sectionTitle}>수업 정보</Text>
-  <View style={{flexDirection:"row",gap:8,marginBottom:10}}>{([{id:"price",label:"가격 정보"},{id:"schedule",label:"시간표"}] as const).map(tab=><Pressable key={tab.id} onPress={()=>setDetailInfoTab(tab.id)} style={{flex:1,paddingVertical:11,borderRadius:10,borderWidth:1,borderColor:detailInfoTab===tab.id?COLORS.purple:COLORS.line,backgroundColor:isDark?"#242424":detailInfoTab===tab.id?COLORS.pale:"#FFFFFF",alignItems:"center"}}><Text style={{fontSize:13,fontWeight:"800",color:detailInfoTab===tab.id?COLORS.purple:COLORS.muted}}>{tab.label}</Text></Pressable>)}</View>
-  {detailInfoTab==="price"&&<View>
-   {studioClasses.filter(item=>Number(item.price||0)>0).map(item=><View key={"class-price-"+item.id} style={styles.classBlock}><Text style={styles.classTitle}>{item.title}</Text><Text style={{fontSize:15,fontWeight:"900",color:COLORS.purple,marginTop:5}}>₩{Number(item.price).toLocaleString("ko-KR")}</Text><Text style={styles.classMeta}>{[item.duration_minutes?item.duration_minutes+"분":null,item.audience==="adult"?"성인":item.audience==="kids"?"키즈":null,item.level].filter(Boolean).join(" · ")}</Text></View>)}
-   {studioPublicPrices.map(item=><View key={"public-price-"+item.id} style={styles.classBlock}>{item.amount_krw!==null&&<Text style={styles.classTitle}>{item.price_period||"등록 가격"} · ₩{Number(item.amount_krw).toLocaleString("ko-KR")}</Text>}<Image source={{uri:item.image_url}} style={{width:"100%",height:230,borderRadius:10,backgroundColor:"#FFFFFF",marginTop:6}} resizeMode="contain"/></View>)}
-   {!studioClasses.some(item=>Number(item.price||0)>0)&&!studioPublicPrices.length&&<Text style={styles.filterHint}>가격 정보가 아직 등록되지 않았습니다. 정확한 금액은 학원에 문의해 주세요.</Text>}
-  </View>}
-  {detailInfoTab==="schedule"&&<View>
-   {studioClasses.map(item=><View key={"class-schedule-"+item.id} style={styles.classBlock}><Text style={styles.classTitle}>{item.title}</Text><Text style={styles.classMeta}>{[item.duration_minutes?item.duration_minutes+"분":null,item.audience==="adult"?"성인":item.audience==="kids"?"키즈":null,item.level,item.class_type].filter(Boolean).join(" · ")||"수업 세부 정보"}</Text>{item.class_sessions.map((session,index)=><Text key={item.id+"-session-"+index} style={styles.sessionText}>{session.start_time}{session.end_time?" ~ "+session.end_time:""}{session.note?" · "+session.note:""}</Text>)}</View>)}
-   {studioPublicSchedules.map(item=><View key={"public-schedule-"+item.id} style={styles.classBlock}>{!!item.schedule_text&&<Text style={styles.classTitle}>{item.schedule_text}</Text>}<Image source={{uri:item.image_url}} style={{width:"100%",height:230,borderRadius:10,backgroundColor:"#FFFFFF",marginTop:6}} resizeMode="contain"/></View>)}
-   {!studioClasses.length&&!studioPublicSchedules.length&&<Text style={styles.filterHint}>시간표가 아직 등록되지 않았습니다. 수업 요일과 시간은 학원에 문의해 주세요.</Text>}
-  </View>}
-  <View style={{marginTop:16}}><Text style={styles.sectionTitle}>연령 및 레벨</Text>
-   <View style={styles.infoRow}><Text style={styles.infoLabel}>연령</Text><Text style={styles.infoValue}>{[detailStudio.adult?"성인":null,detailStudio.kids?"키즈":null].filter(Boolean).join(" · ")||"미등록"}</Text></View>
-   <View style={styles.infoRow}><Text style={styles.infoLabel}>레벨</Text><Text style={styles.infoValue}>{detailStudio.level.join(" · ")||"미등록"}</Text></View>
-   <Text style={styles.detailDisclaimer}>가격과 시간표는 학원 또는 관리자에게 확인된 등록 정보만 표시합니다. 최신 여부를 확인해 주세요.</Text>
-  </View>
- </View>
-}
-{detailTab==="notices"&&<><Text style={[styles.sectionTitle,{marginHorizontal:2}]}>학원 안내</Text>{String(detailStudio.description||"").trim().length>0&&<><Text style={[styles.sectionTitle,{marginHorizontal:2}]}>학원 소개</Text><Text style={styles.detailDescription}>{cleanPublicText(detailStudio.description)}</Text></>}
-          {!!detailStudio.websiteUrl&&!/(blog\.naver\.com|m\.blog\.naver\.com|blog\.daum\.net|tistory\.com)/i.test(detailStudio.websiteUrl)&&<View style={styles.infoRow}><Text style={styles.infoLabel}>공식 홈페이지</Text><Pressable onPress={()=>Linking.openURL(detailStudio.websiteUrl!).catch(()=>Alert.alert("홈페이지 연결","사이트를 열 수 없습니다."))}><Text style={styles.photoSourceLink}>홈페이지 방문 ›</Text></Pressable></View>}
-          {!!(detailStudio.websiteUrl&&/(blog\.naver\.com|m\.blog\.naver\.com|blog\.daum\.net|tistory\.com)/i.test(detailStudio.websiteUrl)?detailStudio.websiteUrl:detailStudio.sourceUrl&&/(blog\.naver\.com|m\.blog\.naver\.com|blog\.daum\.net|tistory\.com)/i.test(detailStudio.sourceUrl)?detailStudio.sourceUrl:null)&&<View style={styles.infoRow}><Text style={styles.infoLabel}>공식 블로그</Text><Pressable style={{flex:1,alignItems:"flex-end",justifyContent:"center",minHeight:38,paddingVertical:6}} onPress={()=>Linking.openURL((detailStudio.websiteUrl&&/(blog\.naver\.com|m\.blog\.naver\.com|blog\.daum\.net|tistory\.com)/i.test(detailStudio.websiteUrl)?detailStudio.websiteUrl:detailStudio.sourceUrl!)!).catch(()=>Alert.alert("블로그 연결","블로그를 열 수 없습니다."))}><Text style={[styles.photoSourceLink,{textAlign:"right",lineHeight:18}]} numberOfLines={2}>공식 블로그 방문 ›</Text></Pressable></View>}
-          {!detailStudio.websiteUrl&&!(detailStudio.sourceUrl&&/(blog\.naver\.com|m\.blog\.naver\.com|blog\.daum\.net|tistory\.com)/i.test(detailStudio.sourceUrl))&&<View style={styles.infoRow}><Text style={styles.infoLabel}>공식 홈페이지·블로그</Text><Text style={{fontSize:12,color:COLORS.muted,flex:1}}>없음 · 학원에서 등록하면 표시됩니다.</Text></View>}
-
-          <Text style={styles.sectionTitle}>공지사항</Text><View style={{marginHorizontal:2,marginTop:10,padding:16,borderRadius:12,backgroundColor:isDark?"#1E1E2E":"#F0EEFF",borderWidth:1,borderColor:isDark?"#4A3F7A":"#C4B5FD"}}><Text style={{fontSize:13,fontWeight:"900",color:isDark?"#E2D9FF":"#3B1FA3"}}>공지사항</Text>{studioOwnerNotices.length?studioOwnerNotices.map(item=><View key={"owner-notice-"+String(item?.id??"notice")} style={{borderTopWidth:1,borderTopColor:isDark?"#4A3F7A":"#C4B5FD",paddingTop:10,marginTop:9}}><View style={{flexDirection:"row",alignItems:"center",gap:7,marginBottom:7}}><View style={{width:34,height:34,borderRadius:17,backgroundColor:"#EEE9FF",alignItems:"center",justifyContent:"center",overflow:"hidden"}}>{item.author_avatar_url?<Image source={{uri:item.author_avatar_url}} style={{width:34,height:34,borderRadius:17}}/>:<Ionicons name="person" size={17} color={COLORS.purple}/>}</View><View style={{flex:1}}><Text style={{fontSize:11,fontWeight:"900",color:COLORS.ink}}>{item.author_display_name||detailStudio.name}</Text><Text style={{fontSize:9,color:COLORS.muted}}>{detailStudio.name} · 학원 관리자</Text></View><Text style={{fontSize:10,color:COLORS.muted}}>{item?.created_at&&Number.isFinite(Date.parse(item.created_at))?new Date(item.created_at).toLocaleDateString("ko-KR"):"날짜 미확인"}</Text></View><Text style={{fontSize:13,fontWeight:"800",color:isDark?"#E2D9FF":"#3B1FA3"}}>{cleanPublicText(item?.title)||"공지"}</Text><Text style={{fontSize:12,lineHeight:18,color:isDark?"#B8ADDD":"#5B4FCF",marginTop:4}}>{cleanPublicText(item?.body)||"내용이 없습니다."}</Text><Text style={{fontSize:10,color:COLORS.muted,marginTop:5}}>{item?.created_at&&Number.isFinite(Date.parse(item.created_at))?new Date(item.created_at).toLocaleDateString("ko-KR"):"날짜 미확인"}</Text></View>):studioOwnerNoticesLoading?<ActivityIndicator color={COLORS.purple} style={{marginTop:12}}/>:<Text style={{fontSize:11,color:"#81798D",marginTop:7}}>등록된 공지사항이 없습니다.</Text>}{studioOwnerNoticesLoading&&studioOwnerNotices.length>0&&<ActivityIndicator color={COLORS.purple} style={{marginTop:12}}/>}{!studioOwnerNoticesLoading&&!studioOwnerNoticesHasMore&&studioOwnerNotices.length>0&&<Text style={{fontSize:10,color:COLORS.muted,textAlign:"center",marginTop:14}}>모든 공지를 확인했습니다.</Text>}</View></>}{detailTab==="photos"&&(studioGalleryLoading?<ActivityIndicator color={COLORS.purple} style={{margin:24}}/>:studioGalleryImages.length?<View style={{flexDirection:"row",flexWrap:"wrap",paddingHorizontal:0,gap:8,justifyContent:"space-between"}}>{studioGalleryImages.map((item:any)=>failedGalleryImageIds.includes(String(item.id))?<View key={String(item.id)} style={{width:"47%",height:170,borderRadius:10,backgroundColor:isDark?"#292633":"#F2F0F6",alignItems:"center",justifyContent:"center",padding:8}}><Text style={{fontSize:11,color:isDark?"#C7C1D3":"#777180",textAlign:"center"}}>사진을 불러오지 못했습니다.</Text></View>:<Pressable key={String(item.id)} onPress={()=>openPhotoViewer(item.image_url)} style={{width:"47%",height:170,borderRadius:10,overflow:"hidden",backgroundColor:"#F2F0F6",borderWidth:item.is_representative?2:0,borderColor:COLORS.purple}}><Image source={{uri:item.image_url}} style={{width:"100%",height:"100%"}} resizeMode="cover" onError={()=>setFailedGalleryImageIds(current=>current.includes(String(item.id))?current:[...current,String(item.id)])}/>{item.is_representative&&<View style={{position:"absolute",left:7,top:7,paddingHorizontal:8,paddingVertical:5,borderRadius:7,backgroundColor:COLORS.purple}}><Text style={{fontSize:10,fontWeight:"900",color:"#FFFFFF"}}>대표 사진</Text></View>}</Pressable>)}</View>:<Text style={[styles.filterHint,{marginHorizontal:2}]}>등록된 학원 사진이 없습니다.</Text>)}
-{detailTab==="reviews"&&<>
-<View style={[styles.classBlock,{marginHorizontal:0}]}>
- <Text style={styles.classTitle}>이 학원 리뷰</Text>
- <Text style={styles.photoCredit}>{studioReviews.length?"평균 별점 "+(studioReviews.reduce((sum,row)=>sum+Number(row.rating),0)/studioReviews.length).toFixed(1)+" · 리뷰 "+studioReviews.length+"개":"첫 리뷰를 남겨주세요."}</Text>
- <View style={{flexDirection:"row",gap:8,marginTop:12}}>
-  <Pressable onPress={()=>{setEditingReviewId(null);setReviewRating(5);setReviewPros("");setReviewCons("");setReviewAgeGroup(null);setReviewLevel(null);setReviewWeekdays([]);setReviewTimeBand(null);setReviewDuration(null);setReviewHandsOn(null);void openReviewComposer();}} style={[styles.applyButton,{flex:1,minHeight:46,justifyContent:"center"}]}><Text style={styles.applyText}>리뷰 작성</Text></Pressable>
-
- </View>
-</View>
-<Pressable onPress={()=>setVerifiedReviewsOnly(v=>!v)} style={{marginHorizontal:2,marginTop:8,marginBottom:12,minHeight:46,paddingVertical:12,borderRadius:10,backgroundColor:verifiedReviewsOnly?COLORS.pale:"#F8F7FA",alignItems:"center"}}><Text style={{fontSize:12,fontWeight:"800",color:COLORS.purple}}>{verifiedReviewsOnly?"전체 리뷰 보기":"인증 후기만 보기"}</Text></Pressable>
-{reviewsLoading?<ActivityIndicator color={COLORS.purple} style={{margin:20}}/>:((verifiedReviewsOnly?studioReviews.filter((item:any)=>!!item.verified_at):studioReviews).length?(verifiedReviewsOnly?studioReviews.filter((item:any)=>!!item.verified_at):studioReviews).map((item:any)=><View key={String(item.id)} style={[styles.classBlock,{marginHorizontal:0}]}>
- <Text style={styles.classTitle}>{"★".repeat(Number(item.rating))}{"☆".repeat(5-Number(item.rating))}</Text>
- <Text style={styles.photoCredit}>{item.user_id===reviewUserId?"내 리뷰":"방문자 리뷰"} · {item.verified_at?"수강 인증":"일반 리뷰"} · {new Date(item.created_at).toLocaleDateString("ko-KR")}</Text>
- {(item.age_group||item.level||item.time_band||item.duration_minutes||item.hands_on_frequency||(Array.isArray(item.weekdays)&&item.weekdays.length>0))&&<Text style={styles.classMeta}>{[item.age_group,item.level,Array.isArray(item.weekdays)&&item.weekdays.length?"요일 "+item.weekdays.map((d:number)=>["일","월","화","수","목","금","토"][d]).join("·"):null,item.time_band,item.duration_minutes?item.duration_minutes+"분":null,item.hands_on_frequency?"핸즈온 "+item.hands_on_frequency:null].filter(Boolean).join(" · ")}</Text>}
- {(item.pros||item.cons)?<>{!!item.pros&&<><Text style={{fontSize:12,fontWeight:"900",color:COLORS.purple,marginTop:10}}>좋았던 점</Text><Text style={styles.sessionText}>{item.pros}</Text></>}{!!item.cons&&<><Text style={{fontSize:12,fontWeight:"900",color:"#B66B77",marginTop:10}}>아쉬웠던 점</Text><Text style={styles.sessionText}>{item.cons}</Text></>}</>:<Text style={styles.sessionText}>{item.content}</Text>}
- <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center",gap:10,marginTop:10}}>
-   {item.user_id===reviewUserId&&<><Pressable onPress={()=>beginStudioReviewEdit(item)} hitSlop={8} accessibilityRole="button" accessibilityLabel="내 리뷰 수정" style={{minHeight:36,paddingHorizontal:12,justifyContent:"center"}}><Text style={{fontSize:12,fontWeight:"800",color:COLORS.purple}}>수정</Text></Pressable>
-   <Pressable onPress={()=>deleteStudioReview(item)} hitSlop={8} accessibilityRole="button" accessibilityLabel="내 리뷰 삭제" style={{minHeight:36,paddingHorizontal:12,justifyContent:"center"}}><Text style={{fontSize:12,fontWeight:"800",color:"#C65B65"}}>삭제</Text></Pressable></>}
-   <Pressable onPress={()=>setReviewReportTarget(String(item.id))} style={{flexDirection:"row",alignItems:"center",gap:5,minHeight:36,paddingHorizontal:12,paddingVertical:7,borderRadius:9,borderWidth:1,borderColor:isDark?"#66518B":"#D8C9F2",backgroundColor:isDark?"#30263D":"#F7F2FF"}} accessibilityRole="button" accessibilityLabel="리뷰 신고"><Ionicons name="flag-outline" size={14} color={isDark?"#D8C6FF":COLORS.purple}/><Text style={{fontSize:12,fontWeight:"700",color:isDark?"#D8C6FF":COLORS.purple}}>신고</Text></Pressable>
-  </View>
-</View>):<Text style={styles.filterHint}>아직 등록된 리뷰가 없습니다.</Text>)}
-</>}</>}</>}
-</BottomSheetScrollView>
+{detailBody}
 {detailShowTop&&!reviewComposerOpen&&<Pressable onPress={()=>detailScrollRef.current?.scrollTo({y:0,animated:true})} accessibilityRole="button" accessibilityLabel="학원 상세정보 맨 위로 이동" style={{position:"absolute",right:18,bottom:Math.max(22,insets.bottom+12),width:46,height:46,borderRadius:23,backgroundColor:isDark?"#3A2D50":"#FFFFFF",borderWidth:1,borderColor:isDark?"#66518B":"#DED7EB",alignItems:"center",justifyContent:"center",elevation:5,shadowColor:"#000000",shadowOpacity:0.16,shadowRadius:8,shadowOffset:{width:0,height:3},zIndex:30}}><Ionicons name="arrow-up" size={21} color={isDark?"#E0D5F7":COLORS.purple}/></Pressable>}
 </BottomSheet></View></View></GestureHandlerRootView></Modal>
 
