@@ -72,6 +72,7 @@ const ICONS = {
   saveActive: require("../assets/ui/tab-saved-active.png"),
   compare: require("../assets/ui/tab-compare.png"),
   chevron: require("../assets/ui/chevron-down.png"),
+  map: require("../assets/ui/tab-home.png"),
 };
 
 const distanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
@@ -341,13 +342,15 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
           </>
         )}
       </BottomSheet>
-      {mode === "list" && index === 2 && (
+      {/* The tab bar is hidden whenever the list is raised, so "지도보기" takes its place. */}
+      {mode === "list" && index > 0 && (
         <Pressable
           onPress={() => sheetRef.current?.snapToIndex(0)}
           accessibilityRole="button"
           accessibilityLabel="지도 보기"
           style={[styles.mapButton, { bottom: bottomInset + 24, zIndex: 21 }]}
         >
+          <Image source={ICONS.map} style={styles.mapButtonIcon} />
           <Text style={styles.mapButtonText}>지도보기</Text>
         </Pressable>
       )}
@@ -420,9 +423,10 @@ const styles = StyleSheet.create({
   detailButtonText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
   mapButton: {
     position: "absolute", alignSelf: "center", paddingHorizontal: 18, height: 40, borderRadius: 20,
-    backgroundColor: PURPLE, alignItems: "center", justifyContent: "center",
+    backgroundColor: PURPLE, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center",
     shadowColor: "#1A0D40", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 10, elevation: 8,
   },
+  mapButtonIcon: { width: 16, height: 16, tintColor: "#FFFFFF" },
   mapButtonText: { color: "#FFFFFF", fontSize: 13, fontWeight: "700" },
   sortDim: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(20,15,31,0.45)" },
   sortSheet: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 20 },

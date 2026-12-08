@@ -171,17 +171,19 @@ export default function Home() {
   const mapListSheetSelectedHeight=mapListSheetCollapsedHeight+156;
   const listSheetRef=useRef<StudioListSheetHandle|null>(null);
   const [mapListSheetRaised,setMapListSheetRaised]=useState(false);
+  const [mapWrapHeight,setMapWrapHeight]=useState(0);
   const { height: windowHeight } = useWindowDimensions();
   const modalBottomInset = Math.max(insets.bottom, Platform.OS === "android" ? 24 : 0);
   const modalAvailableHeight = Math.max(1, windowHeight - insets.top - modalBottomInset - 16);
   const modalSheetHeight = Math.min(windowHeight * 0.88, modalAvailableHeight);
   const modalSheetStyle = {
-    height: modalSheetHeight,
-    maxHeight: modalSheetHeight,
+    // The sheet itself covers the system navigation area, so nothing shows under it.
+    height: modalSheetHeight + modalBottomInset,
+    maxHeight: modalSheetHeight + modalBottomInset,
     minHeight: 0,
     flexShrink: 1,
     padding: 16,
-    paddingBottom: 12,
+    paddingBottom: 12 + modalBottomInset,
   } as const;
   const bottomInsetPadding = useBottomPadding(0);
   const map = useRef<KakaoMapHandle | null>(null);
@@ -891,6 +893,12 @@ export default function Home() {
       setBackendState(current=>current==="loading"?"empty":current);
     }
   },[]);
+  // Pans (no zoom change, no new search) so the studio sits in the middle of the map area the studio sheet leaves visible.
+  const centerStudioAboveSheet=useCallback((studio:Studio)=>{
+    const covered=mapWrapHeight>0?Math.min(mapListSheetSelectedHeight,mapWrapHeight*0.8):0;
+    const shift=mapWrapHeight>0?(covered/2)/mapWrapHeight*region.latitudeDelta:0;
+    map.current?.panTo(studio.lat-shift,studio.lng);
+  },[mapWrapHeight,mapListSheetSelectedHeight,region.latitudeDelta]);
   const handleMapMarkerPress=useCallback((id:string)=>{
     const studio=results.find(item=>item.id===id)||globalSearchStudios.find(item=>item.id===id);
     if(!studio)return;
@@ -900,7 +908,8 @@ export default function Home() {
     }
     // The list sheet switches to this studio (same sheet, list hidden).
     setSelected(studio);
-  },[results,globalSearchStudios]);
+    centerStudioAboveSheet(studio);
+  },[results,globalSearchStudios,centerStudioAboveSheet]);
   const allListAreas=useMemo(()=>[...new Set([...directoryAreas,...studios.map(studio=>studio.area)].filter(area=>area&&area!=="지역 정보 없음").map(canonicalArea))].sort((a,b)=>a.localeCompare(b,"ko")),[directoryAreas,studios]);
   const directoryLoadRequestId=useRef(0);
   const directoryLoadedRef=useRef(false);
@@ -2081,8 +2090,8 @@ export default function Home() {
   // 지도 목록 시트: 학원을 고르면 같은 시트에 그 학원이 뜨고 지도가 그 위치로 이동한다.
   const selectStudioOnMap=useCallback((studio:Studio)=>{
     setSelected(studio);
-    map.current?.animateToRegion({latitude:studio.lat,longitude:studio.lng,latitudeDelta:region.latitudeDelta,longitudeDelta:region.longitudeDelta},350);
-  },[region.latitudeDelta,region.longitudeDelta]);
+    centerStudioAboveSheet(studio);
+  },[centerStudioAboveSheet]);
   const clearSelectedStudio=useCallback(()=>setSelected(null),[]);
   const openStudioDetailFromSheet=useCallback((studio:Studio)=>{void openDetail(studio);},[openDetail]);
   const handleStudioCardPress=(studio:Studio)=>{
@@ -2148,7 +2157,7 @@ export default function Home() {
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0,flexShrink:0}} contentContainerStyle={styles.quickFilters}><Pressable accessibilityRole="button" accessibilityLabel={activeFilters>0?`필터, ${activeFilters}개 적용됨`:"필터"} onPress={()=>openFilters(null)} style={[styles.chip,activeFilters>0&&styles.chipActive]}><Image source={activeFilters>0?UI_ICONS.filterActive:UI_ICONS.filter} style={[{width:14,height:14},{tintColor:activeFilters>0?(isDark?"#E0D4FF":"#7A5AF9"):(isDark?"#D0CBD8":"#676767")}]}/><Text style={[styles.chipText,activeFilters>0&&styles.chipTextActive]}>필터</Text>{activeFilters>0&&<View style={styles.filterCount}><Text style={styles.filterCountText}>{activeFilters}</Text></View>}</Pressable>{visibleFilterSections.map(section=>{const count=filterSectionCount(section.key);const on=count>0;return <Pressable key={section.key} accessibilityRole="button" accessibilityLabel={on?`${section.label}, ${count}개 선택됨`:section.label} onPress={()=>openFilters(section.key)} style={[styles.chip,on&&styles.chipActive]}><Text style={[styles.chipText,on&&styles.chipTextActive]}>{section.label}{on&&<Text style={styles.chipCount}> {count}</Text>}</Text><Image source={on?UI_ICONS.chevronDownActive:UI_ICONS.chevronDown} style={[{width:12,height:12},isDark&&{tintColor:on?"#E0D4FF":"#D0CBD8"}]}/></Pressable>;})}</ScrollView>
     </View>
     <View style={styles.content}>
-      <View style={styles.mapWrap}>
+      <View style={styles.mapWrap} onLayout={event=>{const height=Math.round(event.nativeEvent.layout.height);setMapWrapHeight(current=>current===height?current:height);}}>
         <KakaoMap ref={map} initialRegion={region} markers={mapMarkers} selectedId={selected?.id??null} searchedIds={searchedStudioIds} compareIds={compareIds} currentLocation={locationGranted?currentLocation:null} onRegionChangeComplete={handleMapRegionChange} onMarkerPress={handleMapMarkerPress} darkMode={isDark} />
         {view==="map"&&<>
         {(!hasMapSearchRequested||mapMoved&&isAreaChanged)&&<Pressable style={styles.areaSearch} disabled={areaSearchSubmitting} onPress={searchArea} accessibilityRole="button"><Image source={UI_ICONS.refresh} style={[{width:16,height:16},isDark&&{tintColor:"#E4E4E7"}]}/><Text style={styles.areaSearchText}>{areaSearchSubmitting?"검색 중…":"현 지도에서 검색"}</Text></Pressable>}
@@ -2402,7 +2411,7 @@ export default function Home() {
       </SafeAreaView>
     </Modal>
     <Modal visible={regionPickerOpen} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={handleRegionPickerBack}>
-      <View style={[styles.modalShade,{paddingTop:insets.top,paddingBottom:modalBottomInset}]}>
+      <View style={[styles.modalShade,{paddingTop:insets.top}]}>
         <View style={[styles.modal,modalSheetStyle]}>
           <View style={styles.modalHead}>
             <Text style={styles.modalTitle}>지역 선택</Text>
@@ -2627,7 +2636,7 @@ export default function Home() {
       </View>
     </Modal>
     <Modal visible={filterOpen} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setFilterOpen(false)}>
-      <View style={[styles.modalShade,{paddingTop:insets.top,paddingBottom:modalBottomInset}]}>
+      <View style={[styles.modalShade,{paddingTop:insets.top}]}>
         <View style={[styles.modal,modalSheetStyle]}>
           <View style={styles.modalHead}>
             <Text style={styles.modalTitle}>검색 필터</Text>
