@@ -665,7 +665,8 @@ export default function Home() {
   const [eventStudioIds,setEventStudioIds]=useState<Set<string>>(()=>new Set());
   const [detailEvents,setDetailEvents]=useState<StudioCoupon[]>([]);
   useEffect(()=>{
-    if(!eventOnly)return;
+    // Loaded on open as well: map pins mark studios with a running event (promotion badge).
+    // Re-fetched when the event filter is turned on so the filter uses fresh data.
     let active=true;
     fetchActiveEventStudioIds().then(ids=>{if(active)setEventStudioIds(ids);}).catch(error=>{console.warn("Event studios unavailable:",error?.message||error);});
     return()=>{active=false;};
@@ -861,8 +862,8 @@ export default function Home() {
     const visible=new Map((hasMapSearchRequested?markerSource:[]).map(studio=>[studio.id,studio]));
     if(selected&&(!hasActiveMapFilters||results.some(studio=>studio.id===selected.id)))visible.set(selected.id,selected);
     return [...visible.values()].filter(studio=>!studio.isKakaoLiveSearch&&Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)&&Math.abs(studio.lat)<=90&&Math.abs(studio.lng)<=180)
-      .map(studio=>({id:studio.id,name:studio.name,area:studio.area,latitude:studio.lat,longitude:studio.lng}));
-  },[results,searchMatches,areaLocked,selected,hasMapSearchRequested,hasActiveMapFilters]);
+      .map(studio=>({id:studio.id,name:studio.name,area:studio.area,latitude:studio.lat,longitude:studio.lng,saved:favoriteIds.includes(studio.id),promotion:studio.coupon||eventStudioIds.has(studio.id)}));
+  },[results,searchMatches,areaLocked,selected,hasMapSearchRequested,hasActiveMapFilters,favoriteIds,eventStudioIds]);
   const searchedStudioIds=useMemo(()=>hasActiveMapFilters?[]:searchMatches.map(item=>item.id),[searchMatches,hasActiveMapFilters]);
   const handleMapRegionChange=useCallback((next:Region,source:"programmatic"|"user"="user")=>{
     setRegion(next);
