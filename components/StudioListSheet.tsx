@@ -352,10 +352,13 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
               <Text style={[styles.headerTitle, { color: colors.ink }]}>
                 {titlePrefix} {statusText ? <Text style={[styles.headerStatus, { color: colors.muted }]}>{statusText}</Text> : <Text style={{ color: PURPLE }}>{studios.length}</Text>}
               </Text>
+              {/* Nothing to sort before the first search, while loading, on error, or with no results. */}
+              {!statusText && studios.length > 0 && (
               <Pressable onPress={() => setSortOpen(true)} hitSlop={10} style={styles.sortButton} accessibilityRole="button" accessibilityLabel={`정렬: ${sortLabel}`}>
                 <Text style={[styles.sortLabel, { color: colors.muted }]}>{sortLabel}</Text>
                 <Image source={ICONS.chevron} style={[styles.sortChevron, { tintColor: colors.muted }]} />
               </Pressable>
+              )}
             </View>
             <Animated.View style={[{ flex: 1 }, listStyle]} pointerEvents={index === 0 ? "none" : "auto"}>
               <BottomSheetFlatList
