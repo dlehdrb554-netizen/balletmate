@@ -2242,6 +2242,44 @@ export default function Home() {
     <View style={{flex:1,minWidth:0,gap:1}}><Text style={{fontSize:13,fontWeight:"800",color:dInk}}>이 학원 관리자이신가요?</Text><Text style={{fontSize:11,color:dMuted}}>시간표 이미지만 올려도 수강생에게 바로 보여요</Text></View>
     <View style={{flexDirection:"row",alignItems:"center",gap:2}}><Text style={{fontSize:12,fontWeight:"800",color:isDark?"#D8C6FF":COLORS.purple}}>등록하기</Text><Ionicons name="chevron-forward" size={12} color={isDark?"#D8C6FF":COLORS.purple}/></View>
   </Pressable>;
+  // 한눈에 보기 수강료: 주 2회 한 달 가격 기준. 없으면 주 1회 → 주 3회 → 주 4회 이상 → 한 달 무제한 → 횟수권 순으로, 실제 있는 가격을 기준과 함께 보여줌.
+  // 1회 체험은 대표 가격에서 빼고 따로 표시. 성인반 가격이 있으면 키즈반 가격은 쓰지 않음.
+  const detailRepresentativePrice=(()=>{
+    type PriceCandidate={kind:"weekly"|"unlimited"|"pack"|"other";freq:number;count:number;amount:number;label:string};
+    const candidates:PriceCandidate[]=[];
+    let trial:number|null=null;
+    const hasAdultPrice=studioClasses.some(item=>item.audience!=="kids"&&Number(item.price||0)>0);
+    studioClasses.forEach(item=>{
+      const amount=Number(item.price||0);
+      if(amount<=0||(hasAdultPrice&&item.audience==="kids"))return;
+      const days=new Set<number>([...(item.class_sessions||[]).map(session=>Number(session.weekday)),...(item.weekdays||[]).map(Number)]);
+      candidates.push({kind:days.size?"weekly":"other",freq:days.size,count:0,amount,label:""});
+    });
+    studioPublicPrices.forEach(item=>{
+      const amount=Number(item.amount_krw||0);
+      if(amount<=0)return;
+      const period=String(item.price_period||"").trim();
+      if(/체험/.test(period)||/^1\s*회/.test(period)){trial=trial===null?amount:Math.min(trial,amount);return;}
+      if(/무제한/.test(period)){candidates.push({kind:"unlimited",freq:0,count:0,amount,label:""});return;}
+      const week=period.match(/주\s*(\d+)\s*회/);
+      const pack=period.match(/(\d+)\s*회/);
+      if(pack&&!week&&!item.frequency_per_week){candidates.push({kind:"pack",freq:0,count:Number(pack[1]),amount,label:""});return;}
+      const freq=Number(item.frequency_per_week||(week?week[1]:0));
+      candidates.push({kind:freq>0?"weekly":"other",freq,count:0,amount,label:period});
+    });
+    const cheapest=(list:PriceCandidate[])=>list.length?list.reduce((a,b)=>b.amount<a.amount?b:a):null;
+    for(const freq of [2,1,3]){const pick=cheapest(candidates.filter(item=>item.kind==="weekly"&&item.freq===freq));if(pick)return {amount:pick.amount,basis:"주 "+freq+"회 기준",monthly:true,trial};}
+    const more=candidates.filter(item=>item.kind==="weekly"&&item.freq>=4).sort((a,b)=>a.freq-b.freq||a.amount-b.amount)[0];
+    if(more)return {amount:more.amount,basis:"주 "+more.freq+"회 기준",monthly:true,trial};
+    const unlimited=cheapest(candidates.filter(item=>item.kind==="unlimited"));
+    if(unlimited)return {amount:unlimited.amount,basis:"한 달 무제한",monthly:true,trial};
+    const pack=cheapest(candidates.filter(item=>item.kind==="pack"));
+    if(pack)return {amount:pack.amount,basis:pack.count+"회권",monthly:false,trial};
+    const other=cheapest(candidates.filter(item=>item.kind==="other"));
+    if(other)return {amount:other.amount,basis:other.label||"등록된 가격",monthly:false,trial};
+    return {amount:null as number|null,basis:"",monthly:false,trial};
+  })();
+  const formatManwon=(value:number)=>value>=10000?(Math.round(value/1000)/10).toLocaleString("ko-KR")+"만원":value.toLocaleString("ko-KR")+"원";
   const detailSectionHead=(title:string,more?:{label:string;onPress:()=>void})=><View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}>
     <Text style={{fontSize:16,fontWeight:"900",color:dInk}}>{title}</Text>
     {more&&<Pressable onPress={more.onPress} hitSlop={8} accessibilityRole="button" style={{flexDirection:"row",alignItems:"center",gap:1}}><Text style={{fontSize:12,fontWeight:"500",color:dSub}}>{more.label}</Text><Ionicons name="chevron-forward" size={13} color={dSub}/></Pressable>}
@@ -2364,9 +2402,9 @@ export default function Home() {
    </View>
  </>}
  {detailTab==="home"&&!detailIsSparse&&<>
-   {(()=>{const durations=Array.from(new Set([...studioClasses.map(item=>Number(item.duration_minutes||0)),...(detailStudio.classDurations||[]).map(Number),Number(detailStudio.duration||0)].filter(value=>value>0))).sort((a,b)=>a-b);const classPrices=studioClasses.map(item=>Number(item.price||0)).filter(value=>value>0);const publicPrices=studioPublicPrices.map(item=>Number(item.amount_krw||0)).filter(value=>value>0);const amounts=classPrices.length?classPrices:publicPrices;const won=(value:number)=>value%10000===0?(value/10000).toLocaleString("ko-KR")+"만":value.toLocaleString("ko-KR");const priceLabel=amounts.length?(Math.min(...amounts)===Math.max(...amounts)?won(amounts[0])+"원":won(Math.min(...amounts))+"~"+won(Math.max(...amounts))+"원"):"학원에 문의";const pricePeriod=amounts.length?(classPrices.length?"수업 등록 가격":(studioPublicPrices.find(item=>Number(item.amount_krw||0)>0)?.price_period||"등록된 가격표")):null;const reviewTime=!detailHasSchedule?detailReviewTimeStats:null;const cells:{icon:any;label:string;value:string;note?:string|null;muted?:boolean;tag?:string;ask?:boolean}[]=[
+   {(()=>{const durations=Array.from(new Set([...studioClasses.map(item=>Number(item.duration_minutes||0)),...(detailStudio.classDurations||[]).map(Number),Number(detailStudio.duration||0)].filter(value=>value>0))).sort((a,b)=>a-b);const reviewTime=!detailHasSchedule?detailReviewTimeStats:null;const repPrice=detailRepresentativePrice;const cells:{icon:any;label:string;value:string;note?:string|null;muted?:boolean;tag?:string;ask?:boolean;chip?:string|null}[]=[
      reviewTime?{icon:"time-outline",label:"수강생이 다니는 때",value:reviewTime.label,note:durations.length?"수업 "+durations.join(" · ")+"분":null,tag:"리뷰 "+reviewTime.count+"개 기준"}:{icon:"time-outline",label:"수업 시간",value:durations.length?durations.join(" · ")+"분":"정보 없음",muted:!durations.length},
-     {icon:"wallet-outline",label:"한 달 수강료",value:priceLabel,note:pricePeriod,muted:!amounts.length,ask:!amounts.length},
+     {icon:"wallet-outline",label:repPrice.amount!==null&&!repPrice.monthly?"수강료":"한 달 수강료",value:repPrice.amount!==null?formatManwon(repPrice.amount):"학원에 문의",note:repPrice.amount!==null?repPrice.basis:null,muted:repPrice.amount===null,ask:repPrice.amount===null,chip:repPrice.trial!==null?"체험 "+formatManwon(repPrice.trial):null},
      {icon:"person-outline",label:"대상",value:[detailStudio.adult?"성인":null,detailStudio.kids?"키즈":null].filter(Boolean).join(" · ")||"정보 없음",muted:!detailStudio.adult&&!detailStudio.kids},
      {icon:"bar-chart-outline",label:"레벨",value:detailStudio.level.join(" · ")||"정보 없음",muted:!detailStudio.level.length}];
    return <View style={{paddingHorizontal:16,paddingTop:20,paddingBottom:22,gap:12}}>
@@ -2376,6 +2414,7 @@ export default function Home() {
        <Text numberOfLines={2} style={{fontSize:16,fontWeight:"900",color:cell.muted?dSub:dInk}}>{cell.value}</Text>
        {!!cell.note&&<Text numberOfLines={1} style={{fontSize:10,color:dSub}}>{cell.note}</Text>}
        {!!cell.tag&&detailSourceTag(cell.tag)}
+       {!!cell.chip&&<View style={{alignSelf:"flex-start",marginTop:2,paddingHorizontal:6,paddingVertical:2,borderRadius:4,backgroundColor:isDark?"#38383F":"#FFFFFF"}}><Text style={{fontSize:10,fontWeight:"700",color:dMuted}}>{cell.chip}</Text></View>}
        {cell.ask&&!!detailStudio.phone&&<Pressable onPress={()=>callStudio(detailStudio.phone)} hitSlop={6} accessibilityRole="button" style={{flexDirection:"row",alignItems:"center",gap:2}}><Text style={{fontSize:11,fontWeight:"800",color:isDark?"#D8C6FF":COLORS.purple}}>전화로 물어보기</Text><Ionicons name="chevron-forward" size={12} color={isDark?"#D8C6FF":COLORS.purple}/></Pressable>}
      </View>)}</View>
      {!detailHasPrice&&!detailHasSchedule&&<View style={{flexDirection:"row",alignItems:"center",gap:10,padding:12,borderRadius:12,backgroundColor:isDark?"#2A2340":COLORS.pale}}>
