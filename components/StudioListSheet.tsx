@@ -1,6 +1,6 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Alert, Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import BottomSheet, { BottomSheetFlatList, type BottomSheetBackgroundProps, type BottomSheetHandleProps } from "@gorhom/bottom-sheet";
+import BottomSheet, { BottomSheetFlatList, BottomSheetFooter, type BottomSheetBackgroundProps, type BottomSheetFooterProps, type BottomSheetHandleProps } from "@gorhom/bottom-sheet";
 import Animated, { Extrapolation, FadeIn, interpolate, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { fetchStudioSortCounts, type StudioSortCounts } from "../lib/studioSortCounts";
 
@@ -55,8 +55,10 @@ type Props<T extends StudioListItem> = {
   selected: T | null;
   /** The studio's full detail, shown in place of the list (falls back to a short card + "상세 보기"). */
   studioContent?: React.ReactNode;
-  /** Sheet colour while the detail is shown (the detail is laid out on a grey surface). */
+  /** Sheet colour while the detail is shown. */
   studioBackground?: string;
+  /** Actions pinned to the bottom of the visible sheet while the detail is shown (저장 · 비교 · 길찾기 · 전화 문의). */
+  studioFooter?: React.ReactNode;
   favoriteIds: string[];
   compareIds: string[];
   eventStudioIds: Set<string>;
@@ -191,7 +193,7 @@ function StudioRow<T extends StudioListItem>({
 
 function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: React.Ref<StudioListSheetHandle>) {
   const {
-    studios, titlePrefix, statusText, origin, selected, studioContent, studioBackground, favoriteIds, compareIds, eventStudioIds,
+    studios, titlePrefix, statusText, origin, selected, studioContent, studioBackground, studioFooter, favoriteIds, compareIds, eventStudioIds,
     collapsedHeight, bottomInset, isDark,
     onSelectStudio, onClearSelected, onOpenDetail, onToggleFavorite, onToggleCompare, onRaisedChange,
   } = props;
@@ -309,6 +311,7 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
         animatedIndex={animatedIndex}
         handleComponent={handleProps => <FadingHandle {...handleProps} color={colors.handle} />}
         backgroundComponent={backgroundProps => <SheetBackground {...backgroundProps} color={mode === "studio" && studioContent ? (studioBackground ?? colors.bg) : colors.bg} />}
+        footerComponent={mode === "studio" && selected && studioContent && studioFooter ? (footerProps: BottomSheetFooterProps) => <BottomSheetFooter {...footerProps}>{studioFooter}</BottomSheetFooter> : undefined}
         keyboardBehavior="interactive"
         android_keyboardInputMode="adjustResize"
         style={styles.sheetShadow}
