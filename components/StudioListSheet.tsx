@@ -1,7 +1,7 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Alert, Image, Modal, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import BottomSheet, { BottomSheetFlatList, BottomSheetFooter, type BottomSheetBackgroundProps, type BottomSheetFooterProps, type BottomSheetHandleProps } from "@gorhom/bottom-sheet";
-import Animated, { Extrapolation, FadeIn, interpolate, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { fetchStudioSortCounts, type StudioSortCounts } from "../lib/studioSortCounts";
 
 /**
@@ -319,12 +319,7 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
         style={styles.sheetShadow}
         containerStyle={{ zIndex: 20, elevation: 20 }}
       >
-        {mode === "studio" && selected && studioContent && (
-          // The detail has its own header with a close (×) button, which brings the list back.
-          <Animated.View key={selected.id} entering={FadeIn.duration(180)} style={{ flex: 1 }}>
-            {studioContent}
-          </Animated.View>
-        )}
+        {mode === "studio" && selected && studioContent && studioContent}
         {mode === "studio" && selected && !studioContent && (
           <Animated.View key={selected.id} entering={FadeIn.duration(180)}>
             <View style={styles.studioTop}>
