@@ -252,16 +252,17 @@ export default function Home() {
   };
   const getRecentStudioTarget=async(query:string)=>{
     const key=recentSearchCacheKey(query);
-    const inMemory=recentStudioTargetsRef.current.get(key);
-    if(inMemory)return inMemory;
+    const valid=(target:any):target is Studio=>!!target&&typeof target.id==="string"
+      &&Number.isFinite(target.lat)&&Number.isFinite(target.lng)&&studioMatchesSearchText(query,target);
+    const memory=recentStudioTargetsRef.current.get(key);
+    if(valid(memory))return memory;
+    recentStudioTargetsRef.current.delete(key);
     try{
       const raw=await AsyncStorage.getItem("recent_search_targets_v1");
       const saved=raw?JSON.parse(raw):{};
       const cached=saved&&typeof saved==="object"?saved[key]:null;
-      if(cached&&typeof cached.id==="string"&&Number.isFinite(cached.lat)&&Number.isFinite(cached.lng)){
-        recentStudioTargetsRef.current.set(key,cached as Studio);
-        return cached as Studio;
-      }
+      if(valid(cached)){recentStudioTargetsRef.current.set(key,cached);return cached;}
+      if(cached){delete saved[key];await AsyncStorage.setItem("recent_search_targets_v1",JSON.stringify(saved));}
     }catch{}
     return null;
   };
@@ -374,12 +375,33 @@ export default function Home() {
   const [studioGalleryImages,setStudioGalleryImages]=useState<any[]>([]);
   const [failedGalleryImageIds,setFailedGalleryImageIds]=useState<string[]>([]);
   const [photoViewerUrl,setPhotoViewerUrl]=useState<string|null>(null);
+  const [photoViewerImages,setPhotoViewerImages]=useState<string[]>([]);
+  const [photoViewerIndex,setPhotoViewerIndex]=useState(0);
+  const photoViewerImagesRef=useRef<string[]>([]);
+  const photoViewerIndexRef=useRef(0);
   const photoViewerScale=useSharedValue(1);
   const photoViewerBaseScale=useSharedValue(1);
   const photoViewerPinch=useMemo(()=>Gesture.Pinch().onUpdate(event=>{photoViewerScale.value=Math.min(4,Math.max(1,photoViewerBaseScale.value*event.scale));}).onEnd(()=>{if(photoViewerScale.value<1.05){photoViewerScale.value=withSpring(1);photoViewerBaseScale.value=1;}else photoViewerBaseScale.value=photoViewerScale.value;}),[]);
   const photoViewerAnimatedStyle=useAnimatedStyle(()=>({transform:[{scale:photoViewerScale.value}]}));
-  const openPhotoViewer=useCallback((url:string)=>{photoViewerScale.value=1;photoViewerBaseScale.value=1;setPhotoViewerUrl(url);},[]);
-  const closePhotoViewer=useCallback(()=>{setPhotoViewerUrl(null);photoViewerScale.value=1;photoViewerBaseScale.value=1;},[]);
+  const changePhotoViewer=(direction:number)=>{
+    const images=photoViewerImagesRef.current;
+    const next=Math.max(0,Math.min(images.length-1,photoViewerIndexRef.current+direction));
+    if(next===photoViewerIndexRef.current)return;
+    photoViewerIndexRef.current=next;setPhotoViewerIndex(next);setPhotoViewerUrl(images[next]);
+    photoViewerScale.value=1;photoViewerBaseScale.value=1;
+  };
+  const photoViewerSwipe=useMemo(()=>Gesture.Pan().activeOffsetX([-24,24]).failOffsetY([-28,28]).onEnd(event=>{
+    if(Math.abs(event.translationX)>65)runOnJS(changePhotoViewer)(event.translationX<0?1:-1);
+  }),[]);
+  const photoViewerGesture=useMemo(()=>Gesture.Simultaneous(photoViewerPinch,photoViewerSwipe),[photoViewerPinch,photoViewerSwipe]);
+  const openPhotoViewer=useCallback((url:string)=>{
+    const images=[...new Set(studioGalleryImages.filter(item=>item?.image_url&&!failedGalleryImageIds.includes(String(item.id))).map(item=>String(item.image_url)))];
+    const list=images.length?images:[url],initial=Math.max(0,images.indexOf(url));
+    photoViewerImagesRef.current=list;photoViewerIndexRef.current=initial;
+    setPhotoViewerImages(list);setPhotoViewerIndex(initial);setPhotoViewerUrl(list[initial]||url);
+    photoViewerScale.value=1;photoViewerBaseScale.value=1;
+  },[studioGalleryImages,failedGalleryImageIds]);
+  const closePhotoViewer=useCallback(()=>{setPhotoViewerUrl(null);setPhotoViewerImages([]);photoViewerImagesRef.current=[];photoViewerIndexRef.current=0;photoViewerScale.value=1;photoViewerBaseScale.value=1;},[]);
   const [studioGalleryLoading,setStudioGalleryLoading]=useState(false);
   const [reviewsLoading,setReviewsLoading]=useState(false);
   const [reviewRating,setReviewRating]=useState(5);
@@ -1818,7 +1840,7 @@ export default function Home() {
   const searchArea=async()=>{
     const requestId=++areaSearchRequestId.current;
     const target=region;
-    const queryAtStart=search.trim();
+    const queryAtStart=(committedSearch||search).trim();
     const normalizedTerm=queryAtStart.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
     areaSearchLoadingRef.current=true;
     setAreaSearchSubmitting(true);
@@ -2521,7 +2543,7 @@ export default function Home() {
     </View>
     <View style={styles.content}>
       <View style={styles.mapWrap} onLayout={event=>{const height=Math.round(event.nativeEvent.layout.height);setMapWrapHeight(current=>current===height?current:height);}}>
-        <KakaoMap ref={map} initialRegion={region} markers={mapMarkers} selectedId={selected?.id??null} searchedIds={searchedStudioIds} compareIds={compareIds} currentLocation={locationGranted?currentLocation:null} onRegionChangeComplete={handleMapRegionChange} onMarkerPress={handleMapMarkerPress} onUserGesture={handleMapUserGesture} darkMode={isDark} />
+        {view==="map"&&<KakaoMap ref={map} initialRegion={region} markers={mapMarkers} selectedId={selected?.id??null} searchedIds={searchedStudioIds} compareIds={compareIds} currentLocation={locationGranted?currentLocation:null} onRegionChangeComplete={handleMapRegionChange} onMarkerPress={handleMapMarkerPress} onUserGesture={handleMapUserGesture} darkMode={isDark} />}
         {view==="map"&&<>
         {(!hasMapSearchRequested||mapMoved&&isAreaChanged)&&<Pressable style={styles.areaSearch} disabled={areaSearchSubmitting} onPress={searchArea} accessibilityRole="button"><Image source={UI_ICONS.refresh} style={[{width:16,height:16},isDark&&{tintColor:"#E4E4E7"}]}/><Text style={styles.areaSearchText}>{areaSearchSubmitting?"검색 중…":"현 지도에서 검색"}</Text></Pressable>}
         {backendState==="error"&&<View style={{position:"absolute",top:12,left:16,right:16,zIndex:5,alignItems:"center",padding:12,borderRadius:12,backgroundColor:isDark?"#302323":"#FFF1F0",borderWidth:1,borderColor:isDark?"#68403D":"#F0C8C4"}}><Text style={{fontSize:12,color:isDark?"#FFDAD6":"#9B302A",textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:8,borderRadius:9,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"900",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></View>}
@@ -2944,11 +2966,18 @@ export default function Home() {
       </View>
     </Modal>
     <Modal visible={!!photoViewerUrl} transparent={false} animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closePhotoViewer}>
-      <View style={{flex:1,backgroundColor:"#000000",justifyContent:"center",alignItems:"center"}}>
-        <Pressable onPress={closePhotoViewer} hitSlop={12} style={{position:"absolute",top:insets.top+10,right:18,zIndex:5,width:44,height:44,borderRadius:22,backgroundColor:"rgba(35,35,35,0.78)",alignItems:"center",justifyContent:"center"}} accessibilityRole="button" accessibilityLabel="사진 확대 보기 닫기"><Ionicons name="close" size={26} color="#FFFFFF"/></Pressable>
-        {photoViewerUrl&&<GestureDetector gesture={photoViewerPinch}><ReanimatedAnimated.View style={{width:"100%",height:"82%",alignItems:"center",justifyContent:"center",overflow:"hidden"}}><ReanimatedAnimated.Image source={{uri:photoViewerUrl}} resizeMode="contain" style={[{width:"100%",height:"100%"},photoViewerAnimatedStyle]}/></ReanimatedAnimated.View></GestureDetector>}
-        <Text style={{position:"absolute",bottom:Math.max(24,insets.bottom+18),fontSize:12,color:"#FFFFFF",opacity:0.82}}>두 손가락으로 확대하거나 축소하세요</Text>
-      </View>
+      <GestureHandlerRootView style={{flex:1,backgroundColor:"#000000"}}>
+        <View style={{flex:1,justifyContent:"center",alignItems:"center"}}>
+          <Pressable onPress={closePhotoViewer} hitSlop={12} style={{position:"absolute",top:insets.top+10,right:18,zIndex:5,width:44,height:44,borderRadius:22,backgroundColor:"rgba(35,35,35,0.78)",alignItems:"center",justifyContent:"center"}} accessibilityRole="button" accessibilityLabel="사진 확대 보기 닫기"><Ionicons name="close" size={26} color="#FFFFFF"/></Pressable>
+          {photoViewerUrl&&<GestureDetector gesture={photoViewerGesture}><ReanimatedAnimated.View style={{width:"100%",height:"82%",alignItems:"center",justifyContent:"center",overflow:"hidden"}}><ReanimatedAnimated.Image source={{uri:photoViewerUrl}} resizeMode="contain" style={[{width:"100%",height:"100%"},photoViewerAnimatedStyle]}/></ReanimatedAnimated.View></GestureDetector>}
+          {photoViewerImages.length>1&&<View style={{position:"absolute",left:0,right:0,bottom:Math.max(54,insets.bottom+48),flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingHorizontal:20}}>
+            <Pressable onPress={()=>changePhotoViewer(-1)} disabled={photoViewerIndex===0} hitSlop={12} style={{width:42,height:42,borderRadius:21,backgroundColor:"rgba(35,35,35,0.78)",alignItems:"center",justifyContent:"center",opacity:photoViewerIndex===0?0.3:1}}><Ionicons name="chevron-back" size={24} color="#FFFFFF"/></Pressable>
+            <Text style={{color:"#FFFFFF",fontSize:12}}>{photoViewerIndex+1} / {photoViewerImages.length}</Text>
+            <Pressable onPress={()=>changePhotoViewer(1)} disabled={photoViewerIndex===photoViewerImages.length-1} hitSlop={12} style={{width:42,height:42,borderRadius:21,backgroundColor:"rgba(35,35,35,0.78)",alignItems:"center",justifyContent:"center",opacity:photoViewerIndex===photoViewerImages.length-1?0.3:1}}><Ionicons name="chevron-forward" size={24} color="#FFFFFF"/></Pressable>
+          </View>}
+          <Text style={{position:"absolute",bottom:Math.max(24,insets.bottom+18),fontSize:12,color:"#FFFFFF",opacity:0.82}}>좌우로 넘기고 두 손가락으로 확대·축소하세요</Text>
+        </View>
+      </GestureHandlerRootView>
     </Modal>
   </KeyboardAvoidingView></SafeAreaView>;
 }
