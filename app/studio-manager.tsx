@@ -391,6 +391,24 @@ export default function StudioManager(){
   }catch(error:any){Alert.alert("사진 삭제 실패",getUserErrorMessage(error,"사진을 삭제하지 못했습니다."));}
   finally{setSaving(false);}
  };
+ const deleteRepresentativeImage=async()=>{
+  if(!supabase||!owner||saving||!representativeImagePath)return;
+  const galleryItem=galleryImages.find(item=>item.is_active&&item.image_path===representativeImagePath);
+  if(galleryItem){await deactivateGalleryImage(galleryItem);return;}
+  setSaving(true);
+  try{
+   const path=representativeImagePath;
+   const {error}=await supabase.rpc("owner_update_studio_representative_image",{p_studio_id:studioId,p_image_path:null});
+   if(error)throw error;
+   setRepresentativeImagePath(null);
+   const bucket=path.includes("/gallery/")?"studio-public-materials":"studio-representative-images";
+   const {error:storageError}=await supabase.storage.from(bucket).remove([path]);
+   await load();
+   if(storageError)Alert.alert("대표 사진 연결 해제 완료","대표 사진 설정은 해제했지만 저장 파일 삭제는 실패했습니다. 다시 시도해 주세요.");
+   else Alert.alert("대표 사진 삭제 완료","대표 사진과 저장된 이미지 파일을 삭제했습니다.");
+  }catch(error:any){Alert.alert("대표 사진 삭제 실패",getUserErrorMessage(error,"대표 사진을 삭제하지 못했습니다."));}
+  finally{setSaving(false);}
+ };
  const pickMaterialImage=async(kind:"schedule"|"price")=>{
   const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:["images"],allowsMultipleSelection:false,quality:0.9});
   if(result.canceled||!result.assets[0])return;
@@ -577,6 +595,7 @@ export default function StudioManager(){
       <View style={{height:120,borderRadius:10,borderWidth:1,borderColor:C.line,backgroundColor:isDark?"#292633":"#F2F0F6",alignItems:"center",justifyContent:"center",overflow:"hidden"}}>
        {representativeImageUrl?<Image source={{uri:representativeImageUrl}} style={{width:"100%",height:"100%"}} resizeMode="cover"/>:<Text style={s.body}>미지정</Text>}
       </View>
+      {representativeImagePath&&button("대표 사진 삭제",()=>Alert.alert("대표 사진 삭제","대표 사진을 삭제하고 연결된 이미지 파일도 정리할까요?",[{text:"취소",style:"cancel"},{text:"삭제",style:"destructive",onPress:()=>void deleteRepresentativeImage()}]),saving,true)}
      </View>
      <View style={[s.item,{marginTop:18}]}><Text style={s.cardTitle}>전체 사진</Text><Text style={s.body}>사진을 누르면 대표 사진 설정 또는 삭제를 선택할 수 있습니다. 지정된 사진에는 표시가 붙습니다.</Text>
       {activeGalleryCount?<View style={{flexDirection:"row",flexWrap:"wrap",gap:8,marginTop:12}}>{galleryImages.filter(x=>x.is_active).map(item=><Pressable key={item.id} disabled={saving} onPress={()=>showGalleryActions(item)} style={{width:"31.5%",aspectRatio:1,borderRadius:10,overflow:"hidden",backgroundColor:isDark?"#292633":"#F2F0F6",borderWidth:representativeImagePath===item.image_path?3:0,borderColor:C.purple}}><Image source={{uri:supabase?.storage.from("studio-public-materials").getPublicUrl(item.image_path).data.publicUrl}} style={{width:"100%",height:"100%"}} resizeMode="cover"/>{representativeImagePath===item.image_path&&<View style={{position:"absolute",left:5,top:5}}><Text style={{fontSize:9,fontWeight:"900",color:"#FFFFFF",backgroundColor:C.purple,paddingHorizontal:5,paddingVertical:4,borderRadius:5}}>대표</Text></View>}</Pressable>)}</View>:<Text style={s.body}>등록된 갤러리 사진이 없습니다.</Text>}
