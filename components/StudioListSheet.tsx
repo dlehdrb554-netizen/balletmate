@@ -1,5 +1,5 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { Alert, Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, Modal, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import BottomSheet, { BottomSheetFlatList, BottomSheetFooter, type BottomSheetBackgroundProps, type BottomSheetFooterProps, type BottomSheetHandleProps } from "@gorhom/bottom-sheet";
 import Animated, { Extrapolation, FadeIn, interpolate, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { fetchStudioSortCounts, type StudioSortCounts } from "../lib/studioSortCounts";
@@ -101,7 +101,7 @@ const tagsFor = (s: StudioListItem) =>
 type Palette = { bg: string; ink: string; muted: string; line: string; tagBg: string; tagInk: string; icon: string; handle: string };
 
 /** Handle that fades out as the list reaches full height (Figma ③ has no handle). */
-function FadingHandle({ animatedIndex, style: handleStyle, color }: BottomSheetHandleProps & { color: string }) {
+function FadingHandle({ animatedIndex, style: handleStyle, color }: BottomSheetHandleProps & { color: string; style?: StyleProp<ViewStyle> }) {
   const fadeStyle = useAnimatedStyle(() => ({
     opacity: interpolate(animatedIndex.value, [1.6, 2], [1, 0], Extrapolation.CLAMP),
   }));
