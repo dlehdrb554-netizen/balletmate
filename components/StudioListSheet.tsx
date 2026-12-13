@@ -101,12 +101,12 @@ const tagsFor = (s: StudioListItem) =>
 type Palette = { bg: string; ink: string; muted: string; line: string; tagBg: string; tagInk: string; icon: string; handle: string };
 
 /** Handle that fades out as the list reaches full height (Figma ③ has no handle). */
-function FadingHandle({ animatedIndex, color }: BottomSheetHandleProps & { color: string }) {
-  const style = useAnimatedStyle(() => ({
+function FadingHandle({ animatedIndex, style: handleStyle, color }: BottomSheetHandleProps & { color: string }) {
+  const fadeStyle = useAnimatedStyle(() => ({
     opacity: interpolate(animatedIndex.value, [1.6, 2], [1, 0], Extrapolation.CLAMP),
   }));
   return (
-    <Animated.View style={[styles.handleWrap, style]}>
+    <Animated.View style={[handleStyle, styles.handleWrap, fadeStyle]}>
       <View style={[styles.handleBar, { backgroundColor: color }]} />
     </Animated.View>
   );
