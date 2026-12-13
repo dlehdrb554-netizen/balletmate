@@ -378,14 +378,11 @@ export default function StudioManager(){
   if(!supabase||!owner||saving)return;
   setSaving(true);
   try{
-   if(representativeImagePath===item.image_path){
-    const {error}=await supabase.rpc("owner_update_studio_representative_image",{p_studio_id:studioId,p_image_path:null});
-    if(error)throw error;
-    setRepresentativeImagePath(null);
-   }
-   const {error}=await supabase.from("studio_gallery_images").update({is_active:false}).eq("id",item.id).eq("studio_id",studioId);
+   const {data:deletedPath,error}=await supabase.rpc("owner_deactivate_studio_gallery_image",{p_studio_id:studioId,p_gallery_image_id:item.id});
    if(error)throw error;
-   const {error:storageError}=await supabase.storage.from("studio-public-materials").remove([item.image_path]);
+   if(representativeImagePath===item.image_path)setRepresentativeImagePath(null);
+   const storagePath=typeof deletedPath==="string"&&deletedPath?deletedPath:item.image_path;
+   const {error:storageError}=await supabase.storage.from("studio-public-materials").remove([storagePath]);
    if(storageError){
     console.warn("Gallery object cleanup failed after deactivation:",storageError.message);
     Alert.alert("사진 삭제 완료","갤러리와 대표 사진 연결은 해제했습니다. 이미지 파일 정리는 실패했지만 다시 노출되지는 않습니다.");
@@ -567,7 +564,7 @@ export default function StudioManager(){
   :(isAdmin||owner)?
    <>
     
-    <View style={{paddingVertical:7,paddingHorizontal:3}}><Text style={s.body}>{activeTab==="profile"?"학원 기본 정보와 운영 변경 이력을 관리합니다.":activeTab==="photos"?"사진 갤러리에서 로고와 대표 사진을 함께 관리합니다.":activeTab==="classes"?"시간표·가격표, 수업, 혜택과 수강 인증을 관리합니다.":"공지 목록을 확인하고 작성·수정·공개 여부를 관리합니다."}</Text></View>
+    <View style={{paddingVertical:7,paddingHorizontal:3}}><Text style={s.body}>{activeTab==="profile"?"학원 기본 정보와 운영 변경 이력을 관리합니다.":activeTab==="photos"?"사진 갤러리에서 대표 사진을 관리합니다.":activeTab==="classes"?"시간표·가격표, 수업, 혜택과 수강 인증을 관리합니다.":"공지 목록을 확인하고 작성·수정·공개 여부를 관리합니다."}</Text></View>
     {activeTab==="profile"&&<>
      <View style={s.card}><Text style={s.cardTitle}>학원 기본 정보</Text>{field("학원명",profileName,setProfileName,"학원명")}{field("지역/구",profileDistrict,setProfileDistrict,"예: 서울 강남구")}{field("주소",profileAddress,setProfileAddress,"사업장 주소")}{field("전화번호",profilePhone,setProfilePhone,"연락처","phone-pad")}{field("대표 홈페이지 URL",profileWebsite,setProfileWebsite,"일반 홈페이지·네이버 블로그·인스타그램 URL (https://)")}<TextInput value={profileDescription} onChangeText={setProfileDescription} placeholder="학원 소개를 입력하세요." multiline style={[s.input,{height:110,textAlignVertical:"top",paddingTop:12,marginTop:12}]}/><View style={{marginTop:16,padding:13,borderRadius:12,borderWidth:1,borderColor:C.line,backgroundColor:isDark?"#292633":"#FFFFFF"}}><Text style={s.itemTitle}>1회 쿠폰 제공 여부</Text><Text style={[s.body,{marginTop:4}]}>학원 상세 정보와 검색 카드에 표시되는 1회 쿠폰 제공 여부입니다. 할인·혜택 등록과는 별도로 관리됩니다.</Text><View style={{flexDirection:"row",gap:8,marginTop:12}}><Pressable onPress={()=>setProfileCouponAvailable(true)} style={{flex:1,paddingVertical:11,borderRadius:9,alignItems:"center",backgroundColor:profileCouponAvailable?C.purple:(isDark?"#383342":"#F2F0F6")}}><Text style={{fontWeight:"800",color:profileCouponAvailable?"#FFFFFF":C.ink}}>제공</Text></Pressable><Pressable onPress={()=>setProfileCouponAvailable(false)} style={{flex:1,paddingVertical:11,borderRadius:9,alignItems:"center",backgroundColor:!profileCouponAvailable?C.purple:(isDark?"#383342":"#F2F0F6")}}><Text style={{fontWeight:"800",color:!profileCouponAvailable?"#FFFFFF":C.ink}}>미제공</Text></Pressable></View></View>{button("기본 정보 저장",saveProfile,saving)}</View>
      <View style={s.card}><Text style={s.cardTitle}>최근 수정 이력</Text>{editHistory.length?editHistory.map(item=><View key={item.id} style={s.item}><Text style={s.itemTitle}>{item.entity==="studios"?"학원 기본 정보":item.entity==="studio_public_prices"?"가격표":item.entity==="studio_public_schedules"?"시간표":"공지사항"} · {item.action==="insert"?"등록":item.action==="delete"?"삭제":"수정"}</Text><Text style={s.body}>{new Date(item.created_at).toLocaleString("ko-KR")} · {(item.changed_fields||[]).map((field:string)=>(({name:"학원명",district:"지역",address:"주소",phone:"전화번호",website_url:"홈페이지",description:"소개",schedule_text:"시간표",amount_krw:"가격",price_period:"가격 기간",frequency_per_week:"주당 횟수",title:"공지 제목",body:"공지 내용",is_active:"공개 상태",expires_at:"만료일"} as Record<string,string>)[field]||field)).join(", ")||"변경 내용"}</Text></View>):<Text style={s.body}>수정 이력이 없습니다.</Text>}</View>
