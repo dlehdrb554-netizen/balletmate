@@ -1,7 +1,7 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Alert, Image, Modal, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import BottomSheet, { BottomSheetFlatList, BottomSheetFooter, type BottomSheetBackgroundProps, type BottomSheetFooterProps, type BottomSheetHandleProps } from "@gorhom/bottom-sheet";
-import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Animated, { Extrapolation, FadeIn, interpolate, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { fetchStudioSortCounts, type StudioSortCounts } from "../lib/studioSortCounts";
 
 /**
