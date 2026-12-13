@@ -394,26 +394,43 @@ export async function fetchStudiosInBounds(bounds: {
   const maxLng=Math.min(180,bounds.longitude+Math.abs(bounds.longitudeDelta)/2);
   const columns="id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at";
   const derivedColumns="search_days,search_time_slots,search_levels,search_class_durations,search_adult,search_kids";
-  const applyBounds=(query:any)=>query.gte("latitude",minLat).lte("latitude",maxLat)
-    .gte("longitude",minLng).lte("longitude",maxLng).order("name").order("id").limit(500);
-  const derived=await applyBounds(supabase.from("studio_map_search_app_with_source").select(columns+","+derivedColumns));
+  const fetchAllPages=async(buildQuery:(from:number,to:number)=>any)=>{
+    const all:any[]=[];
+    const pageSize=500;
+    for(let offset=0;;offset+=pageSize){
+      const {data,error}=await buildQuery(offset,offset+pageSize-1);
+      if(error)throw error;
+      const page=data||[];
+      all.push(...page);
+      if(page.length<pageSize)break;
+    }
+    return all;
+  };
+  const buildBoundsQuery=(query:any,from:number,to:number)=>query
+    .gte("latitude",minLat).lte("latitude",maxLat)
+    .gte("longitude",minLng).lte("longitude",maxLng)
+    .order("name").order("id").range(from,to);
   let rows:any[];
-  if(!derived.error){
-    rows=derived.data||[];
-    return attachStudioLogoPaths(rows.map(row=>({
-      ...row,
-      days:[...new Set([...(row.days||[]),...(row.search_days||[])])],
-      time_slots:[...new Set([...(row.time_slots||[]),...(row.search_time_slots||[])])],
-      levels:[...new Set([...(row.levels||[]),...(row.search_levels||[])])],
-      adult_classes:!!row.adult_classes||!!row.search_adult,
-      kids_classes:!!row.kids_classes||!!row.search_kids,
-      class_durations:row.search_class_durations||[],
-    })) as StudioRecord[]);
+  try{
+    rows=await fetchAllPages((from,to)=>buildBoundsQuery(
+      supabase!.from("studio_map_search_app_with_source").select(columns+","+derivedColumns),from,to
+    ));
+  }catch(error){
+    logStudioFallback("fetch-studios-in-bounds-view",error as any);
+    const fallbackRows=await fetchAllPages((from,to)=>buildBoundsQuery(
+      supabase!.from("studios").select(columns).eq("is_active",true),from,to
+    ));
+    return attachStudioLogoPaths(fallbackRows.map((row:any)=>({...row,class_durations:[]})) as StudioRecord[]);
   }
-  logStudioFallback("fetch-studios-in-bounds-view",derived.error);
-  const fallback=await applyBounds(supabase.from("studios").select(columns).eq("is_active",true));
-  if(fallback.error)throw fallback.error;
-  return attachStudioLogoPaths((fallback.data||[]).map((row:any)=>({...row,class_durations:[]})) as StudioRecord[]);
+  return attachStudioLogoPaths(rows.map((row:any)=>({
+    ...row,
+    days:[...new Set([...(row.days||[]),...(row.search_days||[])])],
+    time_slots:[...new Set([...(row.time_slots||[]),...(row.search_time_slots||[])])],
+    levels:[...new Set([...(row.levels||[]),...(row.search_levels||[])])],
+    adult_classes:!!row.adult_classes||!!row.search_adult,
+    kids_classes:!!row.kids_classes||!!row.search_kids,
+    class_durations:row.search_class_durations||[],
+  })) as StudioRecord[]);
 }
 
 /** Fetch a small set of canonical academy rows by ID without loading the full directory. */
