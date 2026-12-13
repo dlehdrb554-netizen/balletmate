@@ -212,6 +212,7 @@ export default function Home() {
   const [backendErrorMessage,setBackendErrorMessage]=useState("학원 정보를 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.");
   const [region,setRegion]=useState(INITIAL);
   const [mapMoved,setMapMoved]=useState(false);
+  const [mapGesturePending,setMapGesturePending]=useState(false);
   const [areaSearchSubmitting,setAreaSearchSubmitting]=useState(false);
   const areaSearchLoadingRef=useRef(false);
   const [search,setSearch]=useState("");
@@ -908,6 +909,7 @@ export default function Home() {
   const handleMapRegionChange=useCallback((next:Region,source:"programmatic"|"user"="user")=>{
     setRegion(next);
     if(source==="programmatic")return;
+    setMapGesturePending(false);
     areaSearchRequestId.current++;searchSubmitRequestId.current++;setSearchSubmitting(false);setAreaSearchSubmitting(false);setMapMoved(true);
     // If the user moves the map while a bounds request is pending, invalidate its
     // loading lock too; otherwise the area-search button remains disabled forever.
@@ -1125,8 +1127,20 @@ export default function Home() {
     setLiveSearchLoading(false);
     setClassSearchLoading(false);
     Keyboard.dismiss();
+    areaSearchRequestId.current++;
+    areaSearchLoadingRef.current=false;
+    setAreaSearchSubmitting(false);
     searchOverlayCardBackRef.current=false;
     setSearch("");
+    setCommittedSearch("");
+    setSearchMatches([]);
+    setClassSearchIds([]);
+    setGlobalSearchStudios([]);
+    setHasMapSearchRequested(false);
+    setAreaLocked(false);
+    setMapMoved(false);
+    setMapGesturePending(false);
+    setSearchResultsOpen(false);
     setSearchFocused(false);
   };
   const restoreSearchOverlay=()=>{
@@ -1916,7 +1930,6 @@ export default function Home() {
     moveMap();
     return()=>{cancelled=true;clearTimeout(timer);};
   },[view,pendingMapTarget]);
-  const isAreaChanged=Math.abs(region.latitude-searchedRegion.latitude)>Math.max(0.004,searchedRegion.latitudeDelta*0.12)||Math.abs(region.longitude-searchedRegion.longitude)>Math.max(0.004,searchedRegion.longitudeDelta*0.12)||Math.abs(region.latitudeDelta-searchedRegion.latitudeDelta)>searchedRegion.latitudeDelta*0.18||Math.abs(region.longitudeDelta-searchedRegion.longitudeDelta)>searchedRegion.longitudeDelta*0.18;
   const activeFilters=(adult?1:0)+(kids?1:0)+(coupon?1:0)+(eventOnly?1:0)+(level?1:0)+(dayFilters.length?1:0)+(timeFilter?1:0)+(durationFilter!==null?1:0)+(classTypeFilter?1:0)+(maxDistance!==null?1:0);
   const removeCompareStudio=useCallback((studioId:string)=>{
     // Lock briefly so a second row cannot inherit the same tap while the list reflows.
@@ -2201,7 +2214,11 @@ export default function Home() {
     requestAnimationFrame(()=>listSheetRef.current?.raise());
   },[filterOpen]);
   // Dragging or pinching the map lowers the list so the map is easy to see. A detail being read stays open.
-  const handleMapUserGesture=()=>{if(!(detailInSheet&&detailStudio))listSheetRef.current?.collapse();};
+  const handleMapUserGesture=()=>{
+    setMapMoved(true);
+    setMapGesturePending(true);
+    if(!(detailInSheet&&detailStudio))listSheetRef.current?.collapse();
+  };
   useEffect(()=>{
     if(detailStudio||!detailWasOpenOnMap.current)return;
     detailWasOpenOnMap.current=false;
@@ -2545,7 +2562,7 @@ export default function Home() {
       <View style={styles.mapWrap} onLayout={event=>{const height=Math.round(event.nativeEvent.layout.height);setMapWrapHeight(current=>current===height?current:height);}}>
         {view==="map"&&<KakaoMap ref={map} initialRegion={region} markers={mapMarkers} selectedId={selected?.id??null} searchedIds={searchedStudioIds} compareIds={compareIds} currentLocation={locationGranted?currentLocation:null} onRegionChangeComplete={handleMapRegionChange} onMarkerPress={handleMapMarkerPress} onUserGesture={handleMapUserGesture} darkMode={isDark} />}
         {view==="map"&&<>
-        {(!hasMapSearchRequested||mapMoved&&isAreaChanged)&&<Pressable style={styles.areaSearch} disabled={areaSearchSubmitting} onPress={searchArea} accessibilityRole="button"><Image source={UI_ICONS.refresh} style={[{width:16,height:16},isDark&&{tintColor:"#E4E4E7"}]}/><Text style={styles.areaSearchText}>{areaSearchSubmitting?"검색 중…":"현 지도에서 검색"}</Text></Pressable>}
+        {(!hasMapSearchRequested||mapMoved)&&<Pressable style={styles.areaSearch} disabled={areaSearchSubmitting||mapGesturePending} onPress={searchArea} accessibilityRole="button"><Image source={UI_ICONS.refresh} style={[{width:16,height:16},isDark&&{tintColor:"#E4E4E7"}]}/><Text style={styles.areaSearchText}>{areaSearchSubmitting?"검색 중…":mapGesturePending?"지도 이동 중…":"현 지도에서 검색"}</Text></Pressable>}
         {backendState==="error"&&<View style={{position:"absolute",top:12,left:16,right:16,zIndex:5,alignItems:"center",padding:12,borderRadius:12,backgroundColor:isDark?"#302323":"#FFF1F0",borderWidth:1,borderColor:isDark?"#68403D":"#F0C8C4"}}><Text style={{fontSize:12,color:isDark?"#FFDAD6":"#9B302A",textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:8,borderRadius:9,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"900",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></View>}
         <View style={[styles.locateButton,{bottom:mapSheetOverlayBottom}]}><Pressable style={{width:40,height:40,alignItems:"center",justifyContent:"center"}} hitSlop={4} accessibilityRole="button" accessibilityLabel="현재 위치로 이동" onPress={()=>{void trackEvent("gps_locate_tap");void locate();}}>{locationLoading?<ActivityIndicator size="small" color={COLORS.purple}/>:<Image source={UI_ICONS.locate} style={[{width:20,height:20},isDark&&{tintColor:"#F4F4F5"}]}/>}</Pressable></View>
         <StudioListSheet
