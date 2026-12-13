@@ -396,7 +396,7 @@ export default function Home() {
   const photoViewerGesture=useMemo(()=>Gesture.Simultaneous(photoViewerPinch,photoViewerSwipe),[photoViewerPinch,photoViewerSwipe]);
   const openPhotoViewer=useCallback((url:string)=>{
     const images=[...new Set(studioGalleryImages.filter(item=>item?.image_url&&!failedGalleryImageIds.includes(String(item.id))).map(item=>String(item.image_url)))];
-    const list=images.length?images:[url],initial=Math.max(0,images.indexOf(url));
+    const list=images.includes(url)?images:[...images,url],initial=Math.max(0,images.indexOf(url));
     photoViewerImagesRef.current=list;photoViewerIndexRef.current=initial;
     setPhotoViewerImages(list);setPhotoViewerIndex(initial);setPhotoViewerUrl(list[initial]||url);
     photoViewerScale.value=1;photoViewerBaseScale.value=1;
@@ -1840,7 +1840,7 @@ export default function Home() {
   const searchArea=async()=>{
     const requestId=++areaSearchRequestId.current;
     const target=region;
-    const queryAtStart=(committedSearch||search).trim();
+    const queryAtStart=committedSearch.trim();
     const normalizedTerm=queryAtStart.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
     areaSearchLoadingRef.current=true;
     setAreaSearchSubmitting(true);
