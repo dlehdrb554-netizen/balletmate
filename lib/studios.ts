@@ -23,23 +23,13 @@ export type StudioRecord = {
   source_name: string | null;
   is_kakao_live_search?: boolean;
   representative_image_path?: string | null;
-  logo_image_path?: string | null;
   verified_at: string | null;
   class_durations?: number[] | null;
 };
 
 async function attachStudioLogoPaths(rows: StudioRecord[]): Promise<StudioRecord[]> {
-  if (!supabase || !rows.length) return rows;
-  const ids=[...new Set(rows.map(row=>row.id).filter(Boolean))];
-  if (!ids.length) return rows;
-  const paths=new Map<string,string|null>();
-  for(let offset=0;offset<ids.length;offset+=200){
-    const batch=ids.slice(offset,offset+200);
-    const {data,error}=await supabase.from("studios").select("id,logo_image_path").in("id",batch);
-    if(error){console.warn("Studio logo lookup unavailable:",error.message);return rows;}
-    for(const row of data||[])paths.set(String(row.id),row.logo_image_path||null);
-  }
-  return rows.map(row=>({...row,logo_image_path:paths.get(row.id)??null}));
+  // Kept as a compatibility wrapper for existing callers; logo data is no longer part of the app.
+  return rows;
 }
 
 const studioCache = new Map<string, StudioRecord[]>();
