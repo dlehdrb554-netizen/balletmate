@@ -452,14 +452,14 @@ export async function fetchStudiosByIds(studioIds: string[]): Promise<StudioReco
 /** Fetch the canonical academy row by primary key before opening its detail panel. */
 export async function fetchStudioById(studioId: string): Promise<StudioRecord | null> {
   if (!supabase) return null;
-  const baseColumns = "id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at,logo_image_path";
+  const baseColumns = "id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at";
   const initialDetail = await supabase.from("studios").select(baseColumns + ",representative_image_path")
     .eq("id", studioId).eq("is_active", true).maybeSingle();
   let data: any = initialDetail.data;
   let error: any = initialDetail.error;
   // Representative-image SQL is an optional enhancement; older DB schemas must still open details.
   if (error && /representative_image_path|column .* does not exist/i.test(error.message)) {
-    const fallbackDetail = await supabase.from("studios").select(baseColumns.replace(",logo_image_path",""))
+    const fallbackDetail = await supabase.from("studios").select(baseColumns)
       .eq("id", studioId).eq("is_active", true).maybeSingle();
     data = fallbackDetail.data;
     error = fallbackDetail.error;
