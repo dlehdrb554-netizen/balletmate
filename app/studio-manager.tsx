@@ -56,7 +56,6 @@ export default function StudioManager(){
  const [scheduleImage,setScheduleImage]=useState<ImagePicker.ImagePickerAsset|null>(null);
  const [priceImage,setPriceImage]=useState<ImagePicker.ImagePickerAsset|null>(null);
  const [representativeImagePath,setRepresentativeImagePath]=useState<string|null>(null);
- const [logoImagePath,setLogoImagePath]=useState<string|null>(null);
  const [galleryImages,setGalleryImages]=useState<any[]>([]);
  const [galleryImagesToUpload,setGalleryImagesToUpload]=useState<ImagePicker.ImagePickerAsset[]>([]);
  const [noticeTitle,setNoticeTitle]=useState("");
@@ -86,7 +85,6 @@ export default function StudioManager(){
  const [couponDescription,setCouponDescription]=useState("");
  const activeGalleryCount=galleryImages.filter(x=>x.is_active).length;
  const representativeImageUrl=useMemo(()=>{if(!supabase||!representativeImagePath)return null;const bucket=representativeImagePath.includes("/gallery/")?"studio-public-materials":"studio-representative-images";return supabase.storage.from(bucket).getPublicUrl(representativeImagePath).data.publicUrl;},[representativeImagePath]);
- const logoImageUrl=useMemo(()=>logoImagePath&&supabase?supabase.storage.from("studio-public-materials").getPublicUrl(logoImagePath).data.publicUrl:null,[logoImagePath]);
 
  const load=useCallback(async()=>{
   if(!supabase){setLoading(false);return;}
@@ -119,7 +117,7 @@ export default function StudioManager(){
   const [ownerResult,appResult,studioResult]=await Promise.all([
    supabase.from("studio_owners").select("studio_id").eq("studio_id",studioId).eq("user_id",current.user.id).maybeSingle(),
    supabase.from("studio_owner_applications").select("id,status,auto_match_status,auto_match_details,review_note,created_at,verification_url,verification_code,verification_method").eq("studio_id",studioId).eq("user_id",current.user.id).order("created_at",{ascending:false}).limit(1).maybeSingle(),
-   supabase.from("studios").select("name,district,address,phone,website_url,description,representative_image_path,logo_image_path,coupon_available").eq("id",studioId).maybeSingle()
+   supabase.from("studios").select("name,district,address,phone,website_url,description,representative_image_path,coupon_available").eq("id",studioId).maybeSingle()
   ]);
   let studioData:any=studioResult.data;
   if(studioResult.error&&/logo_image_path|column .* does not exist/i.test(studioResult.error.message)){
@@ -129,7 +127,7 @@ export default function StudioManager(){
   setOwner(admin||!!ownerResult.data);
   setApplication(admin?null:appResult.data||null);
   if(appResult.data){setBlogUrl(appResult.data.verification_url||"");setBlogVerificationCode(appResult.data.verification_code||"");setVerificationMethod(appResult.data.verification_method||"phone");}
-  if(studioData){setProfileName(studioData.name||studioName);setProfileDistrict(studioData.district||"");setProfileAddress(studioData.address||"");setProfilePhone(studioData.phone||"");setProfileWebsite(studioData.website_url||"");setProfileDescription(studioData.description||"");setProfileCouponAvailable(!!studioData.coupon_available);setRepresentativeImagePath(studioData.representative_image_path||null);setLogoImagePath(studioData.logo_image_path||null);}
+  if(studioData){setProfileName(studioData.name||studioName);setProfileDistrict(studioData.district||"");setProfileAddress(studioData.address||"");setProfilePhone(studioData.phone||"");setProfileWebsite(studioData.website_url||"");setProfileDescription(studioData.description||"");setProfileCouponAvailable(!!studioData.coupon_available);setRepresentativeImagePath(studioData.representative_image_path||null);}
   if(admin||ownerResult.data){
    const [scheduleResult,priceResult,noticeResult,historyResult,classResult,couponResult,galleryResult]=await Promise.all([
     supabase.from("studio_public_schedules").select("id,schedule_text,image_path,is_active,published_at").eq("studio_id",studioId).not("image_path","is",null).order("published_at",{ascending:false}).limit(20),
@@ -366,7 +364,7 @@ export default function StudioManager(){
    const {error:galleryError}=await supabase.from("studio_gallery_images").insert(uploadedGalleryPaths.map(image_path=>({studio_id:studioId,image_path,created_by:session.user.id,is_active:true})));
    if(galleryError)throw galleryError;
    setGalleryImagesToUpload([]);
-   Alert.alert("사진 등록 완료",uploadedGalleryPaths.length+"장의 사진을 갤러리에 등록했습니다. 필요한 사진을 눌러 로고나 대표 사진으로 지정해 주세요.");
+   Alert.alert("사진 등록 완료",uploadedGalleryPaths.length+"장의 사진을 갤러리에 등록했습니다. 필요한 사진을 눌러 대표 사진으로 지정해 주세요.");
    await load();
   }catch(error:any){
    if(uploadedGalleryPaths.length){
@@ -385,17 +383,13 @@ export default function StudioManager(){
     if(error)throw error;
     setRepresentativeImagePath(null);
    }
-   if(logoImagePath===item.image_path){
-    const {error}=await supabase.rpc("owner_update_studio_logo_image",{p_studio_id:studioId,p_image_path:null});
-    if(error)throw error;
-    setLogoImagePath(null);
-    invalidateStudioDirectoryCache();
-   }
    const {error}=await supabase.from("studio_gallery_images").update({is_active:false}).eq("id",item.id).eq("studio_id",studioId);
    if(error)throw error;
    const {error:storageError}=await supabase.storage.from("studio-public-materials").remove([item.image_path]);
-   if(storageError)throw storageError;
-   Alert.alert("사진 삭제 완료","갤러리에서 삭제하고 연결된 로고·대표 사진 설정도 해제했습니다.");
+   if(storageError){
+    console.warn("Gallery object cleanup failed after deactivation:",storageError.message);
+    Alert.alert("사진 삭제 완료","갤러리와 대표 사진 연결은 해제했습니다. 이미지 파일 정리는 실패했지만 다시 노출되지는 않습니다.");
+   }else Alert.alert("사진 삭제 완료","갤러리에서 삭제하고 연결된 대표 사진 설정도 해제했습니다.");
    await load();
   }catch(error:any){Alert.alert("사진 삭제 실패",getUserErrorMessage(error,"사진을 삭제하지 못했습니다."));}
   finally{setSaving(false);}
@@ -469,38 +463,25 @@ export default function StudioManager(){
   }catch(error:any){if(uploadedPath)await supabase.storage.from("studio-public-materials").remove([uploadedPath]);Alert.alert("이미지 변경 실패",getUserErrorMessage(error,"이미지를 공개하지 못했습니다."));}
   finally{setSaving(false);}
  };
- const setGalleryRole=async(item:any,role:"logo"|"representative")=>{
+ const setGalleryRole=async(item:any)=>{
   if(!supabase||!owner||!item?.is_active)return;
   setSaving(true);
   try{
-   const rpc=role==="logo"?"owner_update_studio_logo_image":"owner_update_studio_representative_image";
-   const {error}=await supabase.rpc(rpc,{p_studio_id:studioId,p_image_path:item.image_path});
+   const previous=representativeImagePath;
+   const {error}=await supabase.rpc("owner_update_studio_representative_image",{p_studio_id:studioId,p_image_path:item.image_path});
    if(error)throw error;
-   if(role==="logo"){
-    const previous=logoImagePath;
-    setLogoImagePath(item.image_path);
-    invalidateStudioDirectoryCache();
-    if(previous&&previous!==item.image_path&&previous.includes("/logo/")){
-     const {error:cleanupError}=await supabase.storage.from("studio-public-materials").remove([previous]);
-     if(cleanupError)console.warn("Legacy logo cleanup failed:",cleanupError.message);
-    }
-    Alert.alert("로고 설정 완료","선택한 갤러리 사진이 지도 검색 카드의 로고로 지정되었습니다.");
-   }else{
-    const previous=representativeImagePath;
-    setRepresentativeImagePath(item.image_path);
-    if(previous&&previous!==item.image_path&&previous.includes("/representative/")){
-     const {error:cleanupError}=await supabase.storage.from("studio-representative-images").remove([previous]);
-     if(cleanupError)console.warn("Legacy representative cleanup failed:",cleanupError.message);
-    }
-    Alert.alert("대표 사진 설정 완료","선택한 갤러리 사진이 대표 사진으로 지정되었습니다.");
+   setRepresentativeImagePath(item.image_path);
+   if(previous&&previous!==item.image_path&&previous.includes("/representative/")){
+    const {error:cleanupError}=await supabase.storage.from("studio-representative-images").remove([previous]);
+    if(cleanupError)console.warn("Legacy representative cleanup failed:",cleanupError.message);
    }
-  }catch(error:any){Alert.alert(role==="logo"?"로고 설정 실패":"대표 사진 설정 실패",getUserErrorMessage(error,"사진 설정을 변경하지 못했습니다."));}
+   Alert.alert("대표 사진 설정 완료","선택한 갤러리 사진이 대표 사진으로 지정되었습니다.");
+  }catch(error:any){Alert.alert("대표 사진 설정 실패",getUserErrorMessage(error,"사진 설정을 변경하지 못했습니다."));}
   finally{setSaving(false);}
  };
  const showGalleryActions=(item:any)=>Alert.alert("사진 설정","선택한 사진에 적용할 기능을 선택하세요.",[
-  {text:logoImagePath===item.image_path?"로고로 지정됨":"로고로 설정",onPress:()=>void setGalleryRole(item,"logo")},
-  {text:representativeImagePath===item.image_path?"대표 사진으로 지정됨":"대표 사진으로 설정",onPress:()=>void setGalleryRole(item,"representative")},
-  {text:"갤러리에서 삭제",style:"destructive",onPress:()=>Alert.alert("사진 삭제","삭제하면 로고·대표 사진 설정도 함께 해제됩니다. 계속할까요?",[{text:"취소",style:"cancel"},{text:"삭제",style:"destructive",onPress:()=>deactivateGalleryImage(item)}])},
+  {text:representativeImagePath===item.image_path?"대표 사진으로 지정됨":"대표 사진으로 설정",onPress:()=>void setGalleryRole(item)},
+  {text:"갤러리에서 삭제",style:"destructive",onPress:()=>Alert.alert("사진 삭제","삭제하면 대표 사진 설정도 함께 해제됩니다. 계속할까요?",[{text:"취소",style:"cancel"},{text:"삭제",style:"destructive",onPress:()=>deactivateGalleryImage(item)}])},
   {text:"취소",style:"cancel"}
  ]);
  const deactivateMaterial=async(item:any)=>{
@@ -593,23 +574,15 @@ export default function StudioManager(){
     </>}
     {activeTab==="photos"&&<View style={s.card}>
      <Text style={s.cardTitle}>학원 사진 관리 · {activeGalleryCount} / 10</Text>
-     <Text style={s.body}>사진은 이 갤러리에서만 등록·삭제합니다. 사진을 누르면 로고 또는 대표 사진으로 지정할 수 있습니다.</Text>
-     <View style={{flexDirection:"row",gap:10,marginTop:12}}>
-      <View style={{flex:1}}>
-       <Text style={s.label}>지도 검색 카드 로고</Text>
-       <View style={{height:92,borderRadius:10,borderWidth:1,borderColor:C.line,backgroundColor:isDark?"#292633":"#F7F5FA",alignItems:"center",justifyContent:"center",overflow:"hidden"}}>
-        {logoImageUrl?<Image source={{uri:logoImageUrl}} style={{width:"82%",height:"82%"}} resizeMode="contain"/>:<Text style={s.body}>미지정</Text>}
-       </View>
-      </View>
-      <View style={{flex:1}}>
-       <Text style={s.label}>학원 대표 사진</Text>
-       <View style={{height:92,borderRadius:10,borderWidth:1,borderColor:C.line,backgroundColor:isDark?"#292633":"#F2F0F6",alignItems:"center",justifyContent:"center",overflow:"hidden"}}>
-        {representativeImageUrl?<Image source={{uri:representativeImageUrl}} style={{width:"100%",height:"100%"}} resizeMode="cover"/>:<Text style={s.body}>미지정</Text>}
-       </View>
+     <Text style={s.body}>사진은 이 갤러리에서만 등록·삭제합니다. 사진을 누르면 대표 사진으로 지정하거나 삭제할 수 있습니다.</Text>
+     <View style={{marginTop:12}}>
+      <Text style={s.label}>학원 대표 사진</Text>
+      <View style={{height:120,borderRadius:10,borderWidth:1,borderColor:C.line,backgroundColor:isDark?"#292633":"#F2F0F6",alignItems:"center",justifyContent:"center",overflow:"hidden"}}>
+       {representativeImageUrl?<Image source={{uri:representativeImageUrl}} style={{width:"100%",height:"100%"}} resizeMode="cover"/>:<Text style={s.body}>미지정</Text>}
       </View>
      </View>
-     <View style={[s.item,{marginTop:18}]}><Text style={s.cardTitle}>전체 사진</Text><Text style={s.body}>사진을 누르면 로고·대표 사진 설정 또는 삭제를 선택할 수 있습니다. 지정된 사진에는 표시가 붙습니다.</Text>
-      {activeGalleryCount?<View style={{flexDirection:"row",flexWrap:"wrap",gap:8,marginTop:12}}>{galleryImages.filter(x=>x.is_active).map(item=><Pressable key={item.id} disabled={saving} onPress={()=>showGalleryActions(item)} style={{width:"31.5%",aspectRatio:1,borderRadius:10,overflow:"hidden",backgroundColor:isDark?"#292633":"#F2F0F6",borderWidth:representativeImagePath===item.image_path?3:0,borderColor:C.purple}}><Image source={{uri:supabase?.storage.from("studio-public-materials").getPublicUrl(item.image_path).data.publicUrl}} style={{width:"100%",height:"100%"}} resizeMode="cover"/>{(representativeImagePath===item.image_path||logoImagePath===item.image_path)&&<View style={{position:"absolute",left:5,top:5,right:5,flexDirection:"row",gap:3,flexWrap:"wrap"}}>{logoImagePath===item.image_path&&<Text style={{fontSize:9,fontWeight:"900",color:"#FFFFFF",backgroundColor:"#287A62",paddingHorizontal:5,paddingVertical:4,borderRadius:5}}>로고</Text>}{representativeImagePath===item.image_path&&<Text style={{fontSize:9,fontWeight:"900",color:"#FFFFFF",backgroundColor:C.purple,paddingHorizontal:5,paddingVertical:4,borderRadius:5}}>대표</Text>}</View>}</Pressable>)}</View>:<Text style={s.body}>등록된 갤러리 사진이 없습니다.</Text>}
+     <View style={[s.item,{marginTop:18}]}><Text style={s.cardTitle}>전체 사진</Text><Text style={s.body}>사진을 누르면 대표 사진 설정 또는 삭제를 선택할 수 있습니다. 지정된 사진에는 표시가 붙습니다.</Text>
+      {activeGalleryCount?<View style={{flexDirection:"row",flexWrap:"wrap",gap:8,marginTop:12}}>{galleryImages.filter(x=>x.is_active).map(item=><Pressable key={item.id} disabled={saving} onPress={()=>showGalleryActions(item)} style={{width:"31.5%",aspectRatio:1,borderRadius:10,overflow:"hidden",backgroundColor:isDark?"#292633":"#F2F0F6",borderWidth:representativeImagePath===item.image_path?3:0,borderColor:C.purple}}><Image source={{uri:supabase?.storage.from("studio-public-materials").getPublicUrl(item.image_path).data.publicUrl}} style={{width:"100%",height:"100%"}} resizeMode="cover"/>{representativeImagePath===item.image_path&&<View style={{position:"absolute",left:5,top:5}}><Text style={{fontSize:9,fontWeight:"900",color:"#FFFFFF",backgroundColor:C.purple,paddingHorizontal:5,paddingVertical:4,borderRadius:5}}>대표</Text></View>}</Pressable>)}</View>:<Text style={s.body}>등록된 갤러리 사진이 없습니다.</Text>}
       {galleryImagesToUpload.length>0&&<View style={{marginTop:14}}><Text style={s.label}>업로드 대기 · {galleryImagesToUpload.length}장</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingVertical:8}}>{galleryImagesToUpload.map((asset,index)=><View key={asset.assetId||asset.uri} style={{width:96}}><Image source={{uri:asset.uri}} style={{width:96,height:88,borderRadius:9}}/><Text style={s.body}>{"사진 "+(index+1)}</Text></View>)}</ScrollView></View>}
       {button("갤러리 사진 추가",pickStudioPhotos,saving||activeGalleryCount>=10)}{button("선택 사진 등록",saveStudioPhotos,saving||!galleryImagesToUpload.length)}
      </View></View>}
