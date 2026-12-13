@@ -307,6 +307,8 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
         index={mode === "studio" ? 1 : 0}
         snapPoints={snapPoints}
         enableDynamicSizing={false}
+        enableHandlePanningGesture={true}
+        enableContentPanningGesture={true}
         onChange={handleChange}
         animatedIndex={animatedIndex}
         handleComponent={handleProps => <FadingHandle {...handleProps} color={colors.handle} />}
@@ -437,7 +439,7 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 12,
   },
-  handleWrap: { alignItems: "center", paddingTop: 8, paddingBottom: 0 },
+  handleWrap: { width: "100%", minHeight: 32, alignItems: "center", justifyContent: "center" },
   handleBar: { width: 36, height: 4, borderRadius: 2 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10 },
   headerTitle: { fontSize: 16, fontWeight: "700", lineHeight: 22 },
