@@ -267,7 +267,7 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
     if(regionTimer)clearTimeout(regionTimer);
     // Report the final viewport after both user gestures and programmatic moves.
     // Otherwise GPS/search navigation moves the Kakao map while React keeps stale bounds.
-    regionTimer=setTimeout(function(){emitRegionNow();},350);
+    regionTimer=setTimeout(function(){emitRegionNow();},100);
   }
   function emitRegionNow(){
     if(!map)return;
