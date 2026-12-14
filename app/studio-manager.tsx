@@ -592,10 +592,9 @@ export default function StudioManager(){
      <Text style={s.body}>사진은 이 갤러리에서만 등록·삭제합니다. 사진을 누르면 대표 사진으로 지정하거나 삭제할 수 있습니다.</Text>
      <View style={{marginTop:12}}>
       <Text style={s.label}>학원 대표 사진</Text>
-      <View style={{height:120,borderRadius:10,borderWidth:1,borderColor:C.line,backgroundColor:isDark?"#292633":"#F2F0F6",alignItems:"center",justifyContent:"center",overflow:"hidden"}}>
+      <Pressable disabled={!representativeImagePath||saving} onPress={()=>Alert.alert("대표 사진 삭제","대표 사진과 연결된 사진을 삭제할까요?",[{text:"취소",style:"cancel"},{text:"삭제",style:"destructive",onPress:()=>void deleteRepresentativeImage()}])} accessibilityRole="button" accessibilityLabel="대표 사진 삭제" style={{height:120,borderRadius:10,borderWidth:1,borderColor:C.line,backgroundColor:isDark?"#292633":"#F2F0F6",alignItems:"center",justifyContent:"center",overflow:"hidden"}}>
        {representativeImageUrl?<Image source={{uri:representativeImageUrl}} style={{width:"100%",height:"100%"}} resizeMode="cover"/>:<Text style={s.body}>미지정</Text>}
-      </View>
-      {representativeImagePath&&button("대표 사진 삭제",()=>Alert.alert("대표 사진 삭제","대표 사진을 삭제하고 연결된 이미지 파일도 정리할까요?",[{text:"취소",style:"cancel"},{text:"삭제",style:"destructive",onPress:()=>void deleteRepresentativeImage()}]),saving,true)}
+      </Pressable>
      </View>
      <View style={[s.item,{marginTop:18}]}><Text style={s.cardTitle}>전체 사진</Text><Text style={s.body}>사진을 누르면 대표 사진 설정 또는 삭제를 선택할 수 있습니다. 지정된 사진에는 표시가 붙습니다.</Text>
       {activeGalleryCount?<View style={{flexDirection:"row",flexWrap:"wrap",gap:8,marginTop:12}}>{galleryImages.filter(x=>x.is_active).map(item=><Pressable key={item.id} disabled={saving} onPress={()=>showGalleryActions(item)} style={{width:"31.5%",aspectRatio:1,borderRadius:10,overflow:"hidden",backgroundColor:isDark?"#292633":"#F2F0F6",borderWidth:representativeImagePath===item.image_path?3:0,borderColor:C.purple}}><Image source={{uri:supabase?.storage.from("studio-public-materials").getPublicUrl(item.image_path).data.publicUrl}} style={{width:"100%",height:"100%"}} resizeMode="cover"/>{representativeImagePath===item.image_path&&<View style={{position:"absolute",left:5,top:5}}><Text style={{fontSize:9,fontWeight:"900",color:"#FFFFFF",backgroundColor:C.purple,paddingHorizontal:5,paddingVertical:4,borderRadius:5}}>대표</Text></View>}</Pressable>)}</View>:<Text style={s.body}>등록된 갤러리 사진이 없습니다.</Text>}
