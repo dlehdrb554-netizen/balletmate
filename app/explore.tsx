@@ -920,7 +920,7 @@ export default function Home() {
       setAreaSearchSubmitting(false);
       setBackendState(current=>current==="loading"?"empty":current);
     }
-  },[]);
+  },[detailInSheet,detailStudio]);
   // Pans (no zoom change, no new search) so the studio sits in the middle of the map area the studio sheet leaves visible.
   const centerStudioAboveSheet=useCallback((studio:Studio)=>{
     // The studio card rests at the sheet's middle snap point (50% of the map area), so centre it in the top half.
