@@ -912,7 +912,7 @@ export default function Home() {
     setMapGesturePending(false);
     areaSearchRequestId.current++;searchSubmitRequestId.current++;setSearchSubmitting(false);setAreaSearchSubmitting(false);setMapMoved(true);
     // Move the sheet only after the map gesture ends, avoiding competition for the active touch.
-    if(!(detailInSheet&&detailStudio))listSheetRef.current?.collapse();
+    if(!detailStudio)listSheetRef.current?.collapse();
     // If the user moves the map while a bounds request is pending, invalidate its
     // loading lock too; otherwise the area-search button remains disabled forever.
     if(areaSearchLoadingRef.current){
@@ -920,7 +920,7 @@ export default function Home() {
       setAreaSearchSubmitting(false);
       setBackendState(current=>current==="loading"?"empty":current);
     }
-  },[detailInSheet,detailStudio]);
+  },[detailStudio]);
   // Pans (no zoom change, no new search) so the studio sits in the middle of the map area the studio sheet leaves visible.
   const centerStudioAboveSheet=useCallback((studio:Studio)=>{
     // The studio card rests at the sheet's middle snap point (50% of the map area), so centre it in the top half.
