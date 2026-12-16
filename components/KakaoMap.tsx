@@ -267,7 +267,7 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
     if(regionTimer)clearTimeout(regionTimer);
     // Report the final viewport after both user gestures and programmatic moves.
     // Otherwise GPS/search navigation moves the Kakao map while React keeps stale bounds.
-    regionTimer=setTimeout(function(){emitRegionNow();},100);
+    regionTimer=setTimeout(function(){emitRegionNow();},180);
   }
   function emitRegionNow(sourceOverride){
     if(!map)return;
@@ -355,6 +355,10 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
       // Recalculate Kakao's viewport after the native layout settles or changes.
       var resizeMap=function(){
         if(!map)return;
+        // Layout-driven relayout/idle must not be mistaken for a user's map movement.
+        programmaticMove=true;
+        if(programmaticMoveTimer)clearTimeout(programmaticMoveTimer);
+        programmaticMoveTimer=setTimeout(function(){programmaticMove=false;programmaticMoveTimer=null;},450);
         var center=map.getCenter();
         kakao.maps.event.trigger(map,'resize');
         if(typeof map.relayout==='function')map.relayout();
