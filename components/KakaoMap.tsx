@@ -272,7 +272,7 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
   function emitRegionNow(sourceOverride){
     if(!map)return;
     var center=map.getCenter(), bounds=map.getBounds(), sw=bounds.getSouthWest(), ne=bounds.getNorthEast();
-    post({type:'region',source:sourceOverride||(programmaticMove?'programmatic':'user'),region:{latitude:center.getLat(),longitude:center.getLng(),latitudeDelta:Math.max(0.002,ne.getLat()-sw.getLat()),longitudeDelta:Math.max(0.002,ne.getLng()-sw.getLat())}});
+    post({type:'region',source:sourceOverride||(programmaticMove?'programmatic':'user'),region:{latitude:center.getLat(),longitude:center.getLng(),latitudeDelta:Math.max(0.002,ne.getLat()-sw.getLat()),longitudeDelta:Math.max(0.002,ne.getLng()-sw.getLng())}});
   }
   function setDarkMode(enabled){
     darkModeEnabled=!!enabled;
