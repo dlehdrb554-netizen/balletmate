@@ -56,7 +56,7 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
 <body><div id="map"></div><div id="load" class="load">지도를 불러오는 중…</div>
 <script>
 (function(){
-  var map=null, markers={}, markerMeta={}, markerListeners={}, clusterOverlays=[], currentMarker=null, currentLocationMeta=null, pending=[], currentSelected=null, currentSearched=[], currentCompared=[], darkModeEnabled=${JSON.stringify(initialDarkMode)}, regionTimer=null;
+  var map=null, markers={}, markerMeta={}, markerListeners={}, clusterOverlays=[], currentMarker=null, currentLocationMeta=null, pending=[], currentSelected=null, currentSearched=[], currentCompared=[], darkModeEnabled=${JSON.stringify(initialDarkMode)}, regionTimer=null, mapInitialized=false;
   var cachedPinImages={};
   function post(data){ try{ window.ReactNativeWebView.postMessage(JSON.stringify(data)); }catch(e){} }
   function levelFor(delta){ return Math.max(1,Math.min(14,Math.round(7+Math.log2(Math.max(delta,0.001)/0.06)))); }
@@ -269,10 +269,10 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
     // Otherwise GPS/search navigation moves the Kakao map while React keeps stale bounds.
     regionTimer=setTimeout(function(){emitRegionNow();},100);
   }
-  function emitRegionNow(){
+  function emitRegionNow(sourceOverride){
     if(!map)return;
     var center=map.getCenter(), bounds=map.getBounds(), sw=bounds.getSouthWest(), ne=bounds.getNorthEast();
-    post({type:'region',source:programmaticMove?'programmatic':'user',region:{latitude:center.getLat(),longitude:center.getLng(),latitudeDelta:Math.max(0.002,ne.getLat()-sw.getLat()),longitudeDelta:Math.max(0.002,ne.getLng()-sw.getLng())}});
+    post({type:'region',source:sourceOverride||(programmaticMove?'programmatic':'user'),region:{latitude:center.getLat(),longitude:center.getLng(),latitudeDelta:Math.max(0.002,ne.getLat()-sw.getLat()),longitudeDelta:Math.max(0.002,ne.getLng()-sw.getLat())}});
   }
   function setDarkMode(enabled){
     darkModeEnabled=!!enabled;
@@ -340,13 +340,17 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
       // Pins are clustered by recluster() below (no Kakao MarkerClusterer).
       // 'userGesture' tells the app the person is exploring the map (drag or pinch), not a programmatic move.
       kakao.maps.event.addListener(map,'dragstart',function(){if(programmaticMoveTimer){clearTimeout(programmaticMoveTimer);programmaticMoveTimer=null;}programmaticMove=false;post({type:'userGesture'});});
-      kakao.maps.event.addListener(map,'zoom_start',function(){var byUser=!programmaticMove;if(programmaticMoveTimer){clearTimeout(programmaticMoveTimer);programmaticMoveTimer=null;}programmaticMove=false;if(byUser)post({type:'userGesture'});});
+      kakao.maps.event.addListener(map,'zoom_start',function(){var byUser=!programmaticMove;if(byUser){if(programmaticMoveTimer){clearTimeout(programmaticMoveTimer);programmaticMoveTimer=null;}programmaticMove=false;post({type:'userGesture'});}});
       kakao.maps.event.addListener(map,'dragend',emitRegion);
       kakao.maps.event.addListener(map,'zoom_changed',emitRegion);
       // Cluster membership depends on pixel distance, so it only changes with the zoom level.
       kakao.maps.event.addListener(map,'zoom_changed',recluster);
       // Kakao's idle event also fires when panTo/setCenter completes without a dragend.
-      kakao.maps.event.addListener(map,'idle',emitRegion);
+      kakao.maps.event.addListener(map,'idle',function(){
+         // Initial SDK idle is layout initialization, not a user gesture.
+         if(!mapInitialized){mapInitialized=true;emitRegionNow('programmatic');return;}
+         emitRegion();
+       });
       // WebView can initially report a very small height on compact devices.
       // Recalculate Kakao's viewport after the native layout settles or changes.
       var resizeMap=function(){
