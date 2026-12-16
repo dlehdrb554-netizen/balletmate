@@ -911,6 +911,8 @@ export default function Home() {
     if(source==="programmatic")return;
     setMapGesturePending(false);
     areaSearchRequestId.current++;searchSubmitRequestId.current++;setSearchSubmitting(false);setAreaSearchSubmitting(false);setMapMoved(true);
+    // Move the sheet only after the map gesture ends, avoiding competition for the active touch.
+    if(!(detailInSheet&&detailStudio))listSheetRef.current?.collapse();
     // If the user moves the map while a bounds request is pending, invalidate its
     // loading lock too; otherwise the area-search button remains disabled forever.
     if(areaSearchLoadingRef.current){
@@ -2215,9 +2217,9 @@ export default function Home() {
   },[filterOpen]);
   // Dragging or pinching the map lowers the list so the map is easy to see. A detail being read stays open.
   const handleMapUserGesture=()=>{
+    // Keep the sheet still while the map owns the active touch gesture.
     setMapMoved(true);
     setMapGesturePending(true);
-    if(!(detailInSheet&&detailStudio))listSheetRef.current?.collapse();
   };
   useEffect(()=>{
     if(detailStudio||!detailWasOpenOnMap.current)return;
