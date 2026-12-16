@@ -369,8 +369,6 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
                   restoreOffset.current = null;
                   requestAnimationFrame(() => listRef.current?.scrollToOffset?.({ offset, animated: false }));
                 }}
-                // Track continuously so a quick tap during momentum cannot restore a stale offset.
-                onScroll={(event: { nativeEvent: { contentOffset: { y: number } } }) => { listOffset.current = event.nativeEvent.contentOffset.y; }}
                 onScrollEndDrag={(event: { nativeEvent: { contentOffset: { y: number } } }) => { listOffset.current = event.nativeEvent.contentOffset.y; }}
                 onMomentumScrollEnd={(event: { nativeEvent: { contentOffset: { y: number } } }) => { listOffset.current = event.nativeEvent.contentOffset.y; }}
                 data={rows}
