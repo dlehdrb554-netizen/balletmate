@@ -241,11 +241,16 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
   }
   var programmaticMove=false;
   var programmaticMoveTimer=null;
+  // Keep layout/focus restoration from cancelling a newer search/GPS camera command.
+  var cameraMoveUntil=0;
+  function cameraMoveActive(){return Date.now()<cameraMoveUntil;}
   function moveTo(region,duration){
     if(!map||!region)return;
+    var moveDuration=Math.max(500,Math.min(1200,(duration||400)+350));
+    cameraMoveUntil=Date.now()+moveDuration;
     programmaticMove=true;
     if(programmaticMoveTimer)clearTimeout(programmaticMoveTimer);
-    programmaticMoveTimer=setTimeout(function(){programmaticMove=false;programmaticMoveTimer=null;},Math.max(500,Math.min(1200,(duration||400)+350)));
+    programmaticMoveTimer=setTimeout(function(){programmaticMove=false;programmaticMoveTimer=null;},moveDuration);
     var center=new kakao.maps.LatLng(region.latitude,region.longitude);
     var targetLevel=levelFor(region.latitudeDelta);
     var currentLevel=map.getLevel();
@@ -258,6 +263,7 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
   }
   function panOnly(latitude,longitude){
     if(!map)return;
+    cameraMoveUntil=Date.now()+900;
     programmaticMove=true;
     if(programmaticMoveTimer)clearTimeout(programmaticMoveTimer);
     programmaticMoveTimer=setTimeout(function(){programmaticMove=false;programmaticMoveTimer=null;},900);
@@ -302,7 +308,9 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
     if(currentMarker&&typeof currentMarker.getMap==='function'&&currentMarker.getMap()!==map)currentMarker.setMap(map);
     kakao.maps.event.trigger(map,'resize');
     if(typeof map.relayout==='function')map.relayout();
-    if(center)map.setCenter(center);
+    // relayout during an in-flight search/GPS move must not reset the camera
+    // to an intermediate center and cancel that move.
+    if(center&&!cameraMoveActive())map.setCenter(center);
     // Re-attach visible pins and rebuild clusters for the restored viewport.
     recluster();
   }
@@ -363,7 +371,8 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
         var center=map.getCenter();
         kakao.maps.event.trigger(map,'resize');
         if(typeof map.relayout==='function')map.relayout();
-        if(center)map.setCenter(center);
+        // A delayed ResizeObserver/timer must not override an active camera command.
+        if(center&&!cameraMoveActive())map.setCenter(center);
       };
       if(typeof ResizeObserver!=='undefined'){
         var observer=new ResizeObserver(function(){resizeMap();});
