@@ -33,7 +33,7 @@ const s=StyleSheet.create({
  body:{padding:20},
  description:{fontSize:14,lineHeight:22,color:"#4E4A5C"},
  button:{marginTop:20,padding:15,borderRadius:12,backgroundColor:palette.brand,alignItems:"center"},
- buttonText:{fontSize:14,fontWeight:"900",color:"#FFFFFF"},
+ buttonText:{fontSize:14,fontWeight:"700",color:"#FFFFFF"},
  note:{fontSize:12,lineHeight:19,color:palette.muted,marginTop:14},
  mutedDark:{color:"#C2BDCC"}
 });

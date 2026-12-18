@@ -39,7 +39,7 @@ export default function StudioReportScreen(){
   provinceText:{fontSize:11,color:dark?"#D9D2E4":C.muted,fontWeight:"700"},
   hint:{fontSize:11,lineHeight:17,color:dark?"#A9A2B5":C.muted,marginTop:5},
   submit:{height:50,borderRadius:12,backgroundColor:C.purple,alignItems:"center",justifyContent:"center",marginTop:8,marginBottom:Math.max(20,insets.bottom+10)},
-  submitText:{fontSize:14,fontWeight:"900",color:"#FFFFFF"}
+  submitText:{fontSize:14,fontWeight:"700",color:"#FFFFFF"}
  }),[dark,insets.bottom]);
  const submit=async()=>{
   if(!supabase){Alert.alert("제보 불가","서버 연결을 확인해 주세요.");return;}

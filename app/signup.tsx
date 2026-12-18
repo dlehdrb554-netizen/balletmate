@@ -120,6 +120,6 @@ const createS=(dark:boolean)=>StyleSheet.create(themeStyles({
  matchText:{fontSize:11,fontWeight:"700",marginTop:7},
  button:{height:52,backgroundColor:C.purple,borderRadius:13,alignItems:"center",justifyContent:"center",marginTop:26},
  buttonDisabled:{opacity:0.55},
- buttonText:{fontSize:14,fontWeight:"900",color:"#FFFFFF"},
+ buttonText:{fontSize:14,fontWeight:"700",color:"#FFFFFF"},
  footerNote:{fontSize:11,color:C.muted,textAlign:"center",lineHeight:17,marginTop:13}
 },dark));

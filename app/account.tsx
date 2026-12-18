@@ -266,7 +266,7 @@ const createS = (dark:boolean) => StyleSheet.create(themeStyles({
  label:{fontSize:12,color:C.ink,fontWeight:"800",marginTop:15,marginBottom:8},
  input:{height:50,borderWidth:1,borderColor:C.line,borderRadius:13,paddingHorizontal:14,fontSize:14,color:C.ink,backgroundColor:dark?"#242429":"#FFFFFF"},
  primary:{backgroundColor:C.purple,height:48,borderRadius:12,alignItems:"center",justifyContent:"center",marginTop:20},
- primaryText:{color:"#FFFFFF",fontSize:14,fontWeight:"800"},
+ primaryText:{color:"#FFFFFF",fontSize:14,fontWeight:"700"},
  avatar:{height:58,width:58,borderRadius:19,backgroundColor:C.pale,alignItems:"center",justifyContent:"center",alignSelf:"center"},
  name:{fontSize:20,color:C.ink,fontWeight:"900",textAlign:"center",marginTop:12},
  connectedBox:{backgroundColor:C.pale,padding:14,borderRadius:16,marginTop:20},

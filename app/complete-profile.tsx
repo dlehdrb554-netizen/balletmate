@@ -110,7 +110,7 @@ const createS=(dark:boolean)=>StyleSheet.create(themeStyles({
  input:{height:50,borderWidth:1,borderColor:C.line,borderRadius:12,paddingHorizontal:14,fontSize:15,color:C.ink},
  hint:{fontSize:11,color:C.muted,marginTop:8},
  button:{height:50,backgroundColor:C.purple,borderRadius:13,alignItems:"center",justifyContent:"center",marginTop:22},
- buttonText:{color:"#fff",fontWeight:"900",fontSize:14},
+ buttonText:{color:"#fff",fontWeight:"700",fontSize:14},
  logout:{alignItems:"center",paddingVertical:14},logoutText:{fontSize:12,color:C.muted,fontWeight:"700"},
  center:{flex:1,alignItems:"center",justifyContent:"center",padding:24},muted:{color:C.muted,marginTop:12}
 },dark));;
