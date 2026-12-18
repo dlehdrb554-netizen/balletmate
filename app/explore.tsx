@@ -1247,6 +1247,8 @@ export default function Home() {
     const requestId=++searchSubmitRequestId.current;
     setSearchSubmitting(true);
     Keyboard.dismiss();
+    // Close the input sheet before async search work; results use their own modal.
+    setSearchFocused(false);
     const query=(queryOverride??search).trim();
     setCommittedSearch(query);
     if(queryOverride!==undefined)setSearch(query);
