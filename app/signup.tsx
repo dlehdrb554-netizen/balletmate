@@ -2,7 +2,8 @@ import React, {useEffect, useMemo, useState} from "react";
 import { getUserErrorMessage } from "../lib/error-utils";
 import {themeStyles} from "../lib/theme";
 import {Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme} from "react-native";
-import {MaterialCommunityIcons} from "@expo/vector-icons";
+import {Ionicons} from "@expo/vector-icons";
+import {AccountField, PasswordRuleList, PrimaryButton} from "../components/AccountFormKit";
 import {SafeAreaView} from "react-native-safe-area-context";
 import {useRouter} from "expo-router";
 import {supabase} from "../lib/supabase";
@@ -21,9 +22,8 @@ export default function Signup(){
  const [username,setUsername]=useState("");
  const [password,setPassword]=useState("");
  const [confirm,setConfirm]=useState("");
- const [showPassword,setShowPassword]=useState(false);
- const [showConfirm,setShowConfirm]=useState(false);
  const [busy,setBusy]=useState(false);
+ const [sentTo,setSentTo]=useState<string|null>(null);
  const valid=password.length>=8&&/[A-Z]/.test(password)&&/[a-z]/.test(password)&&/[0-9]/.test(password)&&/[^A-Za-z0-9]/.test(password);
  const emailValid=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
  const usernameValid=/^[a-z0-9_]{3,24}$/.test(username.trim().toLowerCase());
@@ -49,75 +49,70 @@ export default function Signup(){
    const result=await supabase.auth.signUp({email:em,password,options:{data:{username:un,display_name:dn,legal_terms_version:consent.termsVersion,privacy_policy_version:consent.privacyVersion,legal_accepted_at:consent.acceptedAt,age_14_confirmed:true},emailRedirectTo:"balletmate://auth/callback"}});
    if(result.error)throw result.error;
    if(result.data.session)Alert.alert("가입 완료","회원가입이 완료되었습니다.",[{text:"확인",onPress:()=>router.replace("/") }]);
-   else Alert.alert("이메일 인증 필요","입력한 이메일로 인증 링크를 보냈습니다. 메일을 확인한 뒤 로그인해 주세요.",[{text:"확인",onPress:()=>router.replace("/account")}]);
+   else setSentTo(em);
   }catch(e:any){Alert.alert("회원가입 실패",getUserErrorMessage(e,"가입을 완료하지 못했습니다."));}
   finally{setBusy(false);}
  };
- const passwordInput=(value:string,setter:(value:string)=>void,visible:boolean,toggle:()=>void,confirmField=false)=>(
-  <View style={s.passwordWrap}>
-   <TextInput style={s.passwordInput} value={value} onChangeText={setter} placeholder={confirmField?"비밀번호 다시 입력":"영문·숫자·특수문자 조합"} placeholderTextColor={isDark?"#A1A1AA":"#8A8695"} secureTextEntry={!visible} autoCapitalize="none" autoCorrect={false} autoComplete="off" textContentType="newPassword" returnKeyType={confirmField?"done":"next"} onSubmitEditing={confirmField?submit:undefined}/>
-   <Pressable style={s.eyeButton} onPress={toggle} hitSlop={8} accessibilityRole="button" accessibilityLabel={visible?"비밀번호 숨기기":"비밀번호 표시"} accessibilityState={{selected:visible}}>
-    <MaterialCommunityIcons name={visible?"eye-off-outline":"eye-outline"} size={21} color={isDark?"#D4D4D8":C.muted}/>
-   </Pressable>
+ // 아이디 중복은 입력을 멈추면 바로 확인해 칸 오른쪽에 ✓ (가입 버튼을 누를 때도 한 번 더 확인)
+ const [usernameTaken,setUsernameTaken]=useState<boolean|null>(null);
+ useEffect(()=>{
+  setUsernameTaken(null);
+  const un=username.trim().toLowerCase();
+  if(!supabase||!/^[a-z0-9_]{3,24}$/.test(un))return;
+  let active=true;
+  const timer=setTimeout(()=>{void supabase!.rpc("is_username_available",{candidate:un}).then(({data,error})=>{if(active&&!error)setUsernameTaken(!data);});},400);
+  return()=>{active=false;clearTimeout(timer);};
+ },[username]);
+ // 이메일 인증 메일을 보낸 뒤에는 알림창 대신 같은 내용을 화면으로 보여 준다 (Figma 179:3168 ⑤)
+ if(sentTo)return <SafeAreaView style={s.safe} edges={["top","bottom"]}>
+  <ScreenHeader title="회원가입" onBack={()=>router.replace("/account")}/>
+  <View style={s.sentBody}>
+   <View style={s.sentIcon}><Ionicons name="mail-outline" size={26} color={C.purple}/></View>
+   <Text style={s.sentTitle}>인증 메일을 보냈어요</Text>
+   <Text style={s.sentEmail}>{sentTo}</Text>
+   <Text style={s.sentText}>입력한 이메일로 인증 링크를 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요. 메일이 안 보이면 스팸함도 확인해 주세요.</Text>
   </View>
- );
- return <SafeAreaView style={s.safe}>
+  <View style={s.footer}><PrimaryButton label="로그인 화면으로" onPress={()=>router.replace("/account")}/></View>
+ </SafeAreaView>;
+ return <SafeAreaView style={s.safe} edges={["top","bottom"]}>
   <ScreenHeader title="회원가입" onBack={()=>router.back()}/>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":"height"}>
    <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-    <Text style={s.desc}>발레메이트 계정을 만들고 학원 정보를 저장해 보세요.</Text>
-    <Text style={s.requiredHint}>모든 항목을 입력해 주세요.</Text>
-    <Text style={s.label}>이메일</Text>
-    <TextInput style={s.input} value={email} onChangeText={setEmail} placeholder="인증 메일을 받을 이메일" placeholderTextColor={isDark?"#A1A1AA":"#8A8695"} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" textContentType="emailAddress" maxLength={254} returnKeyType="next"/>
-    {email.length>0&&!emailValid&&<Text style={s.fieldHint}>이메일 주소 형식을 확인해 주세요.</Text>}
-    <Text style={s.label}>닉네임</Text>
-    <TextInput style={s.input} value={display} onChangeText={setDisplay} placeholder="2~20자" placeholderTextColor={isDark?"#A1A1AA":"#8A8695"} maxLength={20} autoCapitalize="none" autoCorrect={false} returnKeyType="next"/>
-    {display.length>0&&!displayValid&&<Text style={s.fieldHint}>닉네임은 2~20자로 입력해 주세요.</Text>}
-    <Text style={s.label}>계정</Text>
-    <TextInput style={s.input} value={username} onChangeText={value=>setUsername(value.toLowerCase().replace(/[^a-z0-9_]/g,""))} placeholder="영문 소문자·숫자·밑줄 3~24자" placeholderTextColor={isDark?"#A1A1AA":"#8A8695"} maxLength={24} autoCapitalize="none" autoCorrect={false} autoComplete="username-new" returnKeyType="next"/>
-    {username.length>0&&!usernameValid&&<Text style={s.fieldHint}>영문 소문자·숫자·밑줄로 3~24자 입력해 주세요.</Text>}
-    <Text style={s.label}>비밀번호</Text>
-    {passwordInput(password,setPassword,showPassword,()=>setShowPassword(v=>!v))}
-    <View style={s.guide}>
-     <Text style={s.guideTitle}>비밀번호 조건</Text>
-     <Text style={s.guideText}>8자 이상 · 영문 대문자 · 영문 소문자 · 숫자 · 특수문자 포함</Text>
-     <Text style={[s.validationText,valid?s.validText:s.pendingText]}>{valid?"✓ 비밀번호 조건을 충족했어요.":"조건을 모두 충족하면 가입할 수 있어요."}</Text>
+    <View style={{gap:4}}>
+     <Text style={s.desc}>발레메이트 계정을 만들고 학원 정보를 저장해 보세요.</Text>
+     <Text style={s.requiredHint}>모든 항목을 입력해 주세요.</Text>
     </View>
-    <Text style={s.label}>비밀번호 확인</Text>
-    {passwordInput(confirm,setConfirm,showConfirm,()=>setShowConfirm(v=>!v),true)}
-    {confirm.length>0&&<Text style={[s.matchText,confirmValid?s.validText:s.errorText]}>{confirmValid?"✓ 비밀번호가 일치합니다.":"비밀번호가 일치하지 않습니다."}</Text>}
-    <Pressable style={[s.button,busy&&s.buttonDisabled]} disabled={busy} onPress={submit} accessibilityRole="button" accessibilityState={{disabled:busy}}>
-     <Text style={s.buttonText}>{busy?"가입 처리 중…":"이메일 인증 후 가입"}</Text>
-    </Pressable>
-    <Text style={s.footerNote}>가입 버튼을 누르면 이메일 인증 링크가 발송됩니다.</Text>
+    <AccountField label="닉네임" value={display} onChangeText={setDisplay} placeholder="2~20자" maxLength={20} autoCapitalize="none" autoCorrect={false} returnKeyType="next"
+     help="2~20자" error={display.length>0&&!displayValid?"닉네임은 2~20자로 입력해 주세요.":null}/>
+    <AccountField label="아이디" value={username} onChangeText={value=>setUsername(value.toLowerCase().replace(/[^a-z0-9_]/g,""))} placeholder="영문 소문자·숫자·밑줄 3~24자" maxLength={24} autoCapitalize="none" autoCorrect={false} autoComplete="username-new" returnKeyType="next"
+     ok={usernameValid&&usernameTaken===false} help="영문 소문자·숫자·밑줄 3~24자"
+     error={username.length>0&&!usernameValid?"영문 소문자·숫자·밑줄로 3~24자 입력해 주세요.":usernameTaken?"이미 사용 중인 계정입니다.":null}/>
+    <AccountField label="이메일" value={email} onChangeText={setEmail} placeholder="인증 메일을 받을 이메일" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" textContentType="emailAddress" maxLength={254} returnKeyType="next"
+     help="인증 메일을 받을 주소예요." error={email.length>0&&!emailValid?"이메일 주소 형식을 확인해 주세요.":null}/>
+    <AccountField label="비밀번호" value={password} onChangeText={setPassword} placeholder="영문·숫자·특수문자 조합" secure autoCapitalize="none" autoCorrect={false} autoComplete="off" textContentType="newPassword" returnKeyType="next"
+     help={password.length>0?(valid?"✓ 비밀번호 조건을 충족했어요.":"조건을 모두 충족하면 가입할 수 있어요."):undefined}>
+     <PasswordRuleList value={password}/>
+    </AccountField>
+    <AccountField label="비밀번호 확인" value={confirm} onChangeText={setConfirm} placeholder="비밀번호 다시 입력" secure autoCapitalize="none" autoCorrect={false} autoComplete="off" textContentType="newPassword" returnKeyType="done" onSubmitEditing={submit}
+     error={confirm.length>0&&!confirmValid?"비밀번호가 일치하지 않습니다.":null} help={confirmValid?"✓ 비밀번호가 일치합니다.":undefined}/>
    </ScrollView>
+   <View style={s.footer}>
+    <Text style={s.footerNote}>가입 버튼을 누르면 이메일 인증 링크가 발송돼요.</Text>
+    <PrimaryButton label={busy?"가입 처리 중…":"이메일 인증 후 가입"} onPress={submit} disabled={busy||!(emailValid&&usernameValid&&displayValid&&valid&&confirmValid)||usernameTaken===true}/>
+   </View>
   </KeyboardAvoidingView>
  </SafeAreaView>;
 }
 const createS=(dark:boolean)=>StyleSheet.create(themeStyles({
- safe:{flex:1,backgroundColor:C.bg},
- header:{paddingHorizontal:20,paddingTop:12,paddingBottom:16,borderBottomWidth:1,borderColor:C.line},
- back:{fontSize:13,color:C.purple,fontWeight:"700",paddingVertical:6},
- title:{fontSize:24,fontWeight:"700",letterSpacing:-0.5,color:C.ink,marginTop:12},
- body:{paddingHorizontal:20,paddingTop:20,paddingBottom:48},
+ safe:{flex:1,backgroundColor:palette.surface},
+ body:{paddingHorizontal:16,paddingTop:20,paddingBottom:24,gap:16},
  desc:{fontSize:13,color:C.muted,lineHeight:20},
- requiredHint:{fontSize:11,color:C.muted,marginTop:7},
- label:{fontSize:13,fontWeight:"700",color:C.ink,marginTop:19,marginBottom:8},
- input:{height:48,borderWidth:1,borderColor:palette.stroke,borderRadius:12,paddingHorizontal:14,backgroundColor:dark?"#242429":"#FFFFFF",fontSize:15,color:dark?"#FFFFFF":C.ink},
- fieldHint:{fontSize:11,color:"#D34B55",marginTop:6},
- passwordWrap:{height:52,flexDirection:"row",alignItems:"center",borderWidth:1,borderColor:C.line,borderRadius:13,backgroundColor:dark?"#242429":"#FFFFFF",paddingLeft:14,paddingRight:5},
- passwordInput:{flex:1,height:"100%",fontSize:14,color:dark?"#FFFFFF":C.ink,padding:0},
- eyeButton:{width:44,height:44,alignItems:"center",justifyContent:"center"},
- guide:{backgroundColor:C.pale,padding:14,borderRadius:14,marginTop:12},
- guideTitle:{fontSize:12,fontWeight:"700",color:C.purple},
- guideText:{fontSize:11,color:C.muted,marginTop:6,lineHeight:18},
- validationText:{fontSize:11,fontWeight:"700",marginTop:8},
- pendingText:{color:C.muted},
- validText:{color:"#18875B"},
- errorText:{color:"#D34B55"},
- matchText:{fontSize:11,fontWeight:"700",marginTop:7},
- button:{height:48,backgroundColor:C.purple,borderRadius:12,alignItems:"center",justifyContent:"center",marginTop:26},
- buttonDisabled:{opacity:0.55},
- buttonText:{fontSize:14,fontWeight:"700",color:"#FFFFFF"},
- footerNote:{fontSize:11,color:C.muted,textAlign:"center",lineHeight:17,marginTop:13}
+ requiredHint:{fontSize:12,color:palette.sub},
+ footer:{paddingHorizontal:16,paddingTop:8,paddingBottom:16,gap:12},
+ footerNote:{fontSize:12,color:palette.sub,textAlign:"center",lineHeight:18},
+ sentBody:{flex:1,alignItems:"center",paddingHorizontal:24,paddingTop:140,gap:12},
+ sentIcon:{width:56,height:56,borderRadius:28,backgroundColor:C.pale,alignItems:"center",justifyContent:"center",marginBottom:4},
+ sentTitle:{fontSize:19,fontWeight:"700",color:C.ink,textAlign:"center"},
+ sentEmail:{fontSize:14,fontWeight:"700",color:C.purple,textAlign:"center"},
+ sentText:{fontSize:13,lineHeight:20,color:C.muted,textAlign:"center"},
 },dark));

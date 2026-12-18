@@ -43,6 +43,7 @@ import KakaoMap, { KakaoMapHandle } from "../components/KakaoMap";
 import { trackEvent } from "../lib/analytics";
 import { palette } from "../lib/tokens";
 import { PriceTab, ScheduleTab, ReviewsTab, PhotosTab, NoticesTab } from "../components/StudioDetailTabs";
+import ReviewReportSheet from "../components/ReviewReportSheet";
 import StudioInfoReportSheet from "../components/StudioInfoReportSheet";
 import AttendanceCodeSheet from "../components/AttendanceCodeSheet";
 import { StudioReviewComposer, ReviewComposerFooter } from "../components/StudioReviewComposer";
@@ -399,14 +400,25 @@ export default function Home() {
     if(Math.abs(event.translationX)>65)runOnJS(changePhotoViewer)(event.translationX<0?1:-1);
   }),[]);
   const photoViewerGesture=useMemo(()=>Gesture.Simultaneous(photoViewerPinch,photoViewerSwipe),[photoViewerPinch,photoViewerSwipe]);
-  const openPhotoViewer=useCallback((url:string)=>{
-    const images=[...new Set(studioGalleryImages.filter(item=>item?.image_url&&!failedGalleryImageIds.includes(String(item.id))).map(item=>String(item.image_url)))];
-    const list=images.includes(url)?images:[...images,url],initial=Math.max(0,images.indexOf(url));
+  // 사진 크게 보기 (Figma 149:2677 ③④): 학원 사진은 전체를 넘겨 보고, 가격표·시간표 이미지는 그 묶음만 보여 준다.
+  const [photoViewerLabel,setPhotoViewerLabel]=useState<string|null>(null);
+  const [photoViewerHint,setPhotoViewerHint]=useState(false);
+  const photoViewerStripRef=useRef<ScrollView|null>(null);
+  const showPhotoViewerIndex=useCallback((next:number)=>{
+    const images=photoViewerImagesRef.current;
+    if(next<0||next>=images.length||next===photoViewerIndexRef.current)return;
+    photoViewerIndexRef.current=next;setPhotoViewerIndex(next);setPhotoViewerUrl(images[next]);
+    photoViewerScale.value=1;photoViewerBaseScale.value=1;
+  },[photoViewerScale,photoViewerBaseScale]);
+  const openPhotoViewer=useCallback((url:string,group?:string[],label?:string)=>{
+    const images=group&&group.length?[...new Set(group)]:[...new Set(studioGalleryImages.filter(item=>item?.image_url&&!failedGalleryImageIds.includes(String(item.id))).map(item=>String(item.image_url)))];
+    const list=images.includes(url)?images:[...images,url],initial=Math.max(0,list.indexOf(url));
+    setPhotoViewerLabel(label||null);setPhotoViewerHint(true);
     photoViewerImagesRef.current=list;photoViewerIndexRef.current=initial;
     setPhotoViewerImages(list);setPhotoViewerIndex(initial);setPhotoViewerUrl(list[initial]||url);
     photoViewerScale.value=1;photoViewerBaseScale.value=1;
   },[studioGalleryImages,failedGalleryImageIds]);
-  const closePhotoViewer=useCallback(()=>{setPhotoViewerUrl(null);setPhotoViewerImages([]);photoViewerImagesRef.current=[];photoViewerIndexRef.current=0;photoViewerScale.value=1;photoViewerBaseScale.value=1;},[]);
+  const closePhotoViewer=useCallback(()=>{setPhotoViewerUrl(null);setPhotoViewerLabel(null);setPhotoViewerImages([]);photoViewerImagesRef.current=[];photoViewerIndexRef.current=0;photoViewerScale.value=1;photoViewerBaseScale.value=1;},[]);
   const [studioGalleryLoading,setStudioGalleryLoading]=useState(false);
   const [reviewsLoading,setReviewsLoading]=useState(false);
   const [reviewRating,setReviewRating]=useState(5);
@@ -556,7 +568,6 @@ export default function Home() {
       ]);
     }catch(error:any){const detail=[error?.message,error?.code?("코드: "+error.code):null,error?.details].filter(Boolean).join("\n");Alert.alert("약관 확인 실패",getUserErrorMessage(error,detail||"서비스 이용약관 동의 정보를 확인할 수 없습니다."));}
   };
-  const submitReviewReport=async(reviewId:string,reason:string)=>{if(!supabase){Alert.alert("로그인 필요","로그인 후 신고할 수 있습니다.");return;}const {data:{session}}=await supabase.auth.getSession();if(!session){Alert.alert("로그인 필요","로그인 후 신고할 수 있습니다.");return;}const {error}=await supabase.rpc("submit_studio_review_report",{p_review_id:reviewId,p_reason:reason,p_details:""});if(error)Alert.alert("신고 실패",getUserErrorMessage(error));else Alert.alert("신고 접수","신고가 접수되었습니다. 반복 신고가 확인되면 관리자 검토 전까지 리뷰가 숨김 처리됩니다.");};
 
   useEffect(()=>{
     const client=supabase;
@@ -2487,8 +2498,8 @@ export default function Home() {
  <View style={{height:8,backgroundColor:dGap}}/>
  <View style={{paddingHorizontal:16}}>{detailOwnerRow}</View>
 </View>}
-{detailTab==="price"&&!classesLoading&&(detailHasPrice||studioPublicPrices.length>0)&&<PriceTab c={detailTabColors} classes={studioClasses} publicPrices={studioPublicPrices} events={detailEvents} coupon={!!detailStudio.coupon} onOpenImage={openPhotoViewer} onReport={()=>{void openStudioInfoReport();}}/>}
-{detailTab==="schedule"&&!classesLoading&&detailHasSchedule&&<ScheduleTab key={detailStudio.id} c={detailTabColors} classes={studioClasses} publicSchedules={studioPublicSchedules} onOpenImage={openPhotoViewer} onReport={()=>{void openStudioInfoReport();}}/>}
+{detailTab==="price"&&!classesLoading&&(detailHasPrice||studioPublicPrices.length>0)&&<PriceTab c={detailTabColors} classes={studioClasses} publicPrices={studioPublicPrices} events={detailEvents} coupon={!!detailStudio.coupon} onOpenImage={(url,group)=>openPhotoViewer(url,group,"학원이 올린 가격표")} onReport={()=>{void openStudioInfoReport();}}/>}
+{detailTab==="schedule"&&!classesLoading&&detailHasSchedule&&<ScheduleTab key={detailStudio.id} c={detailTabColors} classes={studioClasses} publicSchedules={studioPublicSchedules} onOpenImage={(url,group)=>openPhotoViewer(url,group,"학원이 올린 시간표")} onReport={()=>{void openStudioInfoReport();}}/>}
 {detailTab==="reviews"&&<ReviewsTab key={detailStudio.id} c={detailTabColors} reviews={studioReviews} loading={reviewsLoading} myUserId={reviewUserId} onWrite={startNewStudioReview} onEdit={beginStudioReviewEdit} onDelete={deleteStudioReview} onReport={id=>setReviewReportTarget(id)} cleanText={value=>cleanPublicText(value)||""}/>}
 {detailTab==="photos"&&<PhotosTab key={detailStudio.id} c={detailTabColors} images={studioGalleryImages} loading={studioGalleryLoading} failedIds={failedGalleryImageIds} onOpen={openPhotoViewer} onFail={id=>setFailedGalleryImageIds(current=>current.includes(id)?current:[...current,id])} onOwner={openStudioOwnerRegistration}/>}
 {detailTab==="notices"&&<NoticesTab key={detailStudio.id} c={detailTabColors} notices={studioOwnerNotices} loading={studioOwnerNoticesLoading} hasMore={studioOwnerNoticesHasMore} events={detailEvents} description={detailDescriptionText} websiteUrl={detailStudio.websiteUrl} sourceUrl={detailStudio.sourceUrl} cleanText={value=>cleanPublicText(value)||""} onReport={()=>{void openStudioInfoReport();}}/>}</>}</>}
@@ -2840,16 +2851,7 @@ export default function Home() {
 
     <AttendanceCodeSheet visible={attendanceCodeOpen} isDark={isDark} onClose={()=>setAttendanceCodeOpen(false)} onVerified={claim=>{if(claim.studioId===detailStudio?.id){setReviewVerified(true);const verifiedAt=claim.verifiedAt||new Date().toISOString();setStudioReviews(current=>current.map((row:any)=>row.user_id&&row.user_id===reviewUserId?{...row,verified_at:verifiedAt}:row));}}}/>
     <StudioInfoReportSheet visible={reportOpen&&!!detailStudio} studioId={detailStudio?.id} studioName={detailStudio?.name} isDark={isDark} onClose={()=>setReportOpen(false)}/>
-    <Modal visible={!!reviewReportTarget} transparent animationType="fade" statusBarTranslucent onRequestClose={()=>setReviewReportTarget(null)}>
-      <View style={{flex:1,backgroundColor:"rgba(20,16,32,0.55)",justifyContent:"center",padding:24}}>
-        <View style={{backgroundColor:isDark?"#24212D":"#FFFFFF",borderRadius:18,padding:18,borderWidth:1,borderColor:isDark?"#514568":COLORS.line}}>
-          <Text style={{fontSize:17,fontWeight:"700",color:isDark?"#F3EFFA":COLORS.ink,marginBottom:6}}>리뷰 신고</Text>
-          <Text style={{fontSize:12,color:isDark?"#B9B1C5":COLORS.muted,marginBottom:14}}>신고 사유를 선택해 주세요.</Text>
-          {["광고/홍보","욕설/비방","허위 정보","도배/스팸","개인정보 노출","기타"].map(reason=><Pressable key={reason} onPress={()=>{const target=reviewReportTarget;setReviewReportTarget(null);if(target)void submitReviewReport(target,reason);}} style={{minHeight:46,justifyContent:"center",borderTopWidth:1,borderTopColor:isDark?"#393342":COLORS.line}}><Text style={{fontSize:14,fontWeight:"700",color:isDark?"#F3EFFA":COLORS.ink}}>{reason}</Text></Pressable>)}
-          <Pressable onPress={()=>setReviewReportTarget(null)} style={{minHeight:44,marginTop:8,borderRadius:10,backgroundColor:isDark?"#393342":"#F2EFF7",alignItems:"center",justifyContent:"center"}}><Text style={{fontSize:13,fontWeight:"700",color:isDark?"#E0D4FF":COLORS.purple}}>취소</Text></Pressable>
-        </View>
-      </View>
-    </Modal>
+    <ReviewReportSheet reviewId={reviewReportTarget} isDark={isDark} onClose={()=>setReviewReportTarget(null)} onNeedLogin={()=>setTimeout(()=>Alert.alert("로그인 필요","로그인 후 신고할 수 있습니다."),400)}/>
     <Modal visible={filterOpen} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setFilterOpen(false)}>
       <View style={[styles.modalShade,{paddingTop:insets.top}]}>
         <View style={[styles.modal,modalSheetStyle]}>
@@ -2936,17 +2938,28 @@ export default function Home() {
         </KeyboardAvoidingView>
       </View>
     </Modal>
-    <Modal visible={!!photoViewerUrl} transparent={false} animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closePhotoViewer}>
+    <Modal visible={!!photoViewerUrl} transparent={false} animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closePhotoViewer} onShow={()=>setTimeout(()=>setPhotoViewerHint(false),3000)}>
       <GestureHandlerRootView style={{flex:1,backgroundColor:"#000000"}}>
-        <View style={{flex:1,justifyContent:"center",alignItems:"center"}}>
-          <Pressable onPress={closePhotoViewer} hitSlop={12} style={{position:"absolute",top:insets.top+10,right:18,zIndex:5,width:44,height:44,borderRadius:22,backgroundColor:"rgba(35,35,35,0.78)",alignItems:"center",justifyContent:"center"}} accessibilityRole="button" accessibilityLabel="사진 확대 보기 닫기"><Ionicons name="close" size={26} color="#FFFFFF"/></Pressable>
-          {photoViewerUrl&&<GestureDetector gesture={photoViewerGesture}><ReanimatedAnimated.View style={{width:"100%",height:"82%",alignItems:"center",justifyContent:"center",overflow:"hidden"}}><ReanimatedAnimated.Image source={{uri:photoViewerUrl}} resizeMode="contain" style={[{width:"100%",height:"100%"},photoViewerAnimatedStyle]}/></ReanimatedAnimated.View></GestureDetector>}
-          {photoViewerImages.length>1&&<View style={{position:"absolute",left:0,right:0,bottom:Math.max(54,insets.bottom+48),flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingHorizontal:20}}>
-            <Pressable onPress={()=>changePhotoViewer(-1)} disabled={photoViewerIndex===0} hitSlop={12} style={{width:42,height:42,borderRadius:21,backgroundColor:"rgba(35,35,35,0.78)",alignItems:"center",justifyContent:"center",opacity:photoViewerIndex===0?0.3:1}}><Ionicons name="chevron-back" size={24} color="#FFFFFF"/></Pressable>
-            <Text style={{color:"#FFFFFF",fontSize:12}}>{photoViewerIndex+1} / {photoViewerImages.length}</Text>
-            <Pressable onPress={()=>changePhotoViewer(1)} disabled={photoViewerIndex===photoViewerImages.length-1} hitSlop={12} style={{width:42,height:42,borderRadius:21,backgroundColor:"rgba(35,35,35,0.78)",alignItems:"center",justifyContent:"center",opacity:photoViewerIndex===photoViewerImages.length-1?0.3:1}}><Ionicons name="chevron-forward" size={24} color="#FFFFFF"/></Pressable>
-          </View>}
-          <Text style={{position:"absolute",bottom:Math.max(24,insets.bottom+18),fontSize:12,color:"#FFFFFF",opacity:0.82}}>좌우로 넘기고 두 손가락으로 확대·축소하세요</Text>
+        <View style={{flex:1}}>
+          <View style={{paddingTop:insets.top+8,height:insets.top+64,flexDirection:"row",alignItems:"center",paddingHorizontal:8}}>
+            <Pressable onPress={closePhotoViewer} hitSlop={8} style={{width:44,height:44,alignItems:"center",justifyContent:"center"}} accessibilityRole="button" accessibilityLabel="사진 크게 보기 닫기"><Ionicons name="close" size={26} color="#FFFFFF"/></Pressable>
+            <View style={{flex:1,alignItems:"center",gap:2}} pointerEvents="none">
+              <Text style={{fontSize:15,fontWeight:"700",color:"#FFFFFF"}}>{photoViewerIndex+1} / {Math.max(1,photoViewerImages.length)}</Text>
+              {(photoViewerLabel||studioGalleryImages.some((item:any)=>item.is_representative&&String(item.image_url)===photoViewerUrl))&&<Text style={{fontSize:12,color:"rgba(255,255,255,0.72)"}}>{photoViewerLabel||"대표 사진"}</Text>}
+            </View>
+            <View style={{width:44}}/>
+          </View>
+          <View style={{flex:1,justifyContent:"center",alignItems:"center"}}>
+            {photoViewerUrl&&<GestureDetector gesture={photoViewerGesture}><ReanimatedAnimated.View style={{width:"100%",height:"100%",alignItems:"center",justifyContent:"center",overflow:"hidden"}}><ReanimatedAnimated.Image source={{uri:photoViewerUrl}} resizeMode="contain" style={[{width:"100%",height:"100%"},photoViewerAnimatedStyle]}/></ReanimatedAnimated.View></GestureDetector>}
+            {photoViewerImages.length>1&&photoViewerIndex>0&&<Pressable onPress={()=>changePhotoViewer(-1)} hitSlop={8} style={{position:"absolute",left:8,width:40,height:40,borderRadius:20,backgroundColor:"rgba(0,0,0,0.4)",alignItems:"center",justifyContent:"center"}} accessibilityRole="button" accessibilityLabel="이전 사진"><Ionicons name="chevron-back" size={22} color="#FFFFFF"/></Pressable>}
+            {photoViewerImages.length>1&&photoViewerIndex<photoViewerImages.length-1&&<Pressable onPress={()=>changePhotoViewer(1)} hitSlop={8} style={{position:"absolute",right:8,width:40,height:40,borderRadius:20,backgroundColor:"rgba(0,0,0,0.4)",alignItems:"center",justifyContent:"center"}} accessibilityRole="button" accessibilityLabel="다음 사진"><Ionicons name="chevron-forward" size={22} color="#FFFFFF"/></Pressable>}
+          </View>
+          <View style={{paddingTop:16,paddingBottom:Math.max(24,insets.bottom+16),gap:16,alignItems:"center",minHeight:photoViewerImages.length>1&&!photoViewerLabel?120:72}}>
+            {photoViewerHint&&<View style={{paddingHorizontal:12,height:28,borderRadius:14,backgroundColor:"rgba(255,255,255,0.16)",justifyContent:"center"}}><Text style={{fontSize:12,color:"#FFFFFF"}}>{photoViewerImages.length>1?"좌우로 넘기고 두 손가락으로 확대해요":"두 손가락으로 확대해서 보세요"}</Text></View>}
+            {photoViewerImages.length>1&&!photoViewerLabel&&<ScrollView ref={photoViewerStripRef} horizontal showsHorizontalScrollIndicator={false} style={{alignSelf:"stretch",flexGrow:0}} contentContainerStyle={{paddingHorizontal:16,gap:6}} onContentSizeChange={()=>photoViewerStripRef.current?.scrollTo({x:Math.max(0,photoViewerIndex*54-120),animated:false})}>
+              {photoViewerImages.map((url,index)=><Pressable key={url+index} onPress={()=>showPhotoViewerIndex(index)} accessibilityRole="imagebutton" accessibilityLabel={`${index+1}번째 사진 보기`} accessibilityState={{selected:index===photoViewerIndex}} style={{width:48,height:48,borderRadius:6,overflow:"hidden",borderWidth:2,borderColor:index===photoViewerIndex?"#FFFFFF":"transparent",opacity:index===photoViewerIndex?1:0.5}}><Image source={{uri:url}} style={{width:"100%",height:"100%"}} resizeMode="cover"/></Pressable>)}
+            </ScrollView>}
+          </View>
         </View>
       </GestureHandlerRootView>
     </Modal>

@@ -16,6 +16,10 @@ import ScreenHeader from "../components/ScreenHeader";
 const C={bg:palette.bg,ink:palette.ink,muted:palette.muted,purple:palette.brand,pale:palette.brandPale,line:palette.line,green:"#18875B",yellow:"#FEE500"};
 const OAUTH_REDIRECT_URL="balletmate://auth/callback";
 
+function KakaoSymbol(){
+ return <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M12 4C7 4 3 7.1 3 11c0 2.5 1.7 4.7 4.2 6l-.9 3.4c-.1.3.3.6.6.4l4-2.7c.4 0 .7.1 1.1.1 5 0 9-3.1 9-7S17 4 12 4z" fill="#000000" fillOpacity={0.85}/></Svg>;
+}
+
 function GoogleMark(){
  return <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
   <Path d="M19.6 10.227c0-.709-.064-1.39-.182-2.045H10v3.868h5.382a4.6 4.6 0 01-1.996 3.018v2.51h3.232c1.891-1.742 2.982-4.305 2.982-7.35z" fill="#4285F4"/>
@@ -174,11 +178,11 @@ export default function Account(){
  const connected=(provider:string)=>identities.some(identity=>identity.provider===provider);
 
  return <SafeAreaView style={s.safe}>
-  <ScreenHeader onBack={()=>router.back()} border={false}/>
+  <ScreenHeader onBack={()=>router.back()} border={!!session}/>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":"height"}>
    <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-    <Text style={s.brand}>Balletmate<Text style={{color:C.purple}}>.</Text></Text>
-    <Text style={s.title}>{session?"내 계정":"간편하게 시작하기"}</Text>
+    {session&&<Text style={s.brand}>Balletmate<Text style={{color:C.purple}}>.</Text></Text>}
+    <Text style={[s.title,!session&&{marginTop:8}]}>{session?"내 계정":"Balletmate 시작하기"}</Text>
     <Text style={s.sub}>{session?"로그인 정보와 연결된 계정을 관리할 수 있어요." :"소셜 계정으로 간편하게 시작하거나 기존 계정으로 로그인하세요."}</Text>
     {session?
      <View style={s.card}>
@@ -201,34 +205,31 @@ export default function Account(){
       <Pressable style={s.deleteAccount} disabled={loading} onPress={deleteAccount}><Text style={s.deleteAccountText}>{loading?"처리 중…":"회원 탈퇴"}</Text></Pressable>
      </View>
      :
-     <View style={s.card}>
-      <>
-       <Text style={s.legacyTitle}>소셜 계정으로 계속하기</Text>
-       <View style={s.socialRow}>
-        <Pressable style={s.socialButton} disabled={!!loadingProvider} onPress={()=>signInSocial("google")} accessibilityRole="button" accessibilityLabel="Google 계정으로 계속하기" accessibilityState={{disabled:!!loadingProvider}}>
-         <View style={[s.googleButton,isDark&&s.googleButtonDark]}><GoogleMark/><Text style={[s.googleText,isDark&&s.googleTextDark]} numberOfLines={1} adjustsFontSizeToFit={false}>Sign in with Google</Text></View>
-        </Pressable>
-        <Pressable style={s.socialButton} disabled={!!loadingProvider} onPress={()=>signInSocial("kakao")} accessibilityRole="button" accessibilityLabel={loadingProvider==="kakao"?"카카오 로그인 중":"카카오 로그인"} accessibilityState={{disabled:!!loadingProvider}}>
-         <Image source={require("../assets/auth/kakao-login-kr.png")} contentFit="contain" style={s.kakaoOfficialImage}/>
-        </Pressable>
-       </View>
-       <View style={s.separator}><View style={s.separatorLine}/><Text style={s.separatorText}>또는 이메일로 계속하기</Text><View style={s.separatorLine}/></View>
-       <Text style={s.label}>아이디 또는 이메일</Text>
-       <TextInput style={s.input} value={name} onChangeText={setName} placeholder="아이디 또는 이메일" autoCapitalize="none" autoCorrect={false} maxLength={254} returnKeyType="next"/>
-       <Text style={s.label}>비밀번호</Text>
-       <View style={[s.input,{flexDirection:"row",alignItems:"center"}]}><TextInput style={{flex:1,height:"100%",padding:0,color:isDark?"#FFFFFF":C.ink}} value={pw} onChangeText={setPw} placeholder="비밀번호" placeholderTextColor={C.muted} secureTextEntry={!showPassword} autoCapitalize="none" autoCorrect={false} onSubmitEditing={submitLegacyLogin} returnKeyType="go"/><Pressable onPress={()=>setShowPassword(value=>!value)} hitSlop={8} accessibilityRole="button" accessibilityLabel={showPassword?"비밀번호 숨기기":"비밀번호 표시"} accessibilityState={{selected:showPassword}} style={{width:40,height:44,alignItems:"center",justifyContent:"center"}}><MaterialCommunityIcons name={showPassword?"eye-off-outline":"eye-outline"} size={21} color={isDark?"#D0D0D0":C.muted}/></Pressable></View>
-       <Pressable style={[s.primary,loading&&{opacity:.55}]} disabled={loading} onPress={submitLegacyLogin}><Text style={s.primaryText}>{loading?"로그인 중…":"로그인"}</Text></Pressable>
-       <Pressable style={s.legacyLink} onPress={()=>router.push("/forgot-password")} accessibilityRole="button"><Text style={[s.legacyLinkText,{color:isDark?"#B9B9C2":C.muted}]}>비밀번호를 잊으셨나요?</Text></Pressable>
-       <Pressable style={s.legacyLink} onPress={async()=>{const consent=await AsyncStorage.getItem("balletmate.signupConsent.v1");router.push(consent?"/signup":{pathname:"/signup-consent",params:{next:"email"}});}}><Text style={s.legacyLinkText}>이메일로 회원가입</Text></Pressable>
-       <Text style={s.note}>카카오·Google은 해당 계정으로 인증하므로 별도 이메일 인증 없이 가입·로그인할 수 있습니다. 이메일 가입은 인증 링크 확인이 필요합니다.</Text>
-      </>
+     // 로그인 (Figma "계정 — 로그인 · 회원가입 · 회원 정보 등록" ①, node 179:3168)
+     <View style={{marginTop:24}}>
+      <Pressable style={[s.kakaoButton,!!loadingProvider&&{opacity:.6}]} disabled={!!loadingProvider} onPress={()=>signInSocial("kakao")} accessibilityRole="button" accessibilityLabel={loadingProvider==="kakao"?"카카오 로그인 중":"카카오로 계속하기"} accessibilityState={{disabled:!!loadingProvider}}>
+       <KakaoSymbol/><Text style={s.kakaoText}>{loadingProvider==="kakao"?"카카오 로그인 중…":"카카오로 계속하기"}</Text>
+      </Pressable>
+      <Pressable style={[s.googleButton,!!loadingProvider&&{opacity:.6}]} disabled={!!loadingProvider} onPress={()=>signInSocial("google")} accessibilityRole="button" accessibilityLabel="Google 계정으로 계속하기" accessibilityState={{disabled:!!loadingProvider}}>
+       <GoogleMark/><Text style={s.googleText} numberOfLines={1}>Google로 계속하기</Text>
+      </Pressable>
+      <View style={s.separator}><View style={s.separatorLine}/><Text style={s.separatorText}>또는 아이디·이메일로 로그인</Text><View style={s.separatorLine}/></View>
+      <TextInput style={s.input} value={name} onChangeText={setName} placeholder="아이디 또는 이메일" placeholderTextColor={palette.sub} autoCapitalize="none" autoCorrect={false} maxLength={254} returnKeyType="next" accessibilityLabel="아이디 또는 이메일"/>
+      <View style={[s.input,{flexDirection:"row",alignItems:"center",marginTop:8,paddingRight:4}]}><TextInput style={{flex:1,height:"100%",padding:0,fontSize:15,color:C.ink}} value={pw} onChangeText={setPw} placeholder="비밀번호" placeholderTextColor={palette.sub} secureTextEntry={!showPassword} autoCapitalize="none" autoCorrect={false} onSubmitEditing={submitLegacyLogin} returnKeyType="go" accessibilityLabel="비밀번호"/><Pressable onPress={()=>setShowPassword(value=>!value)} hitSlop={8} accessibilityRole="button" accessibilityLabel={showPassword?"비밀번호 숨기기":"비밀번호 표시"} accessibilityState={{selected:showPassword}} style={{width:44,height:44,alignItems:"center",justifyContent:"center"}}><MaterialCommunityIcons name={showPassword?"eye-off-outline":"eye-outline"} size={22} color={palette.sub}/></Pressable></View>
+      <Pressable style={[s.primary,{marginTop:12},(loading||!name.trim()||!pw)&&{opacity:.4}]} disabled={loading} onPress={submitLegacyLogin} accessibilityRole="button"><Text style={s.primaryText}>{loading?"로그인 중…":"로그인"}</Text></Pressable>
+      <View style={s.linkRow}>
+       <Pressable onPress={()=>router.push("/forgot-password")} accessibilityRole="button" hitSlop={6}><Text style={s.linkText}>비밀번호를 잊으셨나요?</Text></Pressable>
+       <View style={s.linkDivider}/>
+       <Pressable onPress={async()=>{const consent=await AsyncStorage.getItem("balletmate.signupConsent.v1");router.push(consent?"/signup":{pathname:"/signup-consent",params:{next:"email"}});}} accessibilityRole="button" hitSlop={6}><Text style={s.linkText}>이메일로 회원가입</Text></Pressable>
+      </View>
      </View>
     }
     <View style={s.info}>
      <Text style={s.infoTitle}>계정 사용 안내</Text>
-     <Text style={s.note}>• 로그인하면 찜 목록을 기기 간 동기화할 수 있습니다.</Text>
-     <Text style={s.note}>• 학원 탐색은 로그인 없이 계속 이용할 수 있습니다.</Text>
-     <Text style={s.note}>• 기존 아이디 계정도 계속 로그인할 수 있습니다.</Text>
+     <Text style={s.note}>• 학원 탐색은 로그인 없이 계속 이용할 수 있어요.</Text>
+     <Text style={s.note}>• 로그인하면 찜 목록을 기기 간 동기화할 수 있어요.</Text>
+     <Text style={s.note}>• 기존 아이디 계정도 계속 로그인할 수 있어요.</Text>
+     {!session&&<Text style={[s.note,{marginTop:8}]}>카카오·Google은 해당 계정으로 인증하므로 별도 이메일 인증 없이 가입·로그인할 수 있어요. 이메일 가입은 인증 링크 확인이 필요해요.</Text>}
     </View>
    </ScrollView>
   </KeyboardAvoidingView>
@@ -236,45 +237,50 @@ export default function Account(){
 }
 
 const createS = (dark:boolean) => StyleSheet.create(themeStyles({
- safe:{flex:1,backgroundColor:C.bg},
- content:{paddingHorizontal:20,paddingTop:12,paddingBottom:36},
+ safe:{flex:1,backgroundColor:palette.surface},
+ content:{paddingHorizontal:16,paddingTop:12,paddingBottom:36},
  back:{color:C.muted,paddingVertical:12,fontSize:13,fontWeight:"700"},
  brand:{fontSize:24,fontWeight:"700",letterSpacing:-0.6,color:C.ink,marginTop:22},
  title:{fontSize:22,fontWeight:"700",letterSpacing:-0.4,color:C.ink,marginTop:12,lineHeight:30},
  sub:{fontSize:13,color:C.muted,marginTop:9,lineHeight:20},
  card:{backgroundColor:"#FFFFFF",borderRadius:12,borderWidth:1,borderColor:C.line,padding:16,marginTop:24},
+ kakaoButton:{height:48,borderRadius:12,backgroundColor:"#FEE500",flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8},
+ kakaoText:{fontSize:15,fontWeight:"700",color:"rgba(0,0,0,0.85)"},
+ linkRow:{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:12,paddingVertical:16},
+ linkText:{fontSize:13,fontWeight:"500",color:palette.muted},
+ linkDivider:{width:1,height:12,backgroundColor:palette.line},
  socialRow:{flexDirection:"column",alignItems:"stretch",justifyContent:"center",gap:12,marginTop:16,marginBottom:6},
  socialItem:{minWidth:52,alignItems:"center",gap:7},
   socialButton:{width:"100%",height:48,alignItems:"center",justifyContent:"center",padding:0},
 
 
 
-  googleButton:{width:"100%",height:48,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:Platform.OS==="ios"?12:10,paddingHorizontal:Platform.OS==="ios"?16:12,borderRadius:4,borderWidth:1,borderColor:"#747775",backgroundColor:"#FFFFFF"},
+  googleButton:{width:"100%",height:48,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:10,paddingHorizontal:16,borderRadius:12,borderWidth:1,borderColor:"#747775",backgroundColor:"#FFFFFF",marginTop:8},
   googleButtonDark:{backgroundColor:"#131314",borderColor:"#8E918F"},
-  googleText:{fontFamily:"Roboto",fontSize:14,lineHeight:20,fontWeight:"500",letterSpacing:0,color:"#1F1F1F"},
+  googleText:{fontSize:15,lineHeight:20,fontWeight:"700",letterSpacing:0,color:"#1F1F1F"},
   googleTextDark:{color:"#E3E3E3"},
   kakaoOfficialImage:{width:"100%",height:48},
   socialIconButton:{width:52,height:52,borderRadius:26,alignItems:"center",justifyContent:"center",borderWidth:1},
  googleIconCircle:{backgroundColor:"#FFFFFF",borderColor:"#DADCE0"},
  googleMark:{fontSize:23,fontWeight:"700",color:"#4285F4"},
  socialLabel:{fontSize:12,fontWeight:"700",color:dark?"#A1A1AA":C.muted},
- note:{fontSize:11,color:C.muted,lineHeight:18,marginTop:13},
- separator:{flexDirection:"row",alignItems:"center",gap:10,marginTop:24,marginBottom:4},
+ note:{fontSize:12,color:palette.muted,lineHeight:18,marginTop:4},
+ separator:{flexDirection:"row",alignItems:"center",gap:12,marginTop:20,marginBottom:16},
  separatorLine:{height:1,backgroundColor:C.line,flex:1},
- separatorText:{fontSize:11,color:C.muted,fontWeight:"600"},
+ separatorText:{fontSize:12,color:palette.sub,fontWeight:"400"},
  legacyLink:{alignItems:"center",paddingVertical:15},
  legacyLinkText:{fontSize:13,fontWeight:"700",color:C.purple},
  legacyTitle:{fontSize:16,fontWeight:"700",color:C.ink,marginBottom:4},
  label:{fontSize:12,color:C.ink,fontWeight:"700",marginTop:15,marginBottom:8},
  input:{height:48,borderWidth:1,borderColor:palette.stroke,borderRadius:12,paddingHorizontal:14,fontSize:15,color:C.ink,backgroundColor:dark?"#242429":"#FFFFFF"},
  primary:{backgroundColor:C.purple,height:48,borderRadius:12,alignItems:"center",justifyContent:"center",marginTop:20},
- primaryText:{color:"#FFFFFF",fontSize:14,fontWeight:"700"},
+ primaryText:{color:"#FFFFFF",fontSize:15,fontWeight:"700"},
  avatar:{height:58,width:58,borderRadius:19,backgroundColor:C.pale,alignItems:"center",justifyContent:"center",alignSelf:"center"},
  name:{fontSize:20,color:C.ink,fontWeight:"700",textAlign:"center",marginTop:12},
  connectedBox:{backgroundColor:C.pale,padding:14,borderRadius:16,marginTop:20},
  connectedTitle:{fontSize:13,fontWeight:"700",color:C.purple,marginBottom:4},
- info:{backgroundColor:C.pale,padding:15,borderRadius:16,marginTop:20},
- infoTitle:{fontWeight:"700",color:C.purple,marginBottom:6},
+ info:{backgroundColor:palette.surfaceMuted,paddingHorizontal:16,paddingVertical:14,borderRadius:12,marginTop:8},
+ infoTitle:{fontSize:13,fontWeight:"700",color:C.ink,marginBottom:4},
  deleteAccount:{minHeight:44,alignItems:"center",justifyContent:"center",paddingVertical:10,marginTop:8},
  deleteAccountText:{fontSize:13,color:"#B33A45",fontWeight:"700"},
  legalLinks:{flexDirection:"row",justifyContent:"center",alignItems:"center",gap:10,marginTop:20},
