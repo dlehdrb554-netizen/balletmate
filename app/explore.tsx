@@ -291,10 +291,7 @@ export default function Home() {
   },[router]);
   const enterMap=useCallback(()=>{
     setView("map");
-    void syncLocationPermissionRef.current?.(false).catch(error=>{
-      console.warn("Map activation location refresh failed:",error);
-    });
-  },[router,setView]);
+  },[setView]);
   const selectRegionCandidate=(candidate:(typeof regionSearchCandidates)[number])=>{
     const firstTarget=candidate.studios.find(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng));
     if(firstTarget&&committedSearch.trim())cacheRecentStudioTarget(committedSearch,firstTarget);
@@ -1333,6 +1330,7 @@ export default function Home() {
       setSearchMatches(limitedItems);
       setGlobalSearchStudios(limitedItems);
       setSearchResultsOpen(limitedItems.length>1||(limitedItems.length===1&&valid.length===0));
+      listSheetRef.current?.raise();
       setSearchFocused(false);
       setSelected(null);
       setAreaLocked(false);
@@ -1603,6 +1601,7 @@ export default function Home() {
     void syncLocationPermissionRef.current?.(false).catch(error=>{
       console.warn("Map focus location refresh failed:",error);
     });
+    return()=>setPendingMapTarget(null);
   },[view]));
 
   // Request permission on startup when absent; re-read OS state on every app resume.
@@ -2333,7 +2332,7 @@ export default function Home() {
   };
   const detailFooterComponent=(props:any)=><BottomSheetFooter {...props}>{renderDetailFooter(0)}</BottomSheetFooter>;
   const detailBody=detailStudio?(
- <BottomSheetScrollView ref={detailScrollRef} removeClippedSubviews={false} onScroll={event=>{if(!reviewComposerOpen){handleDetailScroll(event);if(detailTab==="notices"){const {layoutMeasurement,contentOffset,contentSize}=event.nativeEvent;if(contentSize.height-layoutMeasurement.height-contentOffset.y<220)void loadMoreStudioOwnerNotices();}}}} nestedScrollEnabled={Platform.OS==="android"} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{flex:1,minHeight:0}} contentContainerStyle={{paddingHorizontal:0,paddingTop:0,paddingBottom:reviewComposerOpen?Math.max(140,insets.bottom+140):(detailTab==="home"?72:Math.max(detailTab==="reviews"?112:72,insets.bottom+(detailTab==="reviews"?112:72))+72)}}>{reviewComposerOpen ? <>
+ <BottomSheetScrollView ref={detailScrollRef} removeClippedSubviews={false} onScroll={event=>{if(!reviewComposerOpen){handleDetailScroll(event);if(detailTab==="notices"){const {layoutMeasurement,contentOffset,contentSize}=event.nativeEvent;if(contentSize.height-layoutMeasurement.height-contentOffset.y<220)void loadMoreStudioOwnerNotices();}}}} nestedScrollEnabled={Platform.OS==="android"} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{flex:1,minHeight:0}} contentContainerStyle={{paddingHorizontal:0,paddingTop:0,paddingBottom:reviewComposerOpen?Math.max(140,insets.bottom+140):Math.max(10,insets.bottom)+10+48+16}}>{reviewComposerOpen ? <>
   <StudioReviewComposer isDark={isDark} studioName={detailStudio?.name||"학원"} editing={!!editingReviewId} verified={reviewVerified} rating={reviewRating} setRating={setReviewRating} ageGroup={reviewAgeGroup} setAgeGroup={setReviewAgeGroup} level={reviewLevel} setLevel={setReviewLevel} weekdays={reviewWeekdays} toggleWeekday={day=>setReviewWeekdays(current=>current.includes(day)?current.filter(value=>value!==day):[...current,day])} timeBand={reviewTimeBand} setTimeBand={value=>setReviewTimeBand(value as any)} duration={reviewDuration} setDuration={setReviewDuration} handsOn={reviewHandsOn} setHandsOn={value=>setReviewHandsOn(value as any)} pros={reviewPros} setPros={setReviewPros} cons={reviewCons} setCons={setReviewCons} onBack={()=>setReviewComposerOpen(false)} onOpenCode={()=>setAttendanceCodeOpen(true)}/>
  </> : <>
 
@@ -2679,7 +2678,7 @@ export default function Home() {
                 return;
               }
               const next={latitude:item.lat,longitude:item.lng,latitudeDelta:0.009,longitudeDelta:0.009};
-              setGlobalSearchStudios(searchMatches);setSearchResultsOpen(false);setSelected(item);setAreaLocked(false);setMapMoved(false);setSearchedRegion(next);setRegion(next);setPendingMapTarget(next);enterMap();
+              setGlobalSearchStudios(searchMatches);setSearchResultsOpen(false);setSelected(item);setAreaLocked(false);setMapMoved(false);setSearchedRegion(next);setRegion(next);setPendingMapTarget(next);enterMap();listSheetRef.current?.raise();
             }}>
               
               <View style={{flex:1,minWidth:0}}>
