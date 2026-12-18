@@ -10,6 +10,12 @@
 - **다크모드 잠시 끄기**: 다크모드 디자인 전까지 앱 전체 밝은 화면 고정(`app/_layout.tsx` 한 줄, `app.json` userInterfaceStyle light). 마이페이지 '화면 모드' 항목도 뺌. 다시 켤 때는 그 한 줄을 되돌리면 됨
 - 롤백: 이 PR 페이지의 **Revert** 버튼
 
+## 2026-12-18 · 비밀번호 찾기 · 재설정 (PR)
+
+- 기준: Figma "계정 — 비밀번호 찾기·재설정 (Claude, 12/18)" (node 150:2763), 문구는 사용자 수정본
+- 로그인 화면 "비밀번호를 잊으셨나요?" → `app/forgot-password.tsx`(이메일 → 메일 보냄, 다시 보내기 60초) → 메일 링크 → `app/auth/reset-password.tsx`(새 비밀번호, 규칙은 가입과 같음 → 완료)
+- 가입 여부는 알려주지 않음(없는 이메일도 같은 '보냈어요' 화면)
+- **Supabase 설정 필요(코드 밖)**: Auth › URL Configuration › Redirect URLs에 `balletmate://auth/reset-password` 추가, Email Templates › Reset Password 문구 한국어로
 ## 2026-12-18 · 수강 인증 코드 입력 화면 (PR)
 
 - 기준: Figma "학원 상세 — 수강 인증 코드 (Claude, 12/18)" (node 146:2547)
