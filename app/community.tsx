@@ -546,19 +546,31 @@ export default function Community(){
   }catch(error:any){Alert.alert("동의 처리 실패",getUserErrorMessage(error,"이용규칙 동의를 저장하지 못했습니다."));}
   finally{setTermsAccepting(false);}
  };
+ const [actionTarget,setActionTarget]=useState<{kind:"post";item:Post}|{kind:"comment";item:Comment}|null>(null);
+ const [reportTarget,setReportTarget]=useState<{contentType:"post"|"comment";contentId:string;targetUserId:string}|null>(null);
+ const [reportReason,setReportReason]=useState<string|null>(null);
+ const [reportSubmitting,setReportSubmitting]=useState(false);
+ useEffect(()=>{DeviceEventEmitter.emit("balletmate:community-post-open",!!selected);},[selected]);
+ useEffect(()=>()=>{DeviceEventEmitter.emit("balletmate:community-post-open",false);},[]);
+ // iOS ignores a new Modal or Alert while another Modal is still closing, so actions picked in a sheet run after it has fully closed.
+ const afterSheetClose=useRef<(()=>void)|null>(null);
+ const runAfterSheetClose=(fn:()=>void)=>{if(Platform.OS==="ios")afterSheetClose.current=fn;else setTimeout(fn,0);};
+ const flushAfterSheetClose=()=>{const fn=afterSheetClose.current;afterSheetClose.current=null;fn?.();};
  const reportContent=(contentType:"post"|"comment",contentId:string,targetUserId:string)=>{
   const client=supabase;
   if(!userId||!client){requireLogin();return;}
   if(targetUserId===userId){Alert.alert("신고 불가","본인이 작성한 콘텐츠는 신고할 수 없습니다.");return;}
-  const reasons=["스팸/광고","욕설/괴롭힘","개인정보 노출","저작권·초상권 침해","허위 정보","부적절한 콘텐츠","기타"];
-  Alert.alert("콘텐츠 신고","신고 사유를 선택해 주세요.",[
-   {text:"취소",style:"cancel"},
-   ...reasons.map(reason=>({text:reason,onPress:async()=>{
-    const {error}=await client.from("community_reports").insert({reporter_id:userId,target_user_id:targetUserId,content_type:contentType,content_id:contentId,reason,details:""});
-    if(error){Alert.alert("신고 실패",error.code==="23505"?"이미 신고한 콘텐츠입니다.":getUserErrorMessage(error));return;}
-    Alert.alert("신고 접수","신고가 접수되었습니다. 운영자가 검토하겠습니다.");
-   }}))
-  ]);
+  setReportTarget({contentType,contentId,targetUserId});setReportReason(null);
+ };
+ const submitReport=async()=>{
+  const client=supabase;const target=reportTarget;
+  if(!client||!userId||!target||!reportReason)return;
+  setReportSubmitting(true);
+  const {error}=await client.from("community_reports").insert({reporter_id:userId,target_user_id:target.targetUserId,content_type:target.contentType,content_id:target.contentId,reason:reportReason,details:""});
+  setReportSubmitting(false);
+  if(error){Alert.alert("신고 실패",error.code==="23505"?"이미 신고한 내용이에요.":getUserErrorMessage(error));return;}
+  runAfterSheetClose(()=>Alert.alert("신고가 접수됐어요","운영자가 확인한 뒤 처리할게요."));
+  setReportTarget(null);
  };
  const blockUser=(targetUserId:string,targetName:string)=>{
   const client=supabase;
@@ -690,55 +702,56 @@ export default function Community(){
  const visibleComments=comments.filter(comment=>!blockedUserIds.includes(comment.author_id));
 
  return <SafeAreaView style={s.safe}>
-  <View style={s.header}>
-   <Pressable onPress={()=>{if(selected){if(params.returnTo==="mypage"){router.back();return;}commentRequestId.current++;selectedPostIdRef.current=null;setSelected(null);setComments([]);}else router.dismissTo({pathname:"/",params:{view:"map"}});}}><><Ionicons name="chevron-back" size={16} color={C.muted} /><Text style={s.back}>{selected?(params.returnTo==="mypage"?"돌아가기":"목록"):"지도"}</Text></></Pressable>
-   <Text style={s.heading}>발레 커뮤니티</Text>
-   <View style={{flexDirection:"row",alignItems:"center"}}><Pressable style={s.writeBtn} onPress={openComposer}><Text style={s.writeText}>＋ 글쓰기</Text></Pressable><Pressable style={s.menuBtn} onPress={()=>router.dismissTo({pathname:"/",params:{view:"map"}})}><Ionicons name="menu-outline" size={22} color={isDark?"#FFFFFF":palette.ink} /></Pressable></View>
+  <View style={[s.header,!selected&&{borderBottomWidth:0}]}>
+   {selected&&<Pressable onPress={()=>{if(params.returnTo==="mypage"){router.back();return;}commentRequestId.current++;selectedPostIdRef.current=null;setSelected(null);setComments([]);}} hitSlop={6} style={s.headerIcon} accessibilityRole="button" accessibilityLabel="뒤로"><Ionicons name="chevron-back" size={24} color={isDark?"#FFFFFF":palette.ink}/></Pressable>}
+   <Text style={[s.heading,!selected&&{paddingLeft:12}]} numberOfLines={1}>{selected?selected.category:"커뮤니티"}</Text>
+   {selected&&<Pressable onPress={()=>setActionTarget({kind:"post",item:selected})} hitSlop={6} style={s.headerIcon} accessibilityRole="button" accessibilityLabel="더보기"><Ionicons name="ellipsis-vertical" size={20} color={isDark?"#FFFFFF":palette.ink}/></Pressable>}
   </View>
   {selected?
    <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":"height"} keyboardVerticalOffset={Platform.OS==="ios"?insets.top:0}><ScrollView ref={commentDetailScrollRef} onContentSizeChange={()=>{if(commentPhoto||keyboardVisible)requestAnimationFrame(()=>commentDetailScrollRef.current?.scrollToEnd({animated:true}));}} contentContainerStyle={s.detailContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
     <Pressable style={s.postDetail} onLongPress={()=>void copyPostBody(selected)} delayLongPress={400}>
-     <View style={s.categoryBadge}><Text style={s.categoryText}>{selected.category}</Text></View>
-     <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:10}}><Text style={[s.postTitle,{flex:1}]}>{selected.title}</Text><View style={{flexDirection:"row",alignItems:"center",gap:12,marginTop:12}}><Pressable onPress={()=>void toggleBookmark(selected)} accessibilityRole="button" accessibilityLabel={bookmarkedIds.includes(selected.id)?"북마크 해제":"북마크 저장"}><Ionicons name={bookmarkedIds.includes(selected.id)?"bookmark":"bookmark-outline"} size={22} color={C.purple}/></Pressable></View></View>
-     <View style={s.authorIdentity}>{authorAvatars[selected.author_id]?<ExpoImage source={{uri:authorAvatars[selected.author_id]!}} cachePolicy="memory-disk" contentFit="cover" style={s.authorAvatar}/>:<View style={s.authorAvatarFallback}><Ionicons name="person" size={15} color={C.purple}/></View>}<Text style={s.meta}>{selected.author_name||"발레메이트 회원"} · {timeLabel(selected.created_at)}</Text></View>
+     <Text style={s.postTitle}>{selected.title}</Text>
+     <View style={s.authorRow}>{authorAvatars[selected.author_id]?<ExpoImage source={{uri:authorAvatars[selected.author_id]!}} cachePolicy="memory-disk" contentFit="cover" style={s.authorAvatar}/>:<View style={s.authorAvatarFallback}><Ionicons name="person" size={16} color={C.purple}/></View>}<View style={{flex:1,minWidth:0}}><Text style={s.authorName} numberOfLines={1}>{selected.author_name||"발레메이트 회원"}</Text><Text style={s.meta}>{timeLabel(selected.created_at)}</Text></View></View>
      {parsePostContent(selected.content).hasInlineImages?<View style={s.inlinePostBody}>{parsePostContent(selected.content).blocks.map((block,index)=>block.type==="image"&&block.photoIndex!==undefined&&selected.image_urls[block.photoIndex]?<View key={"photo-"+index} style={s.detailPhotoItem}><Pressable onPress={()=>setViewerIndex(getPostImageIndices(selected).indexOf(block.photoIndex!))} accessibilityRole="button" accessibilityLabel={"사진 "+(block.photoIndex+1)+" 크게 보기"}><Image source={{uri:selected.image_urls[block.photoIndex]}} style={s.detailPhoto} resizeMode="cover"/></Pressable>{Boolean(parsePostContent(selected.content).captions[block.photoIndex])&&<Text style={s.photoCaption}>{parsePostContent(selected.content).captions[block.photoIndex]}</Text>}</View>:<React.Fragment key={"text-"+index}>{renderLinkedText(block.value||"",s.inlinePostText)}</React.Fragment>)}</View>:<>{renderLinkedText(parsePostContent(selected.content).body,s.postBody)}{!!selected.image_urls?.length&&<View style={s.detailPhotoList}>{selected.image_urls.map((url,index)=><View key={url} style={s.detailPhotoItem}><Pressable onPress={()=>setViewerIndex(index)} accessibilityRole="button" accessibilityLabel={"사진 "+(index+1)+" 크게 보기"}><Image source={{uri:url}} style={s.detailPhoto} resizeMode="cover"/></Pressable>{Boolean(parsePostContent(selected.content).captions[index])&&<Text style={s.photoCaption}>{parsePostContent(selected.content).captions[index]}</Text>}</View>)}</View>}</>}
-     {selected.author_id===userId||isAdmin?<View style={{flexDirection:"row",alignItems:"center",gap:16,marginTop:14}}><Pressable onPress={()=>startEditPost(selected)}><Text style={[s.deleteText,{color:C.purple,marginTop:0}]}>수정</Text></Pressable><Pressable onPress={()=>removePost(selected)}><Text style={[s.deleteText,{marginTop:0}]}>{isAdmin&&selected.author_id!==userId?"관리자 삭제":"삭제"}</Text></Pressable></View>:<View style={s.moderationActions}><Pressable onPress={()=>reportContent("post",selected.id,selected.author_id)}><Text style={s.deleteText}>작성자·콘텐츠 신고</Text></Pressable><Pressable onPress={()=>blockUser(selected.author_id,selected.author_name||"해당")}><Text style={s.deleteText}>차단</Text></Pressable></View>}
+     <View style={s.reactionRow}>
+      <Pressable onPress={()=>void toggleLike(selected)} hitSlop={6} style={s.reaction} accessibilityRole="button" accessibilityState={{selected:!!postMetrics[selected.id]?.liked}} accessibilityLabel={`좋아요 ${postMetrics[selected.id]?.likes||0}개`}><Ionicons name={postMetrics[selected.id]?.liked?"heart":"heart-outline"} size={21} color={postMetrics[selected.id]?.liked?palette.brand:palette.muted}/><Text style={[s.reactionText,postMetrics[selected.id]?.liked&&{color:palette.brand}]}>좋아요 {postMetrics[selected.id]?.likes||0}</Text></Pressable>
+      <View style={s.reaction}><Ionicons name="chatbubble-outline" size={19} color={palette.muted}/><Text style={s.reactionText}>댓글 {visibleComments.length}</Text></View>
+      <Pressable onPress={()=>void toggleBookmark(selected)} hitSlop={6} style={s.reaction} accessibilityRole="button" accessibilityState={{selected:bookmarkedIds.includes(selected.id)}} accessibilityLabel={bookmarkedIds.includes(selected.id)?"북마크 해제":"북마크 저장"}><Ionicons name={bookmarkedIds.includes(selected.id)?"bookmark":"bookmark-outline"} size={20} color={bookmarkedIds.includes(selected.id)?palette.brand:palette.muted}/><Text style={[s.reactionText,bookmarkedIds.includes(selected.id)&&{color:palette.brand}]}>북마크</Text></Pressable>
+     </View>
     </Pressable>
-    <View style={s.commentSectionHead}><Text style={s.section}>댓글 {visibleComments.length}</Text><Text style={s.commentSortLabel}>최신순</Text></View>
+    <View style={s.band}/>
+    <View style={s.commentSectionHead}><Text style={s.section}>댓글 {visibleComments.length}</Text></View>
     {visibleComments.slice(0,visibleCommentCount).map(comment=><View key={comment.id} style={s.commentRow}>
      <View style={s.commentAvatar}>{authorAvatars[comment.author_id]?<ExpoImage source={{uri:authorAvatars[comment.author_id]!}} cachePolicy="memory-disk" contentFit="cover" style={s.commentAvatarImage}/>:<Text style={s.commentAvatarText}>{(comment.author_name||"발").trim().slice(0,1)}</Text>}</View>
      <View style={s.commentMain}>
-      <View style={s.commentMetaRow}><Text style={s.commentAuthor}>{comment.author_name||"발레메이트 회원"}</Text><Text style={s.commentTime}>{timeLabel(comment.created_at)}</Text></View>
+      <View style={s.commentMetaRow}><Text style={s.commentAuthor}>{comment.author_name||"발레메이트 회원"}</Text><Pressable onPress={()=>setActionTarget({kind:"comment",item:comment})} hitSlop={8} accessibilityRole="button" accessibilityLabel="댓글 더보기"><Ionicons name="ellipsis-vertical" size={16} color={palette.sub}/></Pressable></View>
       {editingCommentId===comment.id?<View style={{marginTop:8,gap:8}}>{!!editCommentPhotoUri&&<View style={{flexDirection:"row",alignItems:"center",gap:10}}><Image source={{uri:editCommentPhotoUri}} style={{width:64,height:64,borderRadius:8}}/><Pressable onPress={()=>{setEditCommentPhoto(null);setEditCommentPhotoUri(null);}}><Text style={s.commentActionText}>사진 삭제</Text></Pressable></View>}<View style={{flexDirection:"row",alignItems:"center",gap:8}}><Pressable onPress={pickEditCommentPhoto} style={s.commentAttachButton}><Ionicons name="image-outline" size={20} color={C.purple}/></Pressable><Text style={{fontSize:11,color:C.muted}}>사진 변경 또는 삭제</Text></View><TextInput value={editCommentText} onChangeText={setEditCommentText} onFocus={()=>requestAnimationFrame(()=>commentDetailScrollRef.current?.scrollToEnd({animated:true}))} multiline maxLength={1000} style={[s.commentInput,{minHeight:72}]} placeholder="댓글 내용을 수정하세요"/><View style={{flexDirection:"row",justifyContent:"flex-end",gap:12}}><Pressable onPress={()=>{setEditingCommentId(null);setEditCommentText("");setEditCommentPhoto(null);setEditCommentPhotoUri(null);}}><Text style={s.commentActionText}>취소</Text></Pressable><Pressable disabled={submitting} onPress={saveCommentEdit}><Text style={[s.commentActionText,{color:C.purple,fontWeight:"700"}]}>저장</Text></Pressable></View></View>:!!comment.content&&<Text style={s.commentBody}>{comment.content}</Text>}
       {!!comment.image_urls?.length&&<ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop:9}}>{comment.image_urls.map((url,index)=><Image key={url+index} source={{uri:url}} style={{width:164,height:132,borderRadius:9,marginRight:8}} resizeMode="cover"/>)}</ScrollView>}
-      <View style={s.commentActionRow}>
-       {comment.author_id===userId||isAdmin?<><Pressable onPress={()=>startEditComment(comment)}><Text style={[s.commentActionText,{color:C.purple}]}>수정</Text></Pressable><Pressable onPress={()=>removeComment(comment)}><Text style={s.commentActionText}>{isAdmin&&comment.author_id!==userId?"관리자 삭제":"삭제"}</Text></Pressable></>:<><Pressable onPress={()=>reportContent("comment",comment.id,comment.author_id)}><Text style={s.commentActionText}>신고</Text></Pressable><Pressable onPress={()=>blockUser(comment.author_id,comment.author_name||"해당")}><Text style={s.commentActionText}>차단</Text></Pressable></>}
-      </View>
+      <Text style={s.commentTime}>{timeLabel(comment.created_at)}</Text>
      </View>
     </View>)}
     {!visibleComments.length&&<Text style={s.empty}>첫 댓글을 남겨보세요.</Text>}
     {visibleCommentCount<visibleComments.length&&<Pressable onPress={()=>setVisibleCommentCount(count=>Math.min(count+5,visibleComments.length))} style={{alignItems:"center",paddingVertical:14,marginBottom:4}}><Text style={s.openLabel}>댓글 {Math.min(5,visibleComments.length-visibleCommentCount)}개 더 보기 · 남은 {visibleComments.length-visibleCommentCount}개</Text></Pressable>}
-    <View style={s.commentComposerCard}>
-     {commentPhoto&&<View style={s.commentPhotoPreview}><Image source={{uri:commentPhoto.uri}} style={{width:58,height:58,borderRadius:8}}/><Pressable onPress={()=>setCommentPhoto(null)} accessibilityRole="button" accessibilityLabel="첨부 사진 삭제"><Ionicons name="close-circle" size={21} color={C.muted}/></Pressable></View>}
-     <View style={s.commentComposer}>
-      <Pressable onPress={pickCommentPhoto} style={s.commentAttachButton} accessibilityRole="button" accessibilityLabel="댓글 사진 첨부"><Ionicons name="image-outline" size={21} color={C.purple}/></Pressable>
-      <TextInput style={s.commentInput} value={commentText} onChangeText={setCommentText} onFocus={()=>requestAnimationFrame(()=>commentDetailScrollRef.current?.scrollToEnd({animated:true}))} placeholder={userId?"댓글을 입력하세요":"로그인 후 댓글을 작성할 수 있어요"} multiline maxLength={1000}/>
-      <Pressable style={[s.sendBtn,submitting&&{opacity:.5}]} disabled={submitting||commentPhotoUploading} onPress={submitComment}><Text style={s.sendText}>등록</Text></Pressable>
-     </View>
-    </View>
     <Text style={s.cooldownNote}>게시글과 댓글은 도배 방지를 위해 작성 간격이 30초로 제한됩니다.</Text>
-   </ScrollView></KeyboardAvoidingView>
+   </ScrollView>
+    <View style={[s.commentComposerCard,{paddingBottom:Math.max(12,insets.bottom+8)}]}>
+    {commentPhoto&&<View style={s.commentPhotoPreview}><Image source={{uri:commentPhoto.uri}} style={{width:58,height:58,borderRadius:8}}/><Pressable onPress={()=>setCommentPhoto(null)} accessibilityRole="button" accessibilityLabel="첨부 사진 삭제"><Ionicons name="close-circle" size={21} color={C.muted}/></Pressable></View>}
+    <View style={s.commentComposer}>
+     <Pressable onPress={pickCommentPhoto} style={s.commentAttachButton} accessibilityRole="button" accessibilityLabel="댓글 사진 첨부"><Ionicons name="camera-outline" size={24} color={palette.muted}/></Pressable>
+     <TextInput style={s.commentInput} value={commentText} onChangeText={setCommentText} onFocus={()=>requestAnimationFrame(()=>commentDetailScrollRef.current?.scrollToEnd({animated:true}))} placeholder={userId?"댓글을 남겨 주세요":"로그인 후 댓글을 남길 수 있어요"} placeholderTextColor={palette.sub} multiline maxLength={1000}/>
+     <Pressable style={s.sendBtn} disabled={submitting||commentPhotoUploading} onPress={submitComment} hitSlop={6} accessibilityRole="button"><Text style={[s.sendText,(commentText.trim()||commentPhoto)&&!submitting?{color:palette.brand}:null]}>등록</Text></Pressable>
+    </View>
+   </View>
+   </KeyboardAvoidingView>
    :
    <>
-    <Text style={s.intro}>학원 경험과 발레복 정보를 서로 나눠보세요.</Text>
+    <View style={s.tabs}>{categories.map(item=>{const on=item===category;return <Pressable key={item} onPress={()=>setCategory(item)} accessibilityRole="tab" accessibilityState={{selected:on}} style={s.tab}><Text style={[s.tabText,on&&s.tabTextOn]}>{item}</Text><View style={[s.tabLine,on&&{backgroundColor:isDark?"#FFFFFF":palette.ink}]}/></Pressable>;})}</View>
     <View style={s.categorySortRow}>
-     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.categorySortScroll} contentContainerStyle={s.filters}>
-      {categories.map(item=><Pressable key={item} onPress={()=>setCategory(item)} style={[s.filter,item===category&&s.filterActive]}><Text style={[s.filterText,item===category&&s.filterTextActive]}>{item==="학원 추천"?"학원추천":item==="발레복 추천"?"발레복":item}</Text></Pressable>)}
-     </ScrollView>
+     <Text style={s.countText}>{loading?"":"글 "+visiblePosts.length}</Text>
      <View style={s.sortWrap}>
       <Pressable accessibilityRole="button" accessibilityLabel={`정렬 기준: ${sortMode==="latest"?"최신순":sortMode==="likes"?"좋아요순":"댓글순"}`} accessibilityState={{expanded:sortMenuOpen}} onPress={()=>setSortMenuOpen(value=>!value)} style={s.sortTrigger}>
-       <Ionicons name="swap-vertical" size={16} color={C.muted}/>
-       <Text style={s.sortTriggerText}>정렬</Text>
+       <Text style={s.sortTriggerText}>{sortMode==="latest"?"최신순":sortMode==="likes"?"좋아요순":"댓글순"}</Text>
+       <Ionicons name="chevron-down" size={14} color={palette.muted}/>
       </Pressable>
       {sortMenuOpen&&<><Pressable style={s.sortDismiss} onPress={()=>setSortMenuOpen(false)}/><View style={[s.sortMenu,isDark&&{backgroundColor:"#24212D",borderColor:"#403B4C"}]}>
        {([{key:"latest",label:"최신순"},{key:"likes",label:"좋아요순"},{key:"comments",label:"댓글순"}] as const).map(option=><Pressable key={option.key} onPress={()=>{setSortMode(option.key);setSortMenuOpen(false);}} style={s.sortOption}>
@@ -749,17 +762,49 @@ export default function Community(){
      </View>
     </View>
     {loading?<ActivityIndicator color={C.purple} style={{marginTop:40}}/>:
-     <FlatList data={visiblePosts} keyExtractor={item=>item.id} contentContainerStyle={s.list} initialNumToRender={8} maxToRenderPerBatch={8} windowSize={5} updateCellsBatchingPeriod={50} removeClippedSubviews={Platform.OS==="android"} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={()=>{setRefreshing(true);loadPosts();}} tintColor={C.purple}/>} renderItem={({item})=><Pressable style={s.postCard} onPress={()=>openPost(item)}>
-      <View style={s.postTop}><View style={s.categoryBadge}><Text style={s.categoryText}>{item.category}</Text></View><Text style={s.meta}>{postDateLabel(item.created_at)}</Text></View>
-      <Text style={s.cardTitle} numberOfLines={2}>{item.title}</Text>
-      <Text style={s.preview} numberOfLines={2}>{parsePostContent(item.content).body}</Text>
-      {!!item.image_urls?.length&&<ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={Math.max(220,windowWidth-92)+8} snapToAlignment="start" style={{marginTop:10,marginRight:-13}} contentContainerStyle={{paddingRight:13}}>{item.image_urls.map((url,index)=><Pressable key={url+index} onPress={()=>openPost(item)}><Image source={{uri:url}} style={{width:Math.max(220,windowWidth-92),height:210,borderRadius:12,marginRight:8}} resizeMode="cover"/></Pressable>)}</ScrollView>}
-      <View style={s.cardFoot}><View style={s.authorIdentity}>{authorAvatars[item.author_id]?<ExpoImage source={{uri:authorAvatars[item.author_id]!}} cachePolicy="memory-disk" contentFit="cover" style={s.feedAuthorAvatar}/>:<View style={s.feedAuthorAvatarFallback}><Ionicons name="person" size={13} color={C.purple}/></View>}<Text style={s.author}>{item.author_name||"발레메이트 회원"}</Text></View><View style={{flexDirection:"row",alignItems:"center",gap:12}}><Pressable style={s.cardMetric} onPress={(event:any)=>{event.stopPropagation?.();void toggleLike(item);}} accessibilityRole="button" accessibilityLabel={`좋아요 ${postMetrics[item.id]?.likes||0}개`}><Ionicons name={postMetrics[item.id]?.liked?"heart":"heart-outline"} size={18} color={postMetrics[item.id]?.liked?"#E64B72":C.muted}/><Text style={s.meta}>{postMetrics[item.id]?.likes||0}</Text></Pressable><View style={s.cardMetric}><Ionicons name="chatbubble-outline" size={15} color={C.muted}/><Text style={s.meta}>{postMetrics[item.id]?.comments||0}</Text></View><Pressable onPress={(event:any)=>{event.stopPropagation?.();void toggleBookmark(item);}} accessibilityRole="button" accessibilityLabel={bookmarkedIds.includes(item.id)?"북마크 해제":"북마크 저장"}><Ionicons name={bookmarkedIds.includes(item.id)?"bookmark":"bookmark-outline"} size={18} color={C.purple}/></Pressable><Text style={s.openLabel}>댓글 보기 ›</Text></View></View>
+     <FlatList data={visiblePosts} keyExtractor={item=>item.id} contentContainerStyle={s.list} initialNumToRender={8} maxToRenderPerBatch={8} windowSize={5} updateCellsBatchingPeriod={50} removeClippedSubviews={Platform.OS==="android"} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={()=>{setRefreshing(true);loadPosts();}} tintColor={C.purple}/>} renderItem={({item})=><Pressable style={s.postRow} onPress={()=>openPost(item)} accessibilityRole="button">
+      <View style={{flex:1,minWidth:0,gap:4}}>
+       <Text style={s.rowCategory}>{item.category}</Text>
+       <Text style={s.cardTitle} numberOfLines={1}>{item.title}</Text>
+       <Text style={s.preview} numberOfLines={1}>{parsePostContent(item.content).body}</Text>
+       <Text style={s.rowMeta} numberOfLines={1}>{item.author_name||"발레메이트 회원"} · {postDateLabel(item.created_at)} · 좋아요 {postMetrics[item.id]?.likes||0} · 댓글 {postMetrics[item.id]?.comments||0}</Text>
+      </View>
+      {!!item.image_urls?.length&&<ExpoImage source={{uri:item.image_urls[0]}} cachePolicy="memory-disk" contentFit="cover" style={s.rowThumb}/>}
      </Pressable>} ListEmptyComponent={loadError?<View><Text style={s.empty}>게시글을 불러오지 못했습니다.</Text><Pressable onPress={()=>{setLoading(true);loadPosts();}}><Text style={s.openLabel}>다시 시도</Text></Pressable></View>:<Text style={s.empty}>아직 게시글이 없습니다. 첫 추천을 남겨보세요!</Text>}/>
     }
+    <Pressable onPress={openComposer} style={[s.fab,{bottom:Math.max(96,insets.bottom+86)}]} accessibilityRole="button" accessibilityLabel="글쓰기"><Ionicons name="pencil-outline" size={18} color="#FFFFFF"/><Text style={s.fabText}>글쓰기</Text></Pressable>
    </>
   }
 
+  <Modal visible={!!actionTarget} transparent animationType="fade" statusBarTranslucent onRequestClose={()=>setActionTarget(null)} onDismiss={flushAfterSheetClose}>
+   <Pressable style={s.sheetShade} onPress={()=>setActionTarget(null)} accessibilityRole="button" accessibilityLabel="닫기"/>
+   <View style={[s.sheet,{paddingBottom:Math.max(24,insets.bottom+16)}]}>
+    <View style={s.grabber}/>
+    {actionTarget&&(()=>{const t=actionTarget;const mine=t.item.author_id===userId;const canManage=mine||isAdmin;const close=()=>setActionTarget(null);
+     const row=(label:string,onPress:()=>void,danger=false)=><Pressable key={label} onPress={()=>{runAfterSheetClose(onPress);close();}} style={s.sheetRow} accessibilityRole="button"><Text style={[s.sheetRowText,danger&&{color:C.red}]}>{label}</Text></Pressable>;
+     return <View>{t.kind==="post"?<>
+      {canManage&&row("수정하기",()=>startEditPost(t.item))}
+      {canManage&&row(isAdmin&&!mine?"관리자 삭제":"삭제하기",()=>void removePost(t.item),true)}
+      {row("내용 복사",()=>void copyPostBody(t.item))}
+      {!mine&&row("신고하기",()=>reportContent("post",t.item.id,t.item.author_id))}
+      {!mine&&row("이 회원 차단하기",()=>blockUser(t.item.author_id,t.item.author_name||"해당"),true)}
+     </>:<>
+      {canManage&&row("수정하기",()=>startEditComment(t.item))}
+      {canManage&&row(isAdmin&&!mine?"관리자 삭제":"삭제하기",()=>void removeComment(t.item),true)}
+      {!mine&&row("신고하기",()=>reportContent("comment",t.item.id,t.item.author_id))}
+      {!mine&&row("이 회원 차단하기",()=>blockUser(t.item.author_id,t.item.author_name||"해당"),true)}
+     </>}</View>;})()}
+   </View>
+  </Modal>
+  <Modal visible={!!reportTarget} transparent animationType="fade" statusBarTranslucent onRequestClose={()=>setReportTarget(null)} onDismiss={flushAfterSheetClose}>
+   <Pressable style={s.sheetShade} onPress={()=>setReportTarget(null)} accessibilityRole="button" accessibilityLabel="닫기"/>
+   <View style={[s.sheet,{paddingBottom:Math.max(24,insets.bottom+16),gap:16}]}>
+    <View style={s.grabber}/>
+    <View style={{gap:4}}><Text style={s.sheetTitle}>신고하기</Text><Text style={s.sheetSub}>어떤 문제가 있나요? 하나만 골라 주세요.</Text></View>
+    <View>{["스팸/광고","욕설/괴롭힘","개인정보 노출","저작권·초상권 침해","허위 정보","부적절한 콘텐츠","기타"].map(reason=>{const on=reportReason===reason;return <Pressable key={reason} onPress={()=>setReportReason(reason)} accessibilityRole="radio" accessibilityState={{checked:on}} style={s.radioRow}><View style={[s.radio,on&&s.radioOn]}>{on&&<View style={s.radioDot}/>}</View><Text style={[s.sheetRowText,on&&{fontWeight:"700"}]}>{reason.replace("/","·")}</Text></Pressable>;})}</View>
+    <Pressable onPress={()=>void submitReport()} disabled={!reportReason||reportSubmitting} accessibilityRole="button" style={[s.submitBtn,{marginTop:0},(!reportReason||reportSubmitting)&&{opacity:.4}]}><Text style={s.submitText}>{reportSubmitting?"보내는 중…":"신고하기"}</Text></Pressable>
+   </View>
+  </Modal>
   <Modal visible={viewerIndex!==null&&!!selected?.image_urls?.length} transparent animationType="none" onRequestClose={()=>setViewerIndex(null)}>
    <GestureHandlerRootView style={{flex:1}}><View style={s.viewerRoot}>
     <View style={{paddingTop:insets.top}}><View style={s.viewerHeader}><Pressable style={s.viewerControl} onPress={()=>setViewerIndex(null)} accessibilityRole="button" accessibilityLabel="사진 보기 닫기"><Ionicons name="close" size={25} color="#FFFFFF"/></Pressable><Text style={s.viewerCounter}>{viewerIndex===null?0:viewerIndex+1} / {selected?getPostImageIndices(selected).length:0}</Text><Pressable style={s.viewerControl} onPress={()=>void saveViewerPhoto()} accessibilityRole="button" accessibilityLabel="사진 저장"><Ionicons name="download-outline" size={23} color="#FFFFFF"/></Pressable></View></View>
@@ -772,17 +817,16 @@ export default function Community(){
    </View></GestureHandlerRootView>
   </Modal>
 
-  <Modal visible={termsConsentOpen} transparent animationType="none" onRequestClose={()=>setTermsConsentOpen(false)}>
-   <View style={[s.shade,{paddingBottom:insets.bottom}]}><View style={[s.modal,{maxHeight:"88%",paddingBottom:Math.max(24,insets.bottom+16)}]}>
-    <View style={s.modalHead}><Text style={s.modalTitle}>커뮤니티 첫 이용 안내</Text><Pressable onPress={()=>setTermsConsentOpen(false)}><Text style={s.close}>×</Text></Pressable></View>
-    <ScrollView style={{marginTop:12}} contentContainerStyle={s.rulesContent} showsVerticalScrollIndicator={false}>
-     <Text style={s.rulesIntro}>서로의 발레 경험을 편안하게 나눌 수 있도록 아래 네 가지 약속을 확인해 주세요. 동의하면 게시글과 댓글을 작성할 수 있습니다.</Text>
-     {["서로 존중하는 표현을 사용하고 욕설·비방·괴롭힘은 피해 주세요.","학원·상품 광고는 허용된 안내 범위를 지키고 반복 홍보나 도배는 삼가 주세요.","본인과 타인의 전화번호·주소·계정정보 등 개인정보는 공개하지 말아 주세요.","사진과 글은 저작권·초상권 등 필요한 권리와 동의를 확인한 뒤 올려 주세요."].map((rule,index)=><View key={index} style={s.ruleRow}><Text style={s.ruleNumber}>{index+1}</Text><Text style={s.ruleText}>{rule}</Text></View>)}
-    </ScrollView>
-    <Pressable style={s.termsFullLink} onPress={()=>router.push("/community-policy")}><Text style={s.openLabel}>커뮤니티 운영정책 전체보기</Text></Pressable>
-    <Pressable style={[s.submitBtn,termsAccepting&&{opacity:.5}]} disabled={termsAccepting} onPress={acceptCommunityTerms}><Text style={s.submitText}>{termsAccepting?"저장 중…":termsReturnTo==="comment"?"동의하고 댓글 등록":termsReturnTo==="post"?"동의하고 글쓰기":"동의하고 커뮤니티 이용"}</Text></Pressable>
-    <Pressable style={s.legacyLink} onPress={()=>setTermsConsentOpen(false)}><Text style={s.legacyLinkText}>동의하지 않음</Text></Pressable>
-   </View></View>
+  <Modal visible={termsConsentOpen} transparent animationType="fade" statusBarTranslucent onRequestClose={()=>setTermsConsentOpen(false)}>
+   <Pressable style={s.sheetShade} onPress={()=>setTermsConsentOpen(false)} accessibilityRole="button" accessibilityLabel="닫기"/>
+   <View style={[s.sheet,{paddingBottom:Math.max(16,insets.bottom+8)}]}>
+    <View style={s.grabber}/>
+    <View style={{gap:4,marginTop:8}}><Text style={s.sheetTitle}>커뮤니티를 시작하기 전에</Text><Text style={s.sheetSub}>모두가 편하게 쓰도록 네 가지만 지켜 주세요.</Text></View>
+    <View style={s.rulesCard}>{[["개인정보는 올리지 않아요","연락처·주소·얼굴이 보이는 사진은 가려 주세요."],["욕설·비방·광고는 안 돼요","학원 홍보나 판매 글도 제한돼요."],["사진과 글은 권리를 확인하고 올려요","저작권·초상권 동의를 받은 것만 올려 주세요."],["신고된 글은 숨겨질 수 있어요","운영자가 검토한 뒤 숨기거나 지워요."]].map(([head,sub],index)=><View key={index} style={s.ruleRow}><View style={s.ruleNumber}><Text style={s.ruleNumberText}>{index+1}</Text></View><View style={{flex:1,gap:2}}><Text style={s.ruleHead}>{head}</Text><Text style={s.ruleSub}>{sub}</Text></View></View>)}</View>
+    <Pressable style={s.termsFullLink} onPress={()=>{setTermsConsentOpen(false);router.push("/community-policy");}} accessibilityRole="link"><Text style={s.termsFullLinkText}>커뮤니티 운영정책 전체 보기 ›</Text></Pressable>
+    <Pressable style={[s.submitBtn,{marginTop:0},termsAccepting&&{opacity:.5}]} disabled={termsAccepting} onPress={acceptCommunityTerms} accessibilityRole="button"><Text style={s.submitText}>{termsAccepting?"저장 중…":termsReturnTo==="comment"?"동의하고 댓글 등록":termsReturnTo==="post"?"동의하고 글쓰기":"동의하고 시작하기"}</Text></Pressable>
+    <Pressable style={s.legacyLink} onPress={()=>setTermsConsentOpen(false)} accessibilityRole="button"><Text style={s.legacyLinkText}>동의하지 않음</Text></Pressable>
+   </View>
   </Modal>
 
   <Modal visible={!!editingPost} transparent={false} animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>{Keyboard.dismiss();setEditingPost(null);}}>
@@ -823,17 +867,15 @@ export default function Community(){
     </KeyboardAvoidingView>
    </Modal>
   
-<Modal visible={composer} transparent animationType="none" onRequestClose={closeComposer}>
-   <KeyboardAvoidingView style={[s.shade,{paddingBottom:insets.bottom}]} behavior={Platform.OS==="ios"?"padding":"height"} keyboardVerticalOffset={0}>
-    <View style={[s.modal,{maxHeight:"90%",paddingBottom:Math.max(24,insets.bottom+16)}]}>
-     <View style={s.composerHeader}><Pressable onPress={closeComposer} accessibilityRole="button" accessibilityLabel="글쓰기 닫기" style={s.composerClose}><Text style={s.close}>×</Text></Pressable><Text style={s.modalTitle}>새 게시글</Text><Pressable style={[s.composerSubmit,submitting&&{opacity:.5}]} disabled={submitting} onPress={submitPost} accessibilityRole="button" accessibilityLabel="게시글 등록"><Text style={s.composerSubmitText}>{submitting?"등록 중…":"등록"}</Text></Pressable></View>
-     <ScrollView style={{flexShrink:1}} contentContainerStyle={{paddingBottom:8}} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
-     <Text style={s.label}>게시판 선택</Text>
-     <View style={s.categoryChoices}>{(["학원 추천","발레복 추천","자유"] as const).map(item=><Pressable key={item} onPress={()=>{setNewCategory(item);setFinalConfirmed(false);}} style={[s.filter,newCategory===item&&{backgroundColor:C.purple,borderColor:C.purple}]}><Text style={[s.filterText,newCategory===item&&{color:"#FFFFFF",fontWeight:"700"}]}>{item}</Text></Pressable>)}</View>
-     <View style={[s.writerGuide,{backgroundColor:"transparent",paddingHorizontal:2,paddingVertical:6,marginHorizontal:0,marginTop:4}]}><Text style={[s.writerGuideTitle,{color:C.muted,fontSize:11}]}>글쓰기 팁</Text><Text style={[s.writerGuideText,{color:"#8A8594"}]}>{newCategory==="학원 추천"?"지역·수업 수준·수업 시간·가격·시설 경험을 적어주세요.":newCategory==="발레복 추천"?"제품명·사이즈·착용감·가격·구매처를 적어주세요.":"경험과 의견을 편하게 나눠주세요."}</Text></View>
-     <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><Text style={s.label}>제목 <Text style={{fontSize:10,color:C.muted,fontWeight:"500"}}>(최소 2자)</Text></Text><Text style={{fontSize:11,color:C.muted}}>{title.length}/80자</Text></View>
-     <View style={s.inputWithClear}><TextInput style={[s.titleInput,{flex:1}]} value={title} onChangeText={value=>{setTitle(value);setFinalConfirmed(false);}} placeholder={newCategory==="학원 추천"?"예: 강서구 성인 초급 발레 학원 추천":newCategory==="발레복 추천"?"예: 성인 발레복 사이즈와 착용감 추천":"예: 발레를 시작하며 궁금한 점"} maxLength={80} returnKeyType="next"/>{!!title&&<Pressable style={s.clearField} onPress={()=>{setTitle("");setFinalConfirmed(false);}} accessibilityRole="button" accessibilityLabel="제목 전체 삭제"><Ionicons name="close-circle" size={19} color={C.muted}/></Pressable>}</View>
-     <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><Text style={s.label}>내용 <Text style={{fontSize:10,color:C.muted,fontWeight:"500"}}>(최소 2자)</Text></Text><Text style={{fontSize:11,color:C.muted}}>{body.length}/5,000자</Text></View>
+<Modal visible={composer} animationType="slide" statusBarTranslucent onRequestClose={closeComposer}>
+   <KeyboardAvoidingView style={{flex:1,backgroundColor:palette.surface}} behavior={Platform.OS==="ios"?"padding":"height"} keyboardVerticalOffset={0}>
+    <View style={{flex:1,paddingTop:insets.top,paddingBottom:Math.max(12,insets.bottom)}}>
+     <View style={s.composerHeader}><Pressable onPress={closeComposer} accessibilityRole="button" accessibilityLabel="글쓰기 닫기" style={s.composerClose}><Ionicons name="chevron-back" size={24} color={isDark?"#FFFFFF":palette.ink}/></Pressable><Text style={s.composerTitle}>글쓰기</Text><Pressable style={[s.composerSubmit,submitting&&{opacity:.5}]} disabled={submitting} onPress={submitPost} accessibilityRole="button" accessibilityLabel="게시글 등록"><Text style={s.composerSubmitText}>{submitting?"등록 중…":"등록"}</Text></Pressable></View>
+     <ScrollView style={{flex:1}} contentContainerStyle={{paddingHorizontal:16,paddingBottom:24}} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
+     <Text style={s.composerLabel}>게시판</Text>
+     <View style={s.categoryChoices}>{(["학원 추천","발레복 추천","자유"] as const).map(item=><Pressable key={item} onPress={()=>{setNewCategory(item);setFinalConfirmed(false);}} style={[s.filter,newCategory===item&&s.choiceOn]} accessibilityRole="radio" accessibilityState={{checked:newCategory===item}}><Text style={[s.filterText,newCategory===item&&s.choiceOnText]}>{item}</Text></Pressable>)}</View>
+     <View style={s.inputWithClear}><TextInput style={[s.composerTitleInput,{flex:1}]} placeholderTextColor={palette.stroke} value={title} onChangeText={value=>{setTitle(value);setFinalConfirmed(false);}} placeholder={newCategory==="학원 추천"?"예: 강서구 성인 초급 발레 학원 추천":newCategory==="발레복 추천"?"예: 성인 발레복 사이즈와 착용감 추천":"예: 발레를 시작하며 궁금한 점"} maxLength={80} returnKeyType="next"/>{!!title&&<Pressable style={s.clearField} onPress={()=>{setTitle("");setFinalConfirmed(false);}} accessibilityRole="button" accessibilityLabel="제목 전체 삭제"><Ionicons name="close-circle" size={19} color={C.muted}/></Pressable>}</View>
+     <Text style={s.charCount}>제목·내용 2자 이상 · 제목 {title.length}/80 · 내용 {body.length}/5,000</Text>
      <View style={s.inlineEditor}>
       {editorBlocks.map((block,index)=>block.type==="text"?<View key={block.id} style={s.editorTextBlock}><TextInput style={s.editorTextInput} autoFocus={block.id===focusEditorBlockId} value={block.value||""} onFocus={()=>{activeEditorBlockId.current=block.id;setFocusEditorBlockId(null);}} onSelectionChange={({nativeEvent})=>{editorSelection.current={blockId:block.id,start:nativeEvent.selection.start,end:nativeEvent.selection.end};}} onChangeText={value=>updateEditorText(block.id,value)} placeholder={index===0?(newCategory==="학원 추천"?"지역, 수업 수준, 수업 시간, 가격, 시설 경험을 적어주세요.":newCategory==="발레복 추천"?"제품명, 사이즈, 착용감, 가격, 구매처를 적어주세요.":"경험과 의견을 구체적으로 나눠주세요."):"사진 다음 내용을 이어서 작성하세요."} multiline textAlignVertical="top" maxLength={5000}/></View>:<View key={block.id} style={s.inlineEditorPhoto}>
        <View style={s.inlineEditorPhotoHead}><Text style={s.inlinePhotoLabel}>본문 사진 {Number(block.photoIndex)+1}</Text><Pressable style={s.inlineRemoveButton} onPress={()=>removeComposerPhoto(block.photoIndex||0)} accessibilityRole="button" accessibilityLabel="본문 사진 삭제"><Ionicons name="trash-outline" size={17} color={C.red}/><Text style={s.inlineRemoveText}>삭제</Text></Pressable></View>
@@ -841,7 +883,7 @@ export default function Community(){
        <TextInput style={s.captionInput} value={photoCaptions[block.photoIndex||0]||""} onChangeText={value=>{const photoIndex=block.photoIndex||0;setPhotoCaptions(current=>current.map((caption,i)=>i===photoIndex?value:caption));setFinalConfirmed(false);}} placeholder="이 사진에 대한 설명을 입력하세요" maxLength={200}/>
       </View>)}
      </View>
-     <View style={s.photoPickerRow}><View style={s.photoPickerHeader}><Text style={s.photoPickerText}>사진 {selectedPhotos.length}/4</Text><View style={s.photoActionRow}><Pressable style={s.addPhotoButton} onPress={()=>pickPhotos("camera")} disabled={selectedPhotos.length>=4} accessibilityRole="button" accessibilityLabel="카메라로 촬영"><Ionicons name="camera-outline" size={17} color={C.purple}/><Text style={s.addPhotoText}>촬영</Text></Pressable><Pressable style={s.addPhotoButton} onPress={()=>pickPhotos("library")} disabled={selectedPhotos.length>=4} accessibilityRole="button" accessibilityLabel="갤러리에서 사진 선택"><Ionicons name="images-outline" size={17} color={C.purple}/><Text style={s.addPhotoText}>갤러리</Text></Pressable></View></View>{limitedPhotoAccess&&<Pressable style={s.limitedAccessBanner} onPress={()=>pickPhotos("library")}><Ionicons name="information-circle-outline" size={16} color={C.purple}/><Text style={s.limitedAccessText}>선택된 사진만 접근할 수 있어요. 더 많은 사진을 추가하려면 눌러주세요.</Text></Pressable>}<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.photoThumbStrip}>{selectedPhotos.map((photo,index)=><GestureDetector key={photo.assetId||photo.uri+"-"+index} gesture={Gesture.Pan().activateAfterLongPress(250).onEnd(event=>{const steps=Math.round(event.translationX/85);if(steps!==0)runOnJS(moveComposerPhoto)(index,Math.max(0,Math.min(selectedPhotos.length-1,index+steps)));})}><View style={s.photoThumbItem}><Pressable onPress={()=>setComposerPhotoPreview(index)} accessibilityRole="button" accessibilityLabel={"사진 "+(index+1)+" 미리보기"}><Image source={{uri:photo.uri}} style={s.photoThumbImage}/></Pressable>{index===0&&<View style={s.representativeBadge}><Text style={s.representativeText}>대표</Text></View>}<Pressable style={s.thumbRemove} onPress={()=>removeComposerPhoto(index)} accessibilityRole="button" accessibilityLabel={"사진 "+(index+1)+" 삭제"}><Ionicons name="close" size={15} color="#FFFFFF"/></Pressable>{photoUploadStatus[photo.assetId||photo.uri]?.state==="uploading"&&<View style={s.photoUploadOverlay}><Text style={s.photoUploadPercent}>{photoUploadStatus[photo.assetId||photo.uri].percent}%</Text></View>}{photoUploadStatus[photo.assetId||photo.uri]?.state==="failed"&&<Pressable style={s.photoRetryOverlay} onPress={()=>retryPhotoUpload(index)} accessibilityRole="button" accessibilityLabel={"사진 "+(index+1)+" 업로드 재시도"}><Ionicons name="refresh-circle" size={27} color="#FFFFFF"/><Text style={s.photoRetryText}>재시도</Text></Pressable>}{photoUploadStatus[photo.assetId||photo.uri]?.state==="done"&&<View style={s.photoDoneMark}><Ionicons name="checkmark-circle" size={19} color="#FFFFFF"/></View>}<View style={s.thumbOrder}><Pressable style={s.thumbOrderButton} disabled={index===0} onPress={()=>moveComposerPhoto(index,index-1)} accessibilityLabel="사진 앞으로 이동"><Ionicons name="chevron-back" size={15} color={index===0?"#B8B3C2":C.purple}/></Pressable><Pressable style={s.thumbOrderButton} disabled={index===selectedPhotos.length-1} onPress={()=>moveComposerPhoto(index,index+1)} accessibilityLabel="사진 뒤로 이동"><Ionicons name="chevron-forward" size={15} color={index===selectedPhotos.length-1?"#B8B3C2":C.purple}/></Pressable></View></View></GestureDetector>)}</ScrollView><Text style={s.editorHint}>사진은 본문 커서 위치에 삽입돼요. 길게 눌러 드래그하거나 화살표로 순서를 바꿀 수 있어요.</Text></View>
+     <View style={s.photoPickerRow}>{limitedPhotoAccess&&<Pressable style={s.limitedAccessBanner} onPress={()=>pickPhotos("library")}><Ionicons name="information-circle-outline" size={16} color={C.purple}/><Text style={s.limitedAccessText}>선택된 사진만 접근할 수 있어요. 더 많은 사진을 추가하려면 눌러주세요.</Text></Pressable>}<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.photoThumbStrip}><Pressable style={[s.photoAddTile,selectedPhotos.length>=4&&{opacity:.4}]} disabled={selectedPhotos.length>=4} onPress={()=>Alert.alert("사진 추가",undefined,[{text:"촬영",onPress:()=>pickPhotos("camera")},{text:"갤러리",onPress:()=>pickPhotos("library")},{text:"취소",style:"cancel"}])} accessibilityRole="button" accessibilityLabel={"사진 추가, "+selectedPhotos.length+"/4장"}><Ionicons name="camera-outline" size={24} color={palette.muted}/><Text style={s.photoAddCount}>{selectedPhotos.length}/4</Text></Pressable>{selectedPhotos.map((photo,index)=><GestureDetector key={photo.assetId||photo.uri+"-"+index} gesture={Gesture.Pan().activateAfterLongPress(250).onEnd(event=>{const steps=Math.round(event.translationX/85);if(steps!==0)runOnJS(moveComposerPhoto)(index,Math.max(0,Math.min(selectedPhotos.length-1,index+steps)));})}><View style={s.photoThumbItem}><Pressable onPress={()=>setComposerPhotoPreview(index)} accessibilityRole="button" accessibilityLabel={"사진 "+(index+1)+" 미리보기"}><Image source={{uri:photo.uri}} style={s.photoThumbImage}/></Pressable>{index===0&&<View style={s.representativeBadge}><Text style={s.representativeText}>대표</Text></View>}<Pressable style={s.thumbRemove} onPress={()=>removeComposerPhoto(index)} accessibilityRole="button" accessibilityLabel={"사진 "+(index+1)+" 삭제"}><Ionicons name="close" size={15} color="#FFFFFF"/></Pressable>{photoUploadStatus[photo.assetId||photo.uri]?.state==="uploading"&&<View style={s.photoUploadOverlay}><Text style={s.photoUploadPercent}>{photoUploadStatus[photo.assetId||photo.uri].percent}%</Text></View>}{photoUploadStatus[photo.assetId||photo.uri]?.state==="failed"&&<Pressable style={s.photoRetryOverlay} onPress={()=>retryPhotoUpload(index)} accessibilityRole="button" accessibilityLabel={"사진 "+(index+1)+" 업로드 재시도"}><Ionicons name="refresh-circle" size={27} color="#FFFFFF"/><Text style={s.photoRetryText}>재시도</Text></Pressable>}{photoUploadStatus[photo.assetId||photo.uri]?.state==="done"&&<View style={s.photoDoneMark}><Ionicons name="checkmark-circle" size={19} color="#FFFFFF"/></View>}<View style={s.editBadge} pointerEvents="none"><Text style={s.editBadgeText}>편집</Text></View><View style={s.thumbOrder}><Pressable style={s.thumbOrderButton} disabled={index===0} onPress={()=>moveComposerPhoto(index,index-1)} accessibilityLabel="사진 앞으로 이동"><Ionicons name="chevron-back" size={15} color={index===0?"#B8B3C2":C.purple}/></Pressable><Pressable style={s.thumbOrderButton} disabled={index===selectedPhotos.length-1} onPress={()=>moveComposerPhoto(index,index+1)} accessibilityLabel="사진 뒤로 이동"><Ionicons name="chevron-forward" size={15} color={index===selectedPhotos.length-1?"#B8B3C2":C.purple}/></Pressable></View></View></GestureDetector>)}</ScrollView><Text style={s.editorHint}>사진을 누르면 모자이크·자르기를 할 수 있어요. 길게 눌러 끌거나 화살표로 순서를 바꿔요.{"\n"}사진은 본문 커서 위치에 들어가요. 얼굴·연락처가 보이면 가려 주세요.</Text></View>
      {(containsSensitiveInfo(title+" "+body+" "+photoCaptions.join(" "))||containsPromotion(title+" "+body+" "+photoCaptions.join(" "))||containsAbuse(title+" "+body+" "+photoCaptions.join(" ")))&&<View style={s.inlineWarning}><Text style={s.inlineWarningTitle}>게시 전 한 번 더 확인해 주세요</Text>{containsSensitiveInfo(title+" "+body+" "+photoCaptions.join(" "))&&<Text style={s.inlineWarningText}>전화번호나 이메일처럼 보이는 정보가 있어요. 본인과 타인의 개인정보가 포함되지 않았는지 확인해 주세요.</Text>}{containsPromotion(title+" "+body+" "+photoCaptions.join(" "))&&<Text style={s.inlineWarningText}>광고·홍보성 표현이나 외부 링크가 감지됐어요. 정보 공유 목적의 글인지 운영정책을 확인해 주세요.</Text>}{containsAbuse(title+" "+body+" "+photoCaptions.join(" "))&&<Text style={s.inlineWarningText}>공격적인 표현이 포함된 것 같아요. 서로 존중하는 표현으로 다듬어 주세요.</Text>}</View>}
      <Pressable style={s.finalCheck} onPress={()=>setFinalConfirmed(value=>!value)} accessibilityRole="checkbox" accessibilityState={{checked:finalConfirmed}}><View style={[s.checkBox,finalConfirmed&&s.checkBoxActive]}>{finalConfirmed&&<Ionicons name="checkmark" size={14} color="#FFFFFF"/>}</View><Text style={s.finalCheckText}>개인정보와 저작권·초상권을 확인했고, 커뮤니티 운영정책을 지키는 글임을 확인합니다.</Text></Pressable>
      <Text style={s.cooldownNote}>등록 후 30초 동안 댓글을 포함한 새 작성이 제한됩니다.</Text>
@@ -854,7 +896,7 @@ export default function Community(){
  </SafeAreaView>;
 }
 
-const createS = (dark:boolean) => StyleSheet.create(themeStyles({postPhotos:{flexDirection:"row",flexWrap:"wrap",gap:8,marginTop:10},detailPhotoList:{gap:14,marginTop:16},detailPhotoItem:{width:"100%"},detailPhoto:{width:"100%",height:230,borderRadius:12,backgroundColor:"#EEEAF4"},photoCaption:{fontSize:13,lineHeight:19,color:C.muted,marginTop:7},photoPickerHeader:{flexDirection:"row",alignItems:"center",justifyContent:"space-between"},photoActionRow:{flexDirection:"row",gap:7},photoThumbStrip:{gap:9,paddingVertical:9},composerPhotoPreview:{position:"absolute",left:0,right:0,top:0,bottom:0,zIndex:30,backgroundColor:"rgba(8,7,11,0.97)",alignItems:"center",justifyContent:"center",padding:12},previewClose:{position:"absolute",top:8,right:8,zIndex:2,width:48,height:48,alignItems:"center",justifyContent:"center"},composerPreviewImage:{width:"100%",height:"82%"},previewNav:{width:"100%",height:56,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},previewNavButton:{width:48,height:48,alignItems:"center",justifyContent:"center"},previewCounter:{fontSize:13,color:"#FFFFFF",fontWeight:"700"},photoThumbItem:{width:76,height:96,position:"relative"},photoUploadOverlay:{position:"absolute",left:0,top:0,width:76,height:76,borderRadius:10,backgroundColor:"rgba(20,16,30,0.65)",alignItems:"center",justifyContent:"center"},photoUploadPercent:{fontSize:13,fontWeight:"700",color:"#FFFFFF"},photoRetryOverlay:{position:"absolute",left:0,top:0,width:76,height:76,borderRadius:10,backgroundColor:"rgba(170,35,45,0.88)",alignItems:"center",justifyContent:"center"},photoRetryText:{fontSize:10,color:"#FFFFFF",fontWeight:"700"},photoDoneMark:{position:"absolute",right:3,bottom:23,width:23,height:23,borderRadius:12,backgroundColor:C.green,alignItems:"center",justifyContent:"center"},previewEditActions:{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:12,marginTop:8},previewEditButton:{minHeight:44,paddingHorizontal:12,borderRadius:10,backgroundColor:"rgba(255,255,255,0.16)",flexDirection:"row",alignItems:"center",gap:6},previewEditText:{fontSize:11,color:"#FFFFFF",fontWeight:"700"},photoThumbImage:{width:76,height:76,borderRadius:10,backgroundColor:"#EEEAF4"},representativeBadge:{position:"absolute",top:4,left:4,backgroundColor:C.purple,borderRadius:5,paddingHorizontal:5,paddingVertical:2},representativeText:{fontSize:9,fontWeight:"700",color:"#FFFFFF"},thumbRemove:{position:"absolute",top:-5,right:-5,width:28,height:28,borderRadius:14,backgroundColor:C.red,alignItems:"center",justifyContent:"center",borderWidth:2,borderColor:"#FFFFFF"},thumbOrder:{height:26,flexDirection:"row",justifyContent:"center",alignItems:"center",gap:7},thumbOrderButton:{width:30,height:26,alignItems:"center",justifyContent:"center"},limitedAccessBanner:{marginTop:8,padding:9,borderRadius:9,backgroundColor:C.pale,flexDirection:"row",alignItems:"center",gap:7},limitedAccessText:{flex:1,fontSize:10,lineHeight:15,color:C.purple},keyboardPhotoToolbar:{minHeight:48,borderTopWidth:1,borderColor:C.line,backgroundColor:"#FFFFFF",flexDirection:"row",alignItems:"center",justifyContent:"flex-end",paddingHorizontal:12,gap:12},keyboardToolbarLabel:{fontSize:11,color:C.muted,marginRight:"auto"},keyboardToolbarButton:{minWidth:44,minHeight:44,alignItems:"center",justifyContent:"center",flexDirection:"row",gap:3},keyboardToolbarCount:{fontSize:10,fontWeight:"700",color:C.purple},uploadProgress:{minHeight:40,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8,borderTopWidth:1,borderColor:C.line},uploadProgressText:{fontSize:11,color:C.purple,fontWeight:"700"},photoEditorItem:{width:104,gap:6},addPhotoButton:{minHeight:44,minWidth:104,paddingHorizontal:12,borderRadius:10,borderWidth:1,borderColor:C.purple,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:3},addPhotoText:{fontSize:11,fontWeight:"700",color:C.purple},captionInput:{height:42,borderWidth:1,borderColor:C.line,borderRadius:8,paddingHorizontal:8,fontSize:11,color:C.ink},viewerRoot:{flex:1,backgroundColor:"#08070B",justifyContent:"space-between"},viewerHeader:{height:58,paddingHorizontal:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},viewerControl:{width:44,height:44,alignItems:"center",justifyContent:"center"},viewerCounter:{fontSize:13,fontWeight:"700",color:"#FFFFFF"},viewerImage:{width:"100%",height:"100%"},viewerFooter:{minHeight:64,paddingHorizontal:12,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},viewerNavButton:{width:48,height:48,alignItems:"center",justifyContent:"center"},viewerHint:{fontSize:11,color:"#C7C2CE"},listPhoto:{width:88,height:68,borderRadius:8,backgroundColor:"#EEEAF4"},photoPickerRow:{marginTop:10},photoSlots:{gap:9},photoPickerText:{fontSize:12,fontWeight:"700",color:C.purple},photoSlotList:{flexDirection:"row",flexWrap:"wrap",gap:8},photoSlot:{width:76,height:76,position:"relative"},photoSlotEmpty:{flex:1,borderWidth:1,borderStyle:"dashed",borderColor:C.purple,borderRadius:9,backgroundColor:C.pale,alignItems:"center",justifyContent:"center"},photoSlotImage:{width:76,height:76,borderRadius:9,backgroundColor:"#EEEAF4"},photoRemove:{position:"absolute",right:-10,top:-10,width:40,height:40,borderRadius:20,backgroundColor:C.red,alignItems:"center",justifyContent:"center",zIndex:1},photoRemoveText:{fontSize:17,color:"#fff",fontWeight:"700",lineHeight:20},
+const createSBase = (dark:boolean) => StyleSheet.create(themeStyles({postPhotos:{flexDirection:"row",flexWrap:"wrap",gap:8,marginTop:10},detailPhotoList:{gap:14,marginTop:16},detailPhotoItem:{width:"100%"},detailPhoto:{width:"100%",height:230,borderRadius:12,backgroundColor:"#EEEAF4"},photoCaption:{fontSize:13,lineHeight:19,color:C.muted,marginTop:7},photoPickerHeader:{flexDirection:"row",alignItems:"center",justifyContent:"space-between"},photoActionRow:{flexDirection:"row",gap:7},photoThumbStrip:{gap:9,paddingVertical:9},composerPhotoPreview:{position:"absolute",left:0,right:0,top:0,bottom:0,zIndex:30,backgroundColor:"rgba(8,7,11,0.97)",alignItems:"center",justifyContent:"center",padding:12},previewClose:{position:"absolute",top:8,right:8,zIndex:2,width:48,height:48,alignItems:"center",justifyContent:"center"},composerPreviewImage:{width:"100%",height:"82%"},previewNav:{width:"100%",height:56,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},previewNavButton:{width:48,height:48,alignItems:"center",justifyContent:"center"},previewCounter:{fontSize:13,color:"#FFFFFF",fontWeight:"700"},photoThumbItem:{width:76,height:96,position:"relative"},photoUploadOverlay:{position:"absolute",left:0,top:0,width:76,height:76,borderRadius:10,backgroundColor:"rgba(20,16,30,0.65)",alignItems:"center",justifyContent:"center"},photoUploadPercent:{fontSize:13,fontWeight:"700",color:"#FFFFFF"},photoRetryOverlay:{position:"absolute",left:0,top:0,width:76,height:76,borderRadius:10,backgroundColor:"rgba(170,35,45,0.88)",alignItems:"center",justifyContent:"center"},photoRetryText:{fontSize:10,color:"#FFFFFF",fontWeight:"700"},photoDoneMark:{position:"absolute",right:3,bottom:23,width:23,height:23,borderRadius:12,backgroundColor:C.green,alignItems:"center",justifyContent:"center"},previewEditActions:{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:12,marginTop:8},previewEditButton:{minHeight:44,paddingHorizontal:12,borderRadius:10,backgroundColor:"rgba(255,255,255,0.16)",flexDirection:"row",alignItems:"center",gap:6},previewEditText:{fontSize:11,color:"#FFFFFF",fontWeight:"700"},photoThumbImage:{width:76,height:76,borderRadius:10,backgroundColor:"#EEEAF4"},representativeBadge:{position:"absolute",top:4,left:4,backgroundColor:C.purple,borderRadius:5,paddingHorizontal:5,paddingVertical:2},representativeText:{fontSize:9,fontWeight:"700",color:"#FFFFFF"},thumbRemove:{position:"absolute",top:-5,right:-5,width:28,height:28,borderRadius:14,backgroundColor:C.red,alignItems:"center",justifyContent:"center",borderWidth:2,borderColor:"#FFFFFF"},thumbOrder:{height:26,flexDirection:"row",justifyContent:"center",alignItems:"center",gap:7},thumbOrderButton:{width:30,height:26,alignItems:"center",justifyContent:"center"},limitedAccessBanner:{marginTop:8,padding:9,borderRadius:9,backgroundColor:C.pale,flexDirection:"row",alignItems:"center",gap:7},limitedAccessText:{flex:1,fontSize:10,lineHeight:15,color:C.purple},keyboardPhotoToolbar:{minHeight:48,borderTopWidth:1,borderColor:C.line,backgroundColor:"#FFFFFF",flexDirection:"row",alignItems:"center",justifyContent:"flex-end",paddingHorizontal:12,gap:12},keyboardToolbarLabel:{fontSize:11,color:C.muted,marginRight:"auto"},keyboardToolbarButton:{minWidth:44,minHeight:44,alignItems:"center",justifyContent:"center",flexDirection:"row",gap:3},keyboardToolbarCount:{fontSize:10,fontWeight:"700",color:C.purple},uploadProgress:{minHeight:40,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8,borderTopWidth:1,borderColor:C.line},uploadProgressText:{fontSize:11,color:C.purple,fontWeight:"700"},photoEditorItem:{width:104,gap:6},addPhotoButton:{minHeight:44,minWidth:104,paddingHorizontal:12,borderRadius:10,borderWidth:1,borderColor:C.purple,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:3},addPhotoText:{fontSize:11,fontWeight:"700",color:C.purple},captionInput:{height:42,borderWidth:1,borderColor:C.line,borderRadius:8,paddingHorizontal:8,fontSize:11,color:C.ink},viewerRoot:{flex:1,backgroundColor:"#08070B",justifyContent:"space-between"},viewerHeader:{height:58,paddingHorizontal:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},viewerControl:{width:44,height:44,alignItems:"center",justifyContent:"center"},viewerCounter:{fontSize:13,fontWeight:"700",color:"#FFFFFF"},viewerImage:{width:"100%",height:"100%"},viewerFooter:{minHeight:64,paddingHorizontal:12,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},viewerNavButton:{width:48,height:48,alignItems:"center",justifyContent:"center"},viewerHint:{fontSize:11,color:"#C7C2CE"},listPhoto:{width:88,height:68,borderRadius:8,backgroundColor:"#EEEAF4"},photoPickerRow:{marginTop:10},photoSlots:{gap:9},photoPickerText:{fontSize:12,fontWeight:"700",color:C.purple},photoSlotList:{flexDirection:"row",flexWrap:"wrap",gap:8},photoSlot:{width:76,height:76,position:"relative"},photoSlotEmpty:{flex:1,borderWidth:1,borderStyle:"dashed",borderColor:C.purple,borderRadius:9,backgroundColor:C.pale,alignItems:"center",justifyContent:"center"},photoSlotImage:{width:76,height:76,borderRadius:9,backgroundColor:"#EEEAF4"},photoRemove:{position:"absolute",right:-10,top:-10,width:40,height:40,borderRadius:20,backgroundColor:C.red,alignItems:"center",justifyContent:"center",zIndex:1},photoRemoveText:{fontSize:17,color:"#fff",fontWeight:"700",lineHeight:20},
  safe:{flex:1,backgroundColor:C.bg},header:{minHeight:56,paddingVertical:7,paddingHorizontal:12,flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:6,borderBottomWidth:1,borderColor:C.line},
  back:{color:C.muted,fontWeight:"700",fontSize:12,width:52},writerGuide:{backgroundColor:C.pale,borderRadius:13,padding:13,marginHorizontal:14,marginTop:8},writerGuideTitle:{fontSize:12,fontWeight:"700",color:C.purple},writerGuideText:{fontSize:11,lineHeight:17,color:C.muted,marginTop:5},writerGuideLink:{fontSize:11,fontWeight:"700",color:C.purple,marginTop:7},inlineWarning:{marginTop:12,padding:12,borderRadius:11,backgroundColor:"#FFF4E5",borderWidth:1,borderColor:"#F1D4A8"},inlineWarningTitle:{fontSize:12,fontWeight:"700",color:"#8A4B08",marginBottom:5},inlineWarningText:{fontSize:11,lineHeight:17,color:"#80551E",marginTop:3},finalCheck:{flexDirection:"row",alignItems:"flex-start",gap:9,marginTop:14,padding:12,borderRadius:11,borderWidth:1,borderColor:C.line,backgroundColor:C.pale},checkBox:{width:20,height:20,borderRadius:5,borderWidth:1.5,borderColor:C.purple,alignItems:"center",justifyContent:"center",backgroundColor:"#FFFFFF"},checkBoxActive:{backgroundColor:C.purple},finalCheckText:{flex:1,fontSize:11,lineHeight:17,color:C.ink},heading:{fontSize:16,fontWeight:"700",color:C.ink,flexShrink:1,textAlign:"center"},writeBtn:{backgroundColor:C.purple,borderRadius:10,paddingHorizontal:9,paddingVertical:8},writeText:{color:"#fff",fontSize:11,fontWeight:"700"},menuBtn:{borderWidth:1,borderColor:C.line,borderRadius:10,paddingHorizontal:9,paddingVertical:7,marginLeft:5},menuText:{color:C.ink,fontSize:17,fontWeight:"700"},
  intro:{color:C.muted,fontSize:12,paddingHorizontal:18,paddingTop:16},categorySortRow:{height:52,minHeight:52,flexDirection:"row",alignItems:"center",paddingHorizontal:8,paddingBottom:5,gap:3,zIndex:20},categorySortScroll:{flex:1,minWidth:0,flexGrow:1,flexShrink:1},sortWrap:{position:"relative",zIndex:30,flexShrink:0},sortTrigger:{minHeight:38,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:3,paddingHorizontal:8,borderRadius:9,borderWidth:1,borderColor:C.line,backgroundColor:"#FFFFFF"},sortTriggerText:{fontSize:11,color:C.muted,fontWeight:"700"},sortDismiss:{position:"absolute",top:-500,bottom:-1200,left:-500,right:-500,zIndex:1},sortMenu:{position:"absolute",top:40,right:0,width:124,paddingVertical:5,backgroundColor:"#FFFFFF",borderWidth:1,borderColor:C.line,borderRadius:11,elevation:8,shadowColor:"#000000",shadowOpacity:0.14,shadowRadius:12,shadowOffset:{width:0,height:4},zIndex:2},sortOption:{minHeight:38,flexDirection:"row",alignItems:"center",gap:8,paddingHorizontal:11},sortOptionText:{fontSize:12,color:C.ink,fontWeight:"700"},filterScroll:{flexGrow:0,flexShrink:0},filters:{paddingHorizontal:8,paddingVertical:9,gap:5,alignItems:"center"},filter:{paddingHorizontal:10,paddingVertical:7,minHeight:34,flexShrink:0,alignItems:"center",justifyContent:"center",borderRadius:18,borderWidth:1,borderColor:C.line,backgroundColor:"#fff"},filterActive:{backgroundColor:C.pale,borderColor:C.purple},filterText:{fontSize:12,color:C.muted,fontWeight:"700"},filterTextActive:{color:C.purple},
@@ -863,3 +905,113 @@ const createS = (dark:boolean) => StyleSheet.create(themeStyles({postPhotos:{fle
  commentComposer:{flexDirection:"row",alignItems:"flex-end",gap:6},commentInput:{flex:1,minHeight:44,maxHeight:110,backgroundColor:dark?"#1D1B24":"#FFFFFF",borderRadius:10,borderWidth:1,borderColor:C.line,padding:11,fontSize:13,color:C.ink},sendBtn:{backgroundColor:C.purple,paddingHorizontal:15,paddingVertical:13,borderRadius:11},sendText:{color:"#fff",fontWeight:"700",fontSize:12},cooldownNote:{fontSize:10,color:C.muted,lineHeight:16,marginTop:10},rulesContent:{paddingBottom:6},rulesIntro:{fontSize:13,color:"#4E4A5C",lineHeight:21,marginBottom:14},ruleRow:{flexDirection:"row",alignItems:"flex-start",gap:10,marginBottom:13},ruleNumber:{width:22,height:22,borderRadius:11,backgroundColor:C.pale,color:C.purple,fontSize:11,fontWeight:"700",textAlign:"center",textAlignVertical:"center",overflow:"hidden",paddingTop:3},ruleText:{flex:1,minWidth:0,fontSize:13,color:"#4E4A5C",lineHeight:21,flexShrink:1},termsFullLink:{paddingVertical:12,alignItems:"center"},legacyLink:{alignItems:"center",paddingVertical:8},legacyLinkText:{fontSize:12,fontWeight:"700",color:C.purple},
  shade:{flex:1,backgroundColor:"rgba(20,16,32,0.55)",justifyContent:"flex-end"},modal:{backgroundColor:"#fff",borderTopLeftRadius:22,borderTopRightRadius:22,padding:16,paddingBottom:20,maxHeight:"92%"},modalHead:{flexDirection:"row",justifyContent:"space-between",alignItems:"center"},composerHeader:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",minHeight:44,gap:10},composerClose:{width:36,height:36,alignItems:"center",justifyContent:"center"},composerSubmit:{minWidth:64,minHeight:44,paddingHorizontal:16,borderRadius:10,backgroundColor:C.purple,alignItems:"center",justifyContent:"center"},composerSubmitText:{fontSize:13,fontWeight:"700",color:"#FFFFFF"},modalTitle:{fontSize:18,fontWeight:"700",color:C.ink,flex:1,textAlign:"center"},close:{fontSize:25,color:C.muted},inputWithClear:{position:"relative",flexDirection:"row",alignItems:"center"},bodyInputWrap:{position:"relative",minHeight:140,maxHeight:220},inlineEditor:{gap:10},editorTextBlock:{minHeight:110,borderWidth:1,borderColor:C.line,borderRadius:11,backgroundColor:"#FFFFFF",padding:11},editorTextInput:{minHeight:88,fontSize:13,lineHeight:21,color:C.ink,padding:0},inlineEditorPhoto:{borderWidth:1,borderColor:C.line,borderRadius:12,padding:10,gap:9,backgroundColor:"#FFFFFF"},inlineEditorPhotoHead:{flexDirection:"row",alignItems:"center",justifyContent:"space-between"},inlinePhotoLabel:{fontSize:11,fontWeight:"700",color:C.purple},inlineRemoveButton:{minWidth:64,minHeight:44,paddingHorizontal:10,borderRadius:8,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:4},inlineRemoveText:{fontSize:11,fontWeight:"700",color:C.red},inlineEditorImage:{width:"100%",height:170,borderRadius:9,backgroundColor:"#EEEAF4"},editorHint:{fontSize:11,lineHeight:16,color:C.muted,marginTop:7},inlinePostBody:{gap:12},inlinePostText:{fontSize:14,color:"#4E4A5C",lineHeight:23,marginTop:0},clearField:{position:"absolute",right:10,padding:6,backgroundColor:"#FFFFFF"},clearBodyField:{position:"absolute",right:8,top:8,padding:5,backgroundColor:"#FFFFFF"},label:{fontSize:12,color:C.ink,fontWeight:"700",marginTop:17,marginBottom:8},categoryChoices:{flexDirection:"row",flexWrap:"wrap",gap:7},titleInput:{height:47,borderWidth:1,borderColor:C.line,borderRadius:11,paddingHorizontal:12,fontSize:13,color:C.ink},bodyInput:{minHeight:140,maxHeight:220,borderWidth:1,borderColor:C.line,borderRadius:11,padding:12,fontSize:13,color:C.ink},submitBtn:{backgroundColor:C.purple,borderRadius:12,padding:15,alignItems:"center",marginTop:15},submitText:{color:"#fff",fontWeight:"700"}
 },dark));
+
+/** 2026-12-18 커뮤니티 새 디자인 (Figma "커뮤니티 (Claude, 12/18)", node 171:3132) — 위 기본 스타일을 덮어쓴다 */
+const createSRedesign = (dark:boolean) => StyleSheet.create(themeStyles({
+ safe:{flex:1,backgroundColor:palette.surface},
+ header:{height:54,paddingLeft:4,paddingRight:4,flexDirection:"row",alignItems:"center",borderBottomWidth:1,borderColor:palette.line},
+ headerIcon:{width:44,height:44,alignItems:"center",justifyContent:"center"},
+ heading:{flex:1,fontSize:17,fontWeight:"700",color:palette.ink},
+ tabs:{flexDirection:"row",paddingHorizontal:8,borderBottomWidth:1,borderBottomColor:palette.line},
+ tab:{flex:1,alignItems:"center",paddingTop:12},
+ tabText:{fontSize:14,fontWeight:"500",color:palette.sub},
+ tabTextOn:{fontWeight:"700",color:palette.ink},
+ tabLine:{alignSelf:"stretch",height:2,marginTop:10,borderRadius:1,backgroundColor:"transparent"},
+ categorySortRow:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingHorizontal:16,paddingTop:12,paddingBottom:4,zIndex:20},
+ countText:{fontSize:13,fontWeight:"500",color:palette.sub},
+ sortTrigger:{minHeight:32,flexDirection:"row",alignItems:"center",gap:4,paddingHorizontal:4},
+ sortTriggerText:{fontSize:13,fontWeight:"700",color:palette.muted},
+ list:{paddingHorizontal:16,paddingBottom:180},
+ postRow:{flexDirection:"row",alignItems:"flex-start",gap:12,paddingVertical:16,borderBottomWidth:1,borderBottomColor:palette.line},
+ rowCategory:{fontSize:12,fontWeight:"700",color:palette.brand},
+ cardTitle:{fontSize:15,fontWeight:"700",color:palette.ink},
+ preview:{fontSize:13,lineHeight:20,color:palette.muted},
+ rowMeta:{fontSize:12,color:palette.sub},
+ rowThumb:{width:64,height:64,borderRadius:8,backgroundColor:palette.brandPale},
+ fab:{position:"absolute",right:16,height:48,paddingLeft:16,paddingRight:18,borderRadius:24,flexDirection:"row",alignItems:"center",gap:6,backgroundColor:palette.brand,shadowColor:palette.brand,shadowOpacity:0.3,shadowRadius:12,shadowOffset:{width:0,height:4},elevation:6},
+ fabText:{fontSize:15,fontWeight:"700",color:"#FFFFFF"},
+ detailContent:{paddingBottom:24},
+ postDetail:{paddingHorizontal:16,paddingTop:20,paddingBottom:20,gap:16},
+ postTitle:{fontSize:19,fontWeight:"700",color:palette.ink,lineHeight:26},
+ authorRow:{flexDirection:"row",alignItems:"center",gap:10},
+ authorAvatar:{width:32,height:32,borderRadius:16,backgroundColor:palette.brandPale},
+ authorAvatarFallback:{width:32,height:32,borderRadius:16,backgroundColor:palette.brandPale,alignItems:"center",justifyContent:"center"},
+ authorName:{fontSize:13,fontWeight:"700",color:palette.ink},
+ meta:{fontSize:12,color:palette.sub},
+ postBody:{fontSize:15,lineHeight:24,color:palette.ink},
+ reactionRow:{flexDirection:"row",alignItems:"center",gap:16},
+ reaction:{flexDirection:"row",alignItems:"center",gap:4,minHeight:36},
+ reactionText:{fontSize:13,fontWeight:"700",color:palette.muted},
+ band:{height:8,backgroundColor:"#F5F3F8"},
+ commentSectionHead:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingHorizontal:16,marginTop:20,marginBottom:4},
+ section:{fontSize:15,fontWeight:"700",color:palette.ink},
+ commentMetaRow:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8},
+ commentAuthor:{fontSize:13,fontWeight:"700",color:palette.ink},
+ commentTime:{fontSize:12,color:palette.sub,marginTop:2},
+ commentComposerCard:{paddingHorizontal:12,paddingTop:10,paddingBottom:12,borderTopWidth:1,borderTopColor:palette.line,backgroundColor:palette.surface,gap:8},
+ commentComposer:{flexDirection:"row",alignItems:"center",gap:8},
+ commentAttachButton:{width:36,height:44,alignItems:"center",justifyContent:"center"},
+ commentInput:{flex:1,minHeight:44,maxHeight:110,borderRadius:22,backgroundColor:palette.surfaceMuted,paddingHorizontal:16,paddingTop:12,paddingBottom:12,fontSize:14,color:palette.ink},
+ sendBtn:{height:44,paddingHorizontal:6,alignItems:"center",justifyContent:"center"},
+ sendText:{fontSize:15,fontWeight:"700",color:palette.sub},
+ cooldownNote:{fontSize:12,color:palette.sub,lineHeight:18,marginTop:12,paddingHorizontal:16},
+ composerClose:{width:44,height:44,alignItems:"center",justifyContent:"center"},
+ composerSubmit:{minHeight:44,paddingHorizontal:8,alignItems:"center",justifyContent:"center",backgroundColor:"transparent"},
+ composerSubmitText:{fontSize:15,fontWeight:"700",color:palette.brand},
+ sheetShade:{flex:1,backgroundColor:"rgba(37,34,56,0.45)"},
+ sheet:{backgroundColor:palette.surface,borderTopLeftRadius:24,borderTopRightRadius:24,paddingHorizontal:16,paddingTop:12},
+ grabber:{alignSelf:"center",width:36,height:4,borderRadius:2,backgroundColor:palette.stroke,marginBottom:8},
+ sheetTitle:{fontSize:19,fontWeight:"700",color:palette.ink},
+ sheetSub:{fontSize:13,color:palette.muted},
+ sheetRow:{minHeight:52,justifyContent:"center"},
+ sheetRowText:{fontSize:15,color:palette.ink},
+ radioRow:{minHeight:46,flexDirection:"row",alignItems:"center",gap:12},
+ radio:{width:20,height:20,borderRadius:10,borderWidth:1.5,borderColor:palette.stroke,alignItems:"center",justifyContent:"center"},
+ radioOn:{borderWidth:0,backgroundColor:palette.brand},
+ radioDot:{width:8,height:8,borderRadius:4,backgroundColor:"#FFFFFF"},
+ commentRow:{flexDirection:"row",alignItems:"flex-start",gap:12,paddingVertical:12,paddingHorizontal:16},
+ commentAvatar:{width:28,height:28,borderRadius:14,backgroundColor:"#F5F3F8",alignItems:"center",justifyContent:"center",overflow:"hidden"},
+ commentBody:{fontSize:14,color:palette.ink,lineHeight:21,marginTop:4},
+ rulesCard:{marginTop:20,padding:16,gap:16,borderRadius:16,backgroundColor:palette.surfaceMuted},
+ ruleRow:{flexDirection:"row",alignItems:"flex-start",gap:10},
+ ruleNumber:{width:20,height:20,borderRadius:10,backgroundColor:palette.brand,alignItems:"center",justifyContent:"center"},
+ ruleNumberText:{fontSize:12,fontWeight:"700",color:"#FFFFFF"},
+ ruleHead:{fontSize:15,fontWeight:"700",color:palette.ink},
+ ruleSub:{fontSize:13,color:palette.muted},
+ termsFullLink:{paddingVertical:14},
+ termsFullLinkText:{fontSize:13,fontWeight:"700",color:palette.muted},
+ legacyLink:{alignItems:"center",paddingVertical:14},
+ legacyLinkText:{fontSize:14,color:palette.sub},
+ composerHeader:{height:54,flexDirection:"row",alignItems:"center",paddingLeft:4,paddingRight:8,borderBottomWidth:1,borderColor:palette.line},
+ composerTitle:{flex:1,fontSize:17,fontWeight:"700",color:palette.ink},
+ composerLabel:{fontSize:13,fontWeight:"700",color:palette.muted,marginTop:16,marginBottom:8},
+ categoryChoices:{flexDirection:"row",flexWrap:"wrap",gap:6,marginBottom:8},
+ filter:{height:34,paddingHorizontal:13,alignItems:"center",justifyContent:"center",borderRadius:17,borderWidth:1,borderColor:palette.stroke,backgroundColor:palette.surface},
+ filterText:{fontSize:14,fontWeight:"500",color:palette.ink},
+ choiceOn:{backgroundColor:palette.brandPale,borderColor:palette.brand},
+ choiceOnText:{color:palette.brand,fontWeight:"700"},
+ inputWithClear:{position:"relative",flexDirection:"row",alignItems:"center",marginHorizontal:-16,paddingHorizontal:16,borderBottomWidth:1,borderColor:palette.line},
+ composerTitleInput:{height:50,fontSize:19,fontWeight:"700",color:palette.ink,padding:0},
+ clearField:{position:"absolute",right:10,padding:6,backgroundColor:palette.surface},
+ inlineEditor:{gap:12,paddingTop:16},
+ editorTextBlock:{minHeight:200},
+ editorTextInput:{minHeight:200,fontSize:15,lineHeight:24,color:palette.ink,padding:0,textAlignVertical:"top"},
+ photoPickerRow:{marginTop:16},
+ photoThumbStrip:{gap:8,paddingVertical:0,alignItems:"flex-start"},
+ photoAddTile:{width:72,height:72,borderRadius:8,borderWidth:1,borderColor:palette.stroke,alignItems:"center",justifyContent:"center",gap:2},
+ photoAddCount:{fontSize:12,color:palette.muted},
+ photoThumbItem:{width:72},
+ charCount:{fontSize:12,color:palette.sub,marginTop:8},
+ representativeBadge:{position:"absolute",top:4,left:4,backgroundColor:palette.brand,borderRadius:4,paddingHorizontal:5,height:18,justifyContent:"center"},
+ representativeText:{fontSize:12,fontWeight:"700",color:"#FFFFFF"},
+ thumbOrder:{height:28,flexDirection:"row",justifyContent:"center",alignItems:"center"},
+ thumbOrderButton:{width:32,height:28,alignItems:"center",justifyContent:"center"},
+ photoThumbImage:{width:72,height:72,borderRadius:8,backgroundColor:palette.brandPale},
+ thumbRemove:{position:"absolute",top:4,right:4,width:20,height:20,borderRadius:10,backgroundColor:"rgba(37,34,56,0.7)",alignItems:"center",justifyContent:"center"},
+ editBadge:{position:"absolute",left:4,top:49,paddingHorizontal:6,height:19,borderRadius:4,backgroundColor:"rgba(37,34,56,0.7)",justifyContent:"center"},
+ editBadgeText:{fontSize:12,fontWeight:"700",color:"#FFFFFF"},
+ editorHint:{fontSize:12,lineHeight:18,color:palette.sub,marginTop:8},
+ submitBtn:{height:48,borderRadius:12,backgroundColor:palette.brand,alignItems:"center",justifyContent:"center",marginTop:15},
+ submitText:{fontSize:15,color:"#FFFFFF",fontWeight:"700"},
+},dark));
+const createS = (dark:boolean) => ({...createSBase(dark),...createSRedesign(dark)});
