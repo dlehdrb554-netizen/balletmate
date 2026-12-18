@@ -18,6 +18,7 @@ Figma 파일 "제목 없음" › `mian` 페이지에서 내보낸 원본입니�
 | `tab-community.svg` / `tab-community-active.svg` | 커뮤니티 / community active | 20 | 60 |
 | `tab-my.svg` / `tab-my-active.svg` | 마이 / my active | 20 | 60 |
 | `chevron-down.svg` / `chevron-down-active.svg` | 필터 칩 화살표 | 12 | 36 |
+| `check-done.svg` | 학원 상세 — 오류 제보 창 · 보낸 뒤 (Checkmark 140:2588) | 24 | 72 |
 
 ## PNG 다시 만들기
 
