@@ -2,6 +2,14 @@
 
 디자인 변경은 브랜치 → PR → **merge commit**(squash 없이) 방식으로 `main`에 합칩니다. 그래서 커밋 하나하나가 `main` 히스토리에 그대로 남고, 합치기 전후 상태를 `backup/` 브랜치로 남겨 둡니다. 이 브랜치들은 지우지 마세요.
 
+## 2026-12-18 · 비밀번호 찾기 · 재설정 (PR)
+
+- 기준: Figma "계정 — 비밀번호 찾기·재설정 (Claude, 12/18)" (node 150:2763), 문구는 사용자 수정본
+- 로그인 화면 "비밀번호를 잊으셨나요?" → `app/forgot-password.tsx`(이메일 → 메일 보냄, 다시 보내기 60초) → 메일 링크 → `app/auth/reset-password.tsx`(새 비밀번호, 규칙은 가입과 같음 → 완료)
+- 가입 여부는 알려주지 않음(없는 이메일도 같은 '보냈어요' 화면)
+- **Supabase 설정 필요(코드 밖)**: Auth › URL Configuration › Redirect URLs에 `balletmate://auth/reset-password` 추가, Email Templates › Reset Password 문구 한국어로
+- 롤백: 이 PR 페이지의 **Revert** 버튼
+
 ## 2026-12-18 · 수강 인증 코드 입력 화면 (PR)
 
 - 기준: Figma "학원 상세 — 수강 인증 코드 (Claude, 12/18)" (node 146:2547)
