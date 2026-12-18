@@ -7,7 +7,8 @@
 - 기준: Figma "알림함 · 최근 검색 · 기타 화면" (node 180:3168, 사용자 수정 반영)
 - 알림함(`app/notifications.tsx`): 카드 → 줄 목록. 종류(학원 소식·커뮤니티·공지)는 누르면 가는 곳(data)으로만 구분해 아이콘·작은 글씨로. 안 읽은 알림은 회색 바탕 + 보라 점. 밀어서 지우기·되돌리기·모두 지우기 그대로
 - 최근 검색(`app/search.tsx`): 머리 검색 칸을 회색 칸으로, 하나씩 지우기 ✕·전체 삭제 그대로
-- 도움말(`app/help.tsx`): 공통 머리, 줄 목록(펼치면 답), 아래 문의 카드. **문의 메일을 balletmate.team@gmail.com 으로 변경**(시안 기준)
+- 도움말(`app/help.tsx`): 공통 머리, 줄 목록(펼치면 답), 아래 문의 카드
+- **문의 메일을 balletmate.team@gmail.com 으로 변경**: 도움말, 서비스 이용약관(제16·17조), 위치기반서비스 약관, 공개 페이지(`docs/privacy-policy.html`, `docs/location-based-service-terms.html`, `docs/account-deletion.html`)
 - 학원 등록 제보(`app/studio-report.tsx`): 공통 머리, 칸 48/12·테두리 칩, 버튼 아래 고정. 항목·필수 표시 그대로
 - 약관·정책(`app/service-terms.tsx`): 줄 목록 + '커뮤니티 운영정책' 줄 추가. 문서 화면(이용약관·위치·커뮤니티 운영정책·오픈소스·개인정보)은 '돌아가기' 글씨 → 공통 머리, 본문 그대로
 - 오류 화면(`app/error.tsx`): 모양만 맞춤
