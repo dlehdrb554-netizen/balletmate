@@ -550,6 +550,10 @@ export default function Community(){
  const [reportTarget,setReportTarget]=useState<{contentType:"post"|"comment";contentId:string;targetUserId:string}|null>(null);
  const [reportReason,setReportReason]=useState<string|null>(null);
  const [reportSubmitting,setReportSubmitting]=useState(false);
+ // iOS ignores a new Modal or Alert while another Modal is still closing, so actions picked in a sheet run after it has fully closed.
+ const afterSheetClose=useRef<(()=>void)|null>(null);
+ const runAfterSheetClose=(fn:()=>void)=>{if(Platform.OS==="ios")afterSheetClose.current=fn;else setTimeout(fn,0);};
+ const flushAfterSheetClose=()=>{const fn=afterSheetClose.current;afterSheetClose.current=null;fn?.();};
  const reportContent=(contentType:"post"|"comment",contentId:string,targetUserId:string)=>{
   const client=supabase;
   if(!userId||!client){requireLogin();return;}
@@ -563,8 +567,8 @@ export default function Community(){
   const {error}=await client.from("community_reports").insert({reporter_id:userId,target_user_id:target.targetUserId,content_type:target.contentType,content_id:target.contentId,reason:reportReason,details:""});
   setReportSubmitting(false);
   if(error){Alert.alert("신고 실패",error.code==="23505"?"이미 신고한 내용이에요.":getUserErrorMessage(error));return;}
+  runAfterSheetClose(()=>Alert.alert("신고가 접수됐어요","운영자가 확인한 뒤 처리할게요."));
   setReportTarget(null);
-  Alert.alert("신고가 접수됐어요","운영자가 확인한 뒤 처리할게요.");
  };
  const blockUser=(targetUserId:string,targetName:string)=>{
   const client=supabase;
@@ -770,12 +774,12 @@ export default function Community(){
    </>
   }
 
-  <Modal visible={!!actionTarget} transparent animationType="fade" statusBarTranslucent onRequestClose={()=>setActionTarget(null)}>
+  <Modal visible={!!actionTarget} transparent animationType="fade" statusBarTranslucent onRequestClose={()=>setActionTarget(null)} onDismiss={flushAfterSheetClose}>
    <Pressable style={s.sheetShade} onPress={()=>setActionTarget(null)} accessibilityRole="button" accessibilityLabel="닫기"/>
    <View style={[s.sheet,{paddingBottom:Math.max(24,insets.bottom+16)}]}>
     <View style={s.grabber}/>
     {actionTarget&&(()=>{const t=actionTarget;const mine=t.item.author_id===userId;const canManage=mine||isAdmin;const close=()=>setActionTarget(null);
-     const row=(label:string,onPress:()=>void,danger=false)=><Pressable key={label} onPress={()=>{close();onPress();}} style={s.sheetRow} accessibilityRole="button"><Text style={[s.sheetRowText,danger&&{color:C.red}]}>{label}</Text></Pressable>;
+     const row=(label:string,onPress:()=>void,danger=false)=><Pressable key={label} onPress={()=>{runAfterSheetClose(onPress);close();}} style={s.sheetRow} accessibilityRole="button"><Text style={[s.sheetRowText,danger&&{color:C.red}]}>{label}</Text></Pressable>;
      return <View>{t.kind==="post"?<>
       {canManage&&row("수정하기",()=>startEditPost(t.item))}
       {canManage&&row(isAdmin&&!mine?"관리자 삭제":"삭제하기",()=>void removePost(t.item),true)}
@@ -790,7 +794,7 @@ export default function Community(){
      </>}</View>;})()}
    </View>
   </Modal>
-  <Modal visible={!!reportTarget} transparent animationType="fade" statusBarTranslucent onRequestClose={()=>setReportTarget(null)}>
+  <Modal visible={!!reportTarget} transparent animationType="fade" statusBarTranslucent onRequestClose={()=>setReportTarget(null)} onDismiss={flushAfterSheetClose}>
    <Pressable style={s.sheetShade} onPress={()=>setReportTarget(null)} accessibilityRole="button" accessibilityLabel="닫기"/>
    <View style={[s.sheet,{paddingBottom:Math.max(24,insets.bottom+16),gap:16}]}>
     <View style={s.grabber}/>
