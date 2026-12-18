@@ -42,6 +42,7 @@ import { trackEvent } from "../lib/analytics";
 import { palette } from "../lib/tokens";
 import { PriceTab, ScheduleTab, ReviewsTab, PhotosTab, NoticesTab } from "../components/StudioDetailTabs";
 import StudioInfoReportSheet from "../components/StudioInfoReportSheet";
+import AttendanceCodeSheet from "../components/AttendanceCodeSheet";
 import { StudioReviewComposer, ReviewComposerFooter } from "../components/StudioReviewComposer";
 
 type Studio = {
@@ -356,6 +357,7 @@ export default function Home() {
   const [detailCanonicalLoading,setDetailCanonicalLoading]=useState(false);
   const [detailCanonicalError,setDetailCanonicalError]=useState<string|null>(null);
   const [reportOpen,setReportOpen]=useState(false);
+  const [attendanceCodeOpen,setAttendanceCodeOpen]=useState(false);
   const [studioClasses,setStudioClasses]=useState<StudioClass[]>([]);
   const [classesLoading,setClassesLoading]=useState(false);
   const [studioPublicPrices,setStudioPublicPrices]=useState<StudioPublicPrice[]>([]);
@@ -635,6 +637,7 @@ export default function Home() {
   useFocusEffect(useCallback(()=>{
     const subscription=BackHandler.addEventListener("hardwareBackPress",()=>{
       // Close transient UI before handling map-level back navigation.
+      if(attendanceCodeOpen){setAttendanceCodeOpen(false);return true;}
       if(reportOpen){setReportOpen(false);return true;}
       if(reviewReportTarget){setReviewReportTarget(null);return true;}
       if(mapSettingsOpen){setMapSettingsOpen(false);setPendingDirectionsStudio(null);return true;}
@@ -671,7 +674,7 @@ export default function Home() {
       return false;
     });
     return()=>subscription.remove();
-  },[reportOpen,reviewReportTarget,mapSettingsOpen,menuOpen,compareResultOpen,regionPickerOpen,expandedProvince,expandedCity,filterOpen,detailStudio,searchFocused,selected,view,enterMap]));
+  },[attendanceCodeOpen,reportOpen,reviewReportTarget,mapSettingsOpen,menuOpen,compareResultOpen,regionPickerOpen,expandedProvince,expandedCity,filterOpen,detailStudio,searchFocused,selected,view,enterMap]));
   useEffect(()=>{
     if(!compareResultOpen||compareIds.length<2){setCompareMaterialError(null);setCompareClassLoading(false);return;}
     let active=true;
@@ -2307,7 +2310,7 @@ export default function Home() {
   const detailFooterComponent=(props:any)=><BottomSheetFooter {...props}>{renderDetailFooter(0)}</BottomSheetFooter>;
   const detailBody=detailStudio?(
  <BottomSheetScrollView ref={detailScrollRef} removeClippedSubviews={false} onScroll={event=>{if(!reviewComposerOpen){handleDetailScroll(event);if(detailTab==="notices"){const {layoutMeasurement,contentOffset,contentSize}=event.nativeEvent;if(contentSize.height-layoutMeasurement.height-contentOffset.y<220)void loadMoreStudioOwnerNotices();}}}} nestedScrollEnabled={Platform.OS==="android"} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{flex:1,minHeight:0}} contentContainerStyle={{paddingHorizontal:0,paddingTop:0,paddingBottom:reviewComposerOpen?Math.max(140,insets.bottom+140):(detailTab==="home"?72:Math.max(detailTab==="reviews"?112:72,insets.bottom+(detailTab==="reviews"?112:72))+72)}}>{reviewComposerOpen ? <>
-  <StudioReviewComposer isDark={isDark} studioName={detailStudio?.name||"학원"} editing={!!editingReviewId} verified={reviewVerified} rating={reviewRating} setRating={setReviewRating} ageGroup={reviewAgeGroup} setAgeGroup={setReviewAgeGroup} level={reviewLevel} setLevel={setReviewLevel} weekdays={reviewWeekdays} toggleWeekday={day=>setReviewWeekdays(current=>current.includes(day)?current.filter(value=>value!==day):[...current,day])} timeBand={reviewTimeBand} setTimeBand={value=>setReviewTimeBand(value as any)} duration={reviewDuration} setDuration={setReviewDuration} handsOn={reviewHandsOn} setHandsOn={value=>setReviewHandsOn(value as any)} pros={reviewPros} setPros={setReviewPros} cons={reviewCons} setCons={setReviewCons} onBack={()=>setReviewComposerOpen(false)}/>
+  <StudioReviewComposer isDark={isDark} studioName={detailStudio?.name||"학원"} editing={!!editingReviewId} verified={reviewVerified} rating={reviewRating} setRating={setReviewRating} ageGroup={reviewAgeGroup} setAgeGroup={setReviewAgeGroup} level={reviewLevel} setLevel={setReviewLevel} weekdays={reviewWeekdays} toggleWeekday={day=>setReviewWeekdays(current=>current.includes(day)?current.filter(value=>value!==day):[...current,day])} timeBand={reviewTimeBand} setTimeBand={value=>setReviewTimeBand(value as any)} duration={reviewDuration} setDuration={setReviewDuration} handsOn={reviewHandsOn} setHandsOn={value=>setReviewHandsOn(value as any)} pros={reviewPros} setPros={setReviewPros} cons={reviewCons} setCons={setReviewCons} onBack={()=>setReviewComposerOpen(false)} onOpenCode={()=>setAttendanceCodeOpen(true)}/>
  </> : <>
 
 <View>
@@ -2816,6 +2819,7 @@ export default function Home() {
 {detailShowTop&&!reviewComposerOpen&&<Pressable onPress={()=>detailScrollRef.current?.scrollTo({y:0,animated:true})} accessibilityRole="button" accessibilityLabel="학원 상세정보 맨 위로 이동" style={{position:"absolute",right:18,bottom:Math.max(22,insets.bottom+12)+72,width:46,height:46,borderRadius:23,backgroundColor:isDark?"#3A2D50":"#FFFFFF",borderWidth:1,borderColor:isDark?"#66518B":"#DED7EB",alignItems:"center",justifyContent:"center",elevation:5,shadowColor:"#000000",shadowOpacity:0.16,shadowRadius:8,shadowOffset:{width:0,height:3},zIndex:30}}><Ionicons name="arrow-up" size={21} color={isDark?"#E0D5F7":COLORS.purple}/></Pressable>}
 </BottomSheet></View></View></GestureHandlerRootView></Modal>
 
+    <AttendanceCodeSheet visible={attendanceCodeOpen} isDark={isDark} onClose={()=>setAttendanceCodeOpen(false)} onVerified={claim=>{if(claim.studioId===detailStudio?.id){setReviewVerified(true);const verifiedAt=claim.verifiedAt||new Date().toISOString();setStudioReviews(current=>current.map((row:any)=>row.user_id&&row.user_id===reviewUserId?{...row,verified_at:verifiedAt}:row));}}}/>
     <StudioInfoReportSheet visible={reportOpen&&!!detailStudio} studioId={detailStudio?.id} studioName={detailStudio?.name} isDark={isDark} onClose={()=>setReportOpen(false)}/>
     <Modal visible={!!reviewReportTarget} transparent animationType="fade" statusBarTranslucent onRequestClose={()=>setReviewReportTarget(null)}>
       <View style={{flex:1,backgroundColor:"rgba(20,16,32,0.55)",justifyContent:"center",padding:24}}>

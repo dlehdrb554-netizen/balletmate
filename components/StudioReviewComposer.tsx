@@ -23,6 +23,8 @@ export type ReviewComposerProps = {
   pros: string; setPros: (v: string) => void;
   cons: string; setCons: (v: string) => void;
   onBack: () => void;
+  /** 수강 인증 코드 입력 창 열기 (인증 전일 때만 카드가 보인다) */
+  onOpenCode?: () => void;
 };
 
 function colors(isDark: boolean) {
@@ -81,7 +83,18 @@ export function StudioReviewComposer(p: ReviewComposerProps) {
             <Text style={{ fontSize: 19, fontWeight: "700", color: c.ink }}>{p.studioName}</Text>
             {p.verified && <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, backgroundColor: c.okBg }}><Text style={{ fontSize: 12, fontWeight: "700", color: c.okFg }}>수강 인증</Text></View>}
           </View>
-          <Text style={{ fontSize: 12, color: c.sub }}>{p.verified ? "수강 인증이 확인돼서 리뷰에 배지가 붙어요." : "실제 수강 경험을 바탕으로 써 주세요. 일반 리뷰로 등록돼요."}</Text>
+          <Text style={{ fontSize: 12, color: c.sub }}>{p.verified ? "수강 인증이 확인돼서 리뷰에 배지가 붙어요." : "실제 수강 경험을 바탕으로 써 주세요."}</Text>
+          {!p.verified && !!p.onOpenCode && (
+            <View style={{ marginTop: 6, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, paddingRight: 12, paddingVertical: 14, borderRadius: 12, backgroundColor: c.okBg }}>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Text style={{ fontSize: 14, fontWeight: "700", color: c.ink }}>학원에서 받은 인증 코드가 있나요?</Text>
+                <Text style={{ fontSize: 12, color: c.muted }}>넣으면 리뷰에 '수강 인증' 배지가 붙어요</Text>
+              </View>
+              <Pressable onPress={p.onOpenCode} accessibilityRole="button" style={{ height: 34, paddingHorizontal: 12, borderRadius: 8, justifyContent: "center", borderWidth: 1, borderColor: c.stroke, backgroundColor: p.isDark ? "#1D1D22" : "#FFFFFF" }}>
+                <Text style={{ fontSize: 13, fontWeight: "700", color: c.ink }}>코드 넣기</Text>
+              </Pressable>
+            </View>
+          )}
         </View>
         <View style={{ alignItems: "center", gap: 8 }}>
           <View style={{ flexDirection: "row", gap: 6 }}>
