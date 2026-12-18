@@ -19,6 +19,8 @@ Figma 파일 "제목 없음" › `mian` 페이지에서 내보낸 원본입니�
 | `tab-my.svg` / `tab-my-active.svg` | 마이 / my active | 20 | 60 |
 | `chevron-down.svg` / `chevron-down-active.svg` | 필터 칩 화살표 | 12 | 36 |
 | `check-done.svg` | 학원 상세 — 오류 제보 창 · 보낸 뒤 (Checkmark 140:2588) | 24 | 72 |
+| `bell.svg` | 메인 머리 — 알림 (☰ 대신, node 162:2975) | 24 | 72 |
+| `settings.svg` | 메인 머리 — 설정 (☰ 대신, node 162:2979) | 24 | 72 |
 
 ## PNG 다시 만들기
 

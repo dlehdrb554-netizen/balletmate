@@ -25,8 +25,8 @@ const decodeBase64=(input:string):Uint8Array=>{
  return output.subarray(0,index);
 };
 export default function MyPage(){
- const router=useRouter();const routeParams=useLocalSearchParams<{open?:string;returnTo?:string;noticeId?:string}>();const [authChecked,setAuthChecked]=useState(false);const [isAdmin,setIsAdmin]=useState(false);const [user,setUser]=useState<any>(null),[display,setDisplay]=useState("회원"),[username,setUsername]=useState(""),[providers,setProviders]=useState<string[]>([]);const [avatarUrl,setAvatarUrl]=useState<string|null>(null),[avatarUploading,setAvatarUploading]=useState(false),[profileOpen,setProfileOpen]=useState(false),[editDisplay,setEditDisplay]=useState(""),[profileSaving,setProfileSaving]=useState(false),[nicknameCheck,setNicknameCheck]=useState<"idle"|"checking"|"available"|"taken"|"error">("idle"),[checkedNickname,setCheckedNickname]=useState(""),[nicknameCheckMessage,setNicknameCheckMessage]=useState("");
- const [menu,setMenu]=useState<"activity"|"bookmarks"|"account"|"notifications"|"notices"|"noticeDetail"|null>(routeParams.open==="notices"?(routeParams.noticeId?"noticeDetail":"notices"):routeParams.open==="settings"||routeParams.open==="notifications"?"notifications":null),[activity,setActivity]=useState<"posts"|"comments"|"reviews">("posts"),[items,setItems]=useState<any[]>([]);const [notificationFromSettings,setNotificationFromSettings]=useState(false);
+ const router=useRouter();const routeParams=useLocalSearchParams<{open?:string;returnTo?:string;noticeId?:string;from?:string}>();const [authChecked,setAuthChecked]=useState(false);const [isAdmin,setIsAdmin]=useState(false);const [user,setUser]=useState<any>(null),[display,setDisplay]=useState("회원"),[username,setUsername]=useState(""),[providers,setProviders]=useState<string[]>([]);const [avatarUrl,setAvatarUrl]=useState<string|null>(null),[avatarUploading,setAvatarUploading]=useState(false),[profileOpen,setProfileOpen]=useState(false),[editDisplay,setEditDisplay]=useState(""),[profileSaving,setProfileSaving]=useState(false),[nicknameCheck,setNicknameCheck]=useState<"idle"|"checking"|"available"|"taken"|"error">("idle"),[checkedNickname,setCheckedNickname]=useState(""),[nicknameCheckMessage,setNicknameCheckMessage]=useState("");
+ const [menu,setMenu]=useState<"activity"|"bookmarks"|"account"|"notifications"|"notices"|"noticeDetail"|null>(routeParams.open==="notices"?(routeParams.noticeId?"noticeDetail":"notices"):routeParams.open==="settings"||routeParams.open==="notifications"?"notifications":routeParams.open==="account"?"account":null),[activity,setActivity]=useState<"posts"|"comments"|"reviews">("posts"),[items,setItems]=useState<any[]>([]);const [notificationFromSettings,setNotificationFromSettings]=useState(false);
  const [locked,setLocked]=useState(false);
  const isDark=useColorScheme()==="dark";
  const insets=useSafeAreaInsets();
@@ -101,6 +101,7 @@ export default function MyPage(){
  useEffect(()=>{
   if(routeParams.open==="notices")setMenu(routeParams.noticeId?"noticeDetail":"notices");
   else if(routeParams.open==="settings"||routeParams.open==="notifications")setMenu("notifications");
+  else if(routeParams.open==="account")setMenu("account");
   else setMenu(current=>current==="notifications"?null:current);
  },[routeParams.open,routeParams.noticeId]);
  useEffect(()=>{if(!menu||!user||!supabase)return;let active=true;(async()=>{let data:any[]=[];let r:any;
@@ -131,13 +132,14 @@ export default function MyPage(){
  useFocusEffect(React.useCallback(()=>{
   const subscription=BackHandler.addEventListener("hardwareBackPress",()=>{
    if(profileOpen){setProfileOpen(false);return true;}
+   if(routeParams.from==="settings"&&(menu==="notifications"||menu==="account")){if(router.canGoBack())router.back();else router.replace("/settings");return true;}
    if(menu==="noticeDetail"){setMenu("notices");return true;}
    if(menu==="notifications"){if(notificationFromSettings){setMenu(null);setNotificationFromSettings(false);}else if(routeParams.returnTo){router.dismissTo({pathname:"/",params:{view:"map"}});}else if(routeParams.open==="settings"){setMenu(null);router.dismissTo({pathname:"/",params:{view:"map"}});}else router.dismissTo({pathname:"/",params:{view:"map"}});return true;}
    if(menu){setMenu(null);return true;}
    router.dismissTo({pathname:"/",params:{view:"map"}});return true;
   });
   return()=>subscription.remove();
- },[profileOpen,menu,notificationFromSettings,routeParams.open,routeParams.returnTo,router]));
+ },[profileOpen,menu,notificationFromSettings,routeParams.open,routeParams.returnTo,routeParams.from,router]));
  
  
  useEffect(()=>{if(!user||!supabase)return;let active=true;supabase.from("user_notification_preferences").select("preferences").eq("user_id",user.id).maybeSingle().then(({data})=>{if(active&&data?.preferences){setAlerts(v=>({...v,postComments:true,bookmarkComments:true,...data.preferences}));setPushEnabled(data.preferences.pushEnabled!==false);}});return()=>{active=false;};},[user]);
@@ -153,7 +155,7 @@ export default function MyPage(){
  const title=menu==="activity"?"내 활동":menu==="bookmarks"?"북마크한 글":menu==="account"?"계정 · 보안":menu==="notifications"?"알림 설정":menu==="noticeDetail"?"공지사항":"공지사항";
  const loginMethod=providers.includes("kakao")?"카카오":providers.includes("google")?"구글":username?"아이디":"이메일";
  const leave=()=>router.dismissTo({pathname:"/",params:{view:"map"}});
- const goBack=()=>{if(menu==="noticeDetail")setMenu("notices");else if(menu==="notifications"){if(notificationFromSettings){setMenu(null);setNotificationFromSettings(false);}else{if(routeParams.open==="settings")setMenu(null);leave();}}else if(menu)setMenu(null);else leave();};
+ const goBack=()=>{if(routeParams.from==="settings"&&(menu==="notifications"||menu==="account")){if(router.canGoBack())router.back();else router.replace("/settings");return;}if(menu==="noticeDetail")setMenu("notices");else if(menu==="notifications"){if(notificationFromSettings){setMenu(null);setNotificationFromSettings(false);}else{if(routeParams.open==="settings")setMenu(null);leave();}}else if(menu)setMenu(null);else leave();};
  const fmtDate=(v?:string)=>{const d=v?new Date(v):null;return d&&Number.isFinite(d.getTime())?`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`:"";};
  const row=(label:string,onPress?:()=>void,opt:{value?:string;desc?:string;danger?:boolean;chevron?:boolean;right?:React.ReactNode}={})=><Pressable key={label} onPress={onPress} disabled={!onPress} accessibilityRole={onPress?"button":undefined} style={[s.row,opt.desc&&{minHeight:68}]}>
   <View style={{flex:1,minWidth:0,gap:2}}><Text style={[s.rowText,opt.danger&&{color:"#C2413A"}]}>{label}</Text>{!!opt.desc&&<Text style={s.rowDesc}>{opt.desc}</Text>}</View>
