@@ -6,7 +6,7 @@ import {Gesture, GestureDetector, GestureHandlerRootView} from "react-native-ges
 import ReanimatedAnimated, {runOnJS,useSharedValue,useAnimatedStyle,withSpring} from "react-native-reanimated";
 import {themeStyles } from "../lib/theme";
 import { floatingNavClearance } from "../lib/layout";
-import StudioListSheet, { type StudioListSheetHandle } from "../components/StudioListSheet";
+import StudioListSheet, { StudioRow, rowColors, distanceKm as rowDistanceKm, type StudioListSheetHandle } from "../components/StudioListSheet";
 
 const UI_ICONS={
   wordmark:require("../assets/ui/wordmark.png"),
@@ -620,6 +620,7 @@ export default function Home() {
   },[routeParams.openCompare,rootNavigationState?.key,router]);
   const [favoriteIds,setFavoriteIds]=useState<string[]>([]);
   const [favoriteStudios,setFavoriteStudios]=useState<Studio[]>([]);
+  const [savedSort,setSavedSort]=useState<"distance"|"recent">("distance");
   const [favoritesReady,setFavoritesReady]=useState(false);
   const guestFavoritesRef=useRef<{ids:string[];studios:Studio[]}>({ids:[],studios:[]});
   const [compareIds,setCompareIds]=useState<string[]>([]);
@@ -1036,6 +1037,13 @@ export default function Home() {
     const rows=view==="favorites"?favoriteStudios:directoryResults.filter(studio=>selectedListRegion!=="전체"?canonicalArea(studio.area)===selectedListRegion:(regionProvince==="전체"||parseArea(studio.area).province===regionProvince)&&(regionCity==="전체"||parseArea(studio.area).city===regionCity));
     return [...rows].sort((a,b)=>distanceKm(region.latitude,region.longitude,a.lat,a.lng)-distanceKm(region.latitude,region.longitude,b.lat,b.lng));
    },[view,favoriteStudios,directoryResults,region,selectedListRegion,regionProvince,regionCity]);
+   // 저장 화면: 가까운 순(내 위치, 없으면 지도 가운데) / 최근 저장 순(favoriteIds 뒤쪽이 최근)
+   const savedRows=useMemo(()=>{
+    const origin=locationGranted&&currentLocation?currentLocation:{latitude:region.latitude,longitude:region.longitude};
+    const order=new Map(favoriteIds.map((id,index)=>[id,index]));
+    const rows=favoriteStudios.map(studio=>({studio,km:Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)?rowDistanceKm(origin.latitude,origin.longitude,studio.lat,studio.lng):null}));
+    return savedSort==="recent"?rows.sort((a,b)=>(order.get(b.studio.id)??-1)-(order.get(a.studio.id)??-1)):rows.sort((a,b)=>(a.km??Infinity)-(b.km??Infinity));
+   },[favoriteStudios,favoriteIds,savedSort,locationGranted,currentLocation,region.latitude,region.longitude]);
    const visibleListRows=useMemo(()=>listRows.slice(0,visibleListCount),[listRows,visibleListCount]);
    useEffect(()=>{setVisibleListCount(25);},[view,selectedListRegion,regionProvince,regionCity,search,adult,kids,coupon,eventOnly,hasClassLevelFilters,level,dayFilters,timeFilter,durationFilter,maxDistance]);
    const loadMoreListRows=useCallback(()=>{setVisibleListCount(current=>Math.min(current+25,listRows.length));},[listRows.length]);
@@ -2487,7 +2495,8 @@ export default function Home() {
 </BottomSheetScrollView>
   ):null;
   return <SafeAreaView edges={["top","left","right"]} style={styles.safe}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":undefined}>
-    <View style={styles.topBar}>
+    {/* 저장 화면에서는 검색·필터 머리를 숨기고 저장 머리만 보여준다 (Figma 157:2766) */}
+    <View style={[styles.topBar,view==="favorites"&&{display:"none"}]}>
     <View style={styles.header}>
       <Image source={UI_ICONS.wordmark} style={styles.wordmark} resizeMode="contain" accessibilityRole="header" accessibilityLabel="Balletmate"/>
       <View style={{flexDirection:"row",alignItems:"center",gap:16}}>
@@ -2536,7 +2545,26 @@ export default function Home() {
         />
         </>}
       </View>
-      {view!=="map"&&<View style={[StyleSheet.absoluteFillObject,{backgroundColor:isDark?"#17151D":COLORS.bg,zIndex:2,elevation:2}]}><View style={styles.listSortRow}><Text style={styles.listSortLabel}>{view==="favorites"?"찜한 학원":"학원 목록"} · {listRows.length}곳</Text><Text style={styles.listSortChipText}>거리순</Text></View>{view==="list"&&<View style={{paddingHorizontal:12,paddingBottom:9}}>
+      {view==="favorites"&&<View style={[StyleSheet.absoluteFillObject,{backgroundColor:isDark?"#17151D":"#FFFFFF",zIndex:2,elevation:2}]}>
+        {/* 저장 (Figma "저장 · 비교 · 메뉴" ①, node 157:2766) — 지도 목록 시트와 같은 학원 행 */}
+        <View style={{height:54,paddingHorizontal:16,flexDirection:"row",alignItems:"center",gap:6,borderBottomWidth:1,borderBottomColor:isDark?"#2E2B36":palette.line}}>
+          <Text style={{fontSize:17,fontWeight:"700",color:isDark?"#F3EFFA":palette.ink}}>저장</Text>
+          {savedRows.length>0&&<Text style={{fontSize:14,fontWeight:"500",color:palette.sub}}>{savedRows.length}</Text>}
+        </View>
+        {savedRows.length>0?<FlatList data={savedRows} keyExtractor={item=>item.studio.id}
+          ListHeaderComponent={<View style={{flexDirection:"row",gap:6,paddingHorizontal:16,paddingTop:12,paddingBottom:4}}>{([{key:"distance",label:"가까운 순"},{key:"recent",label:"최근 저장 순"}] as const).map(opt=>{const on=savedSort===opt.key;return <Pressable key={opt.key} onPress={()=>setSavedSort(opt.key)} accessibilityRole="button" accessibilityState={{selected:on}} style={{height:34,paddingHorizontal:12,borderRadius:999,justifyContent:"center",borderWidth:1,borderColor:on?palette.brand:palette.stroke,backgroundColor:on?palette.brandPale:"transparent"}}><Text style={{fontSize:13,fontWeight:on?"700":"500",color:on?palette.brand:palette.muted}}>{opt.label}</Text></Pressable>;})}</View>}
+          renderItem={({item})=><StudioRow studio={item.studio} km={item.km} saved compareOrder={compareIds.indexOf(item.studio.id)+1} hasEvent={eventStudioIds.has(item.studio.id)} colors={rowColors(isDark)} isDark={isDark} bordered onPress={handleStudioCardPress} onToggleFavorite={toggleFavorite} onToggleCompare={toggleCompare}/>}
+          contentContainerStyle={{paddingBottom:Math.max(120,insets.bottom+110)}}/>
+        :<View style={{alignItems:"center",paddingTop:120,paddingHorizontal:32,gap:16}}>
+          <View style={{width:56,height:56,borderRadius:28,alignItems:"center",justifyContent:"center",backgroundColor:palette.brandPale}}><Ionicons name="heart-outline" size={24} color={palette.brand}/></View>
+          <View style={{alignItems:"center",gap:6}}>
+            <Text style={{fontSize:17,fontWeight:"700",color:isDark?"#F3EFFA":palette.ink}}>아직 저장한 학원이 없어요</Text>
+            <Text style={{fontSize:14,color:palette.muted,textAlign:"center"}}>학원 상세에서 하트를 누르면 여기에 모여요.</Text>
+          </View>
+          <Pressable onPress={enterMap} accessibilityRole="button" style={{width:200,height:48,borderRadius:12,alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:palette.stroke}}><Text style={{fontSize:15,fontWeight:"700",color:isDark?"#F3EFFA":palette.ink}}>지도에서 찾기</Text></Pressable>
+        </View>}
+      </View>}
+      {view==="list"&&<View style={[StyleSheet.absoluteFillObject,{backgroundColor:isDark?"#17151D":COLORS.bg,zIndex:2,elevation:2}]}><View style={styles.listSortRow}><Text style={styles.listSortLabel}>학원 목록 · {listRows.length}곳</Text><Text style={styles.listSortChipText}>거리순</Text></View>{view==="list"&&<View style={{paddingHorizontal:12,paddingBottom:9}}>
   <Text style={{fontSize:11,fontWeight:"700",color:COLORS.muted,marginBottom:6}}>지역 선택</Text>
   <View style={{flexDirection:"row",alignItems:"center",gap:7}}><Pressable onPress={()=>{setExpandedProvince(regionProvince==="전체"?null:regionProvince);setExpandedCity(regionCity!=="전체"?regionCity:(METRO_PROVINCES.includes(regionProvince)?"__districts__":null));setRegionPickerOpen(true);}} style={{flex:1,paddingHorizontal:12,paddingVertical:11,borderRadius:10,borderWidth:1,borderColor:COLORS.purple,backgroundColor:isDark?"#24202D":COLORS.white,flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}><Text numberOfLines={1} style={{flex:1,fontSize:13,fontWeight:"700",color:isDark?"#F3EFFA":COLORS.ink}}>{selectedListRegion!=="전체"?selectedListRegion:[regionProvince,regionCity].filter(x=>x!=="전체").join(" · ")||"전체 지역"}</Text><Text style={{color:isDark?"#D8C6FF":COLORS.purple,fontWeight:"700",fontSize:12}}>변경 ⌄</Text></Pressable>{(selectedListRegion!=="전체"||regionCity!=="전체"||regionProvince!=="전체")&&<Pressable onPress={()=>{setSelectedListRegion("전체");setRegionCity("전체");setRegionProvince("전체");}} style={{paddingHorizontal:10,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#292929":"#F2F0F6"}}><Text style={{fontSize:11,fontWeight:"700",color:isDark?"#FFFFFF":COLORS.ink}}>전체</Text></Pressable>}</View>
   <View style={{flexDirection:"row",gap:7,marginTop:10}}>
@@ -2556,7 +2584,7 @@ export default function Home() {
       <View style={{flexDirection:"row",alignItems:"center",justifyContent:"flex-end",marginTop:7}}><Text style={{fontSize:11,fontWeight:"700",color:COLORS.purple}}>지도에서 위치 확인  ›</Text></View>
     </Pressable>}
   </View>
-</View>}<FlatList data={visibleListRows} keyExtractor={i=>i.id} renderItem={renderStudioListItem} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled" initialNumToRender={25} maxToRenderPerBatch={25} windowSize={7} onEndReached={loadMoreListRows} onEndReachedThreshold={0.45} ListFooterComponent={listRows.length>visibleListRows.length?<Pressable onPress={loadMoreListRows} style={{padding:16,alignItems:"center"}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>학원 더 불러오기 · {visibleListRows.length}/{listRows.length}</Text></Pressable>:listRows.length>0?<Text style={{padding:16,textAlign:"center",fontSize:11,color:COLORS.muted}}>모든 학원을 확인했습니다.</Text>:null} ListEmptyComponent={<View style={{alignItems:"center",paddingHorizontal:24,paddingVertical:30,gap:9}}><Ionicons name="search-outline" size={28} color={COLORS.muted}/><Text style={styles.empty}>{view==="favorites"?"찜한 학원이 아직 없어요.":backendState==="error"?"학원 정보를 불러올 수 없습니다.":"조건에 맞는 학원이 없어요."}</Text>{view==="list"&&<>{backendState==="error"?<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"700",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></>:<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>지역이나 수업 필터 때문에 결과가 없을 수 있어요.</Text><Pressable onPress={resetListFilters} style={{marginTop:4,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.pale}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>지역·검색·필터 초기화</Text></Pressable></>}</>}</View>}/></View>}
+</View>}<FlatList data={visibleListRows} keyExtractor={i=>i.id} renderItem={renderStudioListItem} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled" initialNumToRender={25} maxToRenderPerBatch={25} windowSize={7} onEndReached={loadMoreListRows} onEndReachedThreshold={0.45} ListFooterComponent={listRows.length>visibleListRows.length?<Pressable onPress={loadMoreListRows} style={{padding:16,alignItems:"center"}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>학원 더 불러오기 · {visibleListRows.length}/{listRows.length}</Text></Pressable>:listRows.length>0?<Text style={{padding:16,textAlign:"center",fontSize:11,color:COLORS.muted}}>모든 학원을 확인했습니다.</Text>:null} ListEmptyComponent={<View style={{alignItems:"center",paddingHorizontal:24,paddingVertical:30,gap:9}}><Ionicons name="search-outline" size={28} color={COLORS.muted}/><Text style={styles.empty}>{backendState==="error"?"학원 정보를 불러올 수 없습니다.":"조건에 맞는 학원이 없어요."}</Text>{view==="list"&&<>{backendState==="error"?<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"700",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></>:<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>지역이나 수업 필터 때문에 결과가 없을 수 있어요.</Text><Pressable onPress={resetListFilters} style={{marginTop:4,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.pale}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>지역·검색·필터 초기화</Text></Pressable></>}</>}</View>}/></View>}
     </View>
     
     <Modal visible={locationDisclosureOpen} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setLocationDisclosureOpen(false)}>
