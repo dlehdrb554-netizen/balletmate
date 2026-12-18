@@ -17,6 +17,7 @@ Do not use the service-role key in the mobile app or commit it to GitHub. The an
 The mobile app uses Supabase Auth OAuth with the PKCE flow and the native callback URL `balletmate://auth/callback`. The scheme is already declared in `app.json`.
 
 1. In Supabase Dashboard > Authentication > URL Configuration, add `balletmate://auth/callback` to **Additional Redirect URLs**.
+   Also add `balletmate://auth/reset-password` (password reset email link → app/auth/reset-password.tsx).
 2. In Supabase Dashboard > Authentication > Sign In / Providers, enable **Google** and **Kakao**.
 3. For Google, create a Web application OAuth client in Google Cloud Console. Add the Supabase callback URL shown on the Google provider panel to the Google client's Authorized redirect URIs. Put the Google Client ID and Client Secret in the Supabase Google provider settings only.
 4. For Kakao, enable Kakao Login in Kakao Developers. Under Kakao Developers > App > Platform Key > REST API key, register the Supabase callback URL shown on the Supabase Kakao provider panel as the Kakao Login Redirect URI. Activate the Kakao Login Client Secret and enter the REST API key (Client ID) and Client Secret in the Supabase Kakao provider settings. The existing Kakao JavaScript key used by the map is not the REST API key and must not be used as the OAuth Client ID.
