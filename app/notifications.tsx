@@ -6,6 +6,7 @@ import {Swipeable} from "react-native-gesture-handler";
 import {useFocusEffect,useRouter} from "expo-router";
 import {supabase} from "../lib/supabase";
 import { palette } from "../lib/tokens";
+import ScreenHeader from "../components/ScreenHeader";
 
 type NotificationItem={id:string;title:string;body:string;kind:string;data:Record<string,any>;read_at:string|null;created_at:string;dismissed_at?:string|null};
 export default function NotificationsScreen(){
@@ -77,11 +78,7 @@ export default function NotificationsScreen(){
   };
   const formatDate=(value:string)=>{const date=new Date(value);return Number.isNaN(date.getTime())?"":date.toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});};
   return <SafeAreaView edges={["top","bottom"]} style={[s.safe,{backgroundColor:colors.bg}]}>
-    <View style={[s.header,{borderBottomColor:colors.line}]}>
-      <Pressable onPress={()=>router.back()} hitSlop={12} accessibilityLabel="뒤로가기"><Ionicons name="chevron-back" size={25} color={colors.text}/></Pressable>
-      <Text style={[s.heading,{color:colors.text}]}>알림</Text>
-      <Pressable onPress={clearAll} disabled={busy||items.length===0}><Text style={[s.readAll,{color:items.length? palette.brand:colors.muted}]}>모두 지우기</Text></Pressable>
-    </View>
+    <ScreenHeader title="알림" onBack={()=>router.back()} right={<Pressable onPress={clearAll} disabled={busy||items.length===0}><Text style={[s.readAll,{color:items.length? palette.brand:colors.muted}]}>모두 지우기</Text></Pressable>}/>
     {loading?<View style={s.center}><ActivityIndicator color={palette.brand}/></View>
     :loadError?<View style={s.center}><Ionicons name="alert-circle-outline" size={30} color={colors.muted}/><Text style={[s.emptyText,{color:colors.muted}]}>{loadError}</Text><Pressable onPress={()=>void load()}><Text style={s.retry}>다시 시도</Text></Pressable></View>
     :<FlatList data={items} keyExtractor={x=>x.id} contentContainerStyle={items.length?{padding:14,paddingBottom:28}:{flexGrow:1,justifyContent:"center"}} ListEmptyComponent={<View style={s.center}><Ionicons name="notifications-off-outline" size={34} color={colors.muted}/><Text style={[s.emptyText,{color:colors.muted}]}>새로운 알림이 없습니다.</Text></View>} renderItem={({item})=><Swipeable renderRightActions={()=> <Pressable onPress={()=>void removeItem(item)} style={s.swipeDelete}><Ionicons name="trash-outline" size={20} color="#FFFFFF"/><Text style={s.swipeText}>삭제</Text></Pressable>} overshootRight={false}>
@@ -95,10 +92,10 @@ export default function NotificationsScreen(){
 }
 const s=StyleSheet.create({
  safe:{flex:1},header:{height:56,paddingHorizontal:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between",borderBottomWidth:1},
- heading:{fontSize:18,fontWeight:"900"},readAll:{fontSize:12,fontWeight:"800"},center:{flex:1,alignItems:"center",justifyContent:"center",gap:10,padding:24},
- emptyText:{fontSize:13,fontWeight:"600",textAlign:"center"},retry:{color:palette.brand,fontSize:13,fontWeight:"800"},
+ heading:{fontSize:18,fontWeight:"700"},readAll:{fontSize:12,fontWeight:"700"},center:{flex:1,alignItems:"center",justifyContent:"center",gap:10,padding:24},
+ emptyText:{fontSize:13,fontWeight:"600",textAlign:"center"},retry:{color:palette.brand,fontSize:13,fontWeight:"700"},
  item:{borderWidth:1,borderRadius:14,padding:14,marginBottom:10},itemTop:{flexDirection:"row",alignItems:"flex-start",justifyContent:"space-between",gap:8},
  titleWrap:{flex:1,flexDirection:"row",alignItems:"flex-start",gap:7},dot:{width:7,height:7,borderRadius:4,marginTop:6},
- itemTitle:{fontSize:14,fontWeight:"900",flex:1},date:{fontSize:10,marginTop:2},body:{fontSize:12,lineHeight:18,marginTop:8},
- swipeDelete:{width:76,marginBottom:10,borderRadius:14,backgroundColor:"#D94A59",alignItems:"center",justifyContent:"center",gap:4},swipeText:{fontSize:11,fontWeight:"800",color:"#FFFFFF"},snackbar:{position:"absolute",left:14,right:14,bottom:18,minHeight:52,borderRadius:12,backgroundColor:"#292631",paddingHorizontal:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},snackText:{fontSize:12,fontWeight:"700",color:"#FFFFFF"},undoText:{fontSize:12,fontWeight:"900",color:"#D8C5FF"}
+ itemTitle:{fontSize:14,fontWeight:"700",flex:1},date:{fontSize:10,marginTop:2},body:{fontSize:12,lineHeight:18,marginTop:8},
+ swipeDelete:{width:76,marginBottom:10,borderRadius:14,backgroundColor:"#D94A59",alignItems:"center",justifyContent:"center",gap:4},swipeText:{fontSize:11,fontWeight:"700",color:"#FFFFFF"},snackbar:{position:"absolute",left:14,right:14,bottom:18,minHeight:52,borderRadius:12,backgroundColor:"#292631",paddingHorizontal:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},snackText:{fontSize:12,fontWeight:"700",color:"#FFFFFF"},undoText:{fontSize:12,fontWeight:"700",color:"#D8C5FF"}
 });

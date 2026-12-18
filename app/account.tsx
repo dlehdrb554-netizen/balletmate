@@ -11,6 +11,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../lib/supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { palette } from "../lib/tokens";
+import ScreenHeader from "../components/ScreenHeader";
 
 const C={bg:palette.bg,ink:palette.ink,muted:palette.muted,purple:palette.brand,pale:palette.brandPale,line:palette.line,green:"#18875B",yellow:"#FEE500"};
 const OAUTH_REDIRECT_URL="balletmate://auth/callback";
@@ -173,9 +174,9 @@ export default function Account(){
  const connected=(provider:string)=>identities.some(identity=>identity.provider===provider);
 
  return <SafeAreaView style={s.safe}>
+  <ScreenHeader onBack={()=>router.back()} border={false}/>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":"height"}>
    <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-    <Pressable onPress={()=>router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="뒤로가기"><Text style={s.back}>‹ 돌아가기</Text></Pressable>
     <Text style={s.brand}>Balletmate<Text style={{color:C.purple}}>.</Text></Text>
     <Text style={s.title}>{session?"내 계정":"간편하게 시작하기"}</Text>
     <Text style={s.sub}>{session?"로그인 정보와 연결된 계정을 관리할 수 있어요." :"소셜 계정으로 간편하게 시작하거나 기존 계정으로 로그인하세요."}</Text>
@@ -237,10 +238,10 @@ const createS = (dark:boolean) => StyleSheet.create(themeStyles({
  safe:{flex:1,backgroundColor:C.bg},
  content:{paddingHorizontal:20,paddingTop:12,paddingBottom:36},
  back:{color:C.muted,paddingVertical:12,fontSize:13,fontWeight:"700"},
- brand:{fontSize:24,fontWeight:"900",letterSpacing:-0.6,color:C.ink,marginTop:22},
- title:{fontSize:26,fontWeight:"900",letterSpacing:-0.8,color:C.ink,marginTop:18},
+ brand:{fontSize:24,fontWeight:"700",letterSpacing:-0.6,color:C.ink,marginTop:22},
+ title:{fontSize:22,fontWeight:"700",letterSpacing:-0.4,color:C.ink,marginTop:12,lineHeight:30},
  sub:{fontSize:13,color:C.muted,marginTop:9,lineHeight:20},
- card:{backgroundColor:"#FFFFFF",borderRadius:22,borderWidth:1,borderColor:C.line,padding:20,marginTop:24},
+ card:{backgroundColor:"#FFFFFF",borderRadius:12,borderWidth:1,borderColor:C.line,padding:16,marginTop:24},
  socialRow:{flexDirection:"column",alignItems:"stretch",justifyContent:"center",gap:12,marginTop:16,marginBottom:6},
  socialItem:{minWidth:52,alignItems:"center",gap:7},
   socialButton:{width:"100%",height:48,alignItems:"center",justifyContent:"center",padding:0},
@@ -254,27 +255,27 @@ const createS = (dark:boolean) => StyleSheet.create(themeStyles({
   kakaoOfficialImage:{width:"100%",height:48},
   socialIconButton:{width:52,height:52,borderRadius:26,alignItems:"center",justifyContent:"center",borderWidth:1},
  googleIconCircle:{backgroundColor:"#FFFFFF",borderColor:"#DADCE0"},
- googleMark:{fontSize:23,fontWeight:"900",color:"#4285F4"},
+ googleMark:{fontSize:23,fontWeight:"700",color:"#4285F4"},
  socialLabel:{fontSize:12,fontWeight:"700",color:dark?"#A1A1AA":C.muted},
  note:{fontSize:11,color:C.muted,lineHeight:18,marginTop:13},
  separator:{flexDirection:"row",alignItems:"center",gap:10,marginTop:24,marginBottom:4},
  separatorLine:{height:1,backgroundColor:C.line,flex:1},
  separatorText:{fontSize:11,color:C.muted,fontWeight:"600"},
  legacyLink:{alignItems:"center",paddingVertical:15},
- legacyLinkText:{fontSize:13,fontWeight:"800",color:C.purple},
- legacyTitle:{fontSize:16,fontWeight:"900",color:C.ink,marginBottom:4},
- label:{fontSize:12,color:C.ink,fontWeight:"800",marginTop:15,marginBottom:8},
- input:{height:50,borderWidth:1,borderColor:C.line,borderRadius:13,paddingHorizontal:14,fontSize:14,color:C.ink,backgroundColor:dark?"#242429":"#FFFFFF"},
+ legacyLinkText:{fontSize:13,fontWeight:"700",color:C.purple},
+ legacyTitle:{fontSize:16,fontWeight:"700",color:C.ink,marginBottom:4},
+ label:{fontSize:12,color:C.ink,fontWeight:"700",marginTop:15,marginBottom:8},
+ input:{height:48,borderWidth:1,borderColor:palette.stroke,borderRadius:12,paddingHorizontal:14,fontSize:15,color:C.ink,backgroundColor:dark?"#242429":"#FFFFFF"},
  primary:{backgroundColor:C.purple,height:48,borderRadius:12,alignItems:"center",justifyContent:"center",marginTop:20},
  primaryText:{color:"#FFFFFF",fontSize:14,fontWeight:"700"},
  avatar:{height:58,width:58,borderRadius:19,backgroundColor:C.pale,alignItems:"center",justifyContent:"center",alignSelf:"center"},
- name:{fontSize:20,color:C.ink,fontWeight:"900",textAlign:"center",marginTop:12},
+ name:{fontSize:20,color:C.ink,fontWeight:"700",textAlign:"center",marginTop:12},
  connectedBox:{backgroundColor:C.pale,padding:14,borderRadius:16,marginTop:20},
- connectedTitle:{fontSize:13,fontWeight:"900",color:C.purple,marginBottom:4},
+ connectedTitle:{fontSize:13,fontWeight:"700",color:C.purple,marginBottom:4},
  info:{backgroundColor:C.pale,padding:15,borderRadius:16,marginTop:20},
- infoTitle:{fontWeight:"900",color:C.purple,marginBottom:6},
+ infoTitle:{fontWeight:"700",color:C.purple,marginBottom:6},
  deleteAccount:{minHeight:44,alignItems:"center",justifyContent:"center",paddingVertical:10,marginTop:8},
- deleteAccountText:{fontSize:13,color:"#B33A45",fontWeight:"800"},
+ deleteAccountText:{fontSize:13,color:"#B33A45",fontWeight:"700"},
  legalLinks:{flexDirection:"row",justifyContent:"center",alignItems:"center",gap:10,marginTop:20},
- legalLink:{fontSize:12,color:C.purple,fontWeight:"800"}
+ legalLink:{fontSize:12,color:C.purple,fontWeight:"700"}
 },dark));

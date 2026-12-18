@@ -92,6 +92,6 @@ export default function AuthCallback(){
 }
 const createStyles=(dark:boolean)=>StyleSheet.create(themeStyles({
  safe:{flex:1,backgroundColor:palette.bg},content:{flex:1,alignItems:"center",justifyContent:"center",padding:28},
- title:{fontSize:20,fontWeight:"900",color:palette.ink,marginTop:18},message:{fontSize:13,color:palette.muted,textAlign:"center",lineHeight:20,marginTop:10},
+ title:{fontSize:20,fontWeight:"700",color:palette.ink,marginTop:18},message:{fontSize:13,color:palette.muted,textAlign:"center",lineHeight:20,marginTop:10},
  button:{backgroundColor:palette.brand,borderRadius:13,paddingVertical:14,paddingHorizontal:28,marginTop:26},buttonText:{color:"#fff",fontWeight:"700"}
 },dark));;

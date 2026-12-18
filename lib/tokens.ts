@@ -19,8 +19,14 @@ export const palette = {
   ink: "#252238",
   /** 보조 글자 */
   muted: "#625E70",
-  /** 구분선·카드 테두리 */
-  line: "#EAE7F0",
+  /** 흐린 안내 글자: 날짜, 보조 설명, 빈 상태 안내 */
+  sub: "#8F899B",
+  /** 구분선·카드 테두리 (UI 규칙 결정 1) */
+  line: "#ECE8F2",
+  /** 누르는 것의 테두리: 입력창, 보조 버튼, 정보 태그 (UI 규칙 결정 1) */
+  stroke: "#DCD6E6",
+  /** 정보 카드 바탕 (UI 규칙 결정 5) */
+  surfaceMuted: "#F7F5FA",
   /** 화면 배경 */
   bg: "#FAF9FC",
   /** 카드·시트 배경 */
@@ -28,3 +34,19 @@ export const palette = {
 } as const;
 
 export type PaletteKey = keyof typeof palette;
+
+/** 둥글기 — 버튼·입력창·카드 12, 작은 버튼·태그 8, 아래에서 올라오는 창 24, 칩 완전 둥글게 */
+export const radius = { sm: 8, md: 12, sheet: 24, pill: 999 } as const;
+
+/** 여백 — UI 규칙 "여백 · 줄 간격" (12/18 학원 상세 B' 기준) */
+export const space = {
+  screenX: 16,
+  section: 28,
+  sectionTitleGap: 16,
+  card: 16,
+  cardGap: 12,
+  labelGap: 8,
+} as const;
+
+/** 컨트롤 크기 — 버튼·입력창 높이 48 (UI 규칙 결정 3), 헤더 54 */
+export const size = { control: 48, header: 54 } as const;

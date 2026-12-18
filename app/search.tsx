@@ -63,7 +63,7 @@ export default function SearchScreen(){
     <TextInput ref={inputRef} value={keyword} onChangeText={setKeyword} onSubmitEditing={()=>void submit()} returnKeyType="search" placeholder="학원명, 지역, 수업명 검색" placeholderTextColor={colors.muted} style={[styles.input,{color:colors.text}]} autoCorrect={false} autoCapitalize="none"/>
     {!!keyword&&<Pressable onPress={()=>setKeyword("")} hitSlop={8}><Ionicons name="close-circle" size={18} color={colors.muted}/></Pressable>}
    </View>
-   <Pressable onPress={()=>void submit()} disabled={!keyword.trim()} style={{paddingHorizontal:5,paddingVertical:10,opacity:keyword.trim()?1:0.4}}><Text style={{fontSize:14,fontWeight:"800",color:colors.purple}}>검색</Text></Pressable>
+   <Pressable onPress={()=>void submit()} disabled={!keyword.trim()} style={{paddingHorizontal:5,paddingVertical:10,opacity:keyword.trim()?1:0.4}}><Text style={{fontSize:14,fontWeight:"700",color:colors.purple}}>검색</Text></Pressable>
   </View>
   <View style={styles.sectionHeader}>
    <Text style={[styles.sectionTitle,{color:colors.text}]}>최근 검색</Text>
@@ -83,7 +83,7 @@ const styles=StyleSheet.create({
  searchBox:{height:42,flex:1,flexDirection:"row",alignItems:"center",gap:8,borderWidth:1,borderRadius:12,paddingHorizontal:11},
  input:{flex:1,fontSize:14,paddingVertical:0},
  sectionHeader:{height:56,flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingHorizontal:20},
- sectionTitle:{fontSize:15,fontWeight:"900"},
+ sectionTitle:{fontSize:15,fontWeight:"700"},
  row:{minHeight:52,flexDirection:"row",alignItems:"center"},
  recentItem:{flex:1,minHeight:52,flexDirection:"row",alignItems:"center",gap:11},
  delete:{width:38,height:46,alignItems:"center",justifyContent:"center"},

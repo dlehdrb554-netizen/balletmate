@@ -50,17 +50,17 @@ export default function Terms(){
 const createS=(dark:boolean)=>StyleSheet.create(themeStyles({
  safe:{flex:1,backgroundColor:dark?"#101014":palette.bg},
  header:{paddingHorizontal:18,paddingTop:12,paddingBottom:16,borderBottomWidth:1,borderColor:dark?"#383342":palette.line},
- back:{fontSize:13,color:dark?palette.brandOnDark:palette.brand,fontWeight:"800",paddingVertical:6},
- title:{fontSize:22,fontWeight:"900",color:dark?"#F5F3FA":palette.ink,marginTop:10},
+ back:{fontSize:13,color:dark?palette.brandOnDark:palette.brand,fontWeight:"700",paddingVertical:6},
+ title:{fontSize:22,fontWeight:"700",color:dark?"#F5F3FA":palette.ink,marginTop:10},
  subtitle:{fontSize:12,lineHeight:18,color:dark?"#B8B2C4":palette.muted,marginTop:6},
  body:{padding:17,paddingBottom:36},
  notice:{backgroundColor:dark?"#292337":"#F0EDFA",borderRadius:13,padding:14,marginBottom:8},
- noticeTitle:{fontSize:13,fontWeight:"900",color:dark?"#D8CCFF":"#5530A0"},
+ noticeTitle:{fontSize:13,fontWeight:"700",color:dark?"#D8CCFF":"#5530A0"},
  noticeText:{fontSize:12,lineHeight:19,color:dark?"#D0CADB":palette.muted,marginTop:5},
  section:{marginTop:19},
- heading:{fontSize:14,fontWeight:"900",color:dark?"#F2EEF8":palette.ink,marginBottom:7},
+ heading:{fontSize:14,fontWeight:"700",color:dark?"#F2EEF8":palette.ink,marginBottom:7},
  text:{fontSize:12,lineHeight:21,color:dark?"#D0C9DD":"#514D5D"},
  policyLink:{marginTop:28,padding:16,borderRadius:13,backgroundColor:dark?"#24212D":"#F0EDFA"},
  policyHint:{fontSize:12,lineHeight:19,color:dark?"#C9C3D8":palette.muted},
- policyButton:{fontSize:13,fontWeight:"900",color:dark?"#B6A8FF":"#6650C8",marginTop:11}
+ policyButton:{fontSize:13,fontWeight:"700",color:dark?"#B6A8FF":"#6650C8",marginTop:11}
 },dark));
