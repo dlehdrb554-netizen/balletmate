@@ -178,9 +178,9 @@ export default function RootLayout() {
       if(enabled==="1"&&supabase)return supabase.auth.signOut({scope:"local"});
       return undefined;
     }).catch(()=>{});
-    AsyncStorage.getItem("balletmate.theme.mode").then(mode=>{
-      Appearance.setColorScheme(mode==="dark"?"dark":mode==="light"?"light":null);
-    }).catch(()=>{});
+    // 2026-12-18: 다크모드 디자인 전까지 앱 전체를 밝은 화면으로 고정 (마이페이지 '화면 모드'도 숨김).
+    // 다크모드를 다시 열 때는 아래 한 줄을 지우고 저장된 balletmate.theme.mode를 다시 읽으면 된다.
+    try{Appearance.setColorScheme?.("light");}catch{}
   },[]);
   return (
     <GestureHandlerRootView style={{flex:1}}>

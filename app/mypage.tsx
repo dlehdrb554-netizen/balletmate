@@ -1,10 +1,10 @@
 import React,{useEffect,useState,useMemo} from "react";
 import { getUserErrorMessage } from "../lib/error-utils";
-import {ActivityIndicator,Alert,Appearance,BackHandler,DeviceEventEmitter,Image,Modal,Platform,Pressable,ScrollView,StyleSheet,Switch,Text,TextInput,View} from "react-native";
+import {ActivityIndicator,Alert,BackHandler,DeviceEventEmitter,Image,KeyboardAvoidingView,Modal,Platform,Pressable,ScrollView,StyleSheet,Switch,Text,TextInput,View,useColorScheme} from "react-native";
 import Constants from "expo-constants";
 import {Ionicons} from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import {SafeAreaView} from "react-native-safe-area-context";
+import {SafeAreaView,useSafeAreaInsets} from "react-native-safe-area-context";
 import {useFocusEffect,useLocalSearchParams,useRouter} from "expo-router";
 import * as Linking from "expo-linking";
 import * as ImagePicker from "expo-image-picker";
@@ -24,12 +24,13 @@ const decodeBase64=(input:string):Uint8Array=>{
  for(const char of input){if(char==="=")break;const value=alphabet.indexOf(char);if(value<0)continue;buffer=(buffer<<6)|value;bits+=6;if(bits>=8){bits-=8;output[index++]=(buffer>>bits)&255;}}
  return output.subarray(0,index);
 };
-type Mode="system"|"light"|"dark";
 export default function MyPage(){
  const router=useRouter();const routeParams=useLocalSearchParams<{open?:string;returnTo?:string;noticeId?:string}>();const [authChecked,setAuthChecked]=useState(false);const [isAdmin,setIsAdmin]=useState(false);const [user,setUser]=useState<any>(null),[display,setDisplay]=useState("회원"),[username,setUsername]=useState(""),[providers,setProviders]=useState<string[]>([]);const [avatarUrl,setAvatarUrl]=useState<string|null>(null),[avatarUploading,setAvatarUploading]=useState(false),[profileOpen,setProfileOpen]=useState(false),[editDisplay,setEditDisplay]=useState(""),[profileSaving,setProfileSaving]=useState(false),[nicknameCheck,setNicknameCheck]=useState<"idle"|"checking"|"available"|"taken"|"error">("idle"),[checkedNickname,setCheckedNickname]=useState(""),[nicknameCheckMessage,setNicknameCheckMessage]=useState("");
- const [menu,setMenu]=useState<"activity"|"bookmarks"|"settings"|"notifications"|"notices"|"noticeDetail"|null>(routeParams.open==="notices"?(routeParams.noticeId?"noticeDetail":"notices"):routeParams.open==="settings"||routeParams.open==="notifications"?"notifications":null),[activity,setActivity]=useState<"posts"|"comments"|"reviews">("posts"),[items,setItems]=useState<any[]>([]);const [notificationFromSettings,setNotificationFromSettings]=useState(false);
- const [mode,setMode]=useState<Mode>("system"),[modeOpen,setModeOpen]=useState(false),[locked,setLocked]=useState(false);
- const isDark=mode==="dark"||(mode==="system"&&Appearance.getColorScheme()==="dark");
+ const [menu,setMenu]=useState<"activity"|"bookmarks"|"account"|"notifications"|"notices"|"noticeDetail"|null>(routeParams.open==="notices"?(routeParams.noticeId?"noticeDetail":"notices"):routeParams.open==="settings"||routeParams.open==="notifications"?"notifications":null),[activity,setActivity]=useState<"posts"|"comments"|"reviews">("posts"),[items,setItems]=useState<any[]>([]);const [notificationFromSettings,setNotificationFromSettings]=useState(false);
+ const [locked,setLocked]=useState(false);
+ const isDark=useColorScheme()==="dark";
+ const insets=useSafeAreaInsets();
+ const [counts,setCounts]=useState<{posts:number|null;comments:number|null;reviews:number|null}>({posts:null,comments:null,reviews:null});
  const s=useMemo(()=>createS(isDark),[isDark]);
  const [alerts,setAlerts]=useState({announcements:true,favoriteNotices:true,favoritePrices:true,favoriteSchedules:true,postComments:true,bookmarkComments:true});
  const [pushEnabled,setPushEnabled]=useState(true);
@@ -93,7 +94,7 @@ export default function MyPage(){
    }
   })();
   AsyncStorage.multiGet(["balletmate.theme.mode","balletmate.screen_lock","balletmate.notification.preferences"]).then(v=>{
-   if(alive){setMode((v[0][1] as Mode)||"system");setLocked(v[1][1]==="1");if(v[2][1])try{const saved=JSON.parse(v[2][1]);setAlerts({...{announcements:true,favoriteNotices:true,favoritePrices:true,favoriteSchedules:true,postComments:true,bookmarkComments:true},...saved});setPushEnabled(saved.pushEnabled!==false);}catch{}}
+   if(alive){setLocked(v[1][1]==="1");if(v[2][1])try{const saved=JSON.parse(v[2][1]);setAlerts({...{announcements:true,favoriteNotices:true,favoritePrices:true,favoriteSchedules:true,postComments:true,bookmarkComments:true},...saved});setPushEnabled(saved.pushEnabled!==false);}catch{}}
   }).catch(()=>{});
   return()=>{alive=false;};
  },[router]);
@@ -111,6 +112,11 @@ export default function MyPage(){
   else if(menu==="noticeDetail"){r=await supabase.from("app_notices").select("id,title,body,created_at").eq("is_active",true).eq("id",String(routeParams.noticeId||"")).maybeSingle();data=r.data?[r.data]:[];}
   if(r?.error){Alert.alert("목록 조회 실패",getUserErrorMessage(r.error));return;}if(active)setItems(data);
  })();return()=>{active=false;};},[menu,activity,user,routeParams.noticeId]);
+ useEffect(()=>{if(!user||!supabase)return;let active=true;const client=supabase;Promise.all([
+  client.from("community_posts").select("id",{count:"exact",head:true}).eq("author_id",user.id),
+  client.from("community_comments").select("id",{count:"exact",head:true}).eq("author_id",user.id),
+  client.from("studio_reviews").select("id",{count:"exact",head:true}).eq("user_id",user.id),
+ ]).then(([a,b,c])=>{if(active)setCounts({posts:a.error?null:(a.count??0),comments:b.error?null:(b.count??0),reviews:c.error?null:(c.count??0)});}).catch(()=>{});return()=>{active=false;};},[user]);
  const changeProfilePhoto=async()=>{if(!user||!supabase||avatarUploading)return;try{if(Platform.OS==="ios"){const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();if(!permission.granted){Alert.alert("사진 접근 권한","프로필 사진을 선택하려면 사진 접근 권한이 필요합니다.");return;}}const picked=await ImagePicker.launchImageLibraryAsync({mediaTypes:["images"],allowsEditing:true,aspect:[1,1],quality:1});if(picked.canceled||!picked.assets?.[0])return;setAvatarUploading(true);const resized=await ImageManipulator.manipulateAsync(picked.assets[0].uri,[{resize:{width:512,height:512}}],{compress:0.82,format:ImageManipulator.SaveFormat.JPEG});const base64=await FileSystem.readAsStringAsync(resized.uri,{encoding:FileSystem.EncodingType.Base64});const imageBytes=decodeBase64(base64);if(!imageBytes.length)throw new Error("선택한 사진 파일을 읽지 못했습니다.");const path=user.id+"/profile.jpg";const {error:uploadError}=await supabase.storage.from("user-avatars").upload(path,imageBytes,{contentType:"image/jpeg",upsert:true,cacheControl:"3600"});if(uploadError)throw uploadError;const {data:publicData}=supabase.storage.from("user-avatars").getPublicUrl(path);const nextUrl=publicData.publicUrl+"?v="+Date.now();const {error:updateError}=await supabase.from("user_profiles").update({avatar_url:nextUrl,updated_at:new Date().toISOString()}).eq("user_id",user.id);if(updateError)throw updateError;setAvatarUrl(nextUrl);DeviceEventEmitter.emit("balletmate:profile-avatar-changed",nextUrl);}catch(error:any){Alert.alert("프로필 사진 변경 실패",getUserErrorMessage(error,"사진을 저장하지 못했습니다."));}finally{setAvatarUploading(false);}};
  const registerPushToken=async()=>{if(!user||!supabase||notificationPermission!=="granted")return;try{
   const projectId=Constants.easConfig?.projectId||Constants.expoConfig?.extra?.eas?.projectId;
@@ -125,62 +131,163 @@ export default function MyPage(){
  useFocusEffect(React.useCallback(()=>{
   const subscription=BackHandler.addEventListener("hardwareBackPress",()=>{
    if(profileOpen){setProfileOpen(false);return true;}
-   if(modeOpen){setModeOpen(false);return true;}
    if(menu==="noticeDetail"){setMenu("notices");return true;}
-   if(menu==="notifications"){if(notificationFromSettings){setMenu("settings");setNotificationFromSettings(false);}else if(routeParams.returnTo){router.dismissTo({pathname:"/",params:{view:"map"}});}else if(routeParams.open==="settings"){setMenu(null);router.dismissTo({pathname:"/",params:{view:"map"}});}else router.dismissTo({pathname:"/",params:{view:"map"}});return true;}
+   if(menu==="notifications"){if(notificationFromSettings){setMenu(null);setNotificationFromSettings(false);}else if(routeParams.returnTo){router.dismissTo({pathname:"/",params:{view:"map"}});}else if(routeParams.open==="settings"){setMenu(null);router.dismissTo({pathname:"/",params:{view:"map"}});}else router.dismissTo({pathname:"/",params:{view:"map"}});return true;}
    if(menu){setMenu(null);return true;}
    router.dismissTo({pathname:"/",params:{view:"map"}});return true;
   });
   return()=>subscription.remove();
- },[profileOpen,modeOpen,menu,notificationFromSettings,routeParams.open,routeParams.returnTo,router]));
+ },[profileOpen,menu,notificationFromSettings,routeParams.open,routeParams.returnTo,router]));
  
  
  useEffect(()=>{if(!user||!supabase)return;let active=true;supabase.from("user_notification_preferences").select("preferences").eq("user_id",user.id).maybeSingle().then(({data})=>{if(active&&data?.preferences){setAlerts(v=>({...v,postComments:true,bookmarkComments:true,...data.preferences}));setPushEnabled(data.preferences.pushEnabled!==false);}});return()=>{active=false;};},[user]);
  const persistNotificationPreferences=async(next:any)=>{await AsyncStorage.setItem("balletmate.notification.preferences",JSON.stringify(next));if(user&&supabase){const {error}=await supabase.from("user_notification_preferences").upsert({user_id:user.id,preferences:next,updated_at:new Date().toISOString()},{onConflict:"user_id"});if(error)Alert.alert("알림 설정 저장 실패",getUserErrorMessage(error));}};
  const updateAlert=async(key:keyof typeof alerts,value:boolean)=>{const next={...alerts,[key]:value};setAlerts(next);await persistNotificationPreferences({...next,pushEnabled});};
  const updatePushEnabled=async(value:boolean)=>{setPushEnabled(value);await persistNotificationPreferences({...alerts,pushEnabled:value});};
- const chooseMode=(v:Mode)=>{setMode(v);setModeOpen(false);requestAnimationFrame(()=>Appearance.setColorScheme(v==="system"?null:v));void AsyncStorage.setItem("balletmate.theme.mode",v).catch(()=>Alert.alert("테마 설정 저장 실패","화면 테마는 변경했지만 설정을 저장하지 못했습니다. 다시 시도해 주세요."));};
  const toggleLock=()=>Alert.alert(locked?"재로그인 설정 해제":"앱 실행 시 재로그인 설정",locked?"앱 실행 시 재로그인 설정을 해제할까요?":"설정하면 지금 로그아웃되며, 다음 앱 실행부터 다시 로그인해야 합니다.",[{text:"취소",style:"cancel"},{text:locked?"해제":"설정",onPress:async()=>{const enabled=!locked;setLocked(enabled);try{await AsyncStorage.setItem("balletmate.screen_lock",enabled?"1":"0");if(enabled&&supabase){const {error}=await supabase.auth.signOut({scope:"local"});if(error)throw error;Alert.alert("재로그인 설정","로그아웃되었습니다. 다시 이용하려면 로그인해 주세요.");router.replace("/account");}}catch(error:any){setLocked(false);await AsyncStorage.setItem("balletmate.screen_lock","0").catch(()=>{});Alert.alert("재로그인 설정 실패",getUserErrorMessage(error,"설정을 저장하지 못했습니다."));}}}]);
  const openPost=(id:string)=>router.push({pathname:"/community",params:{postId:id,returnTo:"mypage"}});
  const openProfileEditor=()=>{setEditDisplay(display);setNicknameCheck("idle");setCheckedNickname("");setNicknameCheckMessage("");setProfileOpen(true);};
  const checkNickname=async()=>{const next=editDisplay.trim();if(!user||!supabase||nicknameCheck==="checking")return;if(next.length<2||next.length>20){setNicknameCheck("error");setCheckedNickname("");setNicknameCheckMessage("닉네임은 2~20자로 입력해 주세요.");return;}setNicknameCheck("checking");setCheckedNickname("");setNicknameCheckMessage("");try{const {data:available,error}=await supabase.rpc("is_display_name_available",{candidate:next});if(error)throw error;if(available===true){setNicknameCheck("available");setCheckedNickname(next);setNicknameCheckMessage("사용할 수 있는 닉네임입니다.");}else{setNicknameCheck("taken");setCheckedNickname(next);setNicknameCheckMessage("이미 사용 중인 닉네임입니다.");}}catch(error:any){setNicknameCheck("error");setCheckedNickname("");setNicknameCheckMessage(error?.message||"중복확인에 실패했습니다. 다시 시도해 주세요.");}};
  const saveProfile=async()=>{const next=editDisplay.trim();if(!user||!supabase||profileSaving)return;if(next.length<2||next.length>20){Alert.alert("닉네임 확인","닉네임은 2~20자로 입력해 주세요.");return;}if(nicknameCheck!=="available"||checkedNickname!==next){Alert.alert("중복확인 필요","닉네임을 입력한 뒤 중복확인을 먼저 해주세요.");return;}setProfileSaving(true);try{const {error}=await supabase.rpc("update_member_display_name",{p_display_name:next});if(error)throw error;setDisplay(next);setProfileOpen(false);Alert.alert("프로필 저장 완료","닉네임이 변경되었습니다.");}catch(error:any){const message=String(getUserErrorMessage(error,""));const cooldown=message.includes("24시간");Alert.alert(cooldown?"닉네임 변경 제한":"저장 실패",cooldown?"닉네임은 변경 후 24시간이 지나야 다시 변경할 수 있습니다.":message.toLowerCase().includes("duplicate")||message.includes("이미 사용")?"이미 사용 중인 닉네임입니다. 다시 중복확인해 주세요.":message||"프로필을 저장하지 못했습니다.");}finally{setProfileSaving(false);}};
  const openPrivacyPolicy=async()=>{try{await Linking.openURL("https://dlehdrb554-netizen.github.io/balletmate/privacy-policy.html");}catch{Alert.alert("페이지 열기 실패","개인정보처리방침 페이지를 열 수 없습니다. 잠시 후 다시 시도해 주세요.");}};
- const title=menu==="activity"?"내가 작성한 글":menu==="bookmarks"?"북마크":menu==="settings"?"설정":menu==="notifications"?"알림 설정":menu==="noticeDetail"?"공지사항 상세":"공지사항";
- if(!authChecked||!user)return <SafeAreaView style={s.safe}><View style={{flex:1,alignItems:"center",justifyContent:"center"}}><ActivityIndicator color={C.purple}/><Text style={s.small}>로그인 확인 중…</Text></View></SafeAreaView>;
- return <SafeAreaView style={[s.safe,isDark&&{backgroundColor:"#101010"}]}><ScreenHeader title={menu?title:"마이페이지"} onBack={()=>{if(menu==="noticeDetail")setMenu("notices");else if(menu==="notifications"){if(notificationFromSettings){setMenu("settings");setNotificationFromSettings(false);}else if(routeParams.returnTo){router.dismissTo({pathname:"/",params:{view:"map"}});}else if(routeParams.open==="settings"){setMenu(null);router.dismissTo({pathname:"/",params:{view:"map"}});}else router.dismissTo({pathname:"/",params:{view:"map"}});}else if(menu)setMenu(null);else router.dismissTo({pathname:"/",params:{view:"map"}});}}/>
- {!menu?<ScrollView contentContainerStyle={s.content}><Text style={[s.section,isDark&&{color:"#FFFFFF"}]}>내 계정</Text><Pressable onPress={openProfileEditor} style={[s.account,isDark&&{backgroundColor:"#111111",borderColor:"#383838"}]}><Pressable onPress={changeProfilePhoto} disabled={avatarUploading} style={{width:38,maxWidth:38,flexShrink:0,alignItems:"center",gap:2,overflow:"hidden"}}>{avatarUrl?<Image source={{uri:avatarUrl}} style={s.avatarImage}/>:<View style={s.avatar}><Ionicons name="person" size={15} color={C.purple}/></View>}<Text style={{fontSize:9,color:C.purple,fontWeight:"700"}}>{avatarUploading?"저장 중":"사진 변경"}</Text></Pressable><View style={{flex:1,flexShrink:1,minWidth:0,marginRight:2,gap:6}}><Text style={[s.display,isDark&&{color:"#FFFFFF"}]} numberOfLines={1} ellipsizeMode="tail">{display}</Text><Text style={s.small} numberOfLines={1} ellipsizeMode="middle">계정 · {username||"확인되지 않음"}</Text><View style={{flexDirection:"row",flexWrap:"wrap",gap:5,maxWidth:"100%",alignSelf:"flex-start"}}>{providers.map(p=><View key={p} style={{flexShrink:1,paddingHorizontal:8,paddingVertical:4,borderRadius:20,backgroundColor:isDark?"#25382F":"#EAF6EF",borderWidth:1,borderColor:isDark?"#315B42":"#CBE8D5"}}><Text style={[s.provider,{fontSize:10,color:isDark?"#A8E0B9":"#18875B"}]} numberOfLines={1}>{p==="google"?"Google 인증":"카카오 인증"}</Text></View>)}</View></View><Ionicons name="chevron-forward" size={18} color={C.muted} style={{width:18,flexShrink:0,marginTop:18}}/></Pressable>
- {(["activity","bookmarks","settings","notices"] as const).map((v,i)=><Pressable key={v} style={[s.menuItem,isDark&&{backgroundColor:"#111111",borderColor:"#383838"}]} onPress={()=>setMenu(v)}><Ionicons name={["document-text-outline","bookmark-outline","settings-outline","megaphone-outline"][i] as any} size={21} color={C.purple}/><Text style={[s.menuText,isDark&&{color:"#FFFFFF"}]}>{["내가 작성한 글","북마크","설정","공지사항"][i]}</Text><Ionicons name="chevron-forward" size={18} color={C.muted}/></Pressable>)}
-{isAdmin?<Pressable style={[s.menuItem,isDark&&{backgroundColor:"#111111",borderColor:"#383838"}]} onPress={()=>router.push("/studio-manager")}><Ionicons name="business-outline" size={21} color={C.purple}/><Text style={[s.menuText,isDark&&{color:"#FFFFFF"}]}>학원 관리자</Text><Ionicons name="chevron-forward" size={18} color={C.muted}/></Pressable>:<Pressable style={[s.menuItem,isDark&&{backgroundColor:"#111111",borderColor:"#383838"}]} onPress={()=>router.push("/studio-manager")}><Ionicons name="business-outline" size={21} color={C.purple}/><Text style={[s.menuText,isDark&&{color:"#FFFFFF"}]}>학원 관리자 권한 신청</Text><Ionicons name="chevron-forward" size={18} color={C.muted}/></Pressable> }
- <Pressable style={s.accountLink} onPress={()=>router.push("/account")}><Text style={s.small}>계정 연결 및 로그인 관리</Text></Pressable><Modal transparent visible={profileOpen} animationType="none" onRequestClose={()=>setProfileOpen(false)}><Pressable style={s.shade} onPress={()=>setProfileOpen(false)}><Pressable onPress={()=>{}} style={[s.picker,isDark&&{backgroundColor:"#111111"}]}><Text style={[s.section,isDark&&{color:"#FFFFFF"}]}>프로필 수정</Text><Pressable onPress={changeProfilePhoto} style={{alignItems:"center",padding:12,overflow:"hidden"}}>{avatarUrl?<Image source={{uri:avatarUrl}} style={s.avatarImage}/>:<View style={s.avatar}><Ionicons name="person" size={15} color={C.purple}/></View>}<Text style={{color:C.purple,fontSize:11,fontWeight:"700",marginTop:5}}>프로필 사진 변경</Text></Pressable><Text style={[s.settingText,isDark&&{color:"#FFFFFF"}]}>닉네임</Text><View style={{flexDirection:"row",alignItems:"center",gap:8,marginTop:8}}><TextInput value={editDisplay} onChangeText={value=>{setEditDisplay(value);setNicknameCheck("idle");setCheckedNickname("");setNicknameCheckMessage("");}} maxLength={20} placeholder="닉네임 (2~20자)" placeholderTextColor={C.muted} style={{flex:1,height:46,borderWidth:1,borderColor:isDark?"#383838":C.line,borderRadius:10,paddingHorizontal:12,color:isDark?"#FFFFFF":C.ink}}/><Pressable onPress={checkNickname} disabled={nicknameCheck==="checking"||profileSaving} style={{height:46,minWidth:94,paddingHorizontal:12,backgroundColor:nicknameCheck==="checking"?"#999999":C.purple,borderRadius:10,alignItems:"center",justifyContent:"center"}}><Text style={{color:"#FFFFFF",fontWeight:"700",fontSize:12}}>{nicknameCheck==="checking"?"확인 중…":"중복확인"}</Text></Pressable></View><Text style={{fontSize:11,marginTop:7,color:nicknameCheck==="available"?"#16834A":nicknameCheck==="taken"||nicknameCheck==="error"?"#D14A4A":isDark?"#D0D0D0":C.muted}}>{nicknameCheckMessage||"닉네임은 2~20자이며, 중복확인 후 저장할 수 있습니다."}</Text><Pressable onPress={saveProfile} disabled={profileSaving||nicknameCheck!=="available"||checkedNickname!==editDisplay.trim()} style={{height:44,backgroundColor:profileSaving||nicknameCheck!=="available"||checkedNickname!==editDisplay.trim()?"#999999":C.purple,borderRadius:10,alignItems:"center",justifyContent:"center",marginTop:14}}><Text style={{color:"#FFFFFF",fontWeight:"700"}}>{profileSaving?"저장 중…":"변경사항 저장"}</Text></Pressable></Pressable></Pressable></Modal>
-</ScrollView>
- :menu==="notifications"?<ScrollView contentContainerStyle={s.content}>
- <Text style={[s.section,isDark&&{color:"#FFFFFF"}]}>알림 설정</Text><View style={[s.settingGroup,isDark&&{backgroundColor:"#111111",borderColor:"#383838"}]}><View style={[s.settingRow,isDark&&{borderColor:"#383838"}]}><Text style={[s.settingText,isDark&&{color:"#FFFFFF",fontWeight:"700"}]}>푸시 알림</Text><Switch value={pushEnabled} onValueChange={v=>{void updatePushEnabled(v);}} trackColor={{false:"#777",true:"#315B85"}} thumbColor={pushEnabled?"#1687F8":"#BDBDC2"}/></View></View>
- {pushEnabled&&<><View style={[s.settingGroup,isDark&&{backgroundColor:"#111111",borderColor:"#383838"}]}><Text style={[s.groupLabel,isDark&&{backgroundColor:"#1D1D1D",color:"#D0D0D0"}]}>기본</Text>
- {([{k:"announcements",t:"공지사항"},{k:"postComments",t:"내 게시글 댓글"},{k:"bookmarkComments",t:"북마크한 게시글 댓글"}] as const).map(x=><View key={x.k} style={s.settingRow}><Text style={[s.settingText,isDark&&{color:"#FFFFFF"}]}>{x.t}</Text><Switch value={alerts[x.k]} onValueChange={v=>{void updateAlert(x.k,v);}} trackColor={{false:"#777",true:"#315B85"}} thumbColor={alerts[x.k]?"#1687F8":"#BDBDC2"}/></View>)}</View>
- <Pressable onPress={configureNotificationPermission} style={[s.permissionButton,notificationPermission==="granted"&&s.permissionGranted]}><Text style={s.permissionButtonText}>{notificationPermission==="granted"?"기기 알림 권한 허용됨":notificationPermission==="denied"?"기기 알림 권한 거부됨 · 설정 열기":"기기 알림 권한 설정"}</Text><Ionicons name="chevron-forward" size={16} color={C.purple}/></Pressable><Text style={s.notice}>푸시 알림을 받으려면 위 설정과 기기 알림 권한이 모두 허용되어야 합니다. 권한이 거부된 경우 기기 설정에서 발레메이트 알림을 허용해 주세요.</Text>
- <Text style={[s.section,isDark&&{color:"#FFFFFF"}]}>찜한 학원 업데이트 알림</Text><View style={[s.settingGroup,isDark&&{backgroundColor:"#111111",borderColor:"#383838"}]}>
- {([{k:"favoriteNotices",t:"학원 공지사항 업데이트"},{k:"favoritePrices",t:"가격표 업데이트"},{k:"favoriteSchedules",t:"시간표 업데이트"}] as const).map(x=><View key={x.k} style={[s.settingRow,isDark&&{borderColor:"#383838"}]}><Text style={[s.settingText,isDark&&{color:"#FFFFFF"}]}>{x.t}</Text><Switch value={alerts[x.k]} onValueChange={v=>{void updateAlert(x.k,v);}} trackColor={{false:"#777",true:"#315B85"}} thumbColor={alerts[x.k]?"#1687F8":"#BDBDC2"}/></View>)}
- </View></>}
+ const title=menu==="activity"?"내 활동":menu==="bookmarks"?"북마크한 글":menu==="account"?"계정 · 보안":menu==="notifications"?"알림 설정":menu==="noticeDetail"?"공지사항":"공지사항";
+ const loginMethod=providers.includes("kakao")?"카카오":providers.includes("google")?"구글":username?"아이디":"이메일";
+ const leave=()=>router.dismissTo({pathname:"/",params:{view:"map"}});
+ const goBack=()=>{if(menu==="noticeDetail")setMenu("notices");else if(menu==="notifications"){if(notificationFromSettings){setMenu(null);setNotificationFromSettings(false);}else{if(routeParams.open==="settings")setMenu(null);leave();}}else if(menu)setMenu(null);else leave();};
+ const fmtDate=(v?:string)=>{const d=v?new Date(v):null;return d&&Number.isFinite(d.getTime())?`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`:"";};
+ const row=(label:string,onPress?:()=>void,opt:{value?:string;desc?:string;danger?:boolean;chevron?:boolean;right?:React.ReactNode}={})=><Pressable key={label} onPress={onPress} disabled={!onPress} accessibilityRole={onPress?"button":undefined} style={[s.row,opt.desc&&{minHeight:68}]}>
+  <View style={{flex:1,minWidth:0,gap:2}}><Text style={[s.rowText,opt.danger&&{color:"#C2413A"}]}>{label}</Text>{!!opt.desc&&<Text style={s.rowDesc}>{opt.desc}</Text>}</View>
+  {!!opt.value&&<Text style={s.rowValue}>{opt.value}</Text>}
+  {opt.right}
+  {opt.chevron!==false&&!opt.right&&!!onPress&&<Ionicons name="chevron-forward" size={16} color={palette.sub}/>}
+ </Pressable>;
+ const group=(label:string|null,children:React.ReactNode)=><View style={s.group}>{!!label&&<Text style={s.groupLabel}>{label}</Text>}{children}</View>;
+ const band=<View style={s.band}/>;
+ const toggle=(value:boolean,onChange:(v:boolean)=>void,label:string)=><Switch value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{false:palette.stroke,true:palette.brand}} thumbColor="#FFFFFF" ios_backgroundColor={palette.stroke} {...({activeThumbColor:"#FFFFFF"} as any)}/>;
+ const listItem=(key:string,onPress:()=>void,head:React.ReactNode,body:string,date?:string)=><Pressable key={key} onPress={onPress} style={s.item}>
+  <View style={{flexDirection:"row",alignItems:"center",gap:6}}><View style={{flex:1,minWidth:0}}>{head}</View>{!!date&&<Text style={s.itemDate}>{date}</Text>}</View>
+  {!!body&&<Text style={s.itemBody} numberOfLines={2}>{body}</Text>}
+ </Pressable>;
+ if(!authChecked||!user)return <SafeAreaView style={s.safe}><View style={{flex:1,alignItems:"center",justifyContent:"center",gap:8}}><ActivityIndicator color={C.purple}/><Text style={s.rowDesc}>로그인 확인 중…</Text></View></SafeAreaView>;
+ return <SafeAreaView style={s.safe}><ScreenHeader title={menu?title:"마이페이지"} onBack={goBack}/>
+ {!menu?<ScrollView contentContainerStyle={s.scroll}>
+  <View style={s.profile}>
+   <View style={{flexDirection:"row",alignItems:"center",gap:14}}>
+    <Pressable onPress={changeProfilePhoto} disabled={avatarUploading} accessibilityRole="button" accessibilityLabel="프로필 사진 바꾸기">
+     {avatarUrl?<Image source={{uri:avatarUrl}} style={s.avatar}/>:<View style={[s.avatar,{alignItems:"center",justifyContent:"center"}]}><Ionicons name="person" size={24} color={C.purple}/></View>}
+     {avatarUploading&&<View style={[s.avatar,{position:"absolute",alignItems:"center",justifyContent:"center",backgroundColor:"rgba(255,255,255,0.7)"}]}><ActivityIndicator color={C.purple}/></View>}
+    </Pressable>
+    <View style={{flex:1,minWidth:0,gap:2}}><Text style={s.name} numberOfLines={1}>{display}</Text><Text style={s.rowDesc} numberOfLines={1}>{loginMethod}로 로그인{username&&!providers.length?" · "+username:""}</Text></View>
+    <Pressable onPress={openProfileEditor} accessibilityRole="button" style={s.smallButton}><Text style={s.smallButtonText}>프로필 수정</Text></Pressable>
+   </View>
+   <View style={s.stats}>{(["posts","comments","reviews"] as const).map((v,i)=><Pressable key={v} onPress={()=>{setActivity(v);setMenu("activity");}} accessibilityRole="button" style={[s.stat,i<2&&s.statDivider]}><Text style={s.statNum}>{counts[v]===null?"-":String(counts[v])}</Text><Text style={s.statLabel}>{["작성 글","댓글","리뷰"][i]}</Text></Pressable>)}</View>
+  </View>
+  {band}
+  {group("내 활동",row("북마크한 글",()=>setMenu("bookmarks")))}
+  {band}
+  {group("학원",isAdmin?row("학원 관리자",()=>router.push("/studio-manager")):row("학원 관리자 등록",()=>router.push("/studio-manager"),{desc:"원장님이라면 학원 정보를 직접 관리할 수 있어요"}))}
+  {band}
+  {group("설정",<>{row("알림 설정",()=>{setNotificationFromSettings(true);setMenu("notifications");})}{row("계정 · 보안",()=>setMenu("account"))}</>)}
+  {band}
+  {group("안내",<>{row("공지사항",()=>setMenu("notices"))}{row("도움말",()=>router.push("/help"))}{row("약관 및 정책",()=>router.push("/service-terms"))}{row("버전",undefined,{value:Constants.expoConfig?.version||"확인되지 않음"})}</>)}
  </ScrollView>
- :menu==="settings"?<ScrollView contentContainerStyle={s.content}>
- <Text style={[s.section,isDark&&{color:"#FFFFFF"}]}>설정</Text>
- <Pressable style={[s.menuItem,isDark&&{backgroundColor:"#111111",borderColor:"#383838"}]} onPress={()=>{setNotificationFromSettings(true);setMenu("notifications");}}><Ionicons name="notifications-outline" size={21} color={C.purple}/><Text style={[s.menuText,isDark&&{color:"#FFFFFF"}]}>알림 설정</Text><Ionicons name="chevron-forward" size={18} color={C.muted}/></Pressable>
- <Text style={[s.section,isDark&&{color:"#FFFFFF"}]}>화면 설정</Text><Pressable style={[s.menuItem,isDark&&{backgroundColor:"#111111",borderColor:"#383838"}]} onPress={()=>setModeOpen(true)}><Ionicons name="moon-outline" size={21} color={C.purple}/><Text style={[s.menuText,isDark&&{color:"#FFFFFF"}]}>다크모드</Text><Text style={s.small}>{mode==="system"?"기기 옵션에 따름":mode==="dark"?"설정":"해제"}</Text></Pressable>
- <Text style={[s.section,isDark&&{color:"#FFFFFF"}]}>계정 및 보안</Text><Pressable style={[s.menuItem,isDark&&{backgroundColor:"#111111",borderColor:"#383838"}]} onPress={()=>router.push("/password")}><Ionicons name="key-outline" size={21} color={C.purple}/><Text style={[s.menuText,isDark&&{color:"#FFFFFF"}]}>비밀번호 변경</Text><Ionicons name="chevron-forward" size={18} color={C.muted}/></Pressable>
- <Pressable style={[s.menuItem,isDark&&{backgroundColor:"#111111",borderColor:"#383838"}]} onPress={toggleLock}><Ionicons name={locked?"lock-closed-outline":"lock-open-outline"} size={21} color={C.purple}/><Text style={[s.menuText,isDark&&{color:"#FFFFFF"}]}>앱 실행 시 재로그인</Text><Text style={s.small}>{locked?"잠금 설정됨":"해제됨"}</Text></Pressable>
- <Text style={s.notice}>이 기능을 켜면 현재 로그인 세션이 종료되고, 앱을 다시 실행할 때마다 계정으로 재로그인해야 합니다. 기기 자체 잠금 기능은 아닙니다.</Text>
- <Text style={[s.section,isDark&&{color:"#FFFFFF"}]}>이용 안내</Text><Pressable style={[s.menuItem,isDark&&{backgroundColor:"#111111",borderColor:"#383838"}]} onPress={()=>router.push("/help")}><Ionicons name="help-circle-outline" size={21} color={C.purple}/><Text style={[s.menuText,isDark&&{color:"#FFFFFF"}]}>도움말</Text><Ionicons name="chevron-forward" size={18} color={C.muted}/></Pressable>
- <Pressable style={[s.menuItem,isDark&&{backgroundColor:"#111111",borderColor:"#383838"}]} onPress={()=>router.push("/service-terms")}><Ionicons name="document-text-outline" size={21} color={C.purple}/><Text style={[s.menuText,isDark&&{color:"#FFFFFF"}]}>서비스 약관</Text><Ionicons name="chevron-forward" size={18} color={C.muted}/></Pressable>
- <View style={[s.menuItem,isDark&&{backgroundColor:"#111111",borderColor:"#383838"}]}><Text style={[s.menuText,isDark&&{color:"#FFFFFF"}]}>버전</Text><Text style={s.small}>{Constants.expoConfig?.version||"확인되지 않음"}</Text></View>
- <Pressable style={[s.menuItem,isDark&&{backgroundColor:"#111111",borderColor:"#383838"}]} onPress={()=>Alert.alert("인증 초기화","현재 로그인 인증을 초기화하고 로그아웃합니다. 다시 이용하려면 계정으로 로그인해야 합니다.",[{text:"취소",style:"cancel"},{text:"초기화",style:"destructive",onPress:async()=>{if(supabase){const {error}=await supabase.auth.signOut({scope:"local"});if(error)Alert.alert("초기화 실패",getUserErrorMessage(error));else router.replace("/account");}}}])}><Ionicons name="refresh-circle-outline" size={21} color={C.purple}/><Text style={[s.menuText,isDark&&{color:"#FFFFFF"}]}>인증 초기화</Text><Ionicons name="chevron-forward" size={18} color={C.muted}/></Pressable>
- 
- <Modal transparent visible={modeOpen} animationType="none" onRequestClose={()=>setModeOpen(false)}><Pressable style={s.shade} onPress={()=>setModeOpen(false)}><View style={[s.picker,isDark&&{backgroundColor:"#111111"}]}><Text style={s.section}>다크모드</Text>{([{v:"system",t:"기기 옵션에 따름"},{v:"light",t:"해제"},{v:"dark",t:"설정"}] as const).map(x=><Pressable key={x.v} style={[s.choice,isDark&&{borderColor:"#383838"}]} onPress={()=>chooseMode(x.v)}><Text style={[s.menuText,isDark&&{color:"#FFFFFF"}]}>{x.t}</Text>{mode===x.v&&<Ionicons name="checkmark" color={C.purple} size={20}/>}</Pressable>)}</View></Pressable></Modal>
+ :menu==="notifications"?<ScrollView contentContainerStyle={s.scroll}>
+  {notificationPermission!=="granted"&&<View style={s.banner}>
+   <View style={{flex:1,minWidth:0,gap:2}}><Text style={s.bannerTitle}>{notificationPermission==="denied"?"휴대폰 알림이 꺼져 있어요":"휴대폰 알림을 허용해 주세요"}</Text><Text style={s.rowDesc}>켜야 아래 알림을 받을 수 있어요</Text></View>
+   <Pressable onPress={configureNotificationPermission} accessibilityRole="button" style={[s.smallButton,{backgroundColor:"#FFFFFF"}]}><Text style={s.smallButtonText}>{notificationPermission==="denied"?"설정 열기":"허용하기"}</Text></Pressable>
+  </View>}
+  {group(null,row("푸시 알림 받기",undefined,{desc:"끄면 아래 알림을 모두 받지 않아요",right:toggle(pushEnabled,v=>{void updatePushEnabled(v);},"푸시 알림 받기")}))}
+  {pushEnabled&&<>
+   {band}
+   {group("커뮤니티 · 공지",([{k:"announcements",t:"발레메이트 공지사항"},{k:"postComments",t:"내 글에 달린 댓글"},{k:"bookmarkComments",t:"북마크한 글의 새 댓글"}] as const).map(x=>row(x.t,undefined,{right:toggle(alerts[x.k],v=>{void updateAlert(x.k,v);},x.t)})))}
+   {band}
+   {group("찜한 학원 소식",([{k:"favoriteNotices",t:"학원 공지·소식"},{k:"favoritePrices",t:"수강료가 바뀌었을 때"},{k:"favoriteSchedules",t:"시간표가 바뀌었을 때"}] as const).map(x=>row(x.t,undefined,{right:toggle(alerts[x.k],v=>{void updateAlert(x.k,v);},x.t)})))}
+  </>}
  </ScrollView>
- :menu==="notices"?<ScrollView contentContainerStyle={s.content}>{!items.length?<View style={s.empty}><Ionicons name="megaphone-outline" size={30} color={C.muted}/><Text style={[s.emptyText,isDark&&{color:"#D0D0D0"}]}>등록된 공지사항이 없습니다.</Text></View>:items.map((x,i)=><Pressable key={String(x.id||i)} style={[s.item,isDark&&{backgroundColor:"#111111",borderColor:"#383838"}]} onPress={()=>Alert.alert(x.title,x.body)}><Text style={[s.itemTitle,isDark&&{color:"#FFFFFF"}]}>{x.title}</Text><Text style={[s.itemBody,isDark&&{color:"#D0D0D0"}]} numberOfLines={3}>{x.body}</Text><Text style={s.small}>{x.created_at?new Date(x.created_at).toLocaleDateString("ko-KR"):""}</Text></Pressable>)}</ScrollView>
- :menu==="noticeDetail"?<ScrollView contentContainerStyle={s.content}>{items[0]?<View style={[s.item,isDark&&{backgroundColor:"#111111",borderColor:"#383838"}]}><Text style={[s.itemTitle,isDark&&{color:"#FFFFFF"}]}>{items[0].title}</Text><Text style={[s.itemBody,{fontSize:14,lineHeight:23},isDark&&{color:"#D0D0D0"}]}>{items[0].body}</Text><Text style={[s.small,{marginTop:14}]}>{items[0].created_at?new Date(items[0].created_at).toLocaleDateString("ko-KR"):""}</Text></View>:<View style={s.empty}><Text style={s.emptyText}>해당 공지사항을 찾을 수 없습니다.</Text></View>}</ScrollView>
- :<ScrollView contentContainerStyle={s.content}>{menu==="activity"&&<View style={s.tabs}>{(["posts","comments","reviews"] as const).map((v,i)=><Pressable key={v} accessibilityRole="tab" accessibilityState={{selected:activity===v}} style={[s.tab,{borderWidth:1,borderColor:activity===v?C.purple:isDark?"#383838":C.line,backgroundColor:activity===v?(isDark?"#38284F":C.pale):(isDark?"#111111":"#FFFFFF")}]} onPress={()=>setActivity(v)}><Text style={[s.tabText,{color:activity===v?(isDark?"#D9C5FF":C.purple):(isDark?"#B8B3C2":C.muted),fontWeight:activity===v?"900":"700"}]}>{["작성 글","댓글","리뷰"][i]}</Text>{activity===v&&<View style={{width:5,height:5,borderRadius:3,backgroundColor:C.purple,marginTop:4}}/>}</Pressable>)}</View>}
- {!items.length?<Text style={s.emptyText}>표시할 내용이 없습니다.</Text>:items.map((x,i)=><Pressable key={String(x.id||i)} style={s.item} onPress={()=>{if(menu==="bookmarks"||activity==="posts")openPost(x.id);else if(activity==="comments")openPost(x.post_id);else router.push({pathname:"/",params:{studioId:x.studio_id}});}}><Text style={s.itemTitle}>{activity==="comments"?(x.community_posts?.title||"댓글 작성 글"):activity==="reviews"?(x.studios?.name||"학원 리뷰"):x.title}</Text><Text style={s.itemBody} numberOfLines={2}>{displayCommunityContent(x.content)}</Text><Text style={s.small}>{x.created_at?new Date(x.created_at).toLocaleDateString("ko-KR"):""}</Text></Pressable>)}</ScrollView>}
+ :menu==="account"?<ScrollView contentContainerStyle={s.scroll}>
+  {group("로그인",<>{row("로그인 방식 · 계정 연결",()=>router.push("/account"),{value:loginMethod})}{row(providers.length&&!username?"비밀번호 설정":"비밀번호 변경",()=>router.push("/password"))}</>)}
+  {band}
+  {group("보안",row("앱을 열 때마다 다시 로그인",undefined,{desc:"켜면 지금 로그아웃되고, 다음부터 앱을 열 때마다 로그인해야 해요",right:toggle(locked,()=>toggleLock(),"앱을 열 때마다 다시 로그인")}))}
+  {band}
+  {group(null,<>{row("로그아웃",()=>Alert.alert("로그아웃","이 폰에서 로그아웃할까요?",[{text:"취소",style:"cancel"},{text:"로그아웃",style:"destructive",onPress:async()=>{if(supabase){const {error}=await supabase.auth.signOut({scope:"local"});if(error)Alert.alert("로그아웃 실패",getUserErrorMessage(error));else router.replace("/account");}}}]),{chevron:false})}{row("회원 탈퇴",()=>router.push("/account"),{danger:true})}</>)}
+ </ScrollView>
+ :menu==="notices"?<ScrollView contentContainerStyle={s.scroll}><View style={s.list}>{!items.length?<View style={s.empty}><Text style={s.emptyText}>등록된 공지사항이 없어요.</Text></View>:items.map((x,i)=>listItem(String(x.id||i),()=>Alert.alert(x.title,x.body),<Text style={s.itemTitle} numberOfLines={1}>{x.title}</Text>,x.body,fmtDate(x.created_at)))}</View></ScrollView>
+ :menu==="noticeDetail"?<ScrollView contentContainerStyle={s.scroll}><View style={s.list}>{items[0]?<View style={{paddingVertical:24,gap:12}}><Text style={[s.itemTitle,{fontSize:19}]}>{items[0].title}</Text><Text style={s.itemDate}>{fmtDate(items[0].created_at)}</Text><Text style={[s.itemBody,{fontSize:15,lineHeight:24}]}>{items[0].body}</Text></View>:<View style={s.empty}><Text style={s.emptyText}>해당 공지사항을 찾을 수 없어요.</Text></View>}</View></ScrollView>
+ :<View style={{flex:1}}>
+  {menu==="activity"&&<View style={s.tabs}>{(["posts","comments","reviews"] as const).map((v,i)=>{const on=activity===v;return <Pressable key={v} accessibilityRole="tab" accessibilityState={{selected:on}} onPress={()=>setActivity(v)} style={s.tab}><Text style={[s.tabText,on&&s.tabTextOn]}>{["작성 글","댓글","리뷰"][i]}{counts[v]!==null?" "+counts[v]:""}</Text><View style={[s.tabLine,on&&{backgroundColor:palette.ink}]}/></Pressable>;})}</View>}
+  <ScrollView contentContainerStyle={s.scroll}><View style={s.list}>
+   {!items.length?<View style={s.empty}><Text style={s.emptyText}>{menu==="bookmarks"?"북마크한 글이 없어요.":activity==="posts"?"작성한 글이 없어요.":activity==="comments"?"작성한 댓글이 없어요.":"작성한 리뷰가 없어요."}</Text></View>
+   :items.map((x,i)=>menu==="activity"&&activity==="reviews"
+    ?listItem(String(x.id||i),()=>router.push({pathname:"/",params:{studioId:x.studio_id}}),<View style={{gap:4}}><Text style={s.itemTitle} numberOfLines={1}>{x.studios?.name||"학원 리뷰"}</Text><Text style={{fontSize:12,color:"#F2B544"}}>{"★".repeat(Math.max(0,Math.min(5,Number(x.rating)||0)))}{"☆".repeat(5-Math.max(0,Math.min(5,Number(x.rating)||0)))}</Text></View>,displayCommunityContent(x.content),fmtDate(x.created_at))
+    :listItem(String(x.id||i),()=>{if(menu==="bookmarks"||activity==="posts")openPost(x.id);else openPost(x.post_id);},<Text style={s.itemTitle} numberOfLines={1}>{activity==="comments"&&menu==="activity"?(x.community_posts?.title||"댓글 단 글"):x.title}</Text>,displayCommunityContent(x.content),fmtDate(x.created_at)))}
+   {menu==="activity"&&activity==="reviews"&&items.length>0&&<Text style={[s.rowDesc,{paddingTop:16}]}>리뷰를 누르면 그 학원 리뷰 탭으로 가서 고치거나 지울 수 있어요.</Text>}
+  </View></ScrollView>
+ </View>}
+ <Modal transparent visible={profileOpen} animationType="fade" statusBarTranslucent onRequestClose={()=>setProfileOpen(false)}>
+  <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":undefined}>
+   <Pressable style={{flex:1,backgroundColor:"rgba(37,34,56,0.45)"}} onPress={()=>setProfileOpen(false)} accessibilityRole="button" accessibilityLabel="닫기"/>
+   <View style={[s.sheet,{paddingBottom:Math.max(24,insets.bottom+16)}]}>
+    <View style={s.grabber}/>
+    <Text style={s.sheetTitle}>프로필 수정</Text>
+    <Pressable onPress={changeProfilePhoto} disabled={avatarUploading} accessibilityRole="button" style={{alignItems:"center",gap:8}}>
+     {avatarUrl?<Image source={{uri:avatarUrl}} style={s.avatarLarge}/>:<View style={[s.avatarLarge,{alignItems:"center",justifyContent:"center"}]}><Ionicons name="person" size={32} color={C.purple}/></View>}
+     <Text style={{fontSize:13,fontWeight:"700",color:C.purple}}>{avatarUploading?"저장 중…":"사진 바꾸기"}</Text>
+    </Pressable>
+    <View style={{gap:8}}>
+     <Text style={s.fieldLabel}>닉네임</Text>
+     <View style={{flexDirection:"row",gap:8}}>
+      <TextInput value={editDisplay} onChangeText={value=>{setEditDisplay(value);setNicknameCheck("idle");setCheckedNickname("");setNicknameCheckMessage("");}} maxLength={20} placeholder="닉네임 (2~20자)" placeholderTextColor={palette.sub} style={[s.input,editDisplay.trim()?{borderColor:palette.brand}:null]}/>
+      <Pressable onPress={checkNickname} disabled={nicknameCheck==="checking"||profileSaving} accessibilityRole="button" style={s.checkButton}><Text style={s.smallButtonText}>{nicknameCheck==="checking"?"확인 중…":"중복확인"}</Text></Pressable>
+     </View>
+     <Text style={{fontSize:12,color:nicknameCheck==="available"?"#18794E":nicknameCheck==="taken"||nicknameCheck==="error"?"#C2413A":palette.sub}}>{nicknameCheck==="available"?"✓ ":""}{nicknameCheckMessage||"2~20자 · 중복확인 후 저장할 수 있어요"}</Text>
+    </View>
+    {(()=>{const disabled=profileSaving||nicknameCheck!=="available"||checkedNickname!==editDisplay.trim();return <Pressable onPress={saveProfile} disabled={disabled} accessibilityRole="button" style={[s.primary,disabled&&{opacity:0.4}]}><Text style={s.primaryText}>{profileSaving?"저장 중…":"저장"}</Text></Pressable>;})()}
+   </View>
+  </KeyboardAvoidingView>
+ </Modal>
  </SafeAreaView>;
 }
-const createS=(dark:boolean)=>StyleSheet.create(themeStyles({safe:{flex:1,backgroundColor:C.bg},header:{height:54,paddingHorizontal:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between",borderBottomWidth:1,borderColor:C.line},heading:{fontSize:17,fontWeight:"700",color:C.ink},content:{padding:16,paddingBottom:48},section:{fontSize:14,fontWeight:"700",color:C.ink,marginTop:16,marginBottom:10},account:{backgroundColor:"#fff",borderRadius:12,borderWidth:1,borderColor:C.line,padding:10,minHeight:62,flexDirection:"row",alignItems:"center",gap:9,marginBottom:14},avatar:{width:24,height:24,borderRadius:12,backgroundColor:C.pale,alignItems:"center",justifyContent:"center",overflow:"hidden"},avatarImage:{width:24,height:24,borderRadius:12,backgroundColor:C.pale,resizeMode:"cover"},display:{fontSize:16,fontWeight:"700",color:C.ink},small:{fontSize:10,color:C.muted},provider:{fontSize:9,color:"#18875B",fontWeight:"700"},menuItem:{minHeight:58,backgroundColor:"#fff",borderBottomWidth:1,borderColor:C.line,paddingHorizontal:13,flexDirection:"row",alignItems:"center",gap:12},menuText:{flex:1,fontSize:14,fontWeight:"700",color:C.ink},accountLink:{alignItems:"center",padding:18},notice:{fontSize:12,color:C.muted,lineHeight:19,backgroundColor:C.pale,padding:12,borderRadius:12,marginTop:12},permissionButton:{minHeight:48,flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingHorizontal:14,borderRadius:11,borderWidth:1,borderColor:C.line,marginTop:12,backgroundColor:"#fff"},permissionGranted:{backgroundColor:"#F1FBF5",borderColor:"#CDEBD8"},permissionButtonText:{fontSize:13,fontWeight:"700",color:C.ink},settingGroup:{backgroundColor:"#fff",borderRadius:12,borderWidth:1,borderColor:C.line,overflow:"hidden"},groupLabel:{fontSize:12,color:C.muted,padding:12,backgroundColor:"#F0EEF4"},settingRow:{minHeight:56,paddingHorizontal:14,flexDirection:"row",alignItems:"center",justifyContent:"space-between",borderTopWidth:1,borderColor:C.line},settingText:{fontSize:14,color:C.ink,fontWeight:"700"},shade:{flex:1,backgroundColor:"rgba(12,8,20,.62)",justifyContent:"center",padding:25},picker:{backgroundColor:"#fff",borderRadius:17,padding:16},choice:{height:48,flexDirection:"row",alignItems:"center",justifyContent:"space-between",borderBottomWidth:1,borderColor:C.line},tabs:{flexDirection:"row",gap:8,marginBottom:12},tab:{flex:1,padding:10,borderRadius:10,backgroundColor:"#fff",alignItems:"center"},tabActive:{backgroundColor:C.pale},tabText:{fontSize:12,color:C.muted,fontWeight:"700"},tabTextActive:{color:C.purple},item:{backgroundColor:"#fff",borderRadius:12,borderWidth:1,borderColor:C.line,padding:13,marginBottom:9},itemTitle:{fontSize:14,fontWeight:"700",color:C.ink},itemBody:{fontSize:12,color:palette.muted,marginTop:6,lineHeight:18},empty:{flex:1,alignItems:"center",justifyContent:"center",gap:10},emptyText:{fontSize:13,color:C.muted,textAlign:"center",padding:22}},dark));;
+const createS=(dark:boolean)=>StyleSheet.create(themeStyles({
+ safe:{flex:1,backgroundColor:palette.surface},
+ scroll:{paddingBottom:120},
+ profile:{paddingHorizontal:16,paddingTop:24,paddingBottom:24,gap:20},
+ avatar:{width:56,height:56,borderRadius:28,backgroundColor:palette.brandPale},
+ avatarLarge:{width:80,height:80,borderRadius:40,backgroundColor:palette.brandPale},
+ name:{fontSize:19,fontWeight:"700",color:palette.ink},
+ smallButton:{height:34,paddingHorizontal:12,borderRadius:8,borderWidth:1,borderColor:palette.stroke,justifyContent:"center"},
+ smallButtonText:{fontSize:13,fontWeight:"700",color:palette.ink},
+ stats:{flexDirection:"row",borderRadius:12,backgroundColor:palette.surfaceMuted,paddingVertical:16},
+ stat:{flex:1,alignItems:"center",gap:2},
+ statDivider:{borderRightWidth:1,borderRightColor:palette.stroke},
+ statNum:{fontSize:19,fontWeight:"700",color:palette.ink},
+ statLabel:{fontSize:12,color:palette.muted},
+ band:{height:8,backgroundColor:"#F5F3F8"},
+ group:{paddingHorizontal:16,paddingTop:8,paddingBottom:8},
+ groupLabel:{fontSize:13,fontWeight:"700",color:palette.sub,paddingTop:12,paddingBottom:4},
+ row:{minHeight:52,flexDirection:"row",alignItems:"center",gap:8},
+ rowText:{fontSize:15,color:palette.ink},
+ rowDesc:{fontSize:12,lineHeight:18,color:palette.sub},
+ rowValue:{fontSize:13,color:palette.sub},
+ banner:{flexDirection:"row",alignItems:"center",gap:12,paddingLeft:16,paddingRight:12,paddingVertical:14,backgroundColor:"#FDECEA"},
+ bannerTitle:{fontSize:14,fontWeight:"700",color:palette.ink},
+ tabs:{flexDirection:"row",paddingHorizontal:8,borderBottomWidth:1,borderBottomColor:palette.line},
+ tab:{flex:1,alignItems:"center",paddingTop:12},
+ tabText:{fontSize:14,fontWeight:"500",color:palette.sub},
+ tabTextOn:{fontWeight:"700",color:palette.ink},
+ tabLine:{alignSelf:"stretch",height:2,marginTop:10,borderRadius:1,backgroundColor:"transparent"},
+ list:{paddingHorizontal:16},
+ item:{paddingVertical:16,gap:6,borderBottomWidth:1,borderBottomColor:palette.line},
+ itemTitle:{fontSize:15,fontWeight:"700",color:palette.ink},
+ itemBody:{fontSize:14,lineHeight:21,color:palette.muted},
+ itemDate:{fontSize:12,color:palette.sub},
+ empty:{alignItems:"center",paddingVertical:48},
+ emptyText:{fontSize:14,color:palette.sub},
+ sheet:{backgroundColor:palette.surface,borderTopLeftRadius:24,borderTopRightRadius:24,paddingHorizontal:16,paddingTop:12,gap:16},
+ grabber:{alignSelf:"center",width:36,height:4,borderRadius:2,backgroundColor:palette.stroke},
+ sheetTitle:{fontSize:19,fontWeight:"700",color:palette.ink},
+ fieldLabel:{fontSize:13,fontWeight:"700",color:palette.muted},
+ input:{flex:1,minWidth:0,height:48,borderRadius:12,borderWidth:1,borderColor:palette.stroke,paddingHorizontal:16,fontSize:15,color:palette.ink},
+ checkButton:{height:48,paddingHorizontal:14,borderRadius:12,borderWidth:1,borderColor:palette.stroke,justifyContent:"center"},
+ primary:{height:48,borderRadius:12,backgroundColor:palette.brand,alignItems:"center",justifyContent:"center"},
+ primaryText:{fontSize:15,fontWeight:"700",color:"#FFFFFF"},
+},dark));
