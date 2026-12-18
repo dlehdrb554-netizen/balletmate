@@ -10,6 +10,7 @@ import { supabase } from "../lib/supabase";
 import * as Notifications from "expo-notifications";
 import { trackEvent, trackScreenView } from "../lib/analytics";
 import { FLOATING_NAV_SIDE, FLOATING_NAV_HEIGHT, floatingNavBottom } from "../lib/layout";
+import { palette } from "../lib/tokens";
 
 Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAlert:true,shouldPlaySound:true,shouldShowBanner:true,shouldShowList:true,shouldSetBadge:false})});
 
@@ -74,7 +75,7 @@ function BottomNavigation(){
     {key:"community",label:"커뮤니티",icon:TAB_ICONS.community,activeIcon:TAB_ICONS.communityActive,active:pathname==="/community",onPress:()=>router.navigate("/community")},
     {key:"mypage",label:"마이",icon:TAB_ICONS.my,activeIcon:TAB_ICONS.myActive,active:pathname==="/mypage"||pathname==="/account" /* 비로그인 시 마이 → 로그인 화면 */,onPress:()=>router.navigate("/mypage")},
   ] as {key:string;label:string;icon:ImageSourcePropType;activeIcon?:ImageSourcePropType;active:boolean;onPress:()=>void}[];
-  const activeColor="#7A5CF8";
+  const activeColor=palette.brand;
   const inactiveLabel=dark?"#AAA3B5":"#747678";
   const bottom=floatingNavBottom(insets.bottom);
   const pill=<View style={[styles.navPill,isMapHome?{backgroundColor:dark?"rgba(36,33,44,0.9)":"rgba(255,255,255,0.9)",borderWidth:StyleSheet.hairlineWidth,borderColor:dark?"rgba(255,255,255,0.14)":"rgba(17,17,17,0.08)",elevation:0 /* frosted look without a native blur view; Android draws elevation through translucent fills */}:{backgroundColor:dark?"#24212C":"#FFFFFF"}]}>
@@ -93,7 +94,7 @@ function BottomNavigation(){
   </View>;
   if(isMapHome&&mapSheetRaised)return null;
   if(isMapHome)return <View pointerEvents="box-none" style={{position:"absolute",left:FLOATING_NAV_SIDE,right:FLOATING_NAV_SIDE,bottom}}>{pill}</View>;
-  return <View style={{backgroundColor:dark?"#101010":"#FAF9FC",paddingHorizontal:FLOATING_NAV_SIDE,paddingTop:8,paddingBottom:bottom}}>{pill}</View>;
+  return <View style={{backgroundColor:dark?"#101010":palette.bg,paddingHorizontal:FLOATING_NAV_SIDE,paddingTop:8,paddingBottom:bottom}}>{pill}</View>;
 }
 
 const TAB_ICONS={
@@ -185,7 +186,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{flex:1}}>
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <StatusBar style={showSplash||colorScheme==="dark"?"light":"dark"}/>
-      <View style={{flex:1}}><Stack initialRouteName="index" screenOptions={{headerShown:false,animation:"none",freezeOnBlur:false,contentStyle:{backgroundColor:colorScheme==="dark"?"#101010":"#FAF9FC"}}}><Stack.Screen name="studio-manager" options={{animation:"none",presentation:"modal",contentStyle:{backgroundColor:colorScheme==="dark"?"#101010":"#FAF9FC"}}}/></Stack><BottomNavigation/></View>
+      <View style={{flex:1}}><Stack initialRouteName="index" screenOptions={{headerShown:false,animation:"none",freezeOnBlur:false,contentStyle:{backgroundColor:colorScheme==="dark"?"#101010":palette.bg}}}><Stack.Screen name="studio-manager" options={{animation:"none",presentation:"modal",contentStyle:{backgroundColor:colorScheme==="dark"?"#101010":palette.bg}}}/></Stack><BottomNavigation/></View>
       {showSplash&&<View style={styles.splash}><Image source={require("../assets/icon.png")} style={styles.splashLogo} resizeMode="contain"/><Text style={styles.splashTagline}>발레 생활을 더 편리하게</Text><Text style={styles.splashBrand}>Balletmate</Text></View>}
     </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -210,15 +211,15 @@ const styles=StyleSheet.create({
   navIcon:{width:20,height:20},
   navAvatar:{width:20,height:20,borderRadius:10,borderWidth:1.5,borderColor:"#ABABAB"},
   navLabel:{fontSize:12,fontWeight:"700"},
-  navBadge:{position:"absolute",top:-4,right:-6,minWidth:14,height:14,paddingHorizontal:3,borderRadius:7,backgroundColor:"#7A5CF8",alignItems:"center",justifyContent:"center"},
+  navBadge:{position:"absolute",top:-4,right:-6,minWidth:14,height:14,paddingHorizontal:3,borderRadius:7,backgroundColor:palette.brand,alignItems:"center",justifyContent:"center"},
   navBadgeText:{fontSize:8,fontWeight:"400",letterSpacing:-0.08,color:"#FFFFFF",includeFontPadding:false},
   splash:{...StyleSheet.absoluteFillObject,backgroundColor:"#641B4D",alignItems:"center",justifyContent:"center",zIndex:100,elevation:100},
   splashLogo:{width:112,height:112,marginBottom:24},
   splashTagline:{fontSize:15,fontWeight:"600",color:"#F5EAF2",letterSpacing:0.3},
   splashBrand:{fontSize:30,fontWeight:"900",color:"#FFFFFF",letterSpacing:1.2,marginTop:8},
-  crashFallback:{flex:1,backgroundColor:"#FAF9FC",justifyContent:"center",padding:24,gap:14},
-  title:{fontSize:20,fontWeight:"800",color:"#252238"},
-  message:{fontSize:13,color:"#625E70"},
-  button:{backgroundColor:"#653BB7",borderRadius:12,padding:14,alignItems:"center"},
+  crashFallback:{flex:1,backgroundColor:palette.bg,justifyContent:"center",padding:24,gap:14},
+  title:{fontSize:20,fontWeight:"800",color:palette.ink},
+  message:{fontSize:13,color:palette.muted},
+  button:{backgroundColor:palette.brand,borderRadius:12,padding:14,alignItems:"center"},
   buttonText:{color:"#fff",fontWeight:"800"}
 });

@@ -2,6 +2,7 @@ import React from "react";
 import {Alert, Linking, Pressable, StyleSheet, Text, View, useColorScheme} from "react-native";
 import {SafeAreaView} from "react-native-safe-area-context";
 import {useRouter} from "expo-router";
+import { palette } from "../lib/tokens";
 
 const POLICY_URL="https://dlehdrb554-netizen.github.io/balletmate/privacy-policy.html";
 
@@ -22,17 +23,17 @@ export default function Privacy(){
  </SafeAreaView>;
 }
 const s=StyleSheet.create({
- safe:{flex:1,backgroundColor:"#FAF9FC"},
+ safe:{flex:1,backgroundColor:palette.bg},
  dark:{backgroundColor:"#101010"},
- header:{padding:16,borderBottomWidth:1,borderColor:"#EAE7F0"},
+ header:{padding:16,borderBottomWidth:1,borderColor:palette.line},
  darkBorder:{borderColor:"#383838"},
- back:{fontSize:12,color:"#653BB7",fontWeight:"800"},
- title:{fontSize:20,fontWeight:"900",color:"#252238",marginTop:12},
+ back:{fontSize:12,color:palette.brand,fontWeight:"800"},
+ title:{fontSize:20,fontWeight:"900",color:palette.ink,marginTop:12},
  lightText:{color:"#FFFFFF"},
  body:{padding:20},
  description:{fontSize:14,lineHeight:22,color:"#4E4A5C"},
- button:{marginTop:20,padding:15,borderRadius:12,backgroundColor:"#653BB7",alignItems:"center"},
+ button:{marginTop:20,padding:15,borderRadius:12,backgroundColor:palette.brand,alignItems:"center"},
  buttonText:{fontSize:14,fontWeight:"900",color:"#FFFFFF"},
- note:{fontSize:12,lineHeight:19,color:"#625E70",marginTop:14},
+ note:{fontSize:12,lineHeight:19,color:palette.muted,marginTop:14},
  mutedDark:{color:"#C2BDCC"}
 });

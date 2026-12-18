@@ -3,6 +3,7 @@ import { Alert, Image, Modal, Pressable, StyleSheet, Text, View, type StyleProp,
 import BottomSheet, { BottomSheetFlatList, BottomSheetFooter, type BottomSheetBackgroundProps, type BottomSheetFooterProps, type BottomSheetHandleProps } from "@gorhom/bottom-sheet";
 import Animated, { Extrapolation, FadeIn, interpolate, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { fetchStudioSortCounts, type StudioSortCounts } from "../lib/studioSortCounts";
+import { palette } from "../lib/tokens";
 
 /**
  * 지도 위 학원 목록 바텀시트 (Figma `mian` › "학원 목록 — 지도 위 바텀시트로 통합").
@@ -75,7 +76,7 @@ type Props<T extends StudioListItem> = {
   onRaisedChange?: (raised: boolean) => void;
 };
 
-const PURPLE = "#7A5CF8";
+const PURPLE = palette.brand;
 const ICONS = {
   save: require("../assets/ui/tab-saved.png"),
   saveActive: require("../assets/ui/tab-saved-active.png"),

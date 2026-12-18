@@ -9,6 +9,7 @@ import { supabase } from "../lib/supabase";
 import AdminCommunityReports from "../components/AdminCommunityReports";
 import AdminStudioReviewReports from "../components/AdminStudioReviewReports";
 import AdminAppNotices from "../components/AdminAppNotices";
+import { palette } from "../lib/tokens";
 
 
 type StudioRow = {
@@ -20,7 +21,7 @@ type StudioRow = {
 
 const blank = {name:"",latitude:"",longitude:"",district:"",address:"",phone:"",website_url:"",source_url:"",source_name:"",verified_at:"",adult_classes:true,kids_classes:false,is_active:false};
 const STUDIO_PAGE_SIZE = 20;
-const c = {ink:"#252238",muted:"#625E70",purple:"#653BB7",pale:"#F2ECFF",line:"#E9E2F2",white:"#FFFFFF",bg:"#FBF9FF"};
+const c = {ink:palette.ink,muted:palette.muted,purple:palette.brand,pale:palette.brandPale,line:palette.line,white:"#FFFFFF",bg:palette.bg};
 const isValidStudioHomepageUrl=(value:string):boolean=>{
   if(!value.trim())return true;
   try{
@@ -587,12 +588,12 @@ export default function Admin() {
         {adminTab==="community"&&<View style={styles.panel}><AdminCommunityReports /></View>}
         {adminTab==="reviewReports"&&<View style={styles.panel}><AdminStudioReviewReports /></View>}
         {adminTab==="notices"&&<View style={styles.panel}><AdminAppNotices /></View>}
-        {adminTab==="studioChanges"&&<View style={styles.panel}><View style={styles.listHead}><Text style={styles.heading}>학원 정보·사진 변경 알림</Text><Pressable onPress={loadStudioChangeAlerts} disabled={studioChangeBusy}><Text style={styles.refresh}>{studioChangeBusy?"조회 중…":"새로고침"}</Text></Pressable></View>{studioChangeAlerts.length?studioChangeAlerts.map(item=><View key={item.id} style={{borderTopWidth:1,borderTopColor:"#E9E2F2",paddingTop:12,marginTop:12}}><View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><Text style={{fontSize:13,fontWeight:"900",color:"#252238",flex:1}}>{item.studio_name}</Text><Text style={{fontSize:10,color:item.read_at?"#625E70":"#653BB7",fontWeight:"800"}}>{item.read_at?"확인 완료":"미확인"}</Text></View><Text style={styles.hint}>{item.summary}</Text><Text style={styles.hint}>{new Date(item.created_at).toLocaleString("ko-KR")}</Text>{!item.read_at&&<Pressable onPress={()=>markStudioChangeRead(item.id)} style={{alignSelf:"flex-end",padding:9,backgroundColor:"#F2ECFF",borderRadius:9,marginTop:7}}><Text style={{fontSize:11,fontWeight:"800",color:"#653BB7"}}>확인 처리</Text></Pressable>}</View>):<Text style={styles.hint}>새로운 학원 변경 알림이 없습니다.</Text>}</View>}
+        {adminTab==="studioChanges"&&<View style={styles.panel}><View style={styles.listHead}><Text style={styles.heading}>학원 정보·사진 변경 알림</Text><Pressable onPress={loadStudioChangeAlerts} disabled={studioChangeBusy}><Text style={styles.refresh}>{studioChangeBusy?"조회 중…":"새로고침"}</Text></Pressable></View>{studioChangeAlerts.length?studioChangeAlerts.map(item=><View key={item.id} style={{borderTopWidth:1,borderTopColor:palette.line,paddingTop:12,marginTop:12}}><View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><Text style={{fontSize:13,fontWeight:"900",color:palette.ink,flex:1}}>{item.studio_name}</Text><Text style={{fontSize:10,color:item.read_at?palette.muted:palette.brand,fontWeight:"800"}}>{item.read_at?"확인 완료":"미확인"}</Text></View><Text style={styles.hint}>{item.summary}</Text><Text style={styles.hint}>{new Date(item.created_at).toLocaleString("ko-KR")}</Text>{!item.read_at&&<Pressable onPress={()=>markStudioChangeRead(item.id)} style={{alignSelf:"flex-end",padding:9,backgroundColor:palette.brandPale,borderRadius:9,marginTop:7}}><Text style={{fontSize:11,fontWeight:"800",color:palette.brand}}>확인 처리</Text></Pressable>}</View>):<Text style={styles.hint}>새로운 학원 변경 알림이 없습니다.</Text>}</View>}
         {adminTab==="approvedOwners"&&<View style={styles.panel}>
           <View style={styles.listHead}><Text style={styles.heading}>승인된 학원 관리자 ({approvedOwners.length})</Text><Pressable onPress={loadApprovedOwners} disabled={approvedOwnersBusy}><Text style={styles.refresh}>{approvedOwnersBusy?"조회 중…":"새로고침"}</Text></Pressable></View>
           <Text style={styles.hint}>학원별로 승인된 계정과 승인 시각을 확인합니다. 서비스 전체 운영자 권한과는 별개입니다.</Text>
-          {approvedOwnersBusy&&!approvedOwners.length?<ActivityIndicator color={c.purple}/>:approvedOwners.length?approvedOwners.map(item=><View key={item.studio_id} style={{borderTopWidth:1,borderTopColor:"#E9E2F2",paddingTop:12,marginTop:12}}>
-            <Text style={{fontSize:14,fontWeight:"900",color:"#252238"}}>{item.studio?.name||"학원 정보 없음"}</Text>
+          {approvedOwnersBusy&&!approvedOwners.length?<ActivityIndicator color={c.purple}/>:approvedOwners.length?approvedOwners.map(item=><View key={item.studio_id} style={{borderTopWidth:1,borderTopColor:palette.line,paddingTop:12,marginTop:12}}>
+            <Text style={{fontSize:14,fontWeight:"900",color:palette.ink}}>{item.studio?.name||"학원 정보 없음"}</Text>
             <Text style={styles.hint}>사업체: {item.business_name||"미등록"} · 대표자: {item.representative_name||"미등록"}</Text>
             <Text style={styles.hint}>학원 위치: {[item.studio?.district,item.studio?.address].filter(Boolean).join(" · ")||"정보 없음"}</Text>
             <Text style={styles.hint}>계정 ID: {item.user_id}</Text>
@@ -603,14 +604,14 @@ export default function Admin() {
         {adminTab==="owners"&&<View style={styles.panel}>
           <View style={styles.listHead}><Text style={styles.heading}>학원 관리자 권한 신청</Text><Pressable onPress={loadOwnerApplications} disabled={ownerReviewBusy}><Text style={styles.refresh}>{ownerReviewBusy?"조회 중…":"새로고침"}</Text></Pressable></View>
           <Text style={styles.hint}>공개 전화번호 확인, 대표 홈페이지·인스타그램 인증 코드 또는 직접 확인으로 운영 관계를 확인한 후 승인하세요. 사업자번호·대표자·주소·등록증은 수집하지 않습니다.</Text>
-          {ownerApplications.length?ownerApplications.map(item=><View key={item.id} style={{borderTopWidth:1,borderTopColor:"#E9E2F2",paddingTop:12,marginTop:12}}>
-            <Text style={{fontSize:14,fontWeight:"900",color:"#252238"}}>{item.studio_name}</Text>
+          {ownerApplications.length?ownerApplications.map(item=><View key={item.id} style={{borderTopWidth:1,borderTopColor:palette.line,paddingTop:12,marginTop:12}}>
+            <Text style={{fontSize:14,fontWeight:"900",color:palette.ink}}>{item.studio_name}</Text>
             <Text style={styles.hint}>확인 방법: {item.verification_method==="blog"?"네이버 블로그 인증":item.verification_method==="instagram"?"인스타그램 인증":item.verification_method==="phone"?"공개 전화 확인":"운영자 직접 확인"}</Text>
             {item.verification_method==="phone"&&<Text style={styles.hint}>학원 공개 전화번호: {item.public_phone||"전화번호 미등록 — 다른 방법으로 확인"}</Text>}
             {(item.verification_method==="blog"||item.verification_method==="instagram")&&<Text style={styles.hint}>인증 코드: {item.verification_code||"-"} · 공식 채널: {item.verification_url||"-"}</Text>}
             <Text style={styles.hint}>신청 시각: {new Date(item.created_at).toLocaleString("ko-KR")}</Text>
             <View style={{flexDirection:"row",flexWrap:"wrap",gap:7,marginTop:9}}>
-              {(item.verification_method==="blog"||item.verification_method==="instagram")&&<Pressable onPress={()=>openOwnerApplicationBlog(item)} style={{backgroundColor:"#F2ECFF",padding:10,borderRadius:9}}><Text style={{fontSize:11,fontWeight:"800",color:"#653BB7"}}>공식 채널 열기</Text></Pressable>}
+              {(item.verification_method==="blog"||item.verification_method==="instagram")&&<Pressable onPress={()=>openOwnerApplicationBlog(item)} style={{backgroundColor:palette.brandPale,padding:10,borderRadius:9}}><Text style={{fontSize:11,fontWeight:"800",color:palette.brand}}>공식 채널 열기</Text></Pressable>}
               <Pressable disabled={ownerReviewBusy} onPress={()=>reviewOwnerApplication(item,"approved")} style={{backgroundColor:"#EAF6EF",padding:10,borderRadius:9}}><Text style={{fontSize:11,fontWeight:"800",color:"#18794E"}}>승인</Text></Pressable>
               <Pressable disabled={ownerReviewBusy} onPress={()=>reviewOwnerApplication(item,"needs_info")} style={{backgroundColor:"#FFF7E8",padding:10,borderRadius:9}}><Text style={{fontSize:11,fontWeight:"800",color:"#8A641C"}}>추가 확인</Text></Pressable>
               <Pressable disabled={ownerReviewBusy} onPress={()=>reviewOwnerApplication(item,"rejected")} style={{backgroundColor:"#FFF1F1",padding:10,borderRadius:9}}><Text style={{fontSize:11,fontWeight:"800",color:"#A33342"}}>반려</Text></Pressable>

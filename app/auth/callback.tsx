@@ -6,6 +6,7 @@ import * as Linking from "expo-linking";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../lib/supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { palette } from "../../lib/tokens";
 
 export default function AuthCallback(){
  const isDark=useColorScheme()==="dark";
@@ -82,7 +83,7 @@ export default function AuthCallback(){
 
  return <SafeAreaView style={styles.safe}>
   <View style={styles.content}>
-   {!failed&&message!=="로그인이 완료되었습니다."?<ActivityIndicator size="large" color="#653BB7"/>:null}
+   {!failed&&message!=="로그인이 완료되었습니다."?<ActivityIndicator size="large" color={palette.brand}/>:null}
    <Text style={styles.title}>{failed?"로그인에 실패했습니다":message==="로그인이 완료되었습니다."?"로그인 완료":"인증 처리 중"}</Text>
    <Text style={styles.message}>{message}</Text>
    <Pressable style={styles.button} onPress={()=>router.replace(failed?"/account":nextRoute as any)}><Text style={styles.buttonText}>{failed?"계정 화면으로 돌아가기":"계속하기"}</Text></Pressable>
@@ -90,7 +91,7 @@ export default function AuthCallback(){
  </SafeAreaView>;
 }
 const createStyles=(dark:boolean)=>StyleSheet.create(themeStyles({
- safe:{flex:1,backgroundColor:"#FAF9FC"},content:{flex:1,alignItems:"center",justifyContent:"center",padding:28},
- title:{fontSize:20,fontWeight:"900",color:"#252238",marginTop:18},message:{fontSize:13,color:"#625E70",textAlign:"center",lineHeight:20,marginTop:10},
- button:{backgroundColor:"#653BB7",borderRadius:13,paddingVertical:14,paddingHorizontal:28,marginTop:26},buttonText:{color:"#fff",fontWeight:"900"}
+ safe:{flex:1,backgroundColor:palette.bg},content:{flex:1,alignItems:"center",justifyContent:"center",padding:28},
+ title:{fontSize:20,fontWeight:"900",color:palette.ink,marginTop:18},message:{fontSize:13,color:palette.muted,textAlign:"center",lineHeight:20,marginTop:10},
+ button:{backgroundColor:palette.brand,borderRadius:13,paddingVertical:14,paddingHorizontal:28,marginTop:26},buttonText:{color:"#fff",fontWeight:"900"}
 },dark));;

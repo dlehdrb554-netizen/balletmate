@@ -6,12 +6,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {supabase} from "../lib/supabase";
 import {useLocalSearchParams,useRouter} from "expo-router";
 import {TERMS_SECTIONS} from "./terms";
+import { palette } from "../lib/tokens";
 
 export const SIGNUP_CONSENT_STORAGE_KEY="balletmate.signupConsent.v1";
 export const TERMS_VERSION="2026-11-29-v2";
 export const PRIVACY_VERSION="2026-11-29";
 const PRIVACY_URL="https://dlehdrb554-netizen.github.io/balletmate/privacy-policy.html";
-const C={purple:"#653BB7",ink:"#252238",muted:"#625E70",line:"#EAE7F0",pale:"#F3F0FF"};
+const C={purple:palette.brand,ink:palette.ink,muted:palette.muted,line:palette.line,pale:palette.brandPale};
 const escapeHtml=(value:string)=>value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const TERMS_HTML=`<!doctype html><html lang="ko"><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><style>body{font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;color:#292536;line-height:1.8;padding:20px;margin:0;word-break:keep-all}h2{font-size:17px;margin:24px 0 8px}p{font-size:14px;white-space:pre-wrap;margin:0}</style></head><body><h1>발레메이트 서비스 이용약관</h1><p>아래 약관 전문을 끝까지 읽어 주세요.</p>${TERMS_SECTIONS.map(([title,body])=>`<h2>${escapeHtml(title)}</h2><p>${escapeHtml(body)}</p>`).join("")}</body></html>`;
 const SCROLL_SCRIPT=`(()=>{let sent=false;const check=()=>{const d=document.documentElement,b=document.body;const top=window.pageYOffset||d.scrollTop||b.scrollTop;const height=Math.max(d.scrollHeight,b.scrollHeight);if(top+window.innerHeight>=height-12&&!sent){sent=true;window.ReactNativeWebView.postMessage("BOTTOM");}};window.addEventListener("scroll",check,{passive:true});setTimeout(check,400);setTimeout(check,1200);})();true;`;
@@ -85,9 +86,9 @@ export default function SignupConsent(){
  </SafeAreaView>;
 }
 const styles=(dark:boolean)=>StyleSheet.create({
- safe:{flex:1,backgroundColor:dark?"#101014":"#FAF9FC"},
+ safe:{flex:1,backgroundColor:dark?"#101014":palette.bg},
  header:{paddingHorizontal:20,paddingTop:12,paddingBottom:18,borderBottomWidth:1,borderColor:dark?"#383342":C.line},
- back:{fontSize:13,fontWeight:"800",color:dark?"#B9A8FF":C.purple,paddingVertical:7},
+ back:{fontSize:13,fontWeight:"800",color:dark?palette.brandOnDark:C.purple,paddingVertical:7},
  title:{fontSize:24,fontWeight:"900",color:dark?"#F5F3FA":C.ink,marginTop:12},
  subtitle:{fontSize:13,lineHeight:20,color:dark?"#B8B2C4":C.muted,marginTop:8},
  body:{padding:20,paddingBottom:36},
@@ -99,8 +100,8 @@ const styles=(dark:boolean)=>StyleSheet.create({
  rowCopy:{flex:1},
  rowTitle:{fontSize:14,fontWeight:"900",color:dark?"#F5F3FA":C.ink},
  rowDescription:{fontSize:11,lineHeight:17,color:dark?"#B8B2C4":C.muted,marginTop:5},
- readHint:{fontSize:11,fontWeight:"800",color:dark?"#B9A8FF":C.purple,marginTop:7},
- arrow:{fontSize:24,color:dark?"#B9A8FF":C.purple,marginLeft:8},
+ readHint:{fontSize:11,fontWeight:"800",color:dark?palette.brandOnDark:C.purple,marginTop:7},
+ arrow:{fontSize:24,color:dark?palette.brandOnDark:C.purple,marginLeft:8},
  checkButton:{width:28,height:28,borderRadius:8,borderWidth:1.5,borderColor:dark?"#655B75":"#B8B1C5",alignItems:"center",justifyContent:"center",marginLeft:8},
  checked:{backgroundColor:C.purple,borderColor:C.purple},
  checkMark:{fontSize:18,fontWeight:"900",color:"transparent",lineHeight:21},

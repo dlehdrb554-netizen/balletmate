@@ -5,6 +5,7 @@ import {WebView} from "react-native-webview";
 import {useRouter} from "expo-router";
 import {Pressable} from "react-native";
 import {themeStyles} from "../lib/theme";
+import { palette } from "../lib/tokens";
 
 const LICENSES_URL="https://dlehdrb554-netizen.github.io/balletmate/open-source-licenses.html";
 
@@ -31,12 +32,12 @@ export default function Licenses(){
  </SafeAreaView>;
 }
 const createS=(dark:boolean)=>StyleSheet.create(themeStyles({
- safe:{flex:1,backgroundColor:dark?"#101014":"#FAF9FC"},
- header:{paddingHorizontal:18,paddingTop:12,paddingBottom:14,borderBottomWidth:1,borderColor:dark?"#383342":"#EAE7F0"},
- back:{fontSize:13,color:dark?"#B9A8FF":"#653BB7",fontWeight:"800",paddingVertical:6},
- title:{fontSize:21,fontWeight:"900",color:dark?"#F5F3FA":"#252238",marginTop:10},
- subtitle:{fontSize:12,lineHeight:18,color:dark?"#B8B2C4":"#625E70",marginTop:6},
- web:{flex:1,backgroundColor:dark?"#101014":"#FAF9FC"},
- loading:{flex:1,alignItems:"center",justifyContent:"center",padding:24,backgroundColor:dark?"#101014":"#FAF9FC"},
- loadingText:{fontSize:12,color:dark?"#D0CADB":"#625E70"}
+ safe:{flex:1,backgroundColor:dark?"#101014":palette.bg},
+ header:{paddingHorizontal:18,paddingTop:12,paddingBottom:14,borderBottomWidth:1,borderColor:dark?"#383342":palette.line},
+ back:{fontSize:13,color:dark?palette.brandOnDark:palette.brand,fontWeight:"800",paddingVertical:6},
+ title:{fontSize:21,fontWeight:"900",color:dark?"#F5F3FA":palette.ink,marginTop:10},
+ subtitle:{fontSize:12,lineHeight:18,color:dark?"#B8B2C4":palette.muted,marginTop:6},
+ web:{flex:1,backgroundColor:dark?"#101014":palette.bg},
+ loading:{flex:1,alignItems:"center",justifyContent:"center",padding:24,backgroundColor:dark?"#101014":palette.bg},
+ loadingText:{fontSize:12,color:dark?"#D0CADB":palette.muted}
 },dark));

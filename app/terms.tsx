@@ -3,6 +3,7 @@ import {themeStyles} from "../lib/theme";
 import {Pressable, ScrollView, StyleSheet, Text, View, useColorScheme} from "react-native";
 import {SafeAreaView} from "react-native-safe-area-context";
 import {useRouter} from "expo-router";
+import { palette } from "../lib/tokens";
 
 export const TERMS_SECTIONS: [string,string][] = [
  ["제1조. 발레메이트와 약관의 목적","발레메이트는 발레 학원 정보를 찾고, 이용 경험과 정보를 나누도록 돕는 서비스입니다. 이 약관은 서비스 이용 방법과 회원·운영자의 권리와 책임을 쉽게 안내하기 위해 마련되었습니다. 운영자는 이동규입니다."],
@@ -47,19 +48,19 @@ export default function Terms(){
  </SafeAreaView>;
 }
 const createS=(dark:boolean)=>StyleSheet.create(themeStyles({
- safe:{flex:1,backgroundColor:dark?"#101014":"#FAF9FC"},
- header:{paddingHorizontal:18,paddingTop:12,paddingBottom:16,borderBottomWidth:1,borderColor:dark?"#383342":"#EAE7F0"},
- back:{fontSize:13,color:dark?"#B9A8FF":"#653BB7",fontWeight:"800",paddingVertical:6},
- title:{fontSize:22,fontWeight:"900",color:dark?"#F5F3FA":"#252238",marginTop:10},
- subtitle:{fontSize:12,lineHeight:18,color:dark?"#B8B2C4":"#625E70",marginTop:6},
+ safe:{flex:1,backgroundColor:dark?"#101014":palette.bg},
+ header:{paddingHorizontal:18,paddingTop:12,paddingBottom:16,borderBottomWidth:1,borderColor:dark?"#383342":palette.line},
+ back:{fontSize:13,color:dark?palette.brandOnDark:palette.brand,fontWeight:"800",paddingVertical:6},
+ title:{fontSize:22,fontWeight:"900",color:dark?"#F5F3FA":palette.ink,marginTop:10},
+ subtitle:{fontSize:12,lineHeight:18,color:dark?"#B8B2C4":palette.muted,marginTop:6},
  body:{padding:17,paddingBottom:36},
  notice:{backgroundColor:dark?"#292337":"#F0EDFA",borderRadius:13,padding:14,marginBottom:8},
  noticeTitle:{fontSize:13,fontWeight:"900",color:dark?"#D8CCFF":"#5530A0"},
- noticeText:{fontSize:12,lineHeight:19,color:dark?"#D0CADB":"#625E70",marginTop:5},
+ noticeText:{fontSize:12,lineHeight:19,color:dark?"#D0CADB":palette.muted,marginTop:5},
  section:{marginTop:19},
- heading:{fontSize:14,fontWeight:"900",color:dark?"#F2EEF8":"#252238",marginBottom:7},
+ heading:{fontSize:14,fontWeight:"900",color:dark?"#F2EEF8":palette.ink,marginBottom:7},
  text:{fontSize:12,lineHeight:21,color:dark?"#D0C9DD":"#514D5D"},
  policyLink:{marginTop:28,padding:16,borderRadius:13,backgroundColor:dark?"#24212D":"#F0EDFA"},
- policyHint:{fontSize:12,lineHeight:19,color:dark?"#C9C3D8":"#625E70"},
+ policyHint:{fontSize:12,lineHeight:19,color:dark?"#C9C3D8":palette.muted},
  policyButton:{fontSize:13,fontWeight:"900",color:dark?"#B6A8FF":"#6650C8",marginTop:11}
 },dark));
