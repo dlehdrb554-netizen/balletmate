@@ -232,15 +232,19 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
   // Starts as "list" so a sheet that mounts with a studio already picked still rises to show it.
   const previousMode = useRef<"list" | "studio">("list");
   useEffect(() => {
-    if (previousMode.current === mode) return;
+    const modeChanged = previousMode.current !== mode;
     previousMode.current = mode;
     if (mode === "studio") {
-      requestAnimationFrame(() => { if (indexRef.current !== 1) sheetRef.current?.snapToIndex(1); });
-    } else {
+      // Raise for every newly selected studio, not only list → studio.
+      // A previously selected detail may have been collapsed by the user.
+      const frame = requestAnimationFrame(() => sheetRef.current?.snapToIndex(1));
+      return () => cancelAnimationFrame(frame);
+    }
+    if (modeChanged) {
       // The list is mounted again (so the sheet scrolls it, not the detail); restore where it was once rows are laid out.
       restoreOffset.current = listOffset.current;
     }
-  }, [mode]);
+  }, [mode, selected?.id]);
 
   const handleChange = useCallback((next: number) => {
     setIndex(next);
