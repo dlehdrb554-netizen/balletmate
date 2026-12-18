@@ -77,25 +77,44 @@ export default function NotificationsScreen(){
     else if(data.noticeId)router.push({pathname:"/mypage",params:{open:"notices",noticeId:String(data.noticeId)}});
   };
   const formatDate=(value:string)=>{const date=new Date(value);return Number.isNaN(date.getTime())?"":date.toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});};
-  return <SafeAreaView edges={["top","bottom"]} style={[s.safe,{backgroundColor:colors.bg}]}>
-    <ScreenHeader title="알림" onBack={()=>router.back()} right={<Pressable onPress={clearAll} disabled={busy||items.length===0}><Text style={[s.readAll,{color:items.length? palette.brand:colors.muted}]}>모두 지우기</Text></Pressable>}/>
+  // 알림함 (Figma "알림함 · 최근 검색 · 기타 화면" ①~③, node 180:3168). 종류는 누르면 가는 곳(data)으로만 나눠 보여 준다.
+  const kindOf=(item:NotificationItem):{icon:keyof typeof Ionicons.glyphMap;label:string}=>{const d=item.data||{};if(d.studioId)return {icon:"megaphone-outline",label:"학원 소식"};if(d.postId)return {icon:"chatbox-outline",label:"커뮤니티"};if(d.noticeId)return {icon:"information-circle-outline",label:"공지"};return {icon:"notifications-outline",label:"알림"};};
+  const timeLabel=(value:string)=>{const date=new Date(value);const t=date.getTime();if(Number.isNaN(t))return "";const diff=Date.now()-t;if(diff<60000)return "방금";if(diff<3600000)return Math.floor(diff/60000)+"분 전";if(diff<86400000)return Math.floor(diff/3600000)+"시간 전";if(diff<172800000)return "어제";return formatDate(value);};
+  return <SafeAreaView edges={["top","bottom"]} style={[s.safe,{backgroundColor:palette.surface}]}>
+    <ScreenHeader title="알림" onBack={()=>router.back()} right={<Pressable onPress={clearAll} disabled={busy||items.length===0} hitSlop={8} accessibilityRole="button"><Text style={[s.readAll,{color:items.length?palette.brand:palette.sub}]}>모두 지우기</Text></Pressable>}/>
     {loading?<View style={s.center}><ActivityIndicator color={palette.brand}/></View>
-    :loadError?<View style={s.center}><Ionicons name="alert-circle-outline" size={30} color={colors.muted}/><Text style={[s.emptyText,{color:colors.muted}]}>{loadError}</Text><Pressable onPress={()=>void load()}><Text style={s.retry}>다시 시도</Text></Pressable></View>
-    :<FlatList data={items} keyExtractor={x=>x.id} contentContainerStyle={items.length?{padding:14,paddingBottom:28}:{flexGrow:1,justifyContent:"center"}} ListEmptyComponent={<View style={s.center}><Ionicons name="notifications-off-outline" size={34} color={colors.muted}/><Text style={[s.emptyText,{color:colors.muted}]}>새로운 알림이 없습니다.</Text></View>} renderItem={({item})=><Swipeable renderRightActions={()=> <Pressable onPress={()=>void removeItem(item)} style={s.swipeDelete}><Ionicons name="trash-outline" size={20} color="#FFFFFF"/><Text style={s.swipeText}>삭제</Text></Pressable>} overshootRight={false}>
-      <Pressable onPress={()=>void openItem(item)} style={[s.item,{backgroundColor:colors.card,borderColor:colors.line}]}>
-        <View style={s.itemTop}><View style={s.titleWrap}><Ionicons name="notifications-outline" size={17} color={palette.brand}/><Text style={[s.itemTitle,{color:colors.text}]} numberOfLines={2}>{item.title}</Text></View><Text style={[s.date,{color:colors.muted}]}>{formatDate(item.created_at)}</Text></View>
-        {!!item.body&&<Text style={[s.body,{color:colors.muted}]}>{item.body}</Text>}
+    :loadError?<View style={s.center}><View style={s.emptyIcon}><Ionicons name="alert-circle-outline" size={28} color={palette.sub}/></View><Text style={s.emptyTitle}>알림을 불러오지 못했어요</Text><Text style={s.emptyText}>{loadError}</Text><Pressable onPress={()=>void load()} hitSlop={8} accessibilityRole="button"><Text style={s.retry}>다시 시도</Text></Pressable></View>
+    :<FlatList data={items} keyExtractor={x=>x.id} contentContainerStyle={items.length?{paddingBottom:28}:{flexGrow:1}} ListFooterComponent={items.length?<Text style={s.swipeHint}>밀어서 지울 수 있어요</Text>:null} ListEmptyComponent={<View style={s.center}><View style={s.emptyIcon}><Ionicons name="notifications-off-outline" size={28} color={palette.sub}/></View><Text style={s.emptyTitle}>새로운 알림이 없어요</Text><Text style={s.emptyText}>학원 소식, 커뮤니티 댓글, 서비스 안내가 여기에 모여요.</Text></View>} renderItem={({item})=>{const kind=kindOf(item);const unread=!item.read_at;return <Swipeable renderRightActions={()=> <Pressable onPress={()=>void removeItem(item)} style={s.swipeDelete} accessibilityRole="button" accessibilityLabel="알림 삭제"><Text style={s.swipeText}>삭제</Text></Pressable>} overshootRight={false}>
+      <Pressable onPress={()=>void openItem(item)} style={[s.item,{backgroundColor:unread?palette.surfaceMuted:palette.surface}]} accessibilityRole="button" accessibilityLabel={`${kind.label}, ${item.title}${unread?", 읽지 않음":""}`}>
+        <View style={s.kindIcon}><Ionicons name={kind.icon} size={20} color={palette.brand}/></View>
+        <View style={{flex:1,minWidth:0,gap:4}}>
+          <View style={s.metaRow}><Text style={s.kindText}>{kind.label}</Text><Text style={s.date}>· {timeLabel(item.created_at)}</Text></View>
+          <Text style={[s.itemTitle,!unread&&{fontWeight:"500"}]} numberOfLines={2}>{item.title}</Text>
+          {!!item.body&&<Text style={s.body} numberOfLines={3}>{item.body}</Text>}
+        </View>
+        {unread&&<View style={s.dot}/>}
       </Pressable>
-    </Swipeable>}/>}
-    {undoItem&&<View style={s.snackbar}><Text style={s.snackText}>알림을 삭제했습니다.</Text><Pressable onPress={()=>void undoRemove()}><Text style={s.undoText}>실행 취소</Text></Pressable></View>}
+    </Swipeable>;}}/>}
+    {undoItem&&<View style={s.snackbar}><Text style={s.snackText}>알림을 지웠어요</Text><Pressable onPress={()=>void undoRemove()} hitSlop={8} accessibilityRole="button"><Text style={s.undoText}>되돌리기</Text></Pressable></View>}
   </SafeAreaView>;
 }
 const s=StyleSheet.create({
- safe:{flex:1},header:{height:56,paddingHorizontal:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between",borderBottomWidth:1},
- heading:{fontSize:18,fontWeight:"700"},readAll:{fontSize:12,fontWeight:"700"},center:{flex:1,alignItems:"center",justifyContent:"center",gap:10,padding:24},
- emptyText:{fontSize:13,fontWeight:"600",textAlign:"center"},retry:{color:palette.brand,fontSize:13,fontWeight:"700"},
- item:{borderWidth:1,borderRadius:14,padding:14,marginBottom:10},itemTop:{flexDirection:"row",alignItems:"flex-start",justifyContent:"space-between",gap:8},
- titleWrap:{flex:1,flexDirection:"row",alignItems:"flex-start",gap:7},dot:{width:7,height:7,borderRadius:4,marginTop:6},
- itemTitle:{fontSize:14,fontWeight:"700",flex:1},date:{fontSize:10,marginTop:2},body:{fontSize:12,lineHeight:18,marginTop:8},
- swipeDelete:{width:76,marginBottom:10,borderRadius:14,backgroundColor:"#D94A59",alignItems:"center",justifyContent:"center",gap:4},swipeText:{fontSize:11,fontWeight:"700",color:"#FFFFFF"},snackbar:{position:"absolute",left:14,right:14,bottom:18,minHeight:52,borderRadius:12,backgroundColor:"#292631",paddingHorizontal:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},snackText:{fontSize:12,fontWeight:"700",color:"#FFFFFF"},undoText:{fontSize:12,fontWeight:"700",color:"#D8C5FF"}
+ safe:{flex:1},
+ readAll:{fontSize:14,fontWeight:"700"},
+ center:{flex:1,alignItems:"center",justifyContent:"center",gap:8,padding:24,paddingBottom:120},
+ emptyIcon:{width:56,height:56,borderRadius:28,backgroundColor:palette.surfaceMuted,alignItems:"center",justifyContent:"center",marginBottom:4},
+ emptyTitle:{fontSize:17,fontWeight:"700",color:palette.ink,textAlign:"center"},
+ emptyText:{fontSize:13,lineHeight:20,color:palette.muted,textAlign:"center"},
+ retry:{color:palette.brand,fontSize:14,fontWeight:"700",marginTop:4},
+ item:{flexDirection:"row",alignItems:"flex-start",gap:12,paddingHorizontal:16,paddingVertical:16,borderBottomWidth:1,borderBottomColor:palette.line},
+ kindIcon:{width:36,height:36,borderRadius:18,backgroundColor:palette.brandPale,alignItems:"center",justifyContent:"center"},
+ metaRow:{flexDirection:"row",alignItems:"center",gap:4},
+ kindText:{fontSize:12,fontWeight:"700",color:palette.brand},
+ date:{fontSize:12,color:palette.sub},
+ itemTitle:{fontSize:15,lineHeight:21,fontWeight:"700",color:palette.ink},
+ body:{fontSize:13,lineHeight:19,color:palette.muted},
+ dot:{width:8,height:8,borderRadius:4,backgroundColor:palette.brand,marginTop:6},
+ swipeHint:{fontSize:12,color:palette.sub,textAlign:"center",paddingTop:16},
+ swipeDelete:{width:84,backgroundColor:"#C2413A",alignItems:"center",justifyContent:"center"},swipeText:{fontSize:14,fontWeight:"700",color:"#FFFFFF"},
+ snackbar:{position:"absolute",left:16,right:16,bottom:24,height:48,borderRadius:12,backgroundColor:palette.ink,paddingHorizontal:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},snackText:{fontSize:14,fontWeight:"500",color:"#FFFFFF"},undoText:{fontSize:14,fontWeight:"700",color:"#C9B8FF"}
 });

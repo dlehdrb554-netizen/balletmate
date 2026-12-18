@@ -4,6 +4,7 @@ import {Pressable, ScrollView, StyleSheet, Text, View, useColorScheme} from "rea
 import {SafeAreaView} from "react-native-safe-area-context";
 import {useRouter} from "expo-router";
 import { palette } from "../lib/tokens";
+import ScreenHeader from "../components/ScreenHeader";
 
 export const TERMS_SECTIONS: [string,string][] = [
  ["제1조. 발레메이트와 약관의 목적","발레메이트는 발레 학원 정보를 찾고, 이용 경험과 정보를 나누도록 돕는 서비스입니다. 이 약관은 서비스 이용 방법과 회원·운영자의 권리와 책임을 쉽게 안내하기 위해 마련되었습니다. 운영자는 이동규입니다."],
@@ -30,11 +31,8 @@ export default function Terms(){
  const s=useMemo(()=>createS(isDark),[isDark]);
  const router=useRouter();
  return <SafeAreaView style={s.safe}>
-  <View style={s.header}>
-   <Pressable onPress={()=>router.back()}><Text style={s.back}>‹ 돌아가기</Text></Pressable>
-   <Text style={s.title}>서비스 이용약관</Text>
-   <Text style={s.subtitle}>발레메이트를 이용하기 전에 알아둘 내용을 안내합니다.</Text>
-  </View>
+  <ScreenHeader title="서비스 이용약관" onBack={()=>router.back()}/>
+  <View style={s.header}><Text style={s.title}>서비스 이용약관</Text><Text style={s.subtitle}>발레메이트를 이용하기 전에 알아둘 내용을 안내합니다.</Text></View>
   <ScrollView contentContainerStyle={s.body}>
    <View style={s.notice}><Text style={s.noticeTitle}>쉽게 읽는 이용 안내</Text><Text style={s.noticeText}>학원 정보는 등록 전에 직접 확인해 주세요. 위치 검색은 선택 기능이며, 리뷰와 게시글은 다른 이용자에게 공개될 수 있습니다.</Text></View>
    {TERMS_SECTIONS.map(([title,body])=><View key={title} style={s.section}><Text style={s.heading}>{title}</Text><Text selectable style={s.text}>{body}</Text></View>)}
@@ -49,10 +47,10 @@ export default function Terms(){
 }
 const createS=(dark:boolean)=>StyleSheet.create(themeStyles({
  safe:{flex:1,backgroundColor:dark?"#101014":palette.bg},
- header:{paddingHorizontal:18,paddingTop:12,paddingBottom:16,borderBottomWidth:1,borderColor:dark?"#383342":palette.line},
+ header:{paddingHorizontal:16,paddingTop:20,paddingBottom:4},
  back:{fontSize:13,color:dark?palette.brandOnDark:palette.brand,fontWeight:"700",paddingVertical:6},
- title:{fontSize:22,fontWeight:"700",color:dark?"#F5F3FA":palette.ink,marginTop:10},
- subtitle:{fontSize:12,lineHeight:18,color:dark?"#B8B2C4":palette.muted,marginTop:6},
+ title:{fontSize:22,fontWeight:"700",color:palette.ink,lineHeight:30},
+ subtitle:{fontSize:13,lineHeight:20,color:palette.muted,marginTop:6},
  body:{padding:17,paddingBottom:36},
  notice:{backgroundColor:dark?"#292337":"#F0EDFA",borderRadius:13,padding:14,marginBottom:8},
  noticeTitle:{fontSize:13,fontWeight:"700",color:dark?"#D8CCFF":"#5530A0"},

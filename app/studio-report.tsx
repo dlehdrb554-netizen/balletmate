@@ -4,6 +4,7 @@ import {SafeAreaView, useSafeAreaInsets} from "react-native-safe-area-context";
 import {useLocalSearchParams, useRouter} from "expo-router";
 import {supabase} from "../lib/supabase";
 import {getUserErrorMessage} from "../lib/error-utils";
+import ScreenHeader from "../components/ScreenHeader";
 import { palette } from "../lib/tokens";
 
 const C={ink:palette.ink,muted:palette.muted,purple:palette.brand,pale:palette.brandPale,line:palette.line,bg:palette.bg};
@@ -23,24 +24,23 @@ export default function StudioReportScreen(){
  const [website,setWebsite]=useState("");
  const [description,setDescription]=useState("");
  const [busy,setBusy]=useState(false);
+ // 학원 등록 제보 (Figma "알림함 · 최근 검색 · 기타 화면" ⑥, node 180:3168) — 칸 48/12, 테두리 칩, 버튼 아래 고정
  const s=useMemo(()=>StyleSheet.create({
-  safe:{flex:1,backgroundColor:dark?"#17151D":C.bg},
-  header:{height:54,flexDirection:"row",alignItems:"center",paddingHorizontal:18,borderBottomWidth:1,borderBottomColor:dark?"#393342":C.line},
-  back:{fontSize:14,fontWeight:"700",color:dark?"#D2C5EA":C.purple},
-  title:{fontSize:19,fontWeight:"700",color:dark?"#F3EFFA":C.ink,marginLeft:15},
-  intro:{fontSize:13,lineHeight:20,color:dark?"#B9B1C5":C.muted,marginBottom:18},
-  label:{fontSize:12,fontWeight:"700",color:dark?"#D9D2E4":C.ink,marginBottom:7},
-  field:{marginBottom:15},
-  input:{minHeight:46,borderWidth:1,borderColor:dark?"#514568":C.line,borderRadius:11,paddingHorizontal:12,paddingVertical:10,fontSize:14,color:dark?"#F3EFFA":C.ink,backgroundColor:dark?"#24212C":"#FFFFFF"},
-  multiline:{minHeight:90,textAlignVertical:"top"},
-  provinceWrap:{flexDirection:"row",flexWrap:"wrap",gap:7},
-  province:{paddingHorizontal:10,paddingVertical:9,borderRadius:9,borderWidth:1,borderColor:dark?"#514568":C.line},
-  provinceOn:{backgroundColor:dark?"#49336B":C.pale,borderColor:C.purple},
-  provinceText:{fontSize:11,color:dark?"#D9D2E4":C.muted,fontWeight:"700"},
-  hint:{fontSize:11,lineHeight:17,color:dark?"#A9A2B5":C.muted,marginTop:5},
-  submit:{height:50,borderRadius:12,backgroundColor:C.purple,alignItems:"center",justifyContent:"center",marginTop:8,marginBottom:Math.max(20,insets.bottom+10)},
-  submitText:{fontSize:14,fontWeight:"700",color:"#FFFFFF"}
- }),[dark,insets.bottom]);
+  safe:{flex:1,backgroundColor:palette.surface},
+  intro:{fontSize:13,lineHeight:20,color:C.muted},
+  label:{fontSize:13,fontWeight:"700",color:palette.muted,marginBottom:8},
+  field:{},
+  input:{minHeight:48,borderWidth:1,borderColor:palette.stroke,borderRadius:12,paddingHorizontal:16,paddingVertical:12,fontSize:15,color:C.ink,backgroundColor:"#FFFFFF"},
+  multiline:{minHeight:96,textAlignVertical:"top"},
+  provinceWrap:{flexDirection:"row",flexWrap:"wrap",columnGap:6,rowGap:8},
+  province:{height:34,paddingHorizontal:12,borderRadius:17,borderWidth:1,borderColor:palette.stroke,justifyContent:"center",backgroundColor:"#FFFFFF"},
+  provinceOn:{backgroundColor:C.pale,borderColor:C.purple},
+  provinceText:{fontSize:13,color:palette.muted,fontWeight:"500"},
+  hint:{fontSize:12,lineHeight:18,color:palette.sub,marginTop:8},
+  footer:{paddingHorizontal:16,paddingTop:12,paddingBottom:Math.max(16,insets.bottom+8),borderTopWidth:1,borderTopColor:palette.line,backgroundColor:"#FFFFFF"},
+  submit:{height:48,borderRadius:12,backgroundColor:C.purple,alignItems:"center",justifyContent:"center"},
+  submitText:{fontSize:15,fontWeight:"700",color:"#FFFFFF"}
+ }),[insets.bottom]);
  const submit=async()=>{
   if(!supabase){Alert.alert("제보 불가","서버 연결을 확인해 주세요.");return;}
   if(name.trim().length<2||!district.trim()){Alert.alert("필수 정보 확인","학원 이름과 구·군을 입력해 주세요.");return;}
@@ -60,20 +60,20 @@ export default function StudioReportScreen(){
   finally{setBusy(false);}
  };
  return <SafeAreaView style={s.safe} edges={["top","left","right"]}>
-  <View style={s.header}><Pressable onPress={()=>router.back()}><Text style={s.back}>취소</Text></Pressable><Text style={s.title}>학원 등록 제보</Text></View>
+  <ScreenHeader title="학원 등록 제보" onBack={()=>router.back()}/>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":undefined}>
-   <ScrollView contentContainerStyle={{padding:18,paddingBottom:8}} keyboardShouldPersistTaps="handled">
+   <ScrollView contentContainerStyle={{paddingHorizontal:16,paddingTop:20,paddingBottom:24,gap:20}} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
     <Text style={s.intro}>검색되지 않는 발레 학원을 알려주세요. 정확한 도로명 주소나 지도 좌표는 지금 입력하지 않아도 됩니다.</Text>
-    <View style={s.field}><Text style={s.label}>학원 이름 *</Text><TextInput style={s.input} value={name} onChangeText={setName} placeholder="예: 발레메이트 스튜디오" placeholderTextColor={dark?"#81798D":"#A29EAC"} maxLength={120}/></View>
-    <View style={s.field}><Text style={s.label}>시·도 *</Text><View style={s.provinceWrap}>{PROVINCES.map(item=><Pressable key={item} onPress={()=>setProvince(item)} style={[s.province,province===item&&s.provinceOn]}><Text style={[s.provinceText,province===item&&{color:dark?"#E0D4FF":C.purple}]}>{item}</Text></Pressable>)}</View></View>
-    <View style={s.field}><Text style={s.label}>구·군 *</Text><TextInput style={s.input} value={district} onChangeText={setDistrict} placeholder="예: 강남구, 수원시 영통구" placeholderTextColor={dark?"#81798D":"#A29EAC"} maxLength={80}/></View>
-    <View style={s.field}><Text style={s.label}>동네 / 가까운 역 (선택)</Text><TextInput style={s.input} value={neighborhood} onChangeText={setNeighborhood} placeholder="예: 역삼동, 강남역" placeholderTextColor={dark?"#81798D":"#A29EAC"} maxLength={80}/></View>
-    <View style={s.field}><Text style={s.label}>상세 주소 (선택)</Text><TextInput style={s.input} value={address} onChangeText={setAddress} placeholder="알고 있다면 입력해 주세요" placeholderTextColor={dark?"#81798D":"#A29EAC"} maxLength={300}/></View>
-    <View style={s.field}><Text style={s.label}>전화번호 (선택)</Text><TextInput style={s.input} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="학원 공개 전화번호" placeholderTextColor={dark?"#81798D":"#A29EAC"} maxLength={40}/></View>
-    <View style={s.field}><Text style={s.label}>공식 홈페이지 / 블로그 (선택)</Text><TextInput style={s.input} value={website} onChangeText={setWebsite} autoCapitalize="none" keyboardType="url" placeholder="https://..." placeholderTextColor={dark?"#81798D":"#A29EAC"} maxLength={500}/></View>
-    <View style={s.field}><Text style={s.label}>추가 설명 (선택)</Text><TextInput style={[s.input,s.multiline]} value={description} onChangeText={setDescription} multiline maxLength={1000} placeholder="찾기 쉬운 위치나 학원 특징을 알려주세요." placeholderTextColor={dark?"#81798D":"#A29EAC"}/><Text style={s.hint}>제보 내용은 등록 검토에만 사용하며, 카카오 검색 결과를 자동 저장하지 않습니다.</Text></View>
-    <Pressable disabled={busy} style={[s.submit,{opacity:busy?0.7:1}]} onPress={()=>void submit()}>{busy?<ActivityIndicator color="#FFFFFF"/>:<Text style={s.submitText}>학원 등록 제보하기</Text>}</Pressable>
+    <View style={s.field}><Text style={s.label}>학원 이름 *</Text><TextInput style={s.input} value={name} onChangeText={setName} placeholder="예: 발레메이트 스튜디오" placeholderTextColor={palette.sub} maxLength={120}/></View>
+    <View style={s.field}><Text style={s.label}>시·도 *</Text><View style={s.provinceWrap}>{PROVINCES.map(item=><Pressable key={item} onPress={()=>setProvince(item)} style={[s.province,province===item&&s.provinceOn]} accessibilityRole="radio" accessibilityState={{checked:province===item}}><Text style={[s.provinceText,province===item&&{color:C.purple,fontWeight:"700"}]}>{item}</Text></Pressable>)}</View></View>
+    <View style={s.field}><Text style={s.label}>구·군 *</Text><TextInput style={s.input} value={district} onChangeText={setDistrict} placeholder="예: 강남구, 수원시 영통구" placeholderTextColor={palette.sub} maxLength={80}/></View>
+    <View style={s.field}><Text style={s.label}>동네 / 가까운 역 (선택)</Text><TextInput style={s.input} value={neighborhood} onChangeText={setNeighborhood} placeholder="예: 역삼동, 강남역" placeholderTextColor={palette.sub} maxLength={80}/></View>
+    <View style={s.field}><Text style={s.label}>상세 주소 (선택)</Text><TextInput style={s.input} value={address} onChangeText={setAddress} placeholder="알고 있다면 입력해 주세요" placeholderTextColor={palette.sub} maxLength={300}/></View>
+    <View style={s.field}><Text style={s.label}>전화번호 (선택)</Text><TextInput style={s.input} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="학원 공개 전화번호" placeholderTextColor={palette.sub} maxLength={40}/></View>
+    <View style={s.field}><Text style={s.label}>공식 홈페이지 / 블로그 (선택)</Text><TextInput style={s.input} value={website} onChangeText={setWebsite} autoCapitalize="none" keyboardType="url" placeholder="https://..." placeholderTextColor={palette.sub} maxLength={500}/></View>
+    <View style={s.field}><Text style={s.label}>추가 설명 (선택)</Text><TextInput style={[s.input,s.multiline]} value={description} onChangeText={setDescription} multiline maxLength={1000} placeholder="찾기 쉬운 위치나 학원 특징을 알려주세요." placeholderTextColor={palette.sub}/><Text style={s.hint}>제보 내용은 등록 검토에만 사용하며, 카카오 검색 결과를 자동 저장하지 않습니다.</Text></View>
    </ScrollView>
+   <View style={s.footer}><Pressable disabled={busy} style={[s.submit,{opacity:busy?0.7:(name.trim().length<2||!district.trim())?0.4:1}]} onPress={()=>void submit()} accessibilityRole="button">{busy?<ActivityIndicator color="#FFFFFF"/>:<Text style={s.submitText}>학원 등록 제보하기</Text>}</Pressable></View>
   </KeyboardAvoidingView>
  </SafeAreaView>;
 }
