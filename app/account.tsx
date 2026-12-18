@@ -3,7 +3,6 @@ import { getUserErrorMessage } from "../lib/error-utils";
 import {themeStyles } from "../lib/theme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import Svg, { Path } from "react-native-svg";
-import { Image } from "expo-image";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme} from "react-native";
 import { useLocalSearchParams, useRouter, usePathname } from "expo-router";
 import * as Linking from "expo-linking";
