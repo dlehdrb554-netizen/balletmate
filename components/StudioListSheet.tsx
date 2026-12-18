@@ -246,9 +246,8 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
     setIndex(next);
     indexRef.current = next;
     onRaisedChange?.(next > 0);
-    // Pulling the studio card all the way down goes back to the (collapsed) list.
-    if (mode === "studio" && next === 0) onClearSelected();
-  }, [mode, onClearSelected, onRaisedChange]);
+    // Collapsing the sheet only hides it; keep the selected studio so it can be reopened.
+  }, [onRaisedChange]);
 
   // Popularity sorts need per-studio counts from Supabase.
   const studioIdsKey = useMemo(() => studios.map(s => s.id).join(","), [studios]);
