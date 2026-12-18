@@ -6,6 +6,8 @@ import {useRouter} from "expo-router";
 import {SafeAreaView} from "react-native-safe-area-context";
 import {supabase} from "../lib/supabase";
 import { palette } from "../lib/tokens";
+import ScreenHeader from "../components/ScreenHeader";
+import { AccountField, PasswordRuleList, PrimaryButton } from "../components/AccountFormKit";
 
 const C={bg:palette.bg,ink:palette.ink,muted:palette.muted,purple:palette.brand,pale:palette.brandPale,line:palette.line};
 export default function CompleteProfile(){
@@ -73,44 +75,43 @@ export default function CompleteProfile(){
  if(loading)return <SafeAreaView style={s.safe}><View style={s.center}><ActivityIndicator size="large" color={C.purple}/><Text style={s.muted}>가입 정보를 확인하고 있어요.</Text></View></SafeAreaView>;
  if(!signedIn)return <SafeAreaView style={s.safe}><View style={s.center}><Text style={s.title}>로그인이 필요해요</Text><Pressable style={s.button} onPress={()=>router.replace("/account")}><Text style={s.buttonText}>로그인 화면으로</Text></Pressable></View></SafeAreaView>;
 
- return <SafeAreaView style={s.safe}>
+ // 회원 정보 등록 (Figma "계정 — 로그인 · 회원가입 · 회원 정보 등록" ⑥, node 179:3168)
+ return <SafeAreaView style={s.safe} edges={["top","bottom"]}>
+  <ScreenHeader title="회원 정보 등록"/>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":undefined}>
-   <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-    <Text style={s.brand}>Balletmate<Text style={{color:C.purple}}>.</Text></Text>
-    <View style={s.card}>
-     <View style={s.icon}><Text style={{fontSize:27}}>🩰</Text></View>
-     <Text style={s.title}>발레메이트 가입을 완료해 주세요</Text>
+   <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+    <View style={{gap:6}}>
+     <Text style={s.title}>가입을 마무리해 주세요</Text>
      <Text style={s.desc}>소셜 인증이 완료되었습니다. 서비스에서 사용할 내부 계정 아이디를 정하면 가입이 끝나요.</Text>
-     <View style={{backgroundColor:isDark?"#2A2418":"#FFF7E8",borderRadius:12,padding:12,marginBottom:18}}>
-      <Text style={{fontSize:12,lineHeight:19,color:isDark?"#E8D6A8":"#805B24"}}>이미 발레메이트 계정이 있거나 관리자 계정이라면 새 아이디를 만들지 마세요. 로그아웃 후 기존 아이디로 로그인한 다음 내 계정에서 Google 또는 카카오를 연결해야 기존 권한과 데이터가 유지됩니다. 현재 소셜 계정은 별도 계정일 수 있습니다.</Text>
-     </View>
-     <Text style={s.label}>사용할 아이디</Text>
-     <TextInput style={s.input} value={username} onChangeText={setUsername} placeholder="영문 소문자, 숫자, 밑줄" autoCapitalize="none" autoCorrect={false} maxLength={24}/>
-     <Text style={s.hint}>3~24자 · 영문 소문자, 숫자, 밑줄(_) 사용 가능</Text>
-     <Text style={[s.label,{marginTop:18}]}>발레메이트 비밀번호 설정</Text>
-     <TextInput style={s.input} value={password} onChangeText={setPassword} placeholder="발레메이트 비밀번호" secureTextEntry autoCapitalize="none" autoCorrect={false}/>
-     <Text style={[s.label,{marginTop:14}]}>비밀번호 확인</Text>
-     <TextInput style={s.input} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="비밀번호 다시 입력" secureTextEntry autoCapitalize="none" autoCorrect={false}/>
-     <Text style={s.hint}>8자 이상 · 영문 대문자 · 영문 소문자 · 숫자 · 특수문자 포함</Text>
-     <Pressable style={[s.button,saving&&{opacity:.6}]} disabled={saving} onPress={submit}><Text style={s.buttonText}>{saving?"저장 중…":"가입 완료"}</Text></Pressable>
-     <Pressable style={s.logout} onPress={async()=>{await supabase?.auth.signOut();router.replace("/account");}}><Text style={s.logoutText}>다른 계정으로 로그인</Text></Pressable>
+    </View>
+    <AccountField label="사용할 아이디" value={username} onChangeText={setUsername} placeholder="영문 소문자, 숫자, 밑줄" autoCapitalize="none" autoCorrect={false} maxLength={24} help="3~24자 · 영문 소문자, 숫자, 밑줄(_) 사용 가능"/>
+    <AccountField label="발레메이트 비밀번호 설정" value={password} onChangeText={setPassword} placeholder="발레메이트 비밀번호" secure autoCapitalize="none" autoCorrect={false}>
+     <PasswordRuleList value={password}/>
+    </AccountField>
+    <AccountField label="비밀번호 확인" value={confirmPassword} onChangeText={setConfirmPassword} placeholder="비밀번호 다시 입력" secure autoCapitalize="none" autoCorrect={false}
+     error={confirmPassword.length>0&&password!==confirmPassword?"비밀번호가 일치하지 않습니다.":null}/>
+    <View style={s.notice}>
+     <Text style={s.noticeTitle}>이미 발레메이트 계정이 있나요?</Text>
+     <Text style={s.noticeText}>이미 발레메이트 계정이 있거나 관리자 계정이라면 새 아이디를 만들지 마세요. 로그아웃 후 기존 아이디로 로그인한 다음 내 계정에서 Google 또는 카카오를 연결해야 기존 권한과 데이터가 유지됩니다. 현재 소셜 계정은 별도 계정일 수 있습니다.</Text>
     </View>
    </ScrollView>
+   <View style={s.footer}>
+    <PrimaryButton label={saving?"저장 중…":"가입 완료"} onPress={submit} disabled={saving}/>
+    <Pressable style={s.logout} onPress={async()=>{await supabase?.auth.signOut();router.replace("/account");}} accessibilityRole="button"><Text style={s.logoutText}>다른 계정으로 로그인</Text></Pressable>
+   </View>
   </KeyboardAvoidingView>
  </SafeAreaView>;
 }
 const createS=(dark:boolean)=>StyleSheet.create(themeStyles({
- safe:{flex:1,backgroundColor:C.bg},content:{flexGrow:1,justifyContent:"center",padding:20},
- brand:{fontSize:22,fontWeight:"700",color:C.ink,marginBottom:22},
- card:{backgroundColor:"#fff",borderWidth:1,borderColor:C.line,borderRadius:12,padding:16},
- icon:{width:58,height:58,borderRadius:18,backgroundColor:C.pale,alignItems:"center",justifyContent:"center",alignSelf:"center",marginBottom:16},
- title:{fontSize:22,fontWeight:"700",color:C.ink,textAlign:"center",lineHeight:30},
- desc:{fontSize:13,color:C.muted,textAlign:"center",lineHeight:20,marginTop:10,marginBottom:24},
- label:{fontSize:13,fontWeight:"700",color:C.ink,marginBottom:8},
- input:{height:48,borderWidth:1,borderColor:palette.stroke,borderRadius:12,paddingHorizontal:14,fontSize:15,color:C.ink},
- hint:{fontSize:11,color:C.muted,marginTop:8},
- button:{height:48,backgroundColor:C.purple,borderRadius:12,alignItems:"center",justifyContent:"center",marginTop:22},
- buttonText:{color:"#fff",fontWeight:"700",fontSize:14},
- logout:{alignItems:"center",paddingVertical:14},logoutText:{fontSize:12,color:C.muted,fontWeight:"700"},
+ safe:{flex:1,backgroundColor:palette.surface},content:{paddingHorizontal:16,paddingTop:20,paddingBottom:24,gap:16},
+ title:{fontSize:22,fontWeight:"700",color:C.ink,lineHeight:30},
+ desc:{fontSize:13,color:C.muted,lineHeight:20},
+ notice:{backgroundColor:palette.surfaceMuted,borderRadius:12,paddingHorizontal:16,paddingVertical:14,gap:6},
+ noticeTitle:{fontSize:13,fontWeight:"700",color:C.ink},
+ noticeText:{fontSize:12,lineHeight:18,color:C.muted},
+ footer:{paddingHorizontal:16,paddingTop:12,paddingBottom:8},
+ button:{height:48,backgroundColor:C.purple,borderRadius:12,alignItems:"center",justifyContent:"center",marginTop:22,paddingHorizontal:24},
+ buttonText:{color:"#fff",fontWeight:"700",fontSize:15},
+ logout:{alignItems:"center",paddingVertical:14},logoutText:{fontSize:13,color:C.muted,fontWeight:"500"},
  center:{flex:1,alignItems:"center",justifyContent:"center",padding:24},muted:{color:C.muted,marginTop:12}
-},dark));;
+},dark));

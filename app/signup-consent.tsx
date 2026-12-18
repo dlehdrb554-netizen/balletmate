@@ -7,12 +7,14 @@ import {supabase} from "../lib/supabase";
 import {useLocalSearchParams,useRouter} from "expo-router";
 import {TERMS_SECTIONS} from "./terms";
 import { palette } from "../lib/tokens";
+import { Ionicons } from "@expo/vector-icons";
 import ScreenHeader from "../components/ScreenHeader";
 
 export const SIGNUP_CONSENT_STORAGE_KEY="balletmate.signupConsent.v1";
 export const TERMS_VERSION="2026-11-29-v2";
 export const PRIVACY_VERSION="2026-11-29";
 const PRIVACY_URL="https://dlehdrb554-netizen.github.io/balletmate/privacy-policy.html";
+const OK_GREEN="#18794E";
 const C={purple:palette.brand,ink:palette.ink,muted:palette.muted,line:palette.line,pale:palette.brandPale};
 const escapeHtml=(value:string)=>value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const TERMS_HTML=`<!doctype html><html lang="ko"><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><style>body{font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;color:#292536;line-height:1.8;padding:20px;margin:0;word-break:keep-all}h2{font-size:17px;margin:24px 0 8px}p{font-size:14px;white-space:pre-wrap;margin:0}</style></head><body><h1>발레메이트 서비스 이용약관</h1><p>아래 약관 전문을 끝까지 읽어 주세요.</p>${TERMS_SECTIONS.map(([title,body])=>`<h2>${escapeHtml(title)}</h2><p>${escapeHtml(body)}</p>`).join("")}</body></html>`;
@@ -49,72 +51,73 @@ export default function SignupConsent(){
    else router.replace("/account");
   }catch{Alert.alert("저장 실패","동의 정보를 저장하지 못했습니다. 다시 시도해 주세요.");}
  };
- const consentRow=(title:string,description:string,read:boolean,checked:boolean,onPress:()=>void)=>(
-  <View style={s.row}>
-   <Pressable style={s.rowMain} onPress={onPress} accessibilityRole="button">
-    <View style={s.rowCopy}><Text style={s.rowTitle}>{title}</Text><Text style={s.rowDescription}>{description}</Text><Text style={s.readHint}>{read?"전문 확인 완료":"눌러서 약관 전문 읽기 ›"}</Text></View>
-    <Text style={s.arrow}>›</Text>
-   </Pressable>
-   <Pressable style={[s.checkButton,checked&&s.checked]} onPress={onPress} accessibilityRole="checkbox" accessibilityState={{checked,disabled:!read}}>
-    <Text style={[s.checkMark,checked&&s.checkedMark]}>{checked?"✓":""}</Text>
-   </Pressable>
-  </View>
+ // 가입 전 필수 동의 (Figma "계정 — 로그인 · 회원가입 · 회원 정보 등록" ②③, node 179:3168)
+ const checkBox=(checked:boolean)=><View style={[s.checkButton,checked&&s.checked]}>{checked&&<Ionicons name="checkmark" size={16} color="#FFFFFF"/>}</View>;
+ const consentRow=(title:string,description:string,read:boolean,checked:boolean,onPress:()=>void,last=false)=>(
+  <Pressable style={[s.row,last&&{borderBottomWidth:0}]} onPress={onPress} accessibilityRole="checkbox" accessibilityState={{checked,disabled:!read}} accessibilityHint={read?undefined:"약관 전문을 끝까지 읽으면 체크돼요"}>
+   {checkBox(checked)}
+   <View style={s.rowCopy}><Text style={s.rowTitle}>{title}</Text><Text style={s.rowDescription}>{description}</Text>
+    <View style={s.readRow}><Text style={[s.readHint,read&&{color:OK_GREEN}]}>{read?"전문 확인 완료":"전문 읽기"}</Text>{read&&<Ionicons name="checkmark" size={14} color={OK_GREEN}/>}</View>
+   </View>
+   <Ionicons name="chevron-forward" size={20} color={palette.sub}/>
+  </Pressable>
  );
- return <SafeAreaView style={s.safe}>
-  <ScreenHeader onBack={()=>router.back()} border={false}/>
-  <View style={s.header}>
+ return <SafeAreaView style={s.safe} edges={["top","bottom"]}>
+  <ScreenHeader title="회원가입" onBack={()=>router.back()}/>
+  <ScrollView contentContainerStyle={s.body}>
    <Text style={s.title}>가입 전 필수 동의</Text>
    <Text style={s.subtitle}>발레메이트 가입을 위해 아래 내용을 확인해 주세요.</Text>
-  </View>
-  <ScrollView contentContainerStyle={s.body}>
-   <View style={s.notice}><Text style={s.noticeTitle}>필수 항목 3개</Text><Text style={s.noticeText}>약관 전문을 열어 마지막까지 스크롤하면 동의 체크가 활성화됩니다.</Text></View>
-   {consentRow("이용 약관동의 (필수)","서비스 이용 조건 및 회원의 권리·의무",termsRead,termsAgreed,()=>openDoc("terms"))}
-   {consentRow("개인정보 수집동의 (필수)","개인정보 처리 목적·항목·보유기간 확인",privacyRead,privacyAgreed,()=>openDoc("privacy"))}
-   <View style={s.row}>
-    <View style={s.rowMain}><View style={s.rowCopy}><Text style={s.rowTitle}>만 14세 이상입니다 (필수)</Text><Text style={s.rowDescription}>만 14세 미만은 보호자 동의 등 별도 절차가 필요합니다.</Text></View></View>
-    <Pressable style={[s.checkButton,ageAgreed&&s.checked]} onPress={()=>setAgeAgreed(v=>!v)} accessibilityRole="checkbox" accessibilityState={{checked:ageAgreed}}><Text style={[s.checkMark,ageAgreed&&s.checkedMark]}>{ageAgreed?"✓":""}</Text></Pressable>
+   <View style={s.list}>
+    {consentRow("이용 약관 동의 (필수)","서비스 이용 조건 및 회원의 권리·의무",termsRead,termsAgreed,()=>openDoc("terms"))}
+    {consentRow("개인정보 수집 동의 (필수)","개인정보 처리 목적·항목·보유기간 확인",privacyRead,privacyAgreed,()=>openDoc("privacy"))}
+    <Pressable style={[s.row,{borderBottomWidth:0}]} onPress={()=>setAgeAgreed(v=>!v)} accessibilityRole="checkbox" accessibilityState={{checked:ageAgreed}}>
+     {checkBox(ageAgreed)}
+     <View style={s.rowCopy}><Text style={s.rowTitle}>만 14세 이상입니다 (필수)</Text><Text style={s.rowDescription}>만 14세 미만은 보호자 동의 등 별도 절차가 필요해요.</Text></View>
+    </Pressable>
    </View>
-   <Text style={s.footnote}>각 전문을 끝까지 확인한 후 체크할 수 있으며, 필수 항목에 모두 동의해야 가입 방식 선택으로 이동합니다.</Text>
-   <Pressable style={[s.primary,!ready&&s.disabled]} disabled={!ready} onPress={continueSignup}><Text style={s.primaryText}>동의하고 가입 방식 선택</Text></Pressable>
+   <View style={s.notice}><Text style={s.noticeTitle}>필수 항목 3개</Text><Text style={s.noticeText}>약관 전문을 열어 마지막까지 스크롤하면 동의 체크가 켜져요. 각 전문을 끝까지 확인한 뒤 체크할 수 있고, 필수 항목에 모두 동의해야 가입 방식 선택으로 넘어가요.</Text></View>
   </ScrollView>
+  <View style={s.footer}>
+   <Pressable style={[s.primary,!ready&&s.disabled]} disabled={!ready} onPress={continueSignup} accessibilityRole="button" accessibilityState={{disabled:!ready}}><Text style={s.primaryText}>동의하고 가입 방식 선택</Text></Pressable>
+  </View>
   <Modal visible={!!activeDoc} animationType="slide" onRequestClose={()=>setActiveDoc(null)}>
-   <SafeAreaView style={s.modalSafe}>
-    <View style={s.modalHeader}><Pressable onPress={()=>setActiveDoc(null)}><Text style={s.back}>‹ 닫기</Text></Pressable><Text style={s.modalTitle}>{activeDoc==="terms"?"서비스 이용약관":"개인정보 처리방침"}</Text></View>
+   <SafeAreaView style={s.modalSafe} edges={["top","bottom"]}>
+    <View style={s.modalHeader}>
+     <Pressable onPress={()=>setActiveDoc(null)} hitSlop={8} style={s.modalClose} accessibilityRole="button" accessibilityLabel="닫기"><Ionicons name="close" size={24} color={palette.ink}/></Pressable>
+     <Text style={s.modalTitle} numberOfLines={1}>{activeDoc==="terms"?"서비스 이용약관":"개인정보 처리방침"}</Text>
+    </View>
     {activeDoc&&<WebView key={activeDoc} source={activeDoc==="terms"?{html:TERMS_HTML}:{uri:PRIVACY_URL}} ref={webViewRef} onLoadEnd={()=>webViewRef.current?.injectJavaScript(SCROLL_SCRIPT)} onMessage={event=>{if(event.nativeEvent.data==="BOTTOM")setDocReachedEnd(true);}} javaScriptEnabled domStorageEnabled/>}
-    <View style={s.modalFooter}><Text style={s.modalHint}>{docReachedEnd?"전문을 끝까지 확인했습니다.":"전문을 맨 아래까지 스크롤해 주세요."}</Text><Pressable style={[s.primary,s.modalButton,!docReachedEnd&&s.disabled]} disabled={!docReachedEnd} onPress={closeDoc}><Text style={s.primaryText}>확인하고 돌아가기</Text></Pressable></View>
+    <View style={s.modalFooter}><Text style={[s.modalHint,docReachedEnd&&{color:OK_GREEN,fontWeight:"700"}]}>{docReachedEnd?"전문을 끝까지 확인했어요.":"전문을 맨 아래까지 스크롤해 주세요."}</Text><Pressable style={[s.primary,s.modalButton,!docReachedEnd&&s.disabled]} disabled={!docReachedEnd} onPress={closeDoc} accessibilityRole="button" accessibilityState={{disabled:!docReachedEnd}}><Text style={s.primaryText}>확인하고 돌아가기</Text></Pressable></View>
    </SafeAreaView>
   </Modal>
  </SafeAreaView>;
 }
 const styles=(dark:boolean)=>StyleSheet.create({
- safe:{flex:1,backgroundColor:dark?"#101014":palette.bg},
- header:{paddingHorizontal:16,paddingTop:4,paddingBottom:20,borderBottomWidth:1,borderColor:dark?"#383342":C.line},
- back:{fontSize:13,fontWeight:"700",color:dark?palette.brandOnDark:C.purple,paddingVertical:7},
- title:{fontSize:22,fontWeight:"700",color:dark?"#F5F3FA":C.ink,marginTop:0,lineHeight:30},
- subtitle:{fontSize:13,lineHeight:20,color:dark?"#B8B2C4":C.muted,marginTop:8},
- body:{padding:20,paddingBottom:36},
- notice:{padding:15,borderRadius:14,backgroundColor:dark?"#292337":C.pale,marginBottom:14},
- noticeTitle:{fontSize:13,fontWeight:"700",color:dark?"#C8B8FF":C.purple},
- noticeText:{fontSize:12,lineHeight:18,color:dark?"#D0CADB":C.muted,marginTop:5},
- row:{flexDirection:"row",alignItems:"center",padding:15,borderWidth:1,borderColor:dark?"#393342":C.line,borderRadius:15,backgroundColor:dark?"#1B1A20":"#FFFFFF",marginTop:10},
- rowMain:{flex:1,flexDirection:"row",alignItems:"center",paddingRight:8},
- rowCopy:{flex:1},
- rowTitle:{fontSize:14,fontWeight:"700",color:dark?"#F5F3FA":C.ink},
- rowDescription:{fontSize:11,lineHeight:17,color:dark?"#B8B2C4":C.muted,marginTop:5},
- readHint:{fontSize:11,fontWeight:"700",color:dark?palette.brandOnDark:C.purple,marginTop:7},
- arrow:{fontSize:24,color:dark?palette.brandOnDark:C.purple,marginLeft:8},
- checkButton:{width:28,height:28,borderRadius:8,borderWidth:1.5,borderColor:dark?"#655B75":"#B8B1C5",alignItems:"center",justifyContent:"center",marginLeft:8},
+ safe:{flex:1,backgroundColor:palette.surface},
+ title:{fontSize:22,fontWeight:"700",color:C.ink,lineHeight:30},
+ subtitle:{fontSize:13,lineHeight:20,color:C.muted,marginTop:6},
+ body:{paddingHorizontal:16,paddingTop:24,paddingBottom:24},
+ list:{marginTop:16},
+ row:{flexDirection:"row",alignItems:"flex-start",gap:12,paddingVertical:16,borderBottomWidth:1,borderColor:C.line},
+ rowCopy:{flex:1,gap:4},
+ rowTitle:{fontSize:15,fontWeight:"700",color:C.ink},
+ rowDescription:{fontSize:13,lineHeight:19,color:C.muted},
+ readRow:{flexDirection:"row",alignItems:"center",gap:4,marginTop:4},
+ readHint:{fontSize:13,fontWeight:"700",color:C.purple},
+ checkButton:{width:22,height:22,borderRadius:6,borderWidth:1.5,borderColor:palette.stroke,alignItems:"center",justifyContent:"center",marginTop:1,backgroundColor:palette.surface},
  checked:{backgroundColor:C.purple,borderColor:C.purple},
- checkMark:{fontSize:18,fontWeight:"700",color:"transparent",lineHeight:21},
- checkedMark:{color:"#FFFFFF"},
- footnote:{fontSize:11,lineHeight:18,color:dark?"#AAA3B5":C.muted,marginTop:16},
- primary:{height:48,borderRadius:12,backgroundColor:C.purple,alignItems:"center",justifyContent:"center",marginTop:24},
+ notice:{paddingHorizontal:16,paddingVertical:14,borderRadius:12,backgroundColor:palette.surfaceMuted,marginTop:16,gap:6},
+ noticeTitle:{fontSize:13,fontWeight:"700",color:C.ink},
+ noticeText:{fontSize:12,lineHeight:18,color:C.muted},
+ footer:{paddingHorizontal:16,paddingTop:12,paddingBottom:16},
+ primary:{height:48,borderRadius:12,backgroundColor:C.purple,alignItems:"center",justifyContent:"center"},
  disabled:{opacity:.4},
- primaryText:{fontSize:14,fontWeight:"700",color:"#FFFFFF"},
- modalSafe:{flex:1,backgroundColor:dark?"#101014":"#FFFFFF"},
- modalHeader:{paddingHorizontal:18,paddingVertical:10,borderBottomWidth:1,borderColor:dark?"#383342":C.line},
- modalTitle:{fontSize:18,fontWeight:"700",color:dark?"#F5F3FA":C.ink,paddingBottom:8},
- modalFooter:{padding:14,borderTopWidth:1,borderColor:dark?"#383342":C.line,backgroundColor:dark?"#17151D":"#FFFFFF"},
- modalHint:{fontSize:12,color:dark?"#C3BDCE":C.muted,textAlign:"center"},
- modalButton:{marginTop:10}
+ primaryText:{fontSize:15,fontWeight:"700",color:"#FFFFFF"},
+ modalSafe:{flex:1,backgroundColor:"#FFFFFF"},
+ modalHeader:{height:54,flexDirection:"row",alignItems:"center",gap:4,paddingLeft:4,paddingRight:16,borderBottomWidth:1,borderColor:C.line},
+ modalClose:{width:44,height:44,alignItems:"center",justifyContent:"center"},
+ modalTitle:{flex:1,fontSize:17,fontWeight:"700",color:C.ink},
+ modalFooter:{paddingHorizontal:16,paddingTop:12,paddingBottom:16,borderTopWidth:1,borderColor:C.line,backgroundColor:"#FFFFFF"},
+ modalHint:{fontSize:12,color:palette.sub,textAlign:"center"},
+ modalButton:{marginTop:12}
 });
