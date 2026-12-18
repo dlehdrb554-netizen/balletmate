@@ -2,6 +2,13 @@
 
 디자인 변경은 브랜치 → PR → **merge commit**(squash 없이) 방식으로 `main`에 합칩니다. 그래서 커밋 하나하나가 `main` 히스토리에 그대로 남고, 합치기 전후 상태를 `backup/` 브랜치로 남겨 둡니다. 이 브랜치들은 지우지 마세요.
 
+## 2026-12-18 · 자동 점검 실패 수정: async-storage 버전 고정 (PR)
+
+- 12-18부터 GitHub Actions의 TypeScript validation이 `expo-doctor` 단계에서 실패 (실패 메일 발송)
+- 원인: `@react-native-async-storage/async-storage`가 `^2.2.0`이라 새로 나온 2.2.1이 설치됨. Expo SDK 54는 2.2.0을 기대함
+- 수정: `package.json`에서 `2.2.0`으로 고정. 앱 동작 변화 없음
+- 롤백: 이 PR 페이지의 **Revert** 버튼
+
 ## 2026-12-18 · 앱 전체 컬러 통일 1단계 — 색을 한 파일로 (PR)
 
 - `lib/tokens.ts` 추가: 브랜드 보라 `#7A5CF8`, 연한 보라 `#F3EBFF`, 글자 `#252238`/`#625E70`, 구분선 `#EAE7F0`, 배경 `#FAF9FC`
