@@ -140,7 +140,7 @@ function priceKind(period: string): "정기권" | "횟수권" | "무제한" | "1
 
 export function PriceTab(props: {
   c: DetailColors; classes: StudioClass[]; publicPrices: StudioPublicPrice[]; events: StudioCoupon[]; coupon: boolean;
-  onOpenImage: (url: string) => void; onReport: () => void;
+  onOpenImage: (url: string, group?: string[]) => void; onReport: () => void;
 }) {
   const { c, classes, publicPrices, events, coupon } = props;
   const t = tone(c);
@@ -219,7 +219,7 @@ export function PriceTab(props: {
         {imagesOnly.length > 0 && !all.length && (
           <Text style={{ fontSize: 13, lineHeight: 20, color: c.muted }}>학원이 가격표를 이미지로 올렸어요. 아래에서 확인해 주세요.</Text>
         )}
-        {priceImages.length > 0 && <LinkCard label={priceImages.length > 1 ? `학원이 올린 가격표 이미지 ${priceImages.length}장` : "학원이 올린 가격표 이미지 보기"} onPress={() => props.onOpenImage(priceImages[0].image_url)} c={c} />}
+        {priceImages.length > 0 && <LinkCard label={priceImages.length > 1 ? `학원이 올린 가격표 이미지 ${priceImages.length}장` : "학원이 올린 가격표 이미지 보기"} onPress={() => props.onOpenImage(priceImages[0].image_url, priceImages.map((item: any) => String(item.image_url)))} c={c} />}
       </Section>
       <FooterNote text="가격은 학원 또는 관리자가 등록한 기준이에요. 등록비·의상비는 학원에 확인해 주세요." onReport={props.onReport} c={c} />
     </View>
@@ -232,7 +232,7 @@ type Slot = { key: string; start: string; end: string; title: string; meta: stri
 
 export function ScheduleTab(props: {
   c: DetailColors; classes: StudioClass[]; publicSchedules: StudioPublicSchedule[];
-  onOpenImage: (url: string) => void; onReport: () => void;
+  onOpenImage: (url: string, group?: string[]) => void; onReport: () => void;
 }) {
   const { c, classes, publicSchedules } = props;
   const t = tone(c);
@@ -310,9 +310,9 @@ export function ScheduleTab(props: {
           </View>
         ))}
         {publicSchedules.length > 0 && (hasSessions
-          ? <LinkCard label="학원이 올린 시간표 이미지 보기" onPress={() => props.onOpenImage(publicSchedules[0].image_url)} c={c} />
+          ? <LinkCard label="학원이 올린 시간표 이미지 보기" onPress={() => props.onOpenImage(publicSchedules[0].image_url, publicSchedules.filter((item: any) => item.image_url).map((item: any) => String(item.image_url)))} c={c} />
           : publicSchedules.map(item => (
-            <Pressable key={"schedule-image-" + item.id} onPress={() => props.onOpenImage(item.image_url)} accessibilityRole="imagebutton" accessibilityLabel="시간표 이미지 크게 보기">
+            <Pressable key={"schedule-image-" + item.id} onPress={() => props.onOpenImage(item.image_url, publicSchedules.filter((row: any) => row.image_url).map((row: any) => String(row.image_url)))} accessibilityRole="imagebutton" accessibilityLabel="시간표 이미지 크게 보기">
               <Image source={{ uri: item.image_url }} style={{ width: "100%", height: 260, borderRadius: 12, backgroundColor: c.card }} resizeMode="contain" />
             </Pressable>
           )))}
