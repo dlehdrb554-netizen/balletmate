@@ -11,6 +11,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../lib/supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { palette } from "../lib/tokens";
+import ScreenHeader from "../components/ScreenHeader";
 
 const C={bg:palette.bg,ink:palette.ink,muted:palette.muted,purple:palette.brand,pale:palette.brandPale,line:palette.line,green:"#18875B",yellow:"#FEE500"};
 const OAUTH_REDIRECT_URL="balletmate://auth/callback";
@@ -173,9 +174,9 @@ export default function Account(){
  const connected=(provider:string)=>identities.some(identity=>identity.provider===provider);
 
  return <SafeAreaView style={s.safe}>
+  <ScreenHeader onBack={()=>router.back()} border={false}/>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":"height"}>
    <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-    <Pressable onPress={()=>router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="뒤로가기"><Text style={s.back}>‹ 돌아가기</Text></Pressable>
     <Text style={s.brand}>Balletmate<Text style={{color:C.purple}}>.</Text></Text>
     <Text style={s.title}>{session?"내 계정":"간편하게 시작하기"}</Text>
     <Text style={s.sub}>{session?"로그인 정보와 연결된 계정을 관리할 수 있어요." :"소셜 계정으로 간편하게 시작하거나 기존 계정으로 로그인하세요."}</Text>
@@ -238,9 +239,9 @@ const createS = (dark:boolean) => StyleSheet.create(themeStyles({
  content:{paddingHorizontal:20,paddingTop:12,paddingBottom:36},
  back:{color:C.muted,paddingVertical:12,fontSize:13,fontWeight:"700"},
  brand:{fontSize:24,fontWeight:"900",letterSpacing:-0.6,color:C.ink,marginTop:22},
- title:{fontSize:26,fontWeight:"900",letterSpacing:-0.8,color:C.ink,marginTop:18},
+ title:{fontSize:22,fontWeight:"900",letterSpacing:-0.4,color:C.ink,marginTop:12,lineHeight:30},
  sub:{fontSize:13,color:C.muted,marginTop:9,lineHeight:20},
- card:{backgroundColor:"#FFFFFF",borderRadius:22,borderWidth:1,borderColor:C.line,padding:20,marginTop:24},
+ card:{backgroundColor:"#FFFFFF",borderRadius:12,borderWidth:1,borderColor:C.line,padding:16,marginTop:24},
  socialRow:{flexDirection:"column",alignItems:"stretch",justifyContent:"center",gap:12,marginTop:16,marginBottom:6},
  socialItem:{minWidth:52,alignItems:"center",gap:7},
   socialButton:{width:"100%",height:48,alignItems:"center",justifyContent:"center",padding:0},
@@ -264,7 +265,7 @@ const createS = (dark:boolean) => StyleSheet.create(themeStyles({
  legacyLinkText:{fontSize:13,fontWeight:"800",color:C.purple},
  legacyTitle:{fontSize:16,fontWeight:"900",color:C.ink,marginBottom:4},
  label:{fontSize:12,color:C.ink,fontWeight:"800",marginTop:15,marginBottom:8},
- input:{height:50,borderWidth:1,borderColor:C.line,borderRadius:13,paddingHorizontal:14,fontSize:14,color:C.ink,backgroundColor:dark?"#242429":"#FFFFFF"},
+ input:{height:48,borderWidth:1,borderColor:palette.stroke,borderRadius:12,paddingHorizontal:14,fontSize:15,color:C.ink,backgroundColor:dark?"#242429":"#FFFFFF"},
  primary:{backgroundColor:C.purple,height:48,borderRadius:12,alignItems:"center",justifyContent:"center",marginTop:20},
  primaryText:{color:"#FFFFFF",fontSize:14,fontWeight:"700"},
  avatar:{height:58,width:58,borderRadius:19,backgroundColor:C.pale,alignItems:"center",justifyContent:"center",alignSelf:"center"},

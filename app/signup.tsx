@@ -8,6 +8,7 @@ import {useRouter} from "expo-router";
 import {supabase} from "../lib/supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { palette } from "../lib/tokens";
+import ScreenHeader from "../components/ScreenHeader";
 
 const C={bg:palette.bg,ink:palette.ink,muted:palette.muted,purple:palette.brand,line:palette.line,pale:palette.brandPale};
 export default function Signup(){
@@ -61,10 +62,7 @@ export default function Signup(){
   </View>
  );
  return <SafeAreaView style={s.safe}>
-  <View style={s.header}>
-   <Pressable onPress={()=>router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="뒤로가기"><Text style={s.back}>‹ 돌아가기</Text></Pressable>
-   <Text style={s.title}>회원가입</Text>
-  </View>
+  <ScreenHeader title="회원가입" onBack={()=>router.back()}/>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":"height"}>
    <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
     <Text style={s.desc}>발레메이트 계정을 만들고 학원 정보를 저장해 보세요.</Text>
@@ -105,7 +103,7 @@ const createS=(dark:boolean)=>StyleSheet.create(themeStyles({
  desc:{fontSize:13,color:C.muted,lineHeight:20},
  requiredHint:{fontSize:11,color:C.muted,marginTop:7},
  label:{fontSize:13,fontWeight:"800",color:C.ink,marginTop:19,marginBottom:8},
- input:{height:52,borderWidth:1,borderColor:C.line,borderRadius:13,paddingHorizontal:14,backgroundColor:dark?"#242429":"#FFFFFF",fontSize:14,color:dark?"#FFFFFF":C.ink},
+ input:{height:48,borderWidth:1,borderColor:palette.stroke,borderRadius:12,paddingHorizontal:14,backgroundColor:dark?"#242429":"#FFFFFF",fontSize:15,color:dark?"#FFFFFF":C.ink},
  fieldHint:{fontSize:11,color:"#D34B55",marginTop:6},
  passwordWrap:{height:52,flexDirection:"row",alignItems:"center",borderWidth:1,borderColor:C.line,borderRadius:13,backgroundColor:dark?"#242429":"#FFFFFF",paddingLeft:14,paddingRight:5},
  passwordInput:{flex:1,height:"100%",fontSize:14,color:dark?"#FFFFFF":C.ink,padding:0},
@@ -118,7 +116,7 @@ const createS=(dark:boolean)=>StyleSheet.create(themeStyles({
  validText:{color:"#18875B"},
  errorText:{color:"#D34B55"},
  matchText:{fontSize:11,fontWeight:"700",marginTop:7},
- button:{height:52,backgroundColor:C.purple,borderRadius:13,alignItems:"center",justifyContent:"center",marginTop:26},
+ button:{height:48,backgroundColor:C.purple,borderRadius:12,alignItems:"center",justifyContent:"center",marginTop:26},
  buttonDisabled:{opacity:0.55},
  buttonText:{fontSize:14,fontWeight:"700",color:"#FFFFFF"},
  footerNote:{fontSize:11,color:C.muted,textAlign:"center",lineHeight:17,marginTop:13}

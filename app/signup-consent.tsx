@@ -7,6 +7,7 @@ import {supabase} from "../lib/supabase";
 import {useLocalSearchParams,useRouter} from "expo-router";
 import {TERMS_SECTIONS} from "./terms";
 import { palette } from "../lib/tokens";
+import ScreenHeader from "../components/ScreenHeader";
 
 export const SIGNUP_CONSENT_STORAGE_KEY="balletmate.signupConsent.v1";
 export const TERMS_VERSION="2026-11-29-v2";
@@ -60,8 +61,8 @@ export default function SignupConsent(){
   </View>
  );
  return <SafeAreaView style={s.safe}>
+  <ScreenHeader onBack={()=>router.back()} border={false}/>
   <View style={s.header}>
-   <Pressable onPress={()=>router.back()}><Text style={s.back}>‹ 돌아가기</Text></Pressable>
    <Text style={s.title}>가입 전 필수 동의</Text>
    <Text style={s.subtitle}>발레메이트 가입을 위해 아래 내용을 확인해 주세요.</Text>
   </View>
@@ -87,9 +88,9 @@ export default function SignupConsent(){
 }
 const styles=(dark:boolean)=>StyleSheet.create({
  safe:{flex:1,backgroundColor:dark?"#101014":palette.bg},
- header:{paddingHorizontal:20,paddingTop:12,paddingBottom:18,borderBottomWidth:1,borderColor:dark?"#383342":C.line},
+ header:{paddingHorizontal:16,paddingTop:4,paddingBottom:20,borderBottomWidth:1,borderColor:dark?"#383342":C.line},
  back:{fontSize:13,fontWeight:"800",color:dark?palette.brandOnDark:C.purple,paddingVertical:7},
- title:{fontSize:24,fontWeight:"900",color:dark?"#F5F3FA":C.ink,marginTop:12},
+ title:{fontSize:22,fontWeight:"900",color:dark?"#F5F3FA":C.ink,marginTop:0,lineHeight:30},
  subtitle:{fontSize:13,lineHeight:20,color:dark?"#B8B2C4":C.muted,marginTop:8},
  body:{padding:20,paddingBottom:36},
  notice:{padding:15,borderRadius:14,backgroundColor:dark?"#292337":C.pale,marginBottom:14},
@@ -107,7 +108,7 @@ const styles=(dark:boolean)=>StyleSheet.create({
  checkMark:{fontSize:18,fontWeight:"900",color:"transparent",lineHeight:21},
  checkedMark:{color:"#FFFFFF"},
  footnote:{fontSize:11,lineHeight:18,color:dark?"#AAA3B5":C.muted,marginTop:16},
- primary:{height:52,borderRadius:13,backgroundColor:C.purple,alignItems:"center",justifyContent:"center",marginTop:24},
+ primary:{height:48,borderRadius:12,backgroundColor:C.purple,alignItems:"center",justifyContent:"center",marginTop:24},
  disabled:{opacity:.4},
  primaryText:{fontSize:14,fontWeight:"700",color:"#FFFFFF"},
  modalSafe:{flex:1,backgroundColor:dark?"#101014":"#FFFFFF"},

@@ -6,6 +6,7 @@ import {Swipeable} from "react-native-gesture-handler";
 import {useFocusEffect,useRouter} from "expo-router";
 import {supabase} from "../lib/supabase";
 import { palette } from "../lib/tokens";
+import ScreenHeader from "../components/ScreenHeader";
 
 type NotificationItem={id:string;title:string;body:string;kind:string;data:Record<string,any>;read_at:string|null;created_at:string;dismissed_at?:string|null};
 export default function NotificationsScreen(){
@@ -77,11 +78,7 @@ export default function NotificationsScreen(){
   };
   const formatDate=(value:string)=>{const date=new Date(value);return Number.isNaN(date.getTime())?"":date.toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});};
   return <SafeAreaView edges={["top","bottom"]} style={[s.safe,{backgroundColor:colors.bg}]}>
-    <View style={[s.header,{borderBottomColor:colors.line}]}>
-      <Pressable onPress={()=>router.back()} hitSlop={12} accessibilityLabel="뒤로가기"><Ionicons name="chevron-back" size={25} color={colors.text}/></Pressable>
-      <Text style={[s.heading,{color:colors.text}]}>알림</Text>
-      <Pressable onPress={clearAll} disabled={busy||items.length===0}><Text style={[s.readAll,{color:items.length? palette.brand:colors.muted}]}>모두 지우기</Text></Pressable>
-    </View>
+    <ScreenHeader title="알림" onBack={()=>router.back()} right={<Pressable onPress={clearAll} disabled={busy||items.length===0}><Text style={[s.readAll,{color:items.length? palette.brand:colors.muted}]}>모두 지우기</Text></Pressable>}/>
     {loading?<View style={s.center}><ActivityIndicator color={palette.brand}/></View>
     :loadError?<View style={s.center}><Ionicons name="alert-circle-outline" size={30} color={colors.muted}/><Text style={[s.emptyText,{color:colors.muted}]}>{loadError}</Text><Pressable onPress={()=>void load()}><Text style={s.retry}>다시 시도</Text></Pressable></View>
     :<FlatList data={items} keyExtractor={x=>x.id} contentContainerStyle={items.length?{padding:14,paddingBottom:28}:{flexGrow:1,justifyContent:"center"}} ListEmptyComponent={<View style={s.center}><Ionicons name="notifications-off-outline" size={34} color={colors.muted}/><Text style={[s.emptyText,{color:colors.muted}]}>새로운 알림이 없습니다.</Text></View>} renderItem={({item})=><Swipeable renderRightActions={()=> <Pressable onPress={()=>void removeItem(item)} style={s.swipeDelete}><Ionicons name="trash-outline" size={20} color="#FFFFFF"/><Text style={s.swipeText}>삭제</Text></Pressable>} overshootRight={false}>
