@@ -3,7 +3,6 @@ import { StyleSheet, View } from "react-native";
 import WebView, { WebViewMessageEvent } from "react-native-webview";
 import Constants from "expo-constants";
 import { palette } from "../lib/tokens";
-import { useFocusEffect } from "expo-router";
 
 export type MapRegion = {
   latitude: number;
@@ -302,18 +301,6 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
     // Marker state is refreshed only by updateMarkers().
 
   }
-  function resumeMap(){
-    if(!map)return;
-    var center=map.getCenter();
-    if(currentMarker&&typeof currentMarker.getMap==='function'&&currentMarker.getMap()!==map)currentMarker.setMap(map);
-    kakao.maps.event.trigger(map,'resize');
-    if(typeof map.relayout==='function')map.relayout();
-    // relayout during an in-flight search/GPS move must not reset the camera
-    // to an intermediate center and cancel that move.
-    if(center&&!cameraMoveActive())map.setCenter(center);
-    // Re-attach visible pins and rebuild clusters for the restored viewport.
-    recluster();
-  }
   function apply(message){
     if(!map){pending.push(message);return;}
     try{ applyUnsafe(message); }
@@ -324,7 +311,6 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
     if(message.type==='animate')moveTo(message.region,message.duration);
     if(message.type==='pan')panOnly(message.latitude,message.longitude);
     if(message.type==='setTheme')setDarkMode(!!message.isDark);
-    if(message.type==='resume')resumeMap();
   }
   // Do not detach map markers on pagehide. Android WebView can emit pagehide
   // while the app navigates between native screens; the page may remain alive,
@@ -364,24 +350,15 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
       // Recalculate Kakao's viewport after the native layout settles or changes.
       var resizeMap=function(){
         if(!map)return;
-        // Layout-driven relayout/idle must not be mistaken for a user's map movement.
-        programmaticMove=true;
-        if(programmaticMoveTimer)clearTimeout(programmaticMoveTimer);
-        programmaticMoveTimer=setTimeout(function(){programmaticMove=false;programmaticMoveTimer=null;},450);
-        var center=map.getCenter();
+        // Relayout preserves Kakao's camera center; avoid issuing a second camera command.
         kakao.maps.event.trigger(map,'resize');
         if(typeof map.relayout==='function')map.relayout();
-        // A delayed ResizeObserver/timer must not override an active camera command.
-        if(center&&!cameraMoveActive())map.setCenter(center);
       };
       if(typeof ResizeObserver!=='undefined'){
         var observer=new ResizeObserver(function(){resizeMap();});
         observer.observe(mapEl);
       }
       window.addEventListener('resize',resizeMap);
-      setTimeout(resizeMap,120);
-      setTimeout(resizeMap,500);
-      setTimeout(resizeMap,1100);
       document.getElementById('load').style.display='none';
       if(darkModeEnabled)setDarkMode(true);
       post({type:'ready'});
@@ -426,22 +403,6 @@ const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
     }
     webRef.current?.postMessage(serialized);
   }, []);
-  const syncMapOnFocus = useCallback(() => {
-    sendToMap({ type: "resume" });
-    sendToMap({
-      type: "markers",
-      markers,
-      selectedId: selectedId ?? null,
-      searchedIds: searchedIds ?? [],
-      compareIds: compareIds ?? [],
-      currentLocation: currentLocation ?? null,
-    });
-    sendToMap({ type: "setTheme", isDark: darkMode });
-  }, [sendToMap, markers, selectedId, searchedIds, compareIds, currentLocation, darkMode]);
-  // Restore the current marker snapshot when returning from any native screen.
-  useFocusEffect(useCallback(() => {
-    syncMapOnFocus();
-  }, [syncMapOnFocus]));
   useImperativeHandle(ref, () => ({
     animateToRegion: (region, duration = 400) => {
       lastRegionRef.current = region;
