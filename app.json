@@ -5,7 +5,7 @@
     "scheme": "balletmate",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "newArchEnabled": false,
     "icon": "./assets/icon.png",
     "plugins": [
