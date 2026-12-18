@@ -4,6 +4,7 @@ import {Pressable, ScrollView, StyleSheet, Text, View, useColorScheme} from "rea
 import {SafeAreaView} from "react-native-safe-area-context";
 import {useRouter} from "expo-router";
 import { palette } from "../lib/tokens";
+import ScreenHeader from "../components/ScreenHeader";
 
 export const TERMS_SECTIONS: [string,string][] = [
  ["제1조. 발레메이트와 약관의 목적","발레메이트는 발레 학원 정보를 찾고, 이용 경험과 정보를 나누도록 돕는 서비스입니다. 이 약관은 서비스 이용 방법과 회원·운영자의 권리와 책임을 쉽게 안내하기 위해 마련되었습니다. 운영자는 이동규입니다."],
@@ -21,8 +22,8 @@ export const TERMS_SECTIONS: [string,string][] = [
  ["제13조. 개인정보 보호","개인정보의 수집·이용·제공·보관·삭제와 이용자의 권리는 별도의 개인정보처리방침에 따릅니다. 위치정보와 외부 서비스 처리에 관한 안내도 개인정보처리방침에서 확인할 수 있습니다."],
  ["제14조. 운영자의 책임과 한계","운영자는 서비스가 안정적으로 제공되도록 노력합니다. 다만 외부 지도·인증·클라우드 서비스 장애, 통신 장애, 천재지변 등 통제하기 어려운 사유로 발생한 중단은 법령이 허용하는 범위에서 책임이 제한될 수 있습니다. 학원 정보와 이용자 게시물은 작성·제공 주체의 정보이며, 운영자는 법령상 책임을 부담하는 경우를 제외하고 그 정확성이나 이용자 간 거래·분쟁 결과를 보증하지 않습니다. 고의 또는 중대한 과실 등 법령상 제한할 수 없는 책임은 제외되지 않습니다."],
  ["제15조. 약관 변경","약관을 변경할 때에는 변경 내용과 시행일을 앱 또는 공식 안내 페이지에 게시합니다. 회원에게 불리하거나 중요한 변경은 합리적인 기간을 두고 알립니다. 변경 약관에 동의하지 않는 회원은 이용을 중단하고 탈퇴할 수 있습니다."],
- ["제16조. 문의와 분쟁 해결","서비스 이용 문의 및 약관 관련 의견은 이메일(dlehdrb554@gmail.com)로 보내 주세요. 본 약관은 대한민국 법령에 따라 해석하며, 분쟁은 우선 원만한 협의를 시도하고 협의가 어려운 경우 관계 법령이 정하는 절차에 따릅니다."],
- ["제17조. 운영자 및 시행일","서비스명: 발레메이트\n운영자: 이동규\n문의 이메일: dlehdrb554@gmail.com\n시행일: 2026년 11월 29일"]
+ ["제16조. 문의와 분쟁 해결","서비스 이용 문의 및 약관 관련 의견은 이메일(balletmate.team@gmail.com)로 보내 주세요. 본 약관은 대한민국 법령에 따라 해석하며, 분쟁은 우선 원만한 협의를 시도하고 협의가 어려운 경우 관계 법령이 정하는 절차에 따릅니다."],
+ ["제17조. 운영자 및 시행일","서비스명: 발레메이트\n운영자: 이동규\n문의 이메일: balletmate.team@gmail.com\n시행일: 2026년 11월 29일"]
 ];
 
 export default function Terms(){
@@ -30,11 +31,8 @@ export default function Terms(){
  const s=useMemo(()=>createS(isDark),[isDark]);
  const router=useRouter();
  return <SafeAreaView style={s.safe}>
-  <View style={s.header}>
-   <Pressable onPress={()=>router.back()}><Text style={s.back}>‹ 돌아가기</Text></Pressable>
-   <Text style={s.title}>서비스 이용약관</Text>
-   <Text style={s.subtitle}>발레메이트를 이용하기 전에 알아둘 내용을 안내합니다.</Text>
-  </View>
+  <ScreenHeader title="서비스 이용약관" onBack={()=>router.back()}/>
+  <View style={s.header}><Text style={s.title}>서비스 이용약관</Text><Text style={s.subtitle}>발레메이트를 이용하기 전에 알아둘 내용을 안내합니다.</Text></View>
   <ScrollView contentContainerStyle={s.body}>
    <View style={s.notice}><Text style={s.noticeTitle}>쉽게 읽는 이용 안내</Text><Text style={s.noticeText}>학원 정보는 등록 전에 직접 확인해 주세요. 위치 검색은 선택 기능이며, 리뷰와 게시글은 다른 이용자에게 공개될 수 있습니다.</Text></View>
    {TERMS_SECTIONS.map(([title,body])=><View key={title} style={s.section}><Text style={s.heading}>{title}</Text><Text selectable style={s.text}>{body}</Text></View>)}
@@ -49,10 +47,10 @@ export default function Terms(){
 }
 const createS=(dark:boolean)=>StyleSheet.create(themeStyles({
  safe:{flex:1,backgroundColor:dark?"#101014":palette.bg},
- header:{paddingHorizontal:18,paddingTop:12,paddingBottom:16,borderBottomWidth:1,borderColor:dark?"#383342":palette.line},
+ header:{paddingHorizontal:16,paddingTop:20,paddingBottom:4},
  back:{fontSize:13,color:dark?palette.brandOnDark:palette.brand,fontWeight:"700",paddingVertical:6},
- title:{fontSize:22,fontWeight:"700",color:dark?"#F5F3FA":palette.ink,marginTop:10},
- subtitle:{fontSize:12,lineHeight:18,color:dark?"#B8B2C4":palette.muted,marginTop:6},
+ title:{fontSize:22,fontWeight:"700",color:palette.ink,lineHeight:30},
+ subtitle:{fontSize:13,lineHeight:20,color:palette.muted,marginTop:6},
  body:{padding:17,paddingBottom:36},
  notice:{backgroundColor:dark?"#292337":"#F0EDFA",borderRadius:13,padding:14,marginBottom:8},
  noticeTitle:{fontSize:13,fontWeight:"700",color:dark?"#D8CCFF":"#5530A0"},

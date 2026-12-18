@@ -5,6 +5,7 @@ import {Pressable, ScrollView, StyleSheet, Text, View, useColorScheme} from "rea
 import {SafeAreaView} from "react-native-safe-area-context";
 import {useRouter} from "expo-router";
 import { palette } from "../lib/tokens";
+import ScreenHeader from "../components/ScreenHeader";
 
 const sections=[
  {title:"제1항. 상호 존중",summary:"서로의 경험과 의견을 존중해 주세요.",body:"욕설, 비방, 괴롭힘, 협박, 차별·혐오 표현, 특정 회원이나 학원을 향한 인신공격은 허용하지 않습니다. 의견이 다를 때는 경험과 사실을 중심으로 정중하게 이야기해 주세요."},
@@ -20,11 +21,8 @@ export default function CommunityPolicy(){
  const router=useRouter();
  const [expanded,setExpanded]=useState<number|null>(0);
  return <SafeAreaView style={s.safe}>
-  <View style={s.header}>
-   <Pressable onPress={()=>router.back()} style={s.back}><Ionicons name="chevron-back" size={18} color={dark?"#C9B9FF":palette.brand}/><Text style={s.backText}>커뮤니티</Text></Pressable>
-   <Text style={s.title}>커뮤니티 운영정책</Text>
-   <Text style={s.subtitle}>모두가 편안하게 발레 이야기를 나누기 위한 약속입니다.</Text>
-  </View>
+  <ScreenHeader title="커뮤니티 운영정책" onBack={()=>router.back()}/>
+  <View style={s.header}><Text style={s.title}>커뮤니티 운영정책</Text><Text style={s.subtitle}>모두가 편안하게 발레 이야기를 나누기 위한 약속입니다.</Text></View>
   <ScrollView contentContainerStyle={s.content}>
    <View style={s.notice}><Text style={s.noticeTitle}>좋은 커뮤니티를 함께 만들어요</Text><Text style={s.noticeText}>경험은 구체적으로, 표현은 다정하게. 게시하기 전에 개인정보와 사진 사용 권한을 한 번 더 확인해 주세요.</Text></View>
    {sections.map((item,index)=><View key={item.title} style={s.section}>
@@ -40,11 +38,11 @@ export default function CommunityPolicy(){
 }
 const createStyles=(dark:boolean)=>StyleSheet.create(themeStyles({
  safe:{flex:1,backgroundColor:dark?"#101010":palette.bg},
- header:{paddingHorizontal:18,paddingTop:12,paddingBottom:16,borderBottomWidth:1,borderColor:dark?"#302B3A":palette.line},
+ header:{paddingHorizontal:16,paddingTop:20,paddingBottom:4},
  back:{flexDirection:"row",alignItems:"center",gap:4,alignSelf:"flex-start",paddingVertical:5},
  backText:{fontSize:12,fontWeight:"700",color:dark?"#C9B9FF":palette.brand},
- title:{fontSize:21,fontWeight:"700",color:dark?"#F5F2FA":palette.ink,marginTop:12},
- subtitle:{fontSize:12,color:dark?"#B8B1C4":palette.muted,marginTop:6,lineHeight:18},
+ title:{fontSize:22,fontWeight:"700",color:palette.ink,lineHeight:30},
+ subtitle:{fontSize:13,lineHeight:20,color:palette.muted,marginTop:6},
  content:{padding:15,paddingBottom:30},
  notice:{backgroundColor:dark?"#272133":"#F0EBFF",borderRadius:15,padding:15,marginBottom:13},
  noticeTitle:{fontSize:14,fontWeight:"700",color:dark?"#D8CCFF":"#5530A0"},

@@ -55,37 +55,37 @@ export default function SearchScreen(){
   await AsyncStorage.removeItem(RECENT_KEY).catch(()=>{});
   await AsyncStorage.removeItem("recent_searches").catch(()=>{});
  };
- return <SafeAreaView style={[styles.safe,{backgroundColor:colors.bg,paddingTop:Math.max(insets.top,0)}]}>
+ return <SafeAreaView style={[styles.safe,{backgroundColor:palette.surface,paddingTop:Math.max(insets.top,0)}]}>
   <View style={[styles.header,{borderBottomColor:colors.line}]}>
-   <Pressable onPress={()=>router.back()} hitSlop={10} style={styles.back}><Ionicons name="arrow-back" size={23} color={colors.text}/></Pressable>
-   <View style={[styles.searchBox,{backgroundColor:colors.surface,borderColor:colors.line}]}>
-    <Ionicons name="search-outline" size={19} color={colors.muted}/>
-    <TextInput ref={inputRef} value={keyword} onChangeText={setKeyword} onSubmitEditing={()=>void submit()} returnKeyType="search" placeholder="학원명, 지역, 수업명 검색" placeholderTextColor={colors.muted} style={[styles.input,{color:colors.text}]} autoCorrect={false} autoCapitalize="none"/>
+   <Pressable onPress={()=>router.back()} hitSlop={8} style={styles.back} accessibilityRole="button" accessibilityLabel="뒤로가기"><Ionicons name="chevron-back" size={24} color={palette.ink}/></Pressable>
+   <View style={[styles.searchBox,{backgroundColor:palette.surfaceMuted}]}>
+    <Ionicons name="search-outline" size={20} color={palette.sub}/>
+    <TextInput ref={inputRef} value={keyword} onChangeText={setKeyword} onSubmitEditing={()=>void submit()} returnKeyType="search" placeholder="학원명, 지역, 수업명 검색" placeholderTextColor={palette.sub} style={[styles.input,{color:palette.ink}]} autoCorrect={false} autoCapitalize="none"/>
     {!!keyword&&<Pressable onPress={()=>setKeyword("")} hitSlop={8}><Ionicons name="close-circle" size={18} color={colors.muted}/></Pressable>}
    </View>
-   <Pressable onPress={()=>void submit()} disabled={!keyword.trim()} style={{paddingHorizontal:5,paddingVertical:10,opacity:keyword.trim()?1:0.4}}><Text style={{fontSize:14,fontWeight:"700",color:colors.purple}}>검색</Text></Pressable>
+   <Pressable onPress={()=>void submit()} disabled={!keyword.trim()} style={{paddingHorizontal:4,minHeight:44,justifyContent:"center"}} accessibilityRole="button"><Text style={{fontSize:15,fontWeight:"700",color:keyword.trim()?palette.brand:palette.sub}}>검색</Text></Pressable>
   </View>
   <View style={styles.sectionHeader}>
-   <Text style={[styles.sectionTitle,{color:colors.text}]}>최근 검색</Text>
-   {recent.length>0&&<Pressable onPress={()=>Alert.alert("최근 검색어 전체 삭제","최근 검색어를 모두 삭제할까요?",[{text:"취소",style:"cancel"},{text:"전체 삭제",style:"destructive",onPress:()=>void deleteAll()}])}><Text style={{fontSize:12,fontWeight:"700",color:colors.muted}}>전체 삭제</Text></Pressable>}
+   <Text style={[styles.sectionTitle,{color:palette.ink}]}>최근 검색</Text>
+   {recent.length>0&&<Pressable onPress={()=>Alert.alert("최근 검색어 전체 삭제","최근 검색어를 모두 삭제할까요?",[{text:"취소",style:"cancel"},{text:"전체 삭제",style:"destructive",onPress:()=>void deleteAll()}])}><Text style={{fontSize:13,fontWeight:"500",color:palette.sub}}>전체 삭제</Text></Pressable>}
   </View>
-  <FlatList data={recent} keyExtractor={(item,index)=>item+index} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingBottom:insets.bottom+24,flexGrow:1}} ItemSeparatorComponent={()=><View style={{height:1,backgroundColor:colors.line}}/>} renderItem={({item})=><View style={styles.row}>
-    <Pressable onPress={()=>void submit(item)} style={styles.recentItem}><Ionicons name="time-outline" size={17} color={colors.muted}/><Text numberOfLines={1} style={{fontSize:14,color:colors.text,flex:1}}>{item}</Text></Pressable>
-    <Pressable onPress={()=>void deleteOne(item)} hitSlop={10} style={styles.delete}><Ionicons name="close" size={17} color={colors.muted}/></Pressable>
-   </View>} ListEmptyComponent={<View style={styles.empty}><Ionicons name="time-outline" size={28} color={colors.muted}/><Text style={{fontSize:13,color:colors.muted,marginTop:10}}>최근 검색어가 없습니다.</Text></View>}/>
+  <FlatList data={recent} keyExtractor={(item,index)=>item+index} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingLeft:16,paddingRight:4,paddingBottom:insets.bottom+24,flexGrow:1}} renderItem={({item})=><View style={styles.row}>
+    <Pressable onPress={()=>void submit(item)} style={styles.recentItem}><Ionicons name="time-outline" size={18} color={palette.sub}/><Text numberOfLines={1} style={{fontSize:15,color:palette.ink,flex:1}}>{item}</Text></Pressable>
+    <Pressable onPress={()=>void deleteOne(item)} hitSlop={4} style={styles.delete} accessibilityRole="button" accessibilityLabel={item+" 검색어 지우기"}><Ionicons name="close" size={18} color={palette.sub}/></Pressable>
+   </View>} ListEmptyComponent={<View style={styles.empty}><Ionicons name="time-outline" size={28} color={palette.sub}/><Text style={{fontSize:13,color:palette.muted,marginTop:10}}>최근 검색어가 없습니다.</Text></View>}/>
  </SafeAreaView>;
 }
 
 const styles=StyleSheet.create({
  safe:{flex:1},
- header:{height:58,flexDirection:"row",alignItems:"center",paddingHorizontal:12,gap:8,borderBottomWidth:1},
- back:{width:34,height:42,alignItems:"center",justifyContent:"center"},
- searchBox:{height:42,flex:1,flexDirection:"row",alignItems:"center",gap:8,borderWidth:1,borderRadius:12,paddingHorizontal:11},
- input:{flex:1,fontSize:14,paddingVertical:0},
- sectionHeader:{height:56,flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingHorizontal:20},
+ header:{height:60,flexDirection:"row",alignItems:"center",paddingLeft:4,paddingRight:12,gap:4,borderBottomWidth:1},
+ back:{width:44,height:44,alignItems:"center",justifyContent:"center"},
+ searchBox:{height:44,flex:1,flexDirection:"row",alignItems:"center",gap:8,borderRadius:12,paddingHorizontal:12},
+ input:{flex:1,fontSize:15,paddingVertical:0},
+ sectionHeader:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingHorizontal:16,paddingTop:20,paddingBottom:8},
  sectionTitle:{fontSize:15,fontWeight:"700"},
  row:{minHeight:52,flexDirection:"row",alignItems:"center"},
  recentItem:{flex:1,minHeight:52,flexDirection:"row",alignItems:"center",gap:11},
- delete:{width:38,height:46,alignItems:"center",justifyContent:"center"},
+ delete:{width:44,height:44,alignItems:"center",justifyContent:"center"},
  empty:{flex:1,minHeight:220,alignItems:"center",justifyContent:"center"}
 });
