@@ -85,7 +85,7 @@ const ICONS = {
   map: require("../assets/ui/tab-home.png"),
 };
 
-const distanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+export const distanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
   const rad = (n: number) => (n * Math.PI) / 180;
   const dLat = rad(lat2 - lat1), dLon = rad(lon2 - lon1);
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) ** 2;
@@ -99,7 +99,7 @@ const tagsFor = (s: StudioListItem) =>
     .filter((tag): tag is string => !!tag)
     .slice(0, 3);
 
-type Palette = { bg: string; ink: string; muted: string; line: string; tagBg: string; tagInk: string; icon: string; handle: string };
+export type Palette = { bg: string; ink: string; muted: string; line: string; tagBg: string; tagInk: string; icon: string; handle: string };
 
 /** Handle that fades out as the list reaches full height (Figma ③ has no handle). */
 function FadingHandle({ animatedIndex, style: handleStyle, color }: BottomSheetHandleProps & { color: string; style?: StyleProp<ViewStyle> }) {
@@ -122,7 +122,8 @@ function SheetBackground({ style, animatedIndex, color }: BottomSheetBackgroundP
   return <Animated.View pointerEvents="none" style={[style, { backgroundColor: color }, radius]} />;
 }
 
-function StudioRow<T extends StudioListItem>({
+/** 학원 한 줄 — 지도 목록 시트와 저장 화면이 같이 쓴다 (Figma "List / 학원 행"). */
+export function StudioRow<T extends StudioListItem>({
   studio: s, km, saved, compareOrder, hasEvent, colors, isDark, bordered, onPress, onToggleFavorite, onToggleCompare,
 }: {
   studio: T; km: number | null; saved: boolean; compareOrder: number; hasEvent: boolean; colors: Palette; isDark: boolean; bordered: boolean;
@@ -191,6 +192,10 @@ function StudioRow<T extends StudioListItem>({
     </Pressable>
   );
 }
+
+export const rowColors = (isDark: boolean): Palette => isDark
+  ? { bg: "#1C1B22", ink: "#F3EFFA", muted: "#AAA3B5", line: "#2E2B36", tagBg: "#2B2933", tagInk: "#D5D0DE", icon: "#F3EFFA", handle: "#4A4654" }
+  : { bg: "#FFFFFF", ink: "#212121", muted: "#747678", line: "#F0EEF3", tagBg: "#F4F3F6", tagInk: "#5E5B66", icon: "#212121", handle: "#D9D6E0" };
 
 function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: React.Ref<StudioListSheetHandle>) {
   const {
