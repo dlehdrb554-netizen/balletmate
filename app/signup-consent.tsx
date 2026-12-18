@@ -109,7 +109,7 @@ const styles=(dark:boolean)=>StyleSheet.create({
  footnote:{fontSize:11,lineHeight:18,color:dark?"#AAA3B5":C.muted,marginTop:16},
  primary:{height:52,borderRadius:13,backgroundColor:C.purple,alignItems:"center",justifyContent:"center",marginTop:24},
  disabled:{opacity:.4},
- primaryText:{fontSize:14,fontWeight:"900",color:"#FFFFFF"},
+ primaryText:{fontSize:14,fontWeight:"700",color:"#FFFFFF"},
  modalSafe:{flex:1,backgroundColor:dark?"#101014":"#FFFFFF"},
  modalHeader:{paddingHorizontal:18,paddingVertical:10,borderBottomWidth:1,borderColor:dark?"#383342":C.line},
  modalTitle:{fontSize:18,fontWeight:"900",color:dark?"#F5F3FA":C.ink,paddingBottom:8},

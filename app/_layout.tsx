@@ -221,5 +221,5 @@ const styles=StyleSheet.create({
   title:{fontSize:20,fontWeight:"800",color:palette.ink},
   message:{fontSize:13,color:palette.muted},
   button:{backgroundColor:palette.brand,borderRadius:12,padding:14,alignItems:"center"},
-  buttonText:{color:"#fff",fontWeight:"800"}
+  buttonText:{color:"#fff",fontWeight:"700"}
 });
