@@ -1595,12 +1595,10 @@ export default function Home() {
     return()=>{active=false;};
   },[]);
 
-  // Returning from any stacked route refreshes location without recreating the map WebView.
+  // Cancel unapplied camera commands when leaving the map. Location refresh is
+  // reserved for app foreground transitions, not internal tab navigation.
   useFocusEffect(useCallback(()=>{
     if(view!=="map")return;
-    void syncLocationPermissionRef.current?.(false).catch(error=>{
-      console.warn("Map focus location refresh failed:",error);
-    });
     return()=>setPendingMapTarget(null);
   },[view]));
 
