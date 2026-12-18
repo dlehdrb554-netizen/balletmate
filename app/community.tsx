@@ -16,6 +16,7 @@ import { supabase } from "../lib/supabase";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {runOnJS,useAnimatedStyle,useSharedValue,withSpring} from "react-native-reanimated";
 import { palette } from "../lib/tokens";
+import { floatingNavClearance } from "../lib/layout";
 
 type Category="전체"|"학원 추천"|"발레복 추천"|"자유";
 type Post={id:string;author_id:string;author_name:string;category:Exclude<Category,"전체">;title:string;content:string;image_urls:string[];created_at:string};
@@ -772,12 +773,13 @@ export default function Community(){
       {!!item.image_urls?.length&&<ExpoImage source={{uri:item.image_urls[0]}} cachePolicy="memory-disk" contentFit="cover" style={s.rowThumb}/>}
      </Pressable>} ListEmptyComponent={loadError?<View><Text style={s.empty}>게시글을 불러오지 못했습니다.</Text><Pressable onPress={()=>{setLoading(true);loadPosts();}}><Text style={s.openLabel}>다시 시도</Text></Pressable></View>:<Text style={s.empty}>아직 게시글이 없습니다. 첫 추천을 남겨보세요!</Text>}/>
     }
-    <Pressable onPress={openComposer} style={[s.fab,{bottom:Math.max(96,insets.bottom+86)}]} accessibilityRole="button" accessibilityLabel="글쓰기"><Ionicons name="pencil-outline" size={18} color="#FFFFFF"/><Text style={s.fabText}>글쓰기</Text></Pressable>
+    <Pressable onPress={openComposer} style={[s.fab,{bottom:floatingNavClearance(insets.bottom)}]} accessibilityRole="button" accessibilityLabel="글쓰기"><Ionicons name="pencil-outline" size={18} color="#FFFFFF"/><Text style={s.fabText}>글쓰기</Text></Pressable>
    </>
   }
 
   <Modal visible={!!actionTarget} transparent animationType="fade" statusBarTranslucent onRequestClose={()=>setActionTarget(null)} onDismiss={flushAfterSheetClose}>
-   <Pressable style={s.sheetShade} onPress={()=>setActionTarget(null)} accessibilityRole="button" accessibilityLabel="닫기"/>
+   <View style={{flex:1,justifyContent:"flex-end"}}>
+    <Pressable style={StyleSheet.absoluteFillObject} onPress={()=>setActionTarget(null)} accessibilityRole="button" accessibilityLabel="닫기"/>
    <View style={[s.sheet,{paddingBottom:Math.max(24,insets.bottom+16)}]}>
     <View style={s.grabber}/>
     {actionTarget&&(()=>{const t=actionTarget;const mine=t.item.author_id===userId;const canManage=mine||isAdmin;const close=()=>setActionTarget(null);
@@ -794,6 +796,7 @@ export default function Community(){
       {!mine&&row("신고하기",()=>reportContent("comment",t.item.id,t.item.author_id))}
       {!mine&&row("이 회원 차단하기",()=>blockUser(t.item.author_id,t.item.author_name||"해당"),true)}
      </>}</View>;})()}
+   </View>
    </View>
   </Modal>
   <Modal visible={!!reportTarget} transparent animationType="fade" statusBarTranslucent onRequestClose={()=>setReportTarget(null)} onDismiss={flushAfterSheetClose}>
