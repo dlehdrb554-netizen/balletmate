@@ -1332,7 +1332,8 @@ export default function Home() {
       setSearchMatches(limitedItems);
       setGlobalSearchStudios(limitedItems);
       setSearchResultsOpen(limitedItems.length>1||(limitedItems.length===1&&valid.length===0));
-      listSheetRef.current?.raise();
+      // Search results are presented by the dedicated modal below; keep the map sheet collapsed.
+      listSheetRef.current?.collapse();
       setSearchFocused(false);
       setSelected(null);
       setAreaLocked(false);
