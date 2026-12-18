@@ -27,7 +27,7 @@ export default function StudioReportScreen(){
   safe:{flex:1,backgroundColor:dark?"#17151D":C.bg},
   header:{height:54,flexDirection:"row",alignItems:"center",paddingHorizontal:18,borderBottomWidth:1,borderBottomColor:dark?"#393342":C.line},
   back:{fontSize:14,fontWeight:"800",color:dark?"#D2C5EA":C.purple},
-  title:{fontSize:19,fontWeight:"900",color:dark?"#F3EFFA":C.ink,marginLeft:15},
+  title:{fontSize:19,fontWeight:"800",color:dark?"#F3EFFA":C.ink,marginLeft:15},
   intro:{fontSize:13,lineHeight:20,color:dark?"#B9B1C5":C.muted,marginBottom:18},
   label:{fontSize:12,fontWeight:"800",color:dark?"#D9D2E4":C.ink,marginBottom:7},
   field:{marginBottom:15},

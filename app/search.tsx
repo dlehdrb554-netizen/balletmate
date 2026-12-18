@@ -83,7 +83,7 @@ const styles=StyleSheet.create({
  searchBox:{height:42,flex:1,flexDirection:"row",alignItems:"center",gap:8,borderWidth:1,borderRadius:12,paddingHorizontal:11},
  input:{flex:1,fontSize:14,paddingVertical:0},
  sectionHeader:{height:56,flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingHorizontal:20},
- sectionTitle:{fontSize:15,fontWeight:"900"},
+ sectionTitle:{fontSize:15,fontWeight:"800"},
  row:{minHeight:52,flexDirection:"row",alignItems:"center"},
  recentItem:{flex:1,minHeight:52,flexDirection:"row",alignItems:"center",gap:11},
  delete:{width:38,height:46,alignItems:"center",justifyContent:"center"},

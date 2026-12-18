@@ -35,7 +35,7 @@ const createS=(dark:boolean)=>StyleSheet.create(themeStyles({
  safe:{flex:1,backgroundColor:dark?"#101014":palette.bg},
  header:{paddingHorizontal:18,paddingTop:12,paddingBottom:14,borderBottomWidth:1,borderColor:dark?"#383342":palette.line},
  back:{fontSize:13,color:dark?palette.brandOnDark:palette.brand,fontWeight:"800",paddingVertical:6},
- title:{fontSize:21,fontWeight:"900",color:dark?"#F5F3FA":palette.ink,marginTop:10},
+ title:{fontSize:21,fontWeight:"800",color:dark?"#F5F3FA":palette.ink,marginTop:10},
  subtitle:{fontSize:12,lineHeight:18,color:dark?"#B8B2C4":palette.muted,marginTop:6},
  web:{flex:1,backgroundColor:dark?"#101014":palette.bg},
  loading:{flex:1,alignItems:"center",justifyContent:"center",padding:24,backgroundColor:dark?"#101014":palette.bg},

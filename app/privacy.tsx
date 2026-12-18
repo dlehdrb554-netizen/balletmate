@@ -28,7 +28,7 @@ const s=StyleSheet.create({
  header:{padding:16,borderBottomWidth:1,borderColor:palette.line},
  darkBorder:{borderColor:"#383838"},
  back:{fontSize:12,color:palette.brand,fontWeight:"800"},
- title:{fontSize:20,fontWeight:"900",color:palette.ink,marginTop:12},
+ title:{fontSize:20,fontWeight:"800",color:palette.ink,marginTop:12},
  lightText:{color:"#FFFFFF"},
  body:{padding:20},
  description:{fontSize:14,lineHeight:22,color:"#4E4A5C"},
