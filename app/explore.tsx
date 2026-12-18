@@ -17,6 +17,8 @@ const UI_ICONS={
   chevronDown:require("../assets/ui/chevron-down.png"),
   chevronDownActive:require("../assets/ui/chevron-down-active.png"),
   menuBadge:require("../assets/ui/menu-badge.png"),
+  bell:require("../assets/ui/bell.png"),
+  settings:require("../assets/ui/settings.png"),
   refresh:require("../assets/ui/refresh.png"),
   locate:require("../assets/ui/locate.png"),
 };
@@ -439,7 +441,10 @@ export default function Home() {
    useEffect(()=>{if(!reviewComposerOpen)return;if(view==="map"&&!searchResultsOpen&&!compareResultOpen)listSheetRef.current?.expand();else detailSheetRef.current?.snapToIndex(1);},[reviewComposerOpen]);
   useEffect(()=>{setDetailShowTop(false);detailScrollRef.current?.scrollTo({y:0,animated:false});},[detailTab,detailStudio?.id]);
   useEffect(()=>{detailScrollRef.current?.scrollTo({y:0,animated:false});},[reviewComposerOpen]);
-  useEffect(()=>{AsyncStorage.getItem("balletmate.mapProvider.v1").then(value=>{if(value==="google"||value==="kakao")setMapProvider(value);}).catch(()=>{});},[]);
+  useEffect(()=>{AsyncStorage.getItem("balletmate.mapProvider.v1").then(value=>{if(value==="google"||value==="kakao")setMapProvider(value);}).catch(()=>{});
+    // 설정 화면(app/settings.tsx)에서 바꾸면 바로 반영
+    const sub=DeviceEventEmitter.addListener("balletmate:map-provider",(value:string)=>{if(value==="google"||value==="kakao")setMapProvider(value);});
+    return()=>sub.remove();},[]);
   const saveStudioReview=async()=>{
     const client=supabase;
     if(!client){Alert.alert("리뷰 등록 실패","서버 연결을 확인할 수 없습니다.");return;}
@@ -2485,7 +2490,15 @@ export default function Home() {
     <View style={styles.topBar}>
     <View style={styles.header}>
       <Image source={UI_ICONS.wordmark} style={styles.wordmark} resizeMode="contain" accessibilityRole="header" accessibilityLabel="Balletmate"/>
-      <Pressable style={styles.menuButton} hitSlop={10} onPress={async()=>{if(!permissionsReady)await refreshAdminAccess();setMenuOpen(true);}} accessibilityRole="button" accessibilityLabel={unreadNotificationCount>0?`메뉴 열기, 읽지 않은 알림 ${unreadNotificationCount}개`:"메뉴 열기"}><Image source={unreadNotificationCount>0?UI_ICONS.menuBadge:UI_ICONS.menu} style={[{width:24,height:24},isDark&&{tintColor:"#FFFFFF"}]}/>{unreadNotificationCount>0&&isDark&&<View style={styles.menuDot}/>}</Pressable>
+      <View style={{flexDirection:"row",alignItems:"center",gap:16}}>
+        <Pressable hitSlop={10} onPress={()=>router.push("/notifications")} accessibilityRole="button" accessibilityLabel={unreadNotificationCount>0?`알림함, 읽지 않은 알림 ${unreadNotificationCount}개`:"알림함"}>
+          <Image source={UI_ICONS.bell} style={[{width:24,height:24},isDark&&{tintColor:"#FFFFFF"}]}/>
+          {unreadNotificationCount>0&&<View style={{position:"absolute",top:-5,left:13,minWidth:16,height:16,paddingHorizontal:4,borderRadius:8,alignItems:"center",justifyContent:"center",backgroundColor:palette.brand}}><Text style={{fontSize:10,lineHeight:12,fontWeight:"700",color:"#FFFFFF"}}>{unreadNotificationCount>99?"99+":unreadNotificationCount}</Text></View>}
+        </Pressable>
+        <Pressable hitSlop={10} onPress={()=>router.push("/settings")} accessibilityRole="button" accessibilityLabel="설정">
+          <Image source={UI_ICONS.settings} style={[{width:24,height:24},isDark&&{tintColor:"#FFFFFF"}]}/>
+        </Pressable>
+      </View>
     </View>
     <Pressable accessibilityRole="button" accessibilityLabel="학원 및 지역 검색" onPress={openSearchOverlay} style={styles.searchBox}><Image source={UI_ICONS.search} style={{width:24,height:24}}/><Text numberOfLines={1} style={[styles.searchInput,search?{color:isDark?"#FFFFFF":COLORS.ink}:null]}>{search||"학원명, 지역, 수업명을 검색해보세요"}</Text></Pressable>
     {!!search.trim()&&search.trim().length>=2&&<Text style={styles.searchHint}>{classSearchLoading?"수업명 검색 중…":"학원명·지역·태그·등록 수업명 검색"}</Text>}
@@ -2637,28 +2650,6 @@ export default function Home() {
               <Ionicons name="chevron-forward" size={18} color={COLORS.muted}/>
             </Pressable>}}
           />
-        </View>
-      </View>
-    </Modal>
-    <Modal visible={menuOpen} transparent animationType="none" onRequestClose={()=>setMenuOpen(false)}>
-      <View style={styles.drawerShade}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={()=>setMenuOpen(false)} accessibilityLabel="메뉴 닫기"/>
-        <View style={[styles.drawerPanel,{paddingBottom:Math.max(24,modalBottomInset+12)}]}>
-          <View style={styles.drawerHeader}><View><Text style={styles.drawerBrand}>balletmate ✦</Text><Text style={styles.drawerSubtitle}>발레 생활을 더 편리하게</Text></View><Pressable onPress={()=>setMenuOpen(false)} style={styles.drawerClose}><Ionicons name="close" size={22} color={COLORS.muted} /></Pressable></View>
-          <Text style={styles.drawerSection}>탐색</Text>
-          <Pressable style={styles.drawerItem} onPress={()=>{enterMap();setMenuOpen(false);}}><Ionicons name="map-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>지도에서 찾기</Text>{view==="map"&&<Text style={styles.drawerCurrent}>현재</Text>}</Pressable>
-          <Pressable style={styles.drawerItem} onPress={()=>{setView("list");setMenuOpen(false);}}><Ionicons name="list-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>학원 목록</Text>{view==="list"&&<Text style={styles.drawerCurrent}>현재</Text>}</Pressable>
-          <Pressable style={styles.drawerItem} onPress={()=>{setView("favorites");setMenuOpen(false);}}><Ionicons name="heart-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>찜한 학원</Text>{view==="favorites"&&<Text style={styles.drawerCurrent}>현재</Text>}</Pressable>
-          <Pressable style={styles.drawerItem} onPress={()=>{setMenuOpen(false);setCompareResultOpen(true);}}><Ionicons name="swap-horizontal" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>학원 비교</Text><Text style={styles.drawerCount}>{compareIds.length}/3</Text></Pressable>
-          <View style={styles.drawerDivider}/>
-          <Text style={styles.drawerSection}>커뮤니티 및 계정</Text>
-          <Pressable style={styles.drawerItem} onPress={()=>{setMenuOpen(false);router.push("/community");}}><Ionicons name="chatbubbles-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>발레 커뮤니티</Text></Pressable>
-          <Pressable style={styles.drawerItem} onPress={()=>{setMenuOpen(false);router.push("/notifications");}}><Ionicons name="notifications-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>알림함</Text>{unreadNotificationCount>0&&<Text style={styles.drawerCount}>{unreadNotificationCount>99?"99+":unreadNotificationCount}</Text>}</Pressable>
-          <Pressable style={styles.drawerItem} onPress={()=>{setMenuOpen(false);router.push("/mypage");}}><Ionicons name="person-circle-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>마이페이지 / 로그인</Text></Pressable>
-          <Pressable style={styles.drawerItem} onPress={()=>{setMenuOpen(false);setPendingDirectionsStudio(null);setMapSettingsOpen(true);}}><Ionicons name="navigate-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>기본 길찾기 앱</Text><Text style={styles.drawerCount}>{mapProvider==="kakao"?"카카오맵":mapProvider==="google"?"구글 지도":"미설정"}</Text></Pressable>
-          {isStudioOwner&&<Pressable style={styles.drawerItem} onPress={()=>{setMenuOpen(false);router.push("/studio-manager");}}><Ionicons name="business-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>학원 관리자</Text></Pressable>}
-          {isAdminUser&&<Pressable style={styles.drawerItem} onPress={()=>{setMenuOpen(false);router.push("/admin");}}><Ionicons name="shield-checkmark-outline" size={21} color={COLORS.purple} /><Text style={styles.drawerItemText}>서비스 관리자</Text></Pressable>}
-          <View style={styles.drawerFooter}><Text style={styles.drawerFooterText}>Balletmate · 가까운 발레학원 찾기</Text></View>
         </View>
       </View>
     </Modal>
