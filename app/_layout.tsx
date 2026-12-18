@@ -216,9 +216,9 @@ const styles=StyleSheet.create({
   splash:{...StyleSheet.absoluteFillObject,backgroundColor:"#641B4D",alignItems:"center",justifyContent:"center",zIndex:100,elevation:100},
   splashLogo:{width:112,height:112,marginBottom:24},
   splashTagline:{fontSize:15,fontWeight:"600",color:"#F5EAF2",letterSpacing:0.3},
-  splashBrand:{fontSize:30,fontWeight:"800",color:"#FFFFFF",letterSpacing:1.2,marginTop:8},
+  splashBrand:{fontSize:30,fontWeight:"700",color:"#FFFFFF",letterSpacing:1.2,marginTop:8},
   crashFallback:{flex:1,backgroundColor:palette.bg,justifyContent:"center",padding:24,gap:14},
-  title:{fontSize:20,fontWeight:"800",color:palette.ink},
+  title:{fontSize:20,fontWeight:"700",color:palette.ink},
   message:{fontSize:13,color:palette.muted},
   button:{backgroundColor:palette.brand,borderRadius:12,padding:14,alignItems:"center"},
   buttonText:{color:"#fff",fontWeight:"700"}

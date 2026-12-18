@@ -101,12 +101,12 @@ export default function CompleteProfile(){
 }
 const createS=(dark:boolean)=>StyleSheet.create(themeStyles({
  safe:{flex:1,backgroundColor:C.bg},content:{flexGrow:1,justifyContent:"center",padding:20},
- brand:{fontSize:22,fontWeight:"800",color:C.ink,marginBottom:22},
+ brand:{fontSize:22,fontWeight:"700",color:C.ink,marginBottom:22},
  card:{backgroundColor:"#fff",borderWidth:1,borderColor:C.line,borderRadius:12,padding:16},
  icon:{width:58,height:58,borderRadius:18,backgroundColor:C.pale,alignItems:"center",justifyContent:"center",alignSelf:"center",marginBottom:16},
- title:{fontSize:22,fontWeight:"800",color:C.ink,textAlign:"center",lineHeight:30},
+ title:{fontSize:22,fontWeight:"700",color:C.ink,textAlign:"center",lineHeight:30},
  desc:{fontSize:13,color:C.muted,textAlign:"center",lineHeight:20,marginTop:10,marginBottom:24},
- label:{fontSize:13,fontWeight:"800",color:C.ink,marginBottom:8},
+ label:{fontSize:13,fontWeight:"700",color:C.ink,marginBottom:8},
  input:{height:48,borderWidth:1,borderColor:palette.stroke,borderRadius:12,paddingHorizontal:14,fontSize:15,color:C.ink},
  hint:{fontSize:11,color:C.muted,marginTop:8},
  button:{height:48,backgroundColor:C.purple,borderRadius:12,alignItems:"center",justifyContent:"center",marginTop:22},

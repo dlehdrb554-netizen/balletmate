@@ -92,10 +92,10 @@ export default function NotificationsScreen(){
 }
 const s=StyleSheet.create({
  safe:{flex:1},header:{height:56,paddingHorizontal:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between",borderBottomWidth:1},
- heading:{fontSize:18,fontWeight:"800"},readAll:{fontSize:12,fontWeight:"800"},center:{flex:1,alignItems:"center",justifyContent:"center",gap:10,padding:24},
- emptyText:{fontSize:13,fontWeight:"600",textAlign:"center"},retry:{color:palette.brand,fontSize:13,fontWeight:"800"},
+ heading:{fontSize:18,fontWeight:"700"},readAll:{fontSize:12,fontWeight:"700"},center:{flex:1,alignItems:"center",justifyContent:"center",gap:10,padding:24},
+ emptyText:{fontSize:13,fontWeight:"600",textAlign:"center"},retry:{color:palette.brand,fontSize:13,fontWeight:"700"},
  item:{borderWidth:1,borderRadius:14,padding:14,marginBottom:10},itemTop:{flexDirection:"row",alignItems:"flex-start",justifyContent:"space-between",gap:8},
  titleWrap:{flex:1,flexDirection:"row",alignItems:"flex-start",gap:7},dot:{width:7,height:7,borderRadius:4,marginTop:6},
- itemTitle:{fontSize:14,fontWeight:"800",flex:1},date:{fontSize:10,marginTop:2},body:{fontSize:12,lineHeight:18,marginTop:8},
- swipeDelete:{width:76,marginBottom:10,borderRadius:14,backgroundColor:"#D94A59",alignItems:"center",justifyContent:"center",gap:4},swipeText:{fontSize:11,fontWeight:"800",color:"#FFFFFF"},snackbar:{position:"absolute",left:14,right:14,bottom:18,minHeight:52,borderRadius:12,backgroundColor:"#292631",paddingHorizontal:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},snackText:{fontSize:12,fontWeight:"700",color:"#FFFFFF"},undoText:{fontSize:12,fontWeight:"800",color:"#D8C5FF"}
+ itemTitle:{fontSize:14,fontWeight:"700",flex:1},date:{fontSize:10,marginTop:2},body:{fontSize:12,lineHeight:18,marginTop:8},
+ swipeDelete:{width:76,marginBottom:10,borderRadius:14,backgroundColor:"#D94A59",alignItems:"center",justifyContent:"center",gap:4},swipeText:{fontSize:11,fontWeight:"700",color:"#FFFFFF"},snackbar:{position:"absolute",left:14,right:14,bottom:18,minHeight:52,borderRadius:12,backgroundColor:"#292631",paddingHorizontal:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},snackText:{fontSize:12,fontWeight:"700",color:"#FFFFFF"},undoText:{fontSize:12,fontWeight:"700",color:"#D8C5FF"}
 });

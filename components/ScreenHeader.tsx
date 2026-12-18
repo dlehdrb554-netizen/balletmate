@@ -31,6 +31,6 @@ export default function ScreenHeader({ title, onBack, right, border = true }: {
 const styles = StyleSheet.create({
   bar: { height: size.header, flexDirection: "row", alignItems: "center", gap: 2, paddingLeft: 4, paddingRight: 8 },
   back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  title: { flex: 1, fontSize: 17, fontWeight: "800", letterSpacing: -0.2 },
+  title: { flex: 1, fontSize: 17, fontWeight: "700", letterSpacing: -0.2 },
   right: { paddingHorizontal: 8, minHeight: 44, justifyContent: "center" },
 });
