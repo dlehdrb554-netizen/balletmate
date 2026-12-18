@@ -2,6 +2,7 @@ import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo
 import { StyleSheet, View } from "react-native";
 import WebView, { WebViewMessageEvent } from "react-native-webview";
 import Constants from "expo-constants";
+import { palette } from "../lib/tokens";
 import { useFocusEffect } from "expo-router";
 
 export type MapRegion = {
@@ -63,7 +64,7 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
 
   // ---- Pin design (Figma "Pin / 최종") -------------------------------------
   // 평소엔 보라 점, 선택하면 물방울 핀. 저장=하트 점, 프로모션=노란 점 배지, 비교=흰 원+순번.
-  var PIN_PURPLE='#7A5CF8', PROMO_YELLOW='#FFE100', MY_LOCATION='#FF7A45';
+  var PIN_PURPLE='${palette.brand}', PROMO_YELLOW='#FFE100', MY_LOCATION='#FF7A45';
   var PIN_SHADOW='<defs><filter id="s" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1A0D40" flood-opacity="0.25"/></filter></defs>';
   var HEART_PATH='M3.30117 4.23104C5.01492 2.85761 7.48433 2.98004 9.05379 4.51625L10.0003 5.44271L10.9448 4.51758C12.5141 2.9805 14.9841 2.85755 16.6983 4.23117C18.7195 5.85083 18.8823 8.86846 17.0471 10.6961L10.3679 17.348C10.1647 17.5504 9.83613 17.5505 9.63288 17.3481L2.95275 10.6959C1.11749 8.86838 1.28012 5.85079 3.30117 4.23104Z';
   function svgImage(body,w,h,ox,oy){
