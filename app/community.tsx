@@ -550,6 +550,8 @@ export default function Community(){
  const [reportTarget,setReportTarget]=useState<{contentType:"post"|"comment";contentId:string;targetUserId:string}|null>(null);
  const [reportReason,setReportReason]=useState<string|null>(null);
  const [reportSubmitting,setReportSubmitting]=useState(false);
+ useEffect(()=>{DeviceEventEmitter.emit("balletmate:community-post-open",!!selected);},[selected]);
+ useEffect(()=>()=>{DeviceEventEmitter.emit("balletmate:community-post-open",false);},[]);
  // iOS ignores a new Modal or Alert while another Modal is still closing, so actions picked in a sheet run after it has fully closed.
  const afterSheetClose=useRef<(()=>void)|null>(null);
  const runAfterSheetClose=(fn:()=>void)=>{if(Platform.OS==="ios")afterSheetClose.current=fn;else setTimeout(fn,0);};
@@ -700,10 +702,10 @@ export default function Community(){
  const visibleComments=comments.filter(comment=>!blockedUserIds.includes(comment.author_id));
 
  return <SafeAreaView style={s.safe}>
-  <View style={s.header}>
+  <View style={[s.header,!selected&&{borderBottomWidth:0}]}>
    {selected&&<Pressable onPress={()=>{if(params.returnTo==="mypage"){router.back();return;}commentRequestId.current++;selectedPostIdRef.current=null;setSelected(null);setComments([]);}} hitSlop={6} style={s.headerIcon} accessibilityRole="button" accessibilityLabel="뒤로"><Ionicons name="chevron-back" size={24} color={isDark?"#FFFFFF":palette.ink}/></Pressable>}
    <Text style={[s.heading,!selected&&{paddingLeft:12}]} numberOfLines={1}>{selected?selected.category:"커뮤니티"}</Text>
-   {selected&&<Pressable onPress={()=>setActionTarget({kind:"post",item:selected})} hitSlop={6} style={s.headerIcon} accessibilityRole="button" accessibilityLabel="더보기"><Ionicons name="ellipsis-horizontal" size={22} color={isDark?"#FFFFFF":palette.ink}/></Pressable>}
+   {selected&&<Pressable onPress={()=>setActionTarget({kind:"post",item:selected})} hitSlop={6} style={s.headerIcon} accessibilityRole="button" accessibilityLabel="더보기"><Ionicons name="ellipsis-vertical" size={20} color={isDark?"#FFFFFF":palette.ink}/></Pressable>}
   </View>
   {selected?
    <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":"height"} keyboardVerticalOffset={Platform.OS==="ios"?insets.top:0}><ScrollView ref={commentDetailScrollRef} onContentSizeChange={()=>{if(commentPhoto||keyboardVisible)requestAnimationFrame(()=>commentDetailScrollRef.current?.scrollToEnd({animated:true}));}} contentContainerStyle={s.detailContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
@@ -718,11 +720,11 @@ export default function Community(){
      </View>
     </Pressable>
     <View style={s.band}/>
-    <View style={s.commentSectionHead}><Text style={s.section}>댓글 {visibleComments.length}</Text><Text style={s.commentSortLabel}>최신순</Text></View>
+    <View style={s.commentSectionHead}><Text style={s.section}>댓글 {visibleComments.length}</Text></View>
     {visibleComments.slice(0,visibleCommentCount).map(comment=><View key={comment.id} style={s.commentRow}>
      <View style={s.commentAvatar}>{authorAvatars[comment.author_id]?<ExpoImage source={{uri:authorAvatars[comment.author_id]!}} cachePolicy="memory-disk" contentFit="cover" style={s.commentAvatarImage}/>:<Text style={s.commentAvatarText}>{(comment.author_name||"발").trim().slice(0,1)}</Text>}</View>
      <View style={s.commentMain}>
-      <View style={s.commentMetaRow}><Text style={s.commentAuthor}>{comment.author_name||"발레메이트 회원"}</Text><Pressable onPress={()=>setActionTarget({kind:"comment",item:comment})} hitSlop={8} accessibilityRole="button" accessibilityLabel="댓글 더보기"><Ionicons name="ellipsis-horizontal" size={18} color={palette.sub}/></Pressable></View>
+      <View style={s.commentMetaRow}><Text style={s.commentAuthor}>{comment.author_name||"발레메이트 회원"}</Text><Pressable onPress={()=>setActionTarget({kind:"comment",item:comment})} hitSlop={8} accessibilityRole="button" accessibilityLabel="댓글 더보기"><Ionicons name="ellipsis-vertical" size={16} color={palette.sub}/></Pressable></View>
       {editingCommentId===comment.id?<View style={{marginTop:8,gap:8}}>{!!editCommentPhotoUri&&<View style={{flexDirection:"row",alignItems:"center",gap:10}}><Image source={{uri:editCommentPhotoUri}} style={{width:64,height:64,borderRadius:8}}/><Pressable onPress={()=>{setEditCommentPhoto(null);setEditCommentPhotoUri(null);}}><Text style={s.commentActionText}>사진 삭제</Text></Pressable></View>}<View style={{flexDirection:"row",alignItems:"center",gap:8}}><Pressable onPress={pickEditCommentPhoto} style={s.commentAttachButton}><Ionicons name="image-outline" size={20} color={C.purple}/></Pressable><Text style={{fontSize:11,color:C.muted}}>사진 변경 또는 삭제</Text></View><TextInput value={editCommentText} onChangeText={setEditCommentText} onFocus={()=>requestAnimationFrame(()=>commentDetailScrollRef.current?.scrollToEnd({animated:true}))} multiline maxLength={1000} style={[s.commentInput,{minHeight:72}]} placeholder="댓글 내용을 수정하세요"/><View style={{flexDirection:"row",justifyContent:"flex-end",gap:12}}><Pressable onPress={()=>{setEditingCommentId(null);setEditCommentText("");setEditCommentPhoto(null);setEditCommentPhotoUri(null);}}><Text style={s.commentActionText}>취소</Text></Pressable><Pressable disabled={submitting} onPress={saveCommentEdit}><Text style={[s.commentActionText,{color:C.purple,fontWeight:"700"}]}>저장</Text></Pressable></View></View>:!!comment.content&&<Text style={s.commentBody}>{comment.content}</Text>}
       {!!comment.image_urls?.length&&<ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop:9}}>{comment.image_urls.map((url,index)=><Image key={url+index} source={{uri:url}} style={{width:164,height:132,borderRadius:9,marginRight:8}} resizeMode="cover"/>)}</ScrollView>}
       <Text style={s.commentTime}>{timeLabel(comment.created_at)}</Text>
@@ -730,9 +732,8 @@ export default function Community(){
     </View>)}
     {!visibleComments.length&&<Text style={s.empty}>첫 댓글을 남겨보세요.</Text>}
     {visibleCommentCount<visibleComments.length&&<Pressable onPress={()=>setVisibleCommentCount(count=>Math.min(count+5,visibleComments.length))} style={{alignItems:"center",paddingVertical:14,marginBottom:4}}><Text style={s.openLabel}>댓글 {Math.min(5,visibleComments.length-visibleCommentCount)}개 더 보기 · 남은 {visibleComments.length-visibleCommentCount}개</Text></Pressable>}
-    <Text style={s.cooldownNote}>게시글과 댓글은 도배 방지를 위해 작성 간격이 30초로 제한됩니다.</Text>
    </ScrollView>
-    <View style={s.commentComposerCard}>
+    <View style={[s.commentComposerCard,{paddingBottom:Math.max(12,insets.bottom+8)}]}>
     {commentPhoto&&<View style={s.commentPhotoPreview}><Image source={{uri:commentPhoto.uri}} style={{width:58,height:58,borderRadius:8}}/><Pressable onPress={()=>setCommentPhoto(null)} accessibilityRole="button" accessibilityLabel="첨부 사진 삭제"><Ionicons name="close-circle" size={21} color={C.muted}/></Pressable></View>}
     <View style={s.commentComposer}>
      <Pressable onPress={pickCommentPhoto} style={s.commentAttachButton} accessibilityRole="button" accessibilityLabel="댓글 사진 첨부"><Ionicons name="camera-outline" size={24} color={palette.muted}/></Pressable>
@@ -764,13 +765,13 @@ export default function Community(){
       <View style={{flex:1,minWidth:0,gap:4}}>
        <Text style={s.rowCategory}>{item.category}</Text>
        <Text style={s.cardTitle} numberOfLines={1}>{item.title}</Text>
-       <Text style={s.preview} numberOfLines={2}>{parsePostContent(item.content).body}</Text>
+       <Text style={s.preview} numberOfLines={1}>{parsePostContent(item.content).body}</Text>
        <Text style={s.rowMeta} numberOfLines={1}>{item.author_name||"발레메이트 회원"} · {postDateLabel(item.created_at)} · 좋아요 {postMetrics[item.id]?.likes||0} · 댓글 {postMetrics[item.id]?.comments||0}</Text>
       </View>
       {!!item.image_urls?.length&&<ExpoImage source={{uri:item.image_urls[0]}} cachePolicy="memory-disk" contentFit="cover" style={s.rowThumb}/>}
      </Pressable>} ListEmptyComponent={loadError?<View><Text style={s.empty}>게시글을 불러오지 못했습니다.</Text><Pressable onPress={()=>{setLoading(true);loadPosts();}}><Text style={s.openLabel}>다시 시도</Text></Pressable></View>:<Text style={s.empty}>아직 게시글이 없습니다. 첫 추천을 남겨보세요!</Text>}/>
     }
-    <Pressable onPress={openComposer} style={[s.fab,{bottom:Math.max(96,insets.bottom+86)}]} accessibilityRole="button" accessibilityLabel="글쓰기"><Ionicons name="create-outline" size={20} color="#FFFFFF"/><Text style={s.fabText}>글쓰기</Text></Pressable>
+    <Pressable onPress={openComposer} style={[s.fab,{bottom:Math.max(96,insets.bottom+86)}]} accessibilityRole="button" accessibilityLabel="글쓰기"><Ionicons name="pencil-outline" size={18} color="#FFFFFF"/><Text style={s.fabText}>글쓰기</Text></Pressable>
    </>
   }
 
@@ -783,7 +784,6 @@ export default function Community(){
      return <View>{t.kind==="post"?<>
       {canManage&&row("수정하기",()=>startEditPost(t.item))}
       {canManage&&row(isAdmin&&!mine?"관리자 삭제":"삭제하기",()=>void removePost(t.item),true)}
-      {row("내용 복사",()=>void copyPostBody(t.item))}
       {!mine&&row("신고하기",()=>reportContent("post",t.item.id,t.item.author_id))}
       {!mine&&row("이 회원 차단하기",()=>blockUser(t.item.author_id,t.item.author_name||"해당"),true)}
      </>:<>
@@ -815,17 +815,16 @@ export default function Community(){
    </View></GestureHandlerRootView>
   </Modal>
 
-  <Modal visible={termsConsentOpen} transparent animationType="none" onRequestClose={()=>setTermsConsentOpen(false)}>
-   <View style={[s.shade,{paddingBottom:insets.bottom}]}><View style={[s.modal,{maxHeight:"88%",paddingBottom:Math.max(24,insets.bottom+16)}]}>
-    <View style={s.modalHead}><Text style={s.modalTitle}>커뮤니티를 시작하기 전에</Text><Pressable onPress={()=>setTermsConsentOpen(false)}><Text style={s.close}>×</Text></Pressable></View>
-    <ScrollView style={{marginTop:12}} contentContainerStyle={s.rulesContent} showsVerticalScrollIndicator={false}>
-     <Text style={s.rulesIntro}>서로의 발레 경험을 편안하게 나눌 수 있도록 아래 네 가지 약속을 확인해 주세요. 동의하면 게시글과 댓글을 작성할 수 있습니다.</Text>
-     {["서로 존중하는 표현을 사용하고 욕설·비방·괴롭힘은 피해 주세요.","학원·상품 광고는 허용된 안내 범위를 지키고 반복 홍보나 도배는 삼가 주세요.","본인과 타인의 전화번호·주소·계정정보 등 개인정보는 공개하지 말아 주세요.","사진과 글은 저작권·초상권 등 필요한 권리와 동의를 확인한 뒤 올려 주세요."].map((rule,index)=><View key={index} style={s.ruleRow}><Text style={s.ruleNumber}>{index+1}</Text><Text style={s.ruleText}>{rule}</Text></View>)}
-    </ScrollView>
-    <Pressable style={s.termsFullLink} onPress={()=>router.push("/community-policy")}><Text style={s.openLabel}>커뮤니티 운영정책 전체보기</Text></Pressable>
-    <Pressable style={[s.submitBtn,termsAccepting&&{opacity:.5}]} disabled={termsAccepting} onPress={acceptCommunityTerms}><Text style={s.submitText}>{termsAccepting?"저장 중…":termsReturnTo==="comment"?"동의하고 댓글 등록":termsReturnTo==="post"?"동의하고 글쓰기":"동의하고 커뮤니티 이용"}</Text></Pressable>
-    <Pressable style={s.legacyLink} onPress={()=>setTermsConsentOpen(false)}><Text style={s.legacyLinkText}>동의하지 않음</Text></Pressable>
-   </View></View>
+  <Modal visible={termsConsentOpen} transparent animationType="fade" statusBarTranslucent onRequestClose={()=>setTermsConsentOpen(false)}>
+   <Pressable style={s.sheetShade} onPress={()=>setTermsConsentOpen(false)} accessibilityRole="button" accessibilityLabel="닫기"/>
+   <View style={[s.sheet,{paddingBottom:Math.max(16,insets.bottom+8)}]}>
+    <View style={s.grabber}/>
+    <View style={{gap:4,marginTop:8}}><Text style={s.sheetTitle}>커뮤니티를 시작하기 전에</Text><Text style={s.sheetSub}>모두가 편하게 쓰도록 세 가지만 지켜 주세요.</Text></View>
+    <View style={s.rulesCard}>{[["개인정보는 올리지 않아요","연락처·주소·얼굴이 보이는 사진은 가려 주세요."],["욕설·비방·광고는 안 돼요","학원 홍보나 판매 글도 제한돼요."],["신고된 글은 숨겨질 수 있어요","운영자가 검토한 뒤 숨기거나 지워요."]].map(([head,sub],index)=><View key={index} style={s.ruleRow}><View style={s.ruleNumber}><Text style={s.ruleNumberText}>{index+1}</Text></View><View style={{flex:1,gap:2}}><Text style={s.ruleHead}>{head}</Text><Text style={s.ruleSub}>{sub}</Text></View></View>)}</View>
+    <Pressable style={s.termsFullLink} onPress={()=>{setTermsConsentOpen(false);router.push("/community-policy");}} accessibilityRole="link"><Text style={s.termsFullLinkText}>커뮤니티 운영정책 전체 보기 ›</Text></Pressable>
+    <Pressable style={[s.submitBtn,{marginTop:0},termsAccepting&&{opacity:.5}]} disabled={termsAccepting} onPress={acceptCommunityTerms} accessibilityRole="button"><Text style={s.submitText}>{termsAccepting?"저장 중…":"동의하고 시작하기"}</Text></Pressable>
+    <Pressable style={s.legacyLink} onPress={()=>setTermsConsentOpen(false)} accessibilityRole="button"><Text style={s.legacyLinkText}>동의하지 않음</Text></Pressable>
+   </View>
   </Modal>
 
   <Modal visible={!!editingPost} transparent={false} animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>{Keyboard.dismiss();setEditingPost(null);}}>
@@ -866,17 +865,14 @@ export default function Community(){
     </KeyboardAvoidingView>
    </Modal>
   
-<Modal visible={composer} transparent animationType="none" onRequestClose={closeComposer}>
-   <KeyboardAvoidingView style={[s.shade,{paddingBottom:insets.bottom}]} behavior={Platform.OS==="ios"?"padding":"height"} keyboardVerticalOffset={0}>
-    <View style={[s.modal,{maxHeight:"90%",paddingBottom:Math.max(24,insets.bottom+16)}]}>
-     <View style={s.composerHeader}><Pressable onPress={closeComposer} accessibilityRole="button" accessibilityLabel="글쓰기 닫기" style={s.composerClose}><Ionicons name="close" size={24} color={isDark?"#FFFFFF":palette.ink}/></Pressable><Text style={[s.modalTitle,{flex:1}]}>글쓰기</Text><Pressable style={[s.composerSubmit,submitting&&{opacity:.5}]} disabled={submitting} onPress={submitPost} accessibilityRole="button" accessibilityLabel="게시글 등록"><Text style={s.composerSubmitText}>{submitting?"등록 중…":"등록"}</Text></Pressable></View>
-     <ScrollView style={{flexShrink:1}} contentContainerStyle={{paddingBottom:8}} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
-     <Text style={s.label}>게시판 선택</Text>
-     <View style={s.categoryChoices}>{(["학원 추천","발레복 추천","자유"] as const).map(item=><Pressable key={item} onPress={()=>{setNewCategory(item);setFinalConfirmed(false);}} style={[s.filter,newCategory===item&&{backgroundColor:C.purple,borderColor:C.purple}]}><Text style={[s.filterText,newCategory===item&&{color:"#FFFFFF",fontWeight:"700"}]}>{item}</Text></Pressable>)}</View>
-     <View style={[s.writerGuide,{backgroundColor:"transparent",paddingHorizontal:2,paddingVertical:6,marginHorizontal:0,marginTop:4}]}><Text style={[s.writerGuideTitle,{color:C.muted,fontSize:11}]}>글쓰기 팁</Text><Text style={[s.writerGuideText,{color:"#8A8594"}]}>{newCategory==="학원 추천"?"지역·수업 수준·수업 시간·가격·시설 경험을 적어주세요.":newCategory==="발레복 추천"?"제품명·사이즈·착용감·가격·구매처를 적어주세요.":"경험과 의견을 편하게 나눠주세요."}</Text></View>
-     <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><Text style={s.label}>제목 <Text style={{fontSize:10,color:C.muted,fontWeight:"500"}}>(최소 2자)</Text></Text><Text style={{fontSize:11,color:C.muted}}>{title.length}/80자</Text></View>
-     <View style={s.inputWithClear}><TextInput style={[s.titleInput,{flex:1}]} value={title} onChangeText={value=>{setTitle(value);setFinalConfirmed(false);}} placeholder={newCategory==="학원 추천"?"예: 강서구 성인 초급 발레 학원 추천":newCategory==="발레복 추천"?"예: 성인 발레복 사이즈와 착용감 추천":"예: 발레를 시작하며 궁금한 점"} maxLength={80} returnKeyType="next"/>{!!title&&<Pressable style={s.clearField} onPress={()=>{setTitle("");setFinalConfirmed(false);}} accessibilityRole="button" accessibilityLabel="제목 전체 삭제"><Ionicons name="close-circle" size={19} color={C.muted}/></Pressable>}</View>
-     <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><Text style={s.label}>내용 <Text style={{fontSize:10,color:C.muted,fontWeight:"500"}}>(최소 2자)</Text></Text><Text style={{fontSize:11,color:C.muted}}>{body.length}/5,000자</Text></View>
+<Modal visible={composer} animationType="slide" statusBarTranslucent onRequestClose={closeComposer}>
+   <KeyboardAvoidingView style={{flex:1,backgroundColor:palette.surface}} behavior={Platform.OS==="ios"?"padding":"height"} keyboardVerticalOffset={0}>
+    <View style={{flex:1,paddingTop:insets.top,paddingBottom:Math.max(12,insets.bottom)}}>
+     <View style={s.composerHeader}><Pressable onPress={closeComposer} accessibilityRole="button" accessibilityLabel="글쓰기 닫기" style={s.composerClose}><Ionicons name="chevron-back" size={24} color={isDark?"#FFFFFF":palette.ink}/></Pressable><Text style={s.composerTitle}>글쓰기</Text><Pressable style={[s.composerSubmit,submitting&&{opacity:.5}]} disabled={submitting} onPress={submitPost} accessibilityRole="button" accessibilityLabel="게시글 등록"><Text style={s.composerSubmitText}>{submitting?"등록 중…":"등록"}</Text></Pressable></View>
+     <ScrollView style={{flex:1}} contentContainerStyle={{paddingHorizontal:16,paddingBottom:24}} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
+     <Text style={s.composerLabel}>게시판</Text>
+     <View style={s.categoryChoices}>{(["학원 추천","발레복 추천","자유"] as const).map(item=><Pressable key={item} onPress={()=>{setNewCategory(item);setFinalConfirmed(false);}} style={[s.filter,newCategory===item&&s.choiceOn]} accessibilityRole="radio" accessibilityState={{checked:newCategory===item}}><Text style={[s.filterText,newCategory===item&&s.choiceOnText]}>{item}</Text></Pressable>)}</View>
+     <View style={s.inputWithClear}><TextInput style={[s.composerTitleInput,{flex:1}]} placeholderTextColor={palette.stroke} value={title} onChangeText={value=>{setTitle(value);setFinalConfirmed(false);}} placeholder="제목을 입력해 주세요" maxLength={80} returnKeyType="next"/>{!!title&&<Pressable style={s.clearField} onPress={()=>{setTitle("");setFinalConfirmed(false);}} accessibilityRole="button" accessibilityLabel="제목 전체 삭제"><Ionicons name="close-circle" size={19} color={C.muted}/></Pressable>}</View>
      <View style={s.inlineEditor}>
       {editorBlocks.map((block,index)=>block.type==="text"?<View key={block.id} style={s.editorTextBlock}><TextInput style={s.editorTextInput} autoFocus={block.id===focusEditorBlockId} value={block.value||""} onFocus={()=>{activeEditorBlockId.current=block.id;setFocusEditorBlockId(null);}} onSelectionChange={({nativeEvent})=>{editorSelection.current={blockId:block.id,start:nativeEvent.selection.start,end:nativeEvent.selection.end};}} onChangeText={value=>updateEditorText(block.id,value)} placeholder={index===0?(newCategory==="학원 추천"?"지역, 수업 수준, 수업 시간, 가격, 시설 경험을 적어주세요.":newCategory==="발레복 추천"?"제품명, 사이즈, 착용감, 가격, 구매처를 적어주세요.":"경험과 의견을 구체적으로 나눠주세요."):"사진 다음 내용을 이어서 작성하세요."} multiline textAlignVertical="top" maxLength={5000}/></View>:<View key={block.id} style={s.inlineEditorPhoto}>
        <View style={s.inlineEditorPhotoHead}><Text style={s.inlinePhotoLabel}>본문 사진 {Number(block.photoIndex)+1}</Text><Pressable style={s.inlineRemoveButton} onPress={()=>removeComposerPhoto(block.photoIndex||0)} accessibilityRole="button" accessibilityLabel="본문 사진 삭제"><Ionicons name="trash-outline" size={17} color={C.red}/><Text style={s.inlineRemoveText}>삭제</Text></Pressable></View>
@@ -884,7 +880,7 @@ export default function Community(){
        <TextInput style={s.captionInput} value={photoCaptions[block.photoIndex||0]||""} onChangeText={value=>{const photoIndex=block.photoIndex||0;setPhotoCaptions(current=>current.map((caption,i)=>i===photoIndex?value:caption));setFinalConfirmed(false);}} placeholder="이 사진에 대한 설명을 입력하세요" maxLength={200}/>
       </View>)}
      </View>
-     <View style={s.photoPickerRow}><View style={s.photoPickerHeader}><Text style={s.photoPickerText}>사진 {selectedPhotos.length}/4</Text><View style={s.photoActionRow}><Pressable style={s.addPhotoButton} onPress={()=>pickPhotos("camera")} disabled={selectedPhotos.length>=4} accessibilityRole="button" accessibilityLabel="카메라로 촬영"><Ionicons name="camera-outline" size={17} color={C.purple}/><Text style={s.addPhotoText}>촬영</Text></Pressable><Pressable style={s.addPhotoButton} onPress={()=>pickPhotos("library")} disabled={selectedPhotos.length>=4} accessibilityRole="button" accessibilityLabel="갤러리에서 사진 선택"><Ionicons name="images-outline" size={17} color={C.purple}/><Text style={s.addPhotoText}>갤러리</Text></Pressable></View></View>{limitedPhotoAccess&&<Pressable style={s.limitedAccessBanner} onPress={()=>pickPhotos("library")}><Ionicons name="information-circle-outline" size={16} color={C.purple}/><Text style={s.limitedAccessText}>선택된 사진만 접근할 수 있어요. 더 많은 사진을 추가하려면 눌러주세요.</Text></Pressable>}<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.photoThumbStrip}>{selectedPhotos.map((photo,index)=><GestureDetector key={photo.assetId||photo.uri+"-"+index} gesture={Gesture.Pan().activateAfterLongPress(250).onEnd(event=>{const steps=Math.round(event.translationX/85);if(steps!==0)runOnJS(moveComposerPhoto)(index,Math.max(0,Math.min(selectedPhotos.length-1,index+steps)));})}><View style={s.photoThumbItem}><Pressable onPress={()=>setComposerPhotoPreview(index)} accessibilityRole="button" accessibilityLabel={"사진 "+(index+1)+" 미리보기"}><Image source={{uri:photo.uri}} style={s.photoThumbImage}/></Pressable>{index===0&&<View style={s.representativeBadge}><Text style={s.representativeText}>대표</Text></View>}<Pressable style={s.thumbRemove} onPress={()=>removeComposerPhoto(index)} accessibilityRole="button" accessibilityLabel={"사진 "+(index+1)+" 삭제"}><Ionicons name="close" size={15} color="#FFFFFF"/></Pressable>{photoUploadStatus[photo.assetId||photo.uri]?.state==="uploading"&&<View style={s.photoUploadOverlay}><Text style={s.photoUploadPercent}>{photoUploadStatus[photo.assetId||photo.uri].percent}%</Text></View>}{photoUploadStatus[photo.assetId||photo.uri]?.state==="failed"&&<Pressable style={s.photoRetryOverlay} onPress={()=>retryPhotoUpload(index)} accessibilityRole="button" accessibilityLabel={"사진 "+(index+1)+" 업로드 재시도"}><Ionicons name="refresh-circle" size={27} color="#FFFFFF"/><Text style={s.photoRetryText}>재시도</Text></Pressable>}{photoUploadStatus[photo.assetId||photo.uri]?.state==="done"&&<View style={s.photoDoneMark}><Ionicons name="checkmark-circle" size={19} color="#FFFFFF"/></View>}<View style={s.thumbOrder}><Pressable style={s.thumbOrderButton} disabled={index===0} onPress={()=>moveComposerPhoto(index,index-1)} accessibilityLabel="사진 앞으로 이동"><Ionicons name="chevron-back" size={15} color={index===0?"#B8B3C2":C.purple}/></Pressable><Pressable style={s.thumbOrderButton} disabled={index===selectedPhotos.length-1} onPress={()=>moveComposerPhoto(index,index+1)} accessibilityLabel="사진 뒤로 이동"><Ionicons name="chevron-forward" size={15} color={index===selectedPhotos.length-1?"#B8B3C2":C.purple}/></Pressable></View></View></GestureDetector>)}</ScrollView><Text style={s.editorHint}>사진은 본문 커서 위치에 삽입돼요. 길게 눌러 드래그하거나 화살표로 순서를 바꿀 수 있어요.</Text></View>
+     <View style={s.photoPickerRow}>{limitedPhotoAccess&&<Pressable style={s.limitedAccessBanner} onPress={()=>pickPhotos("library")}><Ionicons name="information-circle-outline" size={16} color={C.purple}/><Text style={s.limitedAccessText}>선택된 사진만 접근할 수 있어요. 더 많은 사진을 추가하려면 눌러주세요.</Text></Pressable>}<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.photoThumbStrip}><Pressable style={[s.photoAddTile,selectedPhotos.length>=4&&{opacity:.4}]} disabled={selectedPhotos.length>=4} onPress={()=>Alert.alert("사진 추가",undefined,[{text:"촬영",onPress:()=>pickPhotos("camera")},{text:"갤러리",onPress:()=>pickPhotos("library")},{text:"취소",style:"cancel"}])} accessibilityRole="button" accessibilityLabel={"사진 추가, "+selectedPhotos.length+"/4장"}><Ionicons name="camera-outline" size={24} color={palette.muted}/><Text style={s.photoAddCount}>{selectedPhotos.length}/4</Text></Pressable>{selectedPhotos.map((photo,index)=><GestureDetector key={photo.assetId||photo.uri+"-"+index} gesture={Gesture.Pan().activateAfterLongPress(250).onEnd(event=>{const steps=Math.round(event.translationX/85);if(steps!==0)runOnJS(moveComposerPhoto)(index,Math.max(0,Math.min(selectedPhotos.length-1,index+steps)));})}><View style={s.photoThumbItem}><Pressable onPress={()=>setComposerPhotoPreview(index)} accessibilityRole="button" accessibilityLabel={"사진 "+(index+1)+" 미리보기"}><Image source={{uri:photo.uri}} style={s.photoThumbImage}/></Pressable><Pressable style={s.thumbRemove} onPress={()=>removeComposerPhoto(index)} accessibilityRole="button" accessibilityLabel={"사진 "+(index+1)+" 삭제"}><Ionicons name="close" size={15} color="#FFFFFF"/></Pressable>{photoUploadStatus[photo.assetId||photo.uri]?.state==="uploading"&&<View style={s.photoUploadOverlay}><Text style={s.photoUploadPercent}>{photoUploadStatus[photo.assetId||photo.uri].percent}%</Text></View>}{photoUploadStatus[photo.assetId||photo.uri]?.state==="failed"&&<Pressable style={s.photoRetryOverlay} onPress={()=>retryPhotoUpload(index)} accessibilityRole="button" accessibilityLabel={"사진 "+(index+1)+" 업로드 재시도"}><Ionicons name="refresh-circle" size={27} color="#FFFFFF"/><Text style={s.photoRetryText}>재시도</Text></Pressable>}{photoUploadStatus[photo.assetId||photo.uri]?.state==="done"&&<View style={s.photoDoneMark}><Ionicons name="checkmark-circle" size={19} color="#FFFFFF"/></View>}<View style={s.editBadge} pointerEvents="none"><Text style={s.editBadgeText}>편집</Text></View></View></GestureDetector>)}</ScrollView><Text style={s.editorHint}>사진을 누르면 모자이크·자르기를 할 수 있어요.{"\n"}얼굴·연락처가 보이면 가려 주세요.</Text></View>
      {(containsSensitiveInfo(title+" "+body+" "+photoCaptions.join(" "))||containsPromotion(title+" "+body+" "+photoCaptions.join(" "))||containsAbuse(title+" "+body+" "+photoCaptions.join(" ")))&&<View style={s.inlineWarning}><Text style={s.inlineWarningTitle}>게시 전 한 번 더 확인해 주세요</Text>{containsSensitiveInfo(title+" "+body+" "+photoCaptions.join(" "))&&<Text style={s.inlineWarningText}>전화번호나 이메일처럼 보이는 정보가 있어요. 본인과 타인의 개인정보가 포함되지 않았는지 확인해 주세요.</Text>}{containsPromotion(title+" "+body+" "+photoCaptions.join(" "))&&<Text style={s.inlineWarningText}>광고·홍보성 표현이나 외부 링크가 감지됐어요. 정보 공유 목적의 글인지 운영정책을 확인해 주세요.</Text>}{containsAbuse(title+" "+body+" "+photoCaptions.join(" "))&&<Text style={s.inlineWarningText}>공격적인 표현이 포함된 것 같아요. 서로 존중하는 표현으로 다듬어 주세요.</Text>}</View>}
      <Pressable style={s.finalCheck} onPress={()=>setFinalConfirmed(value=>!value)} accessibilityRole="checkbox" accessibilityState={{checked:finalConfirmed}}><View style={[s.checkBox,finalConfirmed&&s.checkBoxActive]}>{finalConfirmed&&<Ionicons name="checkmark" size={14} color="#FFFFFF"/>}</View><Text style={s.finalCheckText}>개인정보와 저작권·초상권을 확인했고, 커뮤니티 운영정책을 지키는 글임을 확인합니다.</Text></Pressable>
      <Text style={s.cooldownNote}>등록 후 30초 동안 댓글을 포함한 새 작성이 제한됩니다.</Text>
@@ -970,6 +966,43 @@ const createSRedesign = (dark:boolean) => StyleSheet.create(themeStyles({
  radio:{width:20,height:20,borderRadius:10,borderWidth:1.5,borderColor:palette.stroke,alignItems:"center",justifyContent:"center"},
  radioOn:{borderWidth:0,backgroundColor:palette.brand},
  radioDot:{width:8,height:8,borderRadius:4,backgroundColor:"#FFFFFF"},
+ commentRow:{flexDirection:"row",alignItems:"flex-start",gap:12,paddingVertical:12,paddingHorizontal:16},
+ commentAvatar:{width:28,height:28,borderRadius:14,backgroundColor:"#F5F3F8",alignItems:"center",justifyContent:"center",overflow:"hidden"},
+ commentBody:{fontSize:14,color:palette.ink,lineHeight:21,marginTop:4},
+ rulesCard:{marginTop:20,padding:16,gap:16,borderRadius:16,backgroundColor:palette.surfaceMuted},
+ ruleRow:{flexDirection:"row",alignItems:"flex-start",gap:10},
+ ruleNumber:{width:20,height:20,borderRadius:10,backgroundColor:palette.brand,alignItems:"center",justifyContent:"center"},
+ ruleNumberText:{fontSize:12,fontWeight:"700",color:"#FFFFFF"},
+ ruleHead:{fontSize:15,fontWeight:"700",color:palette.ink},
+ ruleSub:{fontSize:13,color:palette.muted},
+ termsFullLink:{paddingVertical:14},
+ termsFullLinkText:{fontSize:13,fontWeight:"700",color:palette.muted},
+ legacyLink:{alignItems:"center",paddingVertical:14},
+ legacyLinkText:{fontSize:14,color:palette.sub},
+ composerHeader:{height:54,flexDirection:"row",alignItems:"center",paddingLeft:4,paddingRight:8,borderBottomWidth:1,borderColor:palette.line},
+ composerTitle:{flex:1,fontSize:17,fontWeight:"700",color:palette.ink},
+ composerLabel:{fontSize:13,fontWeight:"700",color:palette.muted,marginTop:16,marginBottom:8},
+ categoryChoices:{flexDirection:"row",flexWrap:"wrap",gap:6,marginBottom:8},
+ filter:{height:34,paddingHorizontal:13,alignItems:"center",justifyContent:"center",borderRadius:17,borderWidth:1,borderColor:palette.stroke,backgroundColor:palette.surface},
+ filterText:{fontSize:14,fontWeight:"500",color:palette.ink},
+ choiceOn:{backgroundColor:palette.brandPale,borderColor:palette.brand},
+ choiceOnText:{color:palette.brand,fontWeight:"700"},
+ inputWithClear:{position:"relative",flexDirection:"row",alignItems:"center",marginHorizontal:-16,paddingHorizontal:16,borderBottomWidth:1,borderColor:palette.line},
+ composerTitleInput:{height:50,fontSize:19,fontWeight:"700",color:palette.ink,padding:0},
+ clearField:{position:"absolute",right:10,padding:6,backgroundColor:palette.surface},
+ inlineEditor:{gap:12,paddingTop:16},
+ editorTextBlock:{minHeight:200},
+ editorTextInput:{minHeight:200,fontSize:15,lineHeight:24,color:palette.ink,padding:0,textAlignVertical:"top"},
+ photoPickerRow:{marginTop:16},
+ photoThumbStrip:{gap:8,paddingVertical:0},
+ photoAddTile:{width:72,height:72,borderRadius:8,borderWidth:1,borderColor:palette.stroke,alignItems:"center",justifyContent:"center",gap:2},
+ photoAddCount:{fontSize:12,color:palette.muted},
+ photoThumbItem:{width:72,height:72,borderRadius:8,overflow:"hidden"},
+ photoThumbImage:{width:72,height:72,borderRadius:8,backgroundColor:palette.brandPale},
+ thumbRemove:{position:"absolute",top:4,right:4,width:20,height:20,borderRadius:10,backgroundColor:"rgba(37,34,56,0.7)",alignItems:"center",justifyContent:"center"},
+ editBadge:{position:"absolute",left:4,bottom:4,paddingHorizontal:6,height:19,borderRadius:4,backgroundColor:"rgba(37,34,56,0.7)",justifyContent:"center"},
+ editBadgeText:{fontSize:12,fontWeight:"700",color:"#FFFFFF"},
+ editorHint:{fontSize:12,lineHeight:18,color:palette.sub,marginTop:8},
  submitBtn:{height:48,borderRadius:12,backgroundColor:palette.brand,alignItems:"center",justifyContent:"center",marginTop:15},
  submitText:{fontSize:15,color:"#FFFFFF",fontWeight:"700"},
 },dark));

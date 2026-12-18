@@ -24,6 +24,9 @@ function BottomNavigation(){
   const [compareCount,setCompareCount]=useState(0);
   // The map's studio list sheet covers the tab bar while it is raised (Figma 학원 목록 ②·③).
   const [mapSheetRaised,setMapSheetRaised]=useState(false);
+  // 커뮤니티 글을 연 동안에는 아래 탭을 숨긴다 (댓글 입력창이 맨 아래에 붙도록, Figma 171:3189)
+  const [communityPostOpen,setCommunityPostOpen]=useState(false);
+  useEffect(()=>{const sub=DeviceEventEmitter.addListener("balletmate:community-post-open",(open:boolean)=>setCommunityPostOpen(!!open));return()=>sub.remove();},[]);
   useEffect(()=>{
     const listener=DeviceEventEmitter.addListener("balletmate:map-sheet-raised",(raised:boolean)=>setMapSheetRaised(!!raised));
     return()=>listener.remove();
@@ -93,6 +96,7 @@ function BottomNavigation(){
     })}
   </View>;
   if(isMapHome&&mapSheetRaised)return null;
+  if(pathname==="/community"&&communityPostOpen)return null;
   if(isMapHome)return <View pointerEvents="box-none" style={{position:"absolute",left:FLOATING_NAV_SIDE,right:FLOATING_NAV_SIDE,bottom}}>{pill}</View>;
   return <View style={{backgroundColor:dark?"#101010":palette.bg,paddingHorizontal:FLOATING_NAV_SIDE,paddingTop:8,paddingBottom:bottom}}>{pill}</View>;
 }
