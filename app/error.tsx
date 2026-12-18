@@ -1,6 +1,7 @@
 import React, {useMemo} from "react";
 import {themeStyles} from "../lib/theme";
 import { SafeAreaView, Pressable, ScrollView, StyleSheet, Text, View, useColorScheme} from "react-native";
+import { palette } from "../lib/tokens";
 
 export function ErrorBoundary({ retry }: { error: Error; retry: () => void }) {
  const isDark=useColorScheme()==="dark";
@@ -18,14 +19,14 @@ export function ErrorBoundary({ retry }: { error: Error; retry: () => void }) {
 }
 
 const createStyles=(dark:boolean)=>StyleSheet.create(themeStyles({
-  safe: { flex: 1, backgroundColor: "#FAF9FC" },
+  safe: { flex: 1, backgroundColor: palette.bg },
   content: { flexGrow: 1, justifyContent: "center", padding: 28 },
-  icon: { width: 54, height: 54, borderRadius: 18, backgroundColor: "#F3F0FF", alignItems: "center", justifyContent: "center", alignSelf: "center", marginBottom: 18 },
-  iconText: { color: "#653BB7", fontSize: 30, fontWeight: "900" },
-  title: { fontSize: 20, fontWeight: "900", color: "#252238", textAlign: "center" },
-  description: { fontSize: 13, color: "#625E70", textAlign: "center", lineHeight: 20, marginTop: 9 },
-  button: { backgroundColor: "#653BB7", borderRadius: 14, paddingVertical: 14, alignItems: "center", marginTop: 24 },
+  icon: { width: 54, height: 54, borderRadius: 18, backgroundColor: palette.brandPale, alignItems: "center", justifyContent: "center", alignSelf: "center", marginBottom: 18 },
+  iconText: { color: palette.brand, fontSize: 30, fontWeight: "900" },
+  title: { fontSize: 20, fontWeight: "900", color: palette.ink, textAlign: "center" },
+  description: { fontSize: 13, color: palette.muted, textAlign: "center", lineHeight: 20, marginTop: 9 },
+  button: { backgroundColor: palette.brand, borderRadius: 14, paddingVertical: 14, alignItems: "center", marginTop: 24 },
   buttonText: { color: "#fff", fontSize: 14, fontWeight: "800" },
-  detailsTitle: { fontSize: 12, fontWeight: "800", color: "#252238", marginTop: 24, marginBottom: 8 },
-  details: { fontSize: 11, color: "#625E70", backgroundColor: "#F1EEF5", padding: 12, borderRadius: 10 },
+  detailsTitle: { fontSize: 12, fontWeight: "800", color: palette.ink, marginTop: 24, marginBottom: 8 },
+  details: { fontSize: 11, color: palette.muted, backgroundColor: "#F1EEF5", padding: 12, borderRadius: 10 },
 },dark));;

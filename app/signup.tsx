@@ -7,8 +7,9 @@ import {SafeAreaView} from "react-native-safe-area-context";
 import {useRouter} from "expo-router";
 import {supabase} from "../lib/supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { palette } from "../lib/tokens";
 
-const C={bg:"#FAF9FC",ink:"#252238",muted:"#625E70",purple:"#653BB7",line:"#EAE7F0",pale:"#F3F0FF"};
+const C={bg:palette.bg,ink:palette.ink,muted:palette.muted,purple:palette.brand,line:palette.line,pale:palette.brandPale};
 export default function Signup(){
  const isDark=useColorScheme()==="dark";
  const s=useMemo(()=>createS(isDark),[isDark]);

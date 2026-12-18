@@ -5,6 +5,7 @@ import {Ionicons} from "@expo/vector-icons";
 import {Swipeable} from "react-native-gesture-handler";
 import {useFocusEffect,useRouter} from "expo-router";
 import {supabase} from "../lib/supabase";
+import { palette } from "../lib/tokens";
 
 type NotificationItem={id:string;title:string;body:string;kind:string;data:Record<string,any>;read_at:string|null;created_at:string;dismissed_at?:string|null};
 export default function NotificationsScreen(){
@@ -16,7 +17,7 @@ export default function NotificationsScreen(){
   const [loadError,setLoadError]=useState("");
   const [undoItem,setUndoItem]=useState<NotificationItem|null>(null);
   const undoTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
-  const colors={bg:dark?"#101010":"#FAF9FC",card:dark?"#19171F":"#FFFFFF",text:dark?"#FFFFFF":"#252238",muted:dark?"#B8B2C3":"#777184",line:dark?"#383342":"#EAE7F0"};
+  const colors={bg:dark?"#101010":palette.bg,card:dark?"#19171F":"#FFFFFF",text:dark?"#FFFFFF":palette.ink,muted:dark?"#B8B2C3":"#777184",line:dark?"#383342":palette.line};
   useEffect(()=>()=>{if(undoTimer.current)clearTimeout(undoTimer.current);},[]);
   const load=useCallback(async()=>{
     if(!supabase){setLoading(false);setLoadError("서버 연결을 확인할 수 없습니다.");return;}
@@ -79,13 +80,13 @@ export default function NotificationsScreen(){
     <View style={[s.header,{borderBottomColor:colors.line}]}>
       <Pressable onPress={()=>router.back()} hitSlop={12} accessibilityLabel="뒤로가기"><Ionicons name="chevron-back" size={25} color={colors.text}/></Pressable>
       <Text style={[s.heading,{color:colors.text}]}>알림</Text>
-      <Pressable onPress={clearAll} disabled={busy||items.length===0}><Text style={[s.readAll,{color:items.length? "#653BB7":colors.muted}]}>모두 지우기</Text></Pressable>
+      <Pressable onPress={clearAll} disabled={busy||items.length===0}><Text style={[s.readAll,{color:items.length? palette.brand:colors.muted}]}>모두 지우기</Text></Pressable>
     </View>
-    {loading?<View style={s.center}><ActivityIndicator color="#653BB7"/></View>
+    {loading?<View style={s.center}><ActivityIndicator color={palette.brand}/></View>
     :loadError?<View style={s.center}><Ionicons name="alert-circle-outline" size={30} color={colors.muted}/><Text style={[s.emptyText,{color:colors.muted}]}>{loadError}</Text><Pressable onPress={()=>void load()}><Text style={s.retry}>다시 시도</Text></Pressable></View>
     :<FlatList data={items} keyExtractor={x=>x.id} contentContainerStyle={items.length?{padding:14,paddingBottom:28}:{flexGrow:1,justifyContent:"center"}} ListEmptyComponent={<View style={s.center}><Ionicons name="notifications-off-outline" size={34} color={colors.muted}/><Text style={[s.emptyText,{color:colors.muted}]}>새로운 알림이 없습니다.</Text></View>} renderItem={({item})=><Swipeable renderRightActions={()=> <Pressable onPress={()=>void removeItem(item)} style={s.swipeDelete}><Ionicons name="trash-outline" size={20} color="#FFFFFF"/><Text style={s.swipeText}>삭제</Text></Pressable>} overshootRight={false}>
       <Pressable onPress={()=>void openItem(item)} style={[s.item,{backgroundColor:colors.card,borderColor:colors.line}]}>
-        <View style={s.itemTop}><View style={s.titleWrap}><Ionicons name="notifications-outline" size={17} color="#653BB7"/><Text style={[s.itemTitle,{color:colors.text}]} numberOfLines={2}>{item.title}</Text></View><Text style={[s.date,{color:colors.muted}]}>{formatDate(item.created_at)}</Text></View>
+        <View style={s.itemTop}><View style={s.titleWrap}><Ionicons name="notifications-outline" size={17} color={palette.brand}/><Text style={[s.itemTitle,{color:colors.text}]} numberOfLines={2}>{item.title}</Text></View><Text style={[s.date,{color:colors.muted}]}>{formatDate(item.created_at)}</Text></View>
         {!!item.body&&<Text style={[s.body,{color:colors.muted}]}>{item.body}</Text>}
       </Pressable>
     </Swipeable>}/>}
@@ -95,7 +96,7 @@ export default function NotificationsScreen(){
 const s=StyleSheet.create({
  safe:{flex:1},header:{height:56,paddingHorizontal:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between",borderBottomWidth:1},
  heading:{fontSize:18,fontWeight:"900"},readAll:{fontSize:12,fontWeight:"800"},center:{flex:1,alignItems:"center",justifyContent:"center",gap:10,padding:24},
- emptyText:{fontSize:13,fontWeight:"600",textAlign:"center"},retry:{color:"#653BB7",fontSize:13,fontWeight:"800"},
+ emptyText:{fontSize:13,fontWeight:"600",textAlign:"center"},retry:{color:palette.brand,fontSize:13,fontWeight:"800"},
  item:{borderWidth:1,borderRadius:14,padding:14,marginBottom:10},itemTop:{flexDirection:"row",alignItems:"flex-start",justifyContent:"space-between",gap:8},
  titleWrap:{flex:1,flexDirection:"row",alignItems:"flex-start",gap:7},dot:{width:7,height:7,borderRadius:4,marginTop:6},
  itemTitle:{fontSize:14,fontWeight:"900",flex:1},date:{fontSize:10,marginTop:2},body:{fontSize:12,lineHeight:18,marginTop:8},

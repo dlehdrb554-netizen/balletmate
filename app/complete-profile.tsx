@@ -5,8 +5,9 @@ import {ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, Scr
 import {useRouter} from "expo-router";
 import {SafeAreaView} from "react-native-safe-area-context";
 import {supabase} from "../lib/supabase";
+import { palette } from "../lib/tokens";
 
-const C={bg:"#FAF9FC",ink:"#252238",muted:"#625E70",purple:"#653BB7",pale:"#F3F0FF",line:"#EAE7F0"};
+const C={bg:palette.bg,ink:palette.ink,muted:palette.muted,purple:palette.brand,pale:palette.brandPale,line:palette.line};
 export default function CompleteProfile(){
  const isDark=useColorScheme()==="dark";
  const s=useMemo(()=>createS(isDark),[isDark]);

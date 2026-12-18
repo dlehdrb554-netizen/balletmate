@@ -4,6 +4,7 @@ import {SafeAreaView,useSafeAreaInsets} from "react-native-safe-area-context";
 import {Ionicons} from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {useRouter} from "expo-router";
+import { palette } from "../lib/tokens";
 
 const RECENT_KEY="recent_searches_v1";
 const PENDING_KEY="balletmate.pending_search_query";
@@ -16,7 +17,7 @@ export default function SearchScreen(){
  const [keyword,setKeyword]=useState("");
  const [recent,setRecent]=useState<string[]>([]);
  const inputRef=useRef<TextInput|null>(null);
- const colors={bg:isDark?"#101014":"#FAF9FC",surface:isDark?"#1D1B24":"#FFFFFF",text:isDark?"#F3EFFA":"#252238",muted:isDark?"#AAA3B8":"#777180",line:isDark?"#393342":"#E9E2F2",purple:isDark?"#C7AEFF":"#653BB7"};
+ const colors={bg:isDark?"#101014":palette.bg,surface:isDark?"#1D1B24":"#FFFFFF",text:isDark?"#F3EFFA":palette.ink,muted:isDark?"#AAA3B8":"#777180",line:isDark?"#393342":palette.line,purple:isDark?palette.brandOnDark:palette.brand};
  const loadRecent=useCallback(async()=>{
   try{
    const raw=await AsyncStorage.getItem(RECENT_KEY);

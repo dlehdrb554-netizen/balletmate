@@ -4,8 +4,9 @@ import {SafeAreaView, useSafeAreaInsets} from "react-native-safe-area-context";
 import {useLocalSearchParams, useRouter} from "expo-router";
 import {supabase} from "../lib/supabase";
 import {getUserErrorMessage} from "../lib/error-utils";
+import { palette } from "../lib/tokens";
 
-const C={ink:"#252238",muted:"#625E70",purple:"#653BB7",pale:"#F2ECFF",line:"#E9E2F2",bg:"#FBF9FF"};
+const C={ink:palette.ink,muted:palette.muted,purple:palette.brand,pale:palette.brandPale,line:palette.line,bg:palette.bg};
 const PROVINCES=["서울시","경기도","인천시","부산시","대구시","광주시","대전시","울산시","세종시","충청남도","충청북도","전라남도","전라북도","경상남도","경상북도","강원도","제주도"];
 
 export default function StudioReportScreen(){

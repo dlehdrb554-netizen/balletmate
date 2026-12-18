@@ -3,6 +3,7 @@ import { getUserErrorMessage } from "../lib/error-utils";
 import {themeStyles } from "../lib/theme";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View, useColorScheme} from "react-native";
 import { supabase } from "../lib/supabase";
+import { palette } from "../lib/tokens";
 
 type ReviewReport = {
   id:number; review_id:string; studio_id:string; studio_name:string|null;
@@ -51,7 +52,7 @@ export default function AdminStudioReviewReports(){
   };
   return <View style={s.wrap}>
     <View style={s.head}><Text style={s.title}>학원 리뷰 신고 관리</Text><Pressable onPress={()=>{void load();}} disabled={loading}><Text style={s.refresh}>새로고침</Text></Pressable></View>
-    {loading?<ActivityIndicator color="#653BB7" style={{margin:24}}/>:!rows.length?<Text style={s.empty}>접수된 리뷰 신고가 없습니다.</Text>:rows.map(row=><View key={row.id} style={s.card}>
+    {loading?<ActivityIndicator color={palette.brand} style={{margin:24}}/>:!rows.length?<Text style={s.empty}>접수된 리뷰 신고가 없습니다.</Text>:rows.map(row=><View key={row.id} style={s.card}>
       <Text style={s.meta}>#{row.id} · {row.studio_name||"학원 정보 없음"} · {row.reason}</Text>
       <Text style={s.body}>{row.pros||row.cons?([row.pros?`좋았던 점: ${row.pros}`:null,row.cons?`아쉬웠던 점: ${row.cons}`:null].filter(Boolean).join("\n\n")):row.review_content}</Text>
       <Text style={s.meta}>{[row.age_group,row.level,Array.isArray(row.weekdays)&&row.weekdays.length?row.weekdays.map(d=>["일","월","화","수","목","금","토"][d]).join("·"):null,row.time_band,row.duration_minutes?`${row.duration_minutes}분`:null,row.hands_on_frequency?`핸즈온 ${row.hands_on_frequency}`:null].filter(Boolean).join(" · ")}</Text>
@@ -66,4 +67,4 @@ export default function AdminStudioReviewReports(){
     </View>)}
   </View>;
 }
-const createS = (dark:boolean) => StyleSheet.create(themeStyles({wrap:{flex:1},head:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginBottom:12},title:{fontSize:16,fontWeight:"900",color:"#252238"},refresh:{fontSize:12,fontWeight:"800",color:"#653BB7"},empty:{padding:24,textAlign:"center",color:"#8B879A"},card:{backgroundColor:"#fff",borderColor:"#E9E2F2",borderWidth:1,borderRadius:12,padding:12,marginBottom:10},meta:{fontSize:10,color:"#8B879A",marginBottom:6},body:{fontSize:12,color:"#252238",marginBottom:8},actions:{flexDirection:"row",gap:22,justifyContent:"flex-end",marginTop:8},action:{fontSize:11,fontWeight:"800",color:"#653BB7"}},dark));;
+const createS = (dark:boolean) => StyleSheet.create(themeStyles({wrap:{flex:1},head:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginBottom:12},title:{fontSize:16,fontWeight:"900",color:palette.ink},refresh:{fontSize:12,fontWeight:"800",color:palette.brand},empty:{padding:24,textAlign:"center",color:"#8B879A"},card:{backgroundColor:"#fff",borderColor:palette.line,borderWidth:1,borderRadius:12,padding:12,marginBottom:10},meta:{fontSize:10,color:"#8B879A",marginBottom:6},body:{fontSize:12,color:palette.ink,marginBottom:8},actions:{flexDirection:"row",gap:22,justifyContent:"flex-end",marginTop:8},action:{fontSize:11,fontWeight:"800",color:palette.brand}},dark));;

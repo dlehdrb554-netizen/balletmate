@@ -4,6 +4,7 @@ import {Ionicons} from "@expo/vector-icons";
 import {Pressable, ScrollView, StyleSheet, Text, View, useColorScheme} from "react-native";
 import {SafeAreaView} from "react-native-safe-area-context";
 import {useRouter} from "expo-router";
+import { palette } from "../lib/tokens";
 
 const sections=[
  {title:"제1항. 상호 존중",summary:"서로의 경험과 의견을 존중해 주세요.",body:"욕설, 비방, 괴롭힘, 협박, 차별·혐오 표현, 특정 회원이나 학원을 향한 인신공격은 허용하지 않습니다. 의견이 다를 때는 경험과 사실을 중심으로 정중하게 이야기해 주세요."},
@@ -20,7 +21,7 @@ export default function CommunityPolicy(){
  const [expanded,setExpanded]=useState<number|null>(0);
  return <SafeAreaView style={s.safe}>
   <View style={s.header}>
-   <Pressable onPress={()=>router.back()} style={s.back}><Ionicons name="chevron-back" size={18} color={dark?"#C9B9FF":"#653BB7"}/><Text style={s.backText}>커뮤니티</Text></Pressable>
+   <Pressable onPress={()=>router.back()} style={s.back}><Ionicons name="chevron-back" size={18} color={dark?"#C9B9FF":palette.brand}/><Text style={s.backText}>커뮤니티</Text></Pressable>
    <Text style={s.title}>커뮤니티 운영정책</Text>
    <Text style={s.subtitle}>모두가 편안하게 발레 이야기를 나누기 위한 약속입니다.</Text>
   </View>
@@ -29,7 +30,7 @@ export default function CommunityPolicy(){
    {sections.map((item,index)=><View key={item.title} style={s.section}>
     <Pressable style={s.sectionHead} onPress={()=>setExpanded(current=>current===index?null:index)} accessibilityRole="button" accessibilityState={{expanded:expanded===index}}>
      <View style={s.sectionText}><Text style={s.sectionTitle}>{item.title}</Text><Text style={s.summary}>{item.summary}</Text></View>
-     <Ionicons name={expanded===index?"chevron-up":"chevron-down"} size={18} color={dark?"#B9A7FF":"#653BB7"}/>
+     <Ionicons name={expanded===index?"chevron-up":"chevron-down"} size={18} color={dark?"#B9A7FF":palette.brand}/>
     </Pressable>
     {expanded===index&&<Text style={s.body}>{item.body}</Text>}
    </View>)}
@@ -38,21 +39,21 @@ export default function CommunityPolicy(){
  </SafeAreaView>;
 }
 const createStyles=(dark:boolean)=>StyleSheet.create(themeStyles({
- safe:{flex:1,backgroundColor:dark?"#101010":"#FAF9FC"},
- header:{paddingHorizontal:18,paddingTop:12,paddingBottom:16,borderBottomWidth:1,borderColor:dark?"#302B3A":"#EAE7F0"},
+ safe:{flex:1,backgroundColor:dark?"#101010":palette.bg},
+ header:{paddingHorizontal:18,paddingTop:12,paddingBottom:16,borderBottomWidth:1,borderColor:dark?"#302B3A":palette.line},
  back:{flexDirection:"row",alignItems:"center",gap:4,alignSelf:"flex-start",paddingVertical:5},
- backText:{fontSize:12,fontWeight:"800",color:dark?"#C9B9FF":"#653BB7"},
- title:{fontSize:21,fontWeight:"900",color:dark?"#F5F2FA":"#252238",marginTop:12},
- subtitle:{fontSize:12,color:dark?"#B8B1C4":"#625E70",marginTop:6,lineHeight:18},
+ backText:{fontSize:12,fontWeight:"800",color:dark?"#C9B9FF":palette.brand},
+ title:{fontSize:21,fontWeight:"900",color:dark?"#F5F2FA":palette.ink,marginTop:12},
+ subtitle:{fontSize:12,color:dark?"#B8B1C4":palette.muted,marginTop:6,lineHeight:18},
  content:{padding:15,paddingBottom:30},
  notice:{backgroundColor:dark?"#272133":"#F0EBFF",borderRadius:15,padding:15,marginBottom:13},
  noticeTitle:{fontSize:14,fontWeight:"900",color:dark?"#D8CCFF":"#5530A0"},
- noticeText:{fontSize:12,lineHeight:19,color:dark?"#D0C9DD":"#625E70",marginTop:6},
- section:{backgroundColor:dark?"#1B1B1B":"#FFFFFF",borderWidth:1,borderColor:dark?"#34303C":"#EAE7F0",borderRadius:13,marginBottom:9,overflow:"hidden"},
+ noticeText:{fontSize:12,lineHeight:19,color:dark?"#D0C9DD":palette.muted,marginTop:6},
+ section:{backgroundColor:dark?"#1B1B1B":"#FFFFFF",borderWidth:1,borderColor:dark?"#34303C":palette.line,borderRadius:13,marginBottom:9,overflow:"hidden"},
  sectionHead:{flexDirection:"row",alignItems:"center",padding:14,gap:10},
  sectionText:{flex:1},
- sectionTitle:{fontSize:13,fontWeight:"900",color:dark?"#F2EEF8":"#252238"},
- summary:{fontSize:11,color:dark?"#B8B1C4":"#625E70",marginTop:5},
+ sectionTitle:{fontSize:13,fontWeight:"900",color:dark?"#F2EEF8":palette.ink},
+ summary:{fontSize:11,color:dark?"#B8B1C4":palette.muted,marginTop:5},
  body:{fontSize:12,lineHeight:20,color:dark?"#D0C9DD":"#514D5D",paddingHorizontal:14,paddingBottom:15},
  footer:{fontSize:10,color:dark?"#8D8798":"#8A8495",textAlign:"right",marginTop:8}
 },dark));
