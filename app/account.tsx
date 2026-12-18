@@ -192,12 +192,12 @@ export default function Account(){
 {adminRole===true&&<Pressable style={s.primary} onPress={()=>router.push("/admin")}><Text style={s.primaryText}>관리자 페이지</Text></Pressable>}
       <View style={s.connectedBox}>
        <Text style={s.connectedTitle}>소셜 계정 연결</Text>
-       <View style={s.socialRow}>
-        <Pressable style={s.socialButton} disabled={!!loadingProvider||connected("google")} onPress={()=>linkSocial("google")} accessibilityRole="button" accessibilityLabel={connected("google")?"Google 계정 연결됨":"Google 계정 연결"} accessibilityState={{disabled:!!loadingProvider||connected("google")}}>
-          <View style={[s.googleButton,isDark&&s.googleButtonDark]}><GoogleMark/><Text style={[s.googleText,isDark&&s.googleTextDark]} numberOfLines={1} adjustsFontSizeToFit={false}>Sign in with Google</Text></View>
-         </Pressable>
-        <Pressable style={s.socialButton} disabled={!!loadingProvider||connected("kakao")} onPress={()=>linkSocial("kakao")} accessibilityRole="button" accessibilityLabel={connected("kakao")?"카카오 계정 연결됨":"카카오 계정 연결"} accessibilityState={{disabled:!!loadingProvider||connected("kakao")}}>
-         <Image source={require("../assets/auth/kakao-login-kr.png")} contentFit="contain" style={s.kakaoOfficialImage}/>
+       <View style={{gap:8,marginTop:12}}>
+        <Pressable style={[s.kakaoButton,!!loadingProvider&&{opacity:.6},connected("kakao")&&{opacity:.45}]} disabled={!!loadingProvider||connected("kakao")} onPress={()=>linkSocial("kakao")} accessibilityRole="button" accessibilityLabel={connected("kakao")?"카카오 계정 연결됨":"카카오 계정 연결"} accessibilityState={{disabled:!!loadingProvider||connected("kakao")}}>
+         <KakaoSymbol/><Text style={s.kakaoText}>{connected("kakao")?"카카오 연결됨":loadingProvider==="kakao"?"카카오 연결 중…":"카카오 계정 연결"}</Text>
+        </Pressable>
+        <Pressable style={[s.googleButton,!!loadingProvider&&{opacity:.6},connected("google")&&{opacity:.45}]} disabled={!!loadingProvider||connected("google")} onPress={()=>linkSocial("google")} accessibilityRole="button" accessibilityLabel={connected("google")?"Google 계정 연결됨":"Google 계정 연결"} accessibilityState={{disabled:!!loadingProvider||connected("google")}}>
+         <GoogleMark/><Text style={s.googleText} numberOfLines={1}>{connected("google")?"Google 연결됨":loadingProvider==="google"?"Google 연결 중…":"Google 계정 연결"}</Text>
         </Pressable>
        </View>
       </View>
