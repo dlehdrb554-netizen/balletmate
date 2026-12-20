@@ -245,35 +245,6 @@ export default function Home() {
   const [classSearchLoading,setClassSearchLoading]=useState(false);
   const [selected,setSelected]=useState<Studio|null>(null);
   const searchOverlayCardBackRef=useRef(false);
-  const recentStudioTargetsRef=useRef<Map<string,Studio>>(new Map());
-  const recentSearchCacheKey=(value:string)=>value.trim().replace(/\s+/g," ").normalize("NFC").toLocaleLowerCase("ko-KR");
-  const cacheRecentStudioTarget=(query:string,studio:Studio)=>{
-    const key=recentSearchCacheKey(query);
-    if(!key||!Number.isFinite(studio.lat)||!Number.isFinite(studio.lng))return;
-    recentStudioTargetsRef.current.set(key,studio);
-    void AsyncStorage.getItem("recent_search_targets_v1").then(raw=>{
-      const saved=raw?JSON.parse(raw):{};
-      const next={...(saved&&typeof saved==="object"?saved:{}),[key]:studio};
-      const trimmed=Object.fromEntries(Object.entries(next).slice(-10));
-      return AsyncStorage.setItem("recent_search_targets_v1",JSON.stringify(trimmed));
-    }).catch(()=>{});
-  };
-  const getRecentStudioTarget=async(query:string)=>{
-    const key=recentSearchCacheKey(query);
-    const valid=(target:any):target is Studio=>!!target&&typeof target.id==="string"
-      &&Number.isFinite(target.lat)&&Number.isFinite(target.lng)&&studioMatchesSearchText(query,target);
-    const memory=recentStudioTargetsRef.current.get(key);
-    if(valid(memory))return memory;
-    recentStudioTargetsRef.current.delete(key);
-    try{
-      const raw=await AsyncStorage.getItem("recent_search_targets_v1");
-      const saved=raw?JSON.parse(raw):{};
-      const cached=saved&&typeof saved==="object"?saved[key]:null;
-      if(valid(cached)){recentStudioTargetsRef.current.set(key,cached);return cached;}
-      if(cached){delete saved[key];await AsyncStorage.setItem("recent_search_targets_v1",JSON.stringify(saved));}
-    }catch{}
-    return null;
-  };
   const [selectedCardHeight,setSelectedCardHeight]=useState(190);
 
   // The route parameter is the single source of truth for map/list/favorites.
@@ -1236,7 +1207,13 @@ export default function Home() {
     const query=(queryOverride??search).trim();
     setCommittedSearch(query);
     if(queryOverride!==undefined)setSearch(query);
-    if(!query){setHasMapSearchRequested(false);setAreaLocked(false);setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);setClassSearchIds([]);setSearchSubmitting(false);setSearchFocused(false);return;}
+    // A new query must never inherit the previous query's selected academy/results.
+    setSelected(null);
+    setGlobalSearchStudios([]);
+    setSearchMatches([]);
+    setClassSearchIds([]);
+    setHasMapSearchRequested(false);
+    if(!query){setAreaLocked(false);setSearchSubmitting(false);setSearchFocused(false);return;}
     void trackEvent("academy_search_submit",{query_length:Math.min(query.length,100)});
     void saveRecentSearch(query).catch(error=>console.warn("Recent search save failed:",error));
 
@@ -1312,7 +1289,6 @@ export default function Home() {
       const limitedItems=items.slice(0,10);
       const valid=limitedItems.filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&Math.abs(item.lat)<=90&&Math.abs(item.lng)<=180);
       const firstTarget=valid.find(item=>!item.isKakaoLiveSearch);
-      if(firstTarget)cacheRecentStudioTarget(query,firstTarget);
       setSearchMatches(limitedItems);
       setGlobalSearchStudios(limitedItems);
       // Use the existing map list sheet as the only search-results surface.
@@ -1462,7 +1438,7 @@ export default function Home() {
       }
       const next={latitude:target.lat,longitude:target.lng,latitudeDelta:0.018,longitudeDelta:0.018};
       setHasMapSearchRequested(true);
-      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(false);setMapMoved(false);searchOverlayCardBackRef.current=openedFromSearchOverlay;cacheRecentStudioTarget(query,target);setSelected(target);enterMap();
+      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(false);setMapMoved(false);searchOverlayCardBackRef.current=openedFromSearchOverlay;setSelected(target);enterMap();
       setSearchMatches([target]);setGlobalSearchStudios([target]);
       setSearchSubmitting(false);
       setSearchFocused(false);
@@ -2846,23 +2822,10 @@ export default function Home() {
                 {recentSearches.length>0&&<Pressable onPress={clearAllRecent}><Text style={{fontSize:12,fontWeight:"700",color:isDark?palette.brandOnDark:COLORS.purple}}>전체 삭제</Text></Pressable>}
               </View>
               <FlatList data={recentSearches} keyExtractor={item=>item} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingBottom:12}} ItemSeparatorComponent={()=><View style={{height:1,backgroundColor:isDark?"#393342":COLORS.line}}/>} renderItem={({item})=><View style={styles.recentSearchRow}>
-                <Pressable onPress={async()=>{
-                  const cachedTarget=await getRecentStudioTarget(item);
-                  const localTarget=cachedTarget||rankStudioSearchResults(item,searchableStudioIndex
-                    .filter(entry=>studioMatchesSearchIndex(item,entry)&&!isExcludedStudioSearchResult(entry.studio.name))
-                    .map(entry=>entry.studio))[0]||null;
-                  if(localTarget){
-                    searchSubmitRequestId.current++;
-                    setSearchSubmitting(false);
-                    searchOverlayCardBackRef.current=true;
-                    setSearch(item);setCommittedSearch(item);setClassSearchIds([]);Keyboard.dismiss();setSearchFocused(false);
-                    setHasMapSearchRequested(true);setGlobalSearchStudios([localTarget]);setSearchMatches([localTarget]);
-                    setSelected(localTarget);setAreaLocked(false);setMapMoved(false);
-                    const next={latitude:localTarget.lat,longitude:localTarget.lng,latitudeDelta:0.009,longitudeDelta:0.009};
-                    setSearchedRegion(next);setRegion(next);setPendingMapTarget(next);enterMap();
-                    return;
-                  }
-                  setSearch(item);Keyboard.dismiss();void submitSearch(item);
+                <Pressable onPress={()=>{
+                  // Recent searches use the exact same full search pipeline as typed queries.
+                  // Do not short-circuit to a cached/first matching academy.
+                  void submitSearch(item);
                 }} style={styles.recentSearchItem}><Ionicons name="time-outline" size={17} color={isDark?"#B9B1C5":COLORS.muted}/><Text numberOfLines={1} style={[styles.recentSearchText,{color:isDark?"#F3EFFA":COLORS.ink}]}>{item}</Text></Pressable>
                 <Pressable onPress={()=>void deleteRecentSearch(item)} hitSlop={10} style={styles.recentSearchDelete}><Ionicons name="close" size={17} color={isDark?"#B9B1C5":COLORS.muted}/></Pressable>
               </View>} ListEmptyComponent={<View style={{alignItems:"center",paddingTop:28}}><Ionicons name="time-outline" size={28} color={COLORS.muted}/><Text style={{fontSize:13,color:isDark?"#B9B1C5":COLORS.muted,marginTop:10}}>최근 검색어가 없습니다.</Text></View>}/>
