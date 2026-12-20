@@ -1167,8 +1167,7 @@ export default function Home() {
   const restoreSearchOverlay=()=>{
     if(!searchOverlayCardBackRef.current)return;
     searchOverlayCardBackRef.current=false;
-    setSearch("");
-    setSearchFocused(true);
+    router.push({pathname:"/search",params:{initialQuery:committedSearch||search||undefined}});
   };
   const closeRegionSearch=()=>{
     setRegionSearchOpen(false);
