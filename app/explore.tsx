@@ -236,7 +236,6 @@ export default function Home() {
   const [searchMatches,setSearchMatches]=useState<Studio[]>([]);
    const [liveRemoteStudios,setLiveRemoteStudios]=useState<Studio[]>([]);
    const [liveSearchLoading,setLiveSearchLoading]=useState(false);
-  const [searchResultsOpen,setSearchResultsOpen]=useState(false);
   const [regionSearchCandidates,setRegionSearchCandidates]=useState<{key:string;label:string;studios:Studio[];center:Region}[]>([]);
   const [regionSearchOpen,setRegionSearchOpen]=useState(false);
   const [searchSubmitting,setSearchSubmitting]=useState(false);
@@ -298,7 +297,7 @@ export default function Home() {
     setRegionSearchOpen(false);setRegionSearchCandidates([]);
     setHasMapSearchRequested(true);
     setSearchMatches(candidate.studios);setGlobalSearchStudios(candidate.studios);
-    setSearchResultsOpen(false);setSearchFocused(false);setSelected(null);setAreaLocked(false);setMapMoved(false);
+    setSearchFocused(false);setSelected(null);setAreaLocked(false);setMapMoved(false);
     setSearchedRegion(candidate.center);setRegion(candidate.center);setPendingMapTarget(candidate.center);
     setSearchSubmitting(false);enterMap();
   };
@@ -447,7 +446,7 @@ export default function Home() {
     .onEnd(event=>{if(event.translationY < -45)runOnJS(openSelectedStudioFromCard)();}),[openSelectedStudioFromCard]);
   const detailSheetRef=useRef<BottomSheet|null>(null);
   useEffect(()=>{if(detailStudio)detailSheetRef.current?.snapToIndex(0);},[detailStudio?.id]);
-   useEffect(()=>{if(!reviewComposerOpen)return;if(view==="map"&&!searchResultsOpen&&!compareResultOpen)listSheetRef.current?.expand();else detailSheetRef.current?.snapToIndex(1);},[reviewComposerOpen]);
+   useEffect(()=>{if(!reviewComposerOpen)return;if(view==="map"&&!compareResultOpen)listSheetRef.current?.expand();else detailSheetRef.current?.snapToIndex(1);},[reviewComposerOpen]);
   useEffect(()=>{setDetailShowTop(false);detailScrollRef.current?.scrollTo({y:0,animated:false});},[detailTab,detailStudio?.id]);
   useEffect(()=>{detailScrollRef.current?.scrollTo({y:0,animated:false});},[reviewComposerOpen]);
   useEffect(()=>{AsyncStorage.getItem("balletmate.mapProvider.v1").then(value=>{if(value==="google"||value==="kakao")setMapProvider(value);}).catch(()=>{});
@@ -666,7 +665,7 @@ export default function Home() {
         if(searchOverlayCardBackRef.current){
           searchOverlayCardBackRef.current=false;
           setSearch("");
-          setSearchResultsOpen(false);
+          
           setSearchFocused(true);
         }
         return true;
@@ -1166,7 +1165,7 @@ export default function Home() {
     setAreaLocked(false);
     setMapMoved(false);
     setMapGesturePending(false);
-    setSearchResultsOpen(false);
+    
     setSearchFocused(false);
   };
   const restoreSearchOverlay=()=>{
@@ -1174,11 +1173,6 @@ export default function Home() {
     searchOverlayCardBackRef.current=false;
     setSearch("");
     setSearchFocused(true);
-  };
-  const closeSearchResults=()=>{
-    searchSubmitRequestId.current++;
-    setSearchResultsOpen(false);
-    restoreSearchOverlay();
   };
   const closeRegionSearch=()=>{
     setRegionSearchOpen(false);
@@ -1331,9 +1325,8 @@ export default function Home() {
       if(firstTarget)cacheRecentStudioTarget(query,firstTarget);
       setSearchMatches(limitedItems);
       setGlobalSearchStudios(limitedItems);
-      setSearchResultsOpen(limitedItems.length>1||(limitedItems.length===1&&valid.length===0));
-      // Search results are presented by the dedicated modal below; keep the map sheet collapsed.
-      listSheetRef.current?.collapse();
+      // Use the existing map list sheet as the only search-results surface.
+      listSheetRef.current?.expand();
       setSearchFocused(false);
       setSelected(null);
       setAreaLocked(false);
@@ -1358,7 +1351,7 @@ export default function Home() {
     if(!localMatches.length){
       setSearchMatches([]);
       setGlobalSearchStudios([]);
-      setSearchResultsOpen(false);
+      
       setSearchFocused(false);
       setSelected(null);
       setAreaLocked(false);
@@ -1480,7 +1473,7 @@ export default function Home() {
       const next={latitude:target.lat,longitude:target.lng,latitudeDelta:0.018,longitudeDelta:0.018};
       setHasMapSearchRequested(true);
       setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(false);setMapMoved(false);searchOverlayCardBackRef.current=openedFromSearchOverlay;cacheRecentStudioTarget(query,target);setSelected(target);enterMap();
-      setSearchMatches([target]);setGlobalSearchStudios([target]);setSearchResultsOpen(false);
+      setSearchMatches([target]);setGlobalSearchStudios([target]);
       setSearchSubmitting(false);
       setSearchFocused(false);
       return;
@@ -1663,7 +1656,7 @@ export default function Home() {
       setLiveSearchLoading(false);
       setClassSearchLoading(false);
       setSearchSubmitting(false);
-      setSearchResultsOpen(false);
+      
       setSearchFocused(false);
       setSelected(null);
       setHasMapSearchRequested(true);
@@ -2162,6 +2155,10 @@ export default function Home() {
   // 지도 목록 시트: 학원을 고르면 같은 시트에 그 학원이 뜨고 지도가 그 위치로 이동한다.
   openDetailRef.current=(studio:Studio)=>{void openDetail(studio);};
   const selectStudioOnMap=useCallback((studio:Studio)=>{
+    if(studio.isKakaoLiveSearch){
+      if(studio.sourceUrl)void Linking.openURL(studio.sourceUrl).catch(()=>Alert.alert("카카오맵 연결","장소 페이지를 열 수 없습니다."));
+      return;
+    }
     setSelected(studio);
     centerStudioAboveSheet(studio);
     openDetailRef.current?.(studio);
@@ -2227,7 +2224,7 @@ export default function Home() {
 
 
   // 학원 상세: 지도에서는 목록 시트 안에(같은 시트), 다른 화면(찜 목록 등)에서는 기존 상세 창에 보여준다.
-  const detailInSheet=view==="map"&&!searchResultsOpen&&!compareResultOpen;
+  const detailInSheet=view==="map"&&!compareResultOpen;
   if(detailStudio&&detailInSheet)detailWasOpenOnMap.current=true;
   // Changing filters means a new search: when the filter window closes with different conditions,
   // close a detail shown in the map sheet and raise the list to the middle to show the filtered results.
@@ -2653,45 +2650,6 @@ export default function Home() {
         </View>
       </View>
     </Modal>
-    <Modal visible={searchResultsOpen} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={closeSearchResults}>
-      <View style={[styles.modalShade,{paddingBottom:bottomInsetPadding+62}]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={closeSearchResults} />
-        <View style={[styles.modal,{width:"100%",maxHeight:"82%",padding:16,paddingBottom:Math.max(24,insets.bottom+12)}]}>
-          <View style={styles.modalHead}>
-            <View style={{flex:1,minWidth:0}}>
-              <Text style={styles.modalTitle}>검색 결과 <Text style={{color:palette.brand}}>{searchMatches.length}</Text></Text>
-              <Text style={styles.searchResultSub}>학원명과 주소를 확인하고 지점을 선택해 주세요</Text>
-            </View>
-            <Pressable onPress={closeSearchResults} style={styles.drawerClose}><Ionicons name="close" size={21} color={COLORS.muted}/></Pressable>
-          </View>
-          <FlatList data={searchMatches} keyExtractor={item=>item.id} style={{marginTop:10,width:"100%"}} contentContainerStyle={{paddingHorizontal:0,paddingBottom:8}} showsVerticalScrollIndicator keyboardShouldPersistTaps="handled"
-            renderItem={({item})=>{const normalizedName=item.name.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"");const sameNameCount=searchMatches.filter(candidate=>candidate.name.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"")===normalizedName).length;const branchLabel=sameNameCount>1?String(item.address||item.area||"").split(/\s+/).filter(Boolean).slice(1,3).join(" "):"";return <Pressable style={styles.searchResultRow} onPress={()=>{
-              searchSubmitRequestId.current++;
-              // A selected search result should jump directly to that studio, not first to a broad area.
-              if(item.isKakaoLiveSearch){
-                setSearchResultsOpen(false);
-                if(item.sourceUrl)void Linking.openURL(item.sourceUrl).catch(()=>Alert.alert("카카오맵 연결","장소 페이지를 열 수 없습니다."));
-                return;
-              }
-              if(!Number.isFinite(item.lat)||!Number.isFinite(item.lng)){
-                setSearchResultsOpen(false);
-                openDetailAction.current(item);
-                return;
-              }
-              const next={latitude:item.lat,longitude:item.lng,latitudeDelta:0.009,longitudeDelta:0.009};
-              setGlobalSearchStudios(searchMatches);setSearchResultsOpen(false);setSelected(item);setAreaLocked(false);setMapMoved(false);setSearchedRegion(next);setRegion(next);setPendingMapTarget(next);enterMap();listSheetRef.current?.raise();
-            }}>
-              
-              <View style={{flex:1,minWidth:0}}>
-                <Text style={styles.searchResultName} numberOfLines={1}>{item.name}{branchLabel?` · ${branchLabel}`:""}</Text>
-                <Text style={styles.searchResultAddress} numberOfLines={2}>{item.address||item.area||"주소 정보 없음"}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={COLORS.muted}/>
-            </Pressable>}}
-          />
-        </View>
-      </View>
-    </Modal>
     <Modal visible={mapSettingsOpen} transparent animationType="none" onRequestClose={()=>{setMapSettingsOpen(false);setPendingDirectionsStudio(null);}}>
       <View style={[styles.modalShade,{paddingBottom:bottomInsetPadding}]}><View style={[styles.modal,{paddingBottom:Math.max(30,insets.bottom+18)}]}>
         <View style={styles.modalHead}><Text style={styles.modalTitle}>기본 길찾기 앱</Text><Pressable onPress={()=>{setMapSettingsOpen(false);setPendingDirectionsStudio(null);}}><Text style={styles.dismissText}>×</Text></Pressable></View>
@@ -2903,7 +2861,7 @@ export default function Home() {
                     setSearchSubmitting(false);
                     searchOverlayCardBackRef.current=true;
                     setSearch(item);setCommittedSearch(item);setClassSearchIds([]);Keyboard.dismiss();setSearchFocused(false);
-                    setHasMapSearchRequested(true);setGlobalSearchStudios([localTarget]);setSearchMatches([localTarget]);setSearchResultsOpen(false);
+                    setHasMapSearchRequested(true);setGlobalSearchStudios([localTarget]);setSearchMatches([localTarget]);
                     setSelected(localTarget);setAreaLocked(false);setMapMoved(false);
                     const next={latitude:localTarget.lat,longitude:localTarget.lng,latitudeDelta:0.009,longitudeDelta:0.009};
                     setSearchedRegion(next);setRegion(next);setPendingMapTarget(next);enterMap();
@@ -2920,7 +2878,7 @@ export default function Home() {
               </View>
               <FlatList data={liveSearchMatches} keyExtractor={item=>item.id} keyboardShouldPersistTaps="handled" style={{flexGrow:0,flexShrink:1,maxHeight:Math.min(windowHeight*0.52,440)}} contentContainerStyle={{paddingHorizontal:16,paddingBottom:0}} ItemSeparatorComponent={()=><View style={{height:1,backgroundColor:isDark?"#393342":COLORS.line}}/>} ListEmptyComponent={<View style={{paddingHorizontal:20,paddingVertical:18}}><Text style={{fontSize:12,lineHeight:19,color:isDark?"#B9B1C5":COLORS.muted}}>{searchSubmitting||liveSearchLoading?"학원 정보를 검색하고 있어요.":"일치하는 학원이 없습니다. 학원 이름과 지역을 확인하거나 새 학원을 제보해 주세요."}</Text>{!searchSubmitting&&!liveSearchLoading&&<Pressable onPress={()=>{closeSearchOverlay();router.push("/studio-report");}} style={{marginTop:13,minHeight:44,borderRadius:11,backgroundColor:isDark?"#49336B":COLORS.pale,alignItems:"center",justifyContent:"center"}}><Text style={{fontSize:13,fontWeight:"700",color:isDark?"#E0D4FF":COLORS.purple}}>검색되지 않는 학원 등록 제보</Text></Pressable>}</View>} renderItem={({item})=><Pressable style={styles.liveSearchRow} onPress={()=>{
                 const next={latitude:item.lat,longitude:item.lng,latitudeDelta:0.009,longitudeDelta:0.009};
-                setGlobalSearchStudios(liveSearchMatches);setSearchMatches(liveSearchMatches);setSearchResultsOpen(false);searchOverlayCardBackRef.current=true;setSearchFocused(false);Keyboard.dismiss();setSelected(item);setAreaLocked(false);setMapMoved(false);setSearchedRegion(next);setRegion(next);setPendingMapTarget(next);enterMap();
+                setGlobalSearchStudios(liveSearchMatches);setSearchMatches(liveSearchMatches);searchOverlayCardBackRef.current=true;setSearchFocused(false);Keyboard.dismiss();setSelected(item);setAreaLocked(false);setMapMoved(false);setSearchedRegion(next);setRegion(next);setPendingMapTarget(next);enterMap();
               }}>
                 <View style={styles.liveSearchIcon}><Ionicons name="location-outline" size={18} color={COLORS.purple}/></View>
                 <View style={{flex:1,minWidth:0}}>
