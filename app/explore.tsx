@@ -1186,7 +1186,8 @@ export default function Home() {
   };
   const restoreSearchOverlay=()=>{
     if(!searchOverlayCardBackRef.current)return;
-    clearSearchAfterBack();
+    searchOverlayCardBackRef.current=false;
+    router.push({pathname:"/search",params:{initialQuery:committedSearch||search||undefined}});
   };
   const closeRegionSearch=()=>{
     setRegionSearchOpen(false);
