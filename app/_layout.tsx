@@ -71,10 +71,16 @@ function BottomNavigation(){
     if(Number.isFinite(count)&&count>=0)setCompareCount(Math.min(3,count));
   },[params.compareCount]);
   const isMapHome=pathname==="/"&&params.view!=="favorites"&&params.view!=="list";
+  // 지도·저장·비교 탭은 항상 기존 Explore 화면으로 복귀해 WebView 상태를 보존한다.
+  const openExploreTab=(next:{view:"map"|"favorites";openCompare?:string})=>{
+    const target={pathname:"/" as const,params:{...next,openCompare:next.openCompare}};
+    if(pathname==="/")router.setParams(target.params);
+    else router.dismissTo(target);
+  };
   const items=[
-    {key:"map",label:"홈",icon:TAB_ICONS.home,activeIcon:TAB_ICONS.homeActive,active:pathname==="/"&&params.view!=="favorites",onPress:()=>pathname==="/"?router.setParams({view:"map",openCompare:undefined}):router.navigate({pathname:"/",params:{view:"map"}})},
-    {key:"favorites",label:"저장",icon:TAB_ICONS.saved,activeIcon:TAB_ICONS.savedActive,active:pathname==="/"&&params.view==="favorites",onPress:()=>pathname==="/"?router.setParams({view:"favorites",openCompare:undefined}):router.navigate({pathname:"/",params:{view:"favorites"}})},
-    {key:"compare",label:"비교",icon:TAB_ICONS.compare,active:false,onPress:()=>pathname==="/"?router.setParams({openCompare:"1"}):router.navigate("/?openCompare=1")},
+    {key:"map",label:"홈",icon:TAB_ICONS.home,activeIcon:TAB_ICONS.homeActive,active:pathname==="/"&&params.view!=="favorites",onPress:()=>openExploreTab({view:"map"})},
+    {key:"favorites",label:"저장",icon:TAB_ICONS.saved,activeIcon:TAB_ICONS.savedActive,active:pathname==="/"&&params.view==="favorites",onPress:()=>openExploreTab({view:"favorites"})},
+    {key:"compare",label:"비교",icon:TAB_ICONS.compare,active:false,onPress:()=>openExploreTab({view:"map",openCompare:"1"})},
     {key:"community",label:"커뮤니티",icon:TAB_ICONS.community,activeIcon:TAB_ICONS.communityActive,active:pathname==="/community",onPress:()=>router.navigate("/community")},
     {key:"mypage",label:"마이",icon:TAB_ICONS.my,activeIcon:TAB_ICONS.myActive,active:pathname==="/mypage"||pathname==="/account" /* 비로그인 시 마이 → 로그인 화면 */,onPress:()=>router.navigate("/mypage")},
   ] as {key:string;label:string;icon:ImageSourcePropType;activeIcon?:ImageSourcePropType;active:boolean;onPress:()=>void}[];
