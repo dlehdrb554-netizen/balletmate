@@ -1140,8 +1140,7 @@ export default function Home() {
     ]);
   };
   const openSearchOverlay=()=>{
-    setSearchFocused(true);
-    void loadRecentSearches();
+    router.push({pathname:"/search",params:{initialQuery:committedSearch||search||undefined}});
   };
   const closeSearchOverlay=()=>{
     // Cancel pending full/live searches before dismissing the overlay so late
