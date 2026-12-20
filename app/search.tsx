@@ -32,17 +32,17 @@ export default function SearchScreen(){
  },[]);
  useEffect(()=>{void loadRecent();if(params.initialQuery)setKeyword(String(params.initialQuery));const timer=setTimeout(()=>inputRef.current?.focus(),220);return()=>clearTimeout(timer);},[loadRecent,params.initialQuery]);
  const saveSearch=async(value:string)=>{
-  const normalized=value.trim().replace(/\\s+/g," ").normalize("NFC");
+  const normalized=value.trim().replace(/\s+/g," ").normalize("NFC");
   if(!normalized)return;
   let stored:string[]=[];
   try{const raw=await AsyncStorage.getItem(RECENT_KEY);const parsed=JSON.parse(raw||"[]");if(Array.isArray(parsed))stored=parsed.filter((item:any)=>typeof item==="string"&&item.trim());}catch{}
   const key=normalized.toLocaleLowerCase("ko-KR");
-  const next=[normalized,...stored.filter(item=>item.trim().replace(/\\s+/g," ").normalize("NFC").toLocaleLowerCase("ko-KR")!==key)].slice(0,MAX_RECENT);
+  const next=[normalized,...stored.filter(item=>item.trim().replace(/\s+/g," ").normalize("NFC").toLocaleLowerCase("ko-KR")!==key)].slice(0,MAX_RECENT);
   await AsyncStorage.setItem(RECENT_KEY,JSON.stringify(next));
   setRecent(next);
  };
  const submit=async(value=keyword)=>{
-  const normalized=value.trim().replace(/\\s+/g," ").normalize("NFC");
+  const normalized=value.trim().replace(/\s+/g," ").normalize("NFC");
   if(!normalized||submittingRef.current)return;
   submittingRef.current=true;
   setSubmitting(true);
