@@ -2639,15 +2639,15 @@ export default function Home() {
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom:8}}>
             <View style={{padding:13,borderRadius:13,backgroundColor:isDark?"#30283D":"#F7F3FF",marginTop:8}}>
               <Text style={{fontSize:12,fontWeight:"700",color:isDark?"#E0D1FF":COLORS.purple,marginBottom:5}}>위치정보 이용 목적</Text>
-              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>현재 위치를 지도에 표시하고 주변 발레학원을 찾는 데 사용합니다. 위치 확인은 사용자가 GPS 기능을 실행할 때 진행됩니다.</Text>
+              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>현재 위치를 지도에 표시하고 주변 발레학원을 찾으며, 카카오 길찾기에서 출발지를 설정하는 데 사용합니다. 위치 확인은 사용자가 GPS 버튼 또는 카카오 길찾기를 실행할 때 진행됩니다.</Text>
             </View>
             <View style={{padding:13,borderRadius:13,backgroundColor:isDark?"#24212C":palette.bg,marginTop:9}}>
               <Text style={{fontSize:12,fontWeight:"700",color:isDark?"#E0D1FF":COLORS.purple,marginBottom:5}}>단말기 내부 처리</Text>
-              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>GPS 좌표와 검색 범위는 기기에 저장된 학원 좌표와 단말기 안에서 비교합니다. GPS 좌표를 Supabase 서버나 카카오 장소 검색 API로 전송하거나 회원 DB에 저장하지 않습니다.</Text>
+              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>GPS 좌표와 검색 범위는 기기에 저장된 학원 좌표와 단말기 안에서 비교합니다. GPS 좌표를 Supabase 서버나 카카오 장소 검색 API로 전송하거나 회원 DB에 저장하지 않습니다. 단, 카카오 길찾기를 실행하면 현재 GPS 좌표가 출발지로 카카오맵 앱에 전달됩니다.</Text>
             </View>
             <View style={{padding:13,borderRadius:13,backgroundColor:isDark?"#30283D":"#F7F3FF",marginTop:9}}>
               <Text style={{fontSize:12,fontWeight:"700",color:isDark?"#E0D1FF":COLORS.purple,marginBottom:5}}>카카오 지도 관련 안내</Text>
-              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>카카오 지도 SDK의 지도 타일 요청 과정에서 현재 화면에 표시되는 대략적인 지도 영역이 카카오에 전달될 수 있습니다. 직접 입력한 검색어도 장소 검색 서비스로 전달됩니다.</Text>
+              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>카카오 지도 SDK의 지도 타일 요청 과정에서 현재 화면에 표시되는 대략적인 지도 영역이 카카오에 전달될 수 있습니다. 직접 입력한 검색어도 장소 검색 서비스로 전달됩니다. 카카오 길찾기를 이용하면 현재 위치 좌표는 출발지로, 선택한 학원의 좌표는 도착지로 카카오맵 앱에 전달됩니다.</Text>
             </View>
             <View style={{flexDirection:"row",gap:8,marginTop:10}}>
               <View style={{flex:1,padding:11,borderRadius:12,backgroundColor:isDark?"#24212C":palette.bg}}><Ionicons name="ban-outline" size={17} color={isDark?"#D7C9F2":COLORS.purple}/><Text style={{fontSize:11,fontWeight:"700",color:isDark?"#F0ECF6":COLORS.ink,marginTop:5}}>백그라운드 추적 없음</Text></View>
