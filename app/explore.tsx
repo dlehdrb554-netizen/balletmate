@@ -658,20 +658,16 @@ export default function Home() {
       if(compareResultOpen){setCompareResultOpen(false);return true;}
       if(regionPickerOpen){if(expandedCity){setExpandedCity(null);return true;}if(expandedProvince){setExpandedProvince(null);return true;}setRegionPickerOpen(false);return true;}
       if(filterOpen){setFilterOpen(false);return true;}
-      if(detailStudio){detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);return true;}
       if(searchFocused){closeSearchOverlay();return true;}
-      if(selected){
-        if(searchOverlayCardBackRef.current){
-          clearSearchAfterBack();
-        }else{
-          setSelected(null);
-        }
+      if(searchOverlayCardBackRef.current&&(detailStudio||selected)){
+        if(detailStudio){detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);}
+        setSelected(null);
+        Keyboard.dismiss();
+        setSearchFocused(true);
         return true;
       }
-      if(searchOverlayCardBackRef.current){
-        clearSearchAfterBack();
-        return true;
-      }
+      if(detailStudio){detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);return true;}
+      if(selected){setSelected(null);return true;}
       if(view!=="map"){enterMap();return true;}
       if(Platform.OS==="android"){
         const now=Date.now();
@@ -1162,27 +1158,6 @@ export default function Home() {
     setMapGesturePending(false);
     
     setSearchFocused(false);
-  };
-  const clearSearchAfterBack=()=>{
-    searchSubmitRequestId.current++;
-    liveClassSearchRequestId.current++;
-    areaSearchRequestId.current++;
-    setSearch("");
-    setCommittedSearch("");
-    setSearchMatches([]);
-    setClassSearchIds([]);
-    setGlobalSearchStudios([]);
-    setHasMapSearchRequested(false);
-    setAreaLocked(false);
-    setSelected(null);
-    setSearchSubmitting(false);
-    setLiveSearchLoading(false);
-    setClassSearchLoading(false);
-    setAreaSearchSubmitting(false);
-    areaSearchLoadingRef.current=false;
-    setSearchFocused(false);
-    searchOverlayCardBackRef.current=false;
-    Keyboard.dismiss();
   };
   const restoreSearchOverlay=()=>{
     if(!searchOverlayCardBackRef.current)return;
