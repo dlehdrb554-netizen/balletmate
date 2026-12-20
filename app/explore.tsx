@@ -1491,10 +1491,14 @@ export default function Home() {
     void AsyncStorage.getItem("balletmate.pending_search_query").then(async keyword=>{
       if(!active||!keyword?.trim())return;
       await AsyncStorage.removeItem("balletmate.pending_search_query");
+      if(!active){
+        await AsyncStorage.setItem("balletmate.pending_search_query",keyword);
+        return;
+      }
       searchOverlayCardBackRef.current=true;
       setSearch(keyword.trim());
       setSearchSubmitting(false);
-      setTimeout(()=>{if(active)void submitSearchRef.current(keyword.trim());},80);
+      void submitSearchRef.current(keyword.trim());
     }).catch(()=>{});
     return()=>{active=false;};
   },[]));
