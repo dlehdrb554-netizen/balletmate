@@ -661,16 +661,15 @@ export default function Home() {
       if(detailStudio){detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);return true;}
       if(searchFocused){closeSearchOverlay();return true;}
       if(selected){
-        setSelected(null);
         if(searchOverlayCardBackRef.current){
-          searchOverlayCardBackRef.current=false;
-          router.push({pathname:"/search",params:{initialQuery:committedSearch||search||undefined}});
+          clearSearchAfterBack();
+        }else{
+          setSelected(null);
         }
         return true;
       }
       if(searchOverlayCardBackRef.current){
-        searchOverlayCardBackRef.current=false;
-        router.push({pathname:"/search",params:{initialQuery:committedSearch||search||undefined}});
+        clearSearchAfterBack();
         return true;
       }
       if(view!=="map"){enterMap();return true;}
@@ -1164,10 +1163,30 @@ export default function Home() {
     
     setSearchFocused(false);
   };
+  const clearSearchAfterBack=()=>{
+    searchSubmitRequestId.current++;
+    liveClassSearchRequestId.current++;
+    areaSearchRequestId.current++;
+    setSearch("");
+    setCommittedSearch("");
+    setSearchMatches([]);
+    setClassSearchIds([]);
+    setGlobalSearchStudios([]);
+    setHasMapSearchRequested(false);
+    setAreaLocked(false);
+    setSelected(null);
+    setSearchSubmitting(false);
+    setLiveSearchLoading(false);
+    setClassSearchLoading(false);
+    setAreaSearchSubmitting(false);
+    areaSearchLoadingRef.current=false;
+    setSearchFocused(false);
+    searchOverlayCardBackRef.current=false;
+    Keyboard.dismiss();
+  };
   const restoreSearchOverlay=()=>{
     if(!searchOverlayCardBackRef.current)return;
-    searchOverlayCardBackRef.current=false;
-    router.push({pathname:"/search",params:{initialQuery:committedSearch||search||undefined}});
+    clearSearchAfterBack();
   };
   const closeRegionSearch=()=>{
     setRegionSearchOpen(false);
