@@ -15,9 +15,10 @@ import { palette } from "../lib/tokens";
 import ScreenHeader from "../components/ScreenHeader";
 
 const MAP_KEY = "balletmate.mapProvider.v1";
-type Provider = "kakao" | "google";
+type Provider = "kakao" | "google" | "naver";
 const PROVIDERS: { id: Provider; label: string; desc: string }[] = [
-  { id: "kakao", label: "카카오맵", desc: "앱이 없으면 웹 지도로 열려요" },
+  { id: "kakao", label: "카카오맵", desc: "앱이 없으면 웹 길찾기로 열려요" },
+  { id: "naver", label: "네이버 지도", desc: "앱이 없으면 설치 페이지로 이동해요" },
   { id: "google", label: "구글 지도", desc: "구글 지도 앱이나 웹으로 열려요" },
 ];
 
@@ -31,7 +32,7 @@ export default function Settings() {
   const [loggedIn, setLoggedIn] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.getItem(MAP_KEY).then(v => { if (v === "kakao" || v === "google") setProvider(v); }).catch(() => {});
+    AsyncStorage.getItem(MAP_KEY).then(v => { if (v === "kakao" || v === "google" || v === "naver") setProvider(v); }).catch(() => {});
     let active = true;
     (async () => {
       if (!supabase) return;
@@ -81,7 +82,7 @@ export default function Settings() {
       <ScreenHeader title="설정" onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
       <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
         {group("찾기", row("학원 목록 · 지역별 순위", () => router.navigate({ pathname: "/", params: { view: "list" } })), true)}
-        {group("지도", row("기본 길찾기 앱", () => setPickerOpen(true), provider === "kakao" ? "카카오맵" : provider === "google" ? "구글 지도" : "고르지 않음"))}
+        {group("지도", row("기본 길찾기 앱", () => setPickerOpen(true), provider === "kakao" ? "카카오맵" : provider === "google" ? "구글 지도" : provider === "naver" ? "네이버 지도" : "고르지 않음"))}
         {group("내 계정", loggedIn
           ? <>{row("알림 설정", () => mypage("notifications"))}{row("계정 · 보안", () => mypage("account"))}</>
           : row("로그인", () => router.push("/account")))}
