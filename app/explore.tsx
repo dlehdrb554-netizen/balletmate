@@ -2034,7 +2034,10 @@ export default function Home() {
     const encodedName=encodeURIComponent(String(studio.name||destination||"발레 학원").trim());
     const googleDestination=hasCoordinates?lat+","+lng:destination;
     const googleUrl="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(googleDestination)+"&travelmode=driving";
-    const kakaoAppUrl=hasCoordinates?"kakaomap://route?ep="+lat+","+lng+"&by=car":null;
+    const hasCurrentOrigin=!!(locationGranted&&currentLocation&&Number.isFinite(currentLocation.latitude)&&Number.isFinite(currentLocation.longitude));
+    const kakaoAppUrl=hasCoordinates&&hasCurrentOrigin
+      ?"kakaomap://route?sp="+currentLocation!.latitude+","+currentLocation!.longitude+"&ep="+lat+","+lng+"&by=car"
+      :null;
     const kakaoWebUrl=hasCoordinates
       ?"https://map.kakao.com/link/to/"+encodedName+","+lat+","+lng
       :"https://map.kakao.com/link/search/"+encodeURIComponent(destination);
