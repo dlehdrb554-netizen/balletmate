@@ -422,3 +422,12 @@
 - Google Maps URL에 `origin=위도,경도` 추가, Kakao URL Scheme의 `sp`에 현재 좌표 전달, Naver URL Scheme의 `slat/slng/sname`에 출발지 좌표 전달.
 - Naver/Kakao 앱 Scheme에서 목적지 좌표가 유효하지 않은 경우의 기존 검색 fallback은 유지. Google은 목적지 좌표 또는 주소를 사용.
 - 위치정보 이용 안내 문구를 특정 카카오 길찾기에서 모든 외부 지도 앱 길찾기로 확장하고, 선택한 지도 앱으로 출발지 GPS 좌표가 전달됨을 명시.
+
+### 2026-12-20 — 외부 지도 길찾기 목적지만 전달하도록 통일
+- Google Maps는 origin을 제거하고 destination과 자동차 이동 방식만 전달. Google 공식 문서상 출발지 생략 시 기기 위치 등 적절한 시작 위치를 사용하며, 위치를 사용할 수 없으면 출발지 입력을 제공.
+- Kakao Maps는 기존 앱 전용 Scheme의 sp/ep 출발·도착 좌표 전달을 제거하고 공식 Web 길찾기 /link/to/{학원명},{위도},{경도} 또는 좌표가 없을 때 /link/search/{검색어}만 사용.
+- Naver Maps는 slat/slng/sname을 제거하고 목적지 dlat/dlng/dname과 필수 appname만 전달. 네이버 공식 공통 파라미터에서 출발지 위도·경도·이름은 선택값이며 생략 시 사용자의 현재 위치를 기본값으로 사용한다고 명시.
+- 세 지도 앱 길찾기에서는 Balletmate가 OS 위치 권한을 요청하거나 GPS를 읽지 않으며, 기존 위치정보 이용 안내 모달도 띄우지 않음.
+- 기존 GPS 버튼의 발레메이트 지도 내 현재 위치 표시, 위치 권한 확인, 위치정보 이용 안내/동의 저장 흐름은 그대로 유지. 길찾기 동의 대기용 상태와 분기만 제거.
+- 목적지 좌표 유효성, 네이버 국내 좌표 범위, 목적지 검색 fallback, 지도 제공자 설정 및 앱 미설치 fallback은 유지.
+- 코드 정적 검사: 길찾기 함수에서 Expo Location/OS 권한/GPS 조회 호출 및 출발지 파라미터(origin, sp, slat, slng)가 남지 않았는지 확인. 실제 앱 간 전환은 실기기 확인 필요.
