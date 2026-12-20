@@ -264,7 +264,6 @@ export default function Home() {
   },[setView]);
   const selectRegionCandidate=(candidate:(typeof regionSearchCandidates)[number])=>{
     const firstTarget=candidate.studios.find(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng));
-    if(firstTarget&&committedSearch.trim())cacheRecentStudioTarget(committedSearch,firstTarget);
     setRegionSearchOpen(false);setRegionSearchCandidates([]);
     setHasMapSearchRequested(true);
     setSearchMatches(candidate.studios);setGlobalSearchStudios(candidate.studios);
