@@ -704,7 +704,6 @@ export default function Home() {
   const locationRequestId=useRef(0);
   const locationPermissionSyncId=useRef(0);
   const locationDisclosureAcceptedRef=useRef(false);
-  const pendingDirectionsAfterDisclosure=useRef<{studio:Studio;provider:"google"|"kakao"|"naver"}|null>(null);
   const [locationDisclosureOpen,setLocationDisclosureOpen]=useState(false);
   const locationWarmupGeneration=useRef(0);
   const warmedLocationRef=useRef<Location.LocationObject|null>(null);
@@ -2029,59 +2028,19 @@ export default function Home() {
   const visibleFilterSections=FILTER_SECTIONS.filter(section=>section.key!=="classType"||classTypeOptions.length>0||!!classTypeFilter);
   const resetListFilters=()=>{areaSearchRequestId.current++;if(areaSearchLoadingRef.current){areaSearchLoadingRef.current=false;setAreaSearchSubmitting(false);setBackendState(current=>current==="loading"?"empty":current);}searchSubmitRequestId.current++;setSearchSubmitting(false);resetFilters();setRegionProvince("전체");setRegionCity("전체");setSelectedListRegion("전체");setSearch("");setGlobalSearchStudios([]);setSearchMatches([]);setAreaLocked(false);Keyboard.dismiss();};
   const openDirections=async(studio:Studio,provider:"google"|"kakao"|"naver")=>{
-    if(!locationDisclosureAcceptedRef.current){
-      pendingDirectionsAfterDisclosure.current={studio,provider};
-      setLocationDisclosureOpen(true);
-      return;
-    }
     const lat=Number(studio.lat),lng=Number(studio.lng);
     const hasCoordinates=Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180;
     const destination=String(studio.address||studio.name||"").trim();
     const encodedName=encodeURIComponent(String(studio.name||destination||"발레 학원").trim());
 
-    // Every external map provider uses a fresh foreground GPS fix as the route origin.
-    let permission=await readLocationPermission();
-    if(!permission.granted){
-      try{await requestLocationPermission();}catch(error){console.warn("Directions location permission request failed:",error);}
-      permission=await readLocationPermission();
-    }
-    if(!permission.granted){
-      Alert.alert("위치 권한 필요","길찾기에서 현재 위치를 출발지로 사용하려면 위치 권한을 허용해 주세요.");
-      return;
-    }
-    const servicesEnabled=await Location.hasServicesEnabledAsync().catch(()=>true);
-    if(!servicesEnabled){
-      Alert.alert("위치 서비스 꺼짐","길찾기를 이용하려면 기기의 위치 서비스를 켜 주세요.");
-      return;
-    }
-    const position=await startLocationWarmup();
-    if(!position){
-      Alert.alert("현재 위치 확인 실패","현재 위치를 확인하지 못했습니다. 위치 서비스를 확인한 뒤 다시 시도해 주세요.");
-      return;
-    }
-    const origin={latitude:position.coords.latitude,longitude:position.coords.longitude};
-    if(!Number.isFinite(origin.latitude)||!Number.isFinite(origin.longitude)
-      ||origin.latitude < -90||origin.latitude > 90||origin.longitude < -180||origin.longitude > 180){
-      Alert.alert("현재 위치 확인 실패","올바른 현재 위치를 확인하지 못했습니다. 다시 시도해 주세요.");
-      return;
-    }
-    setLocationGranted(true);
-    setCurrentLocation(origin);
-
-    const originCoords=origin.latitude+","+origin.longitude;
-    const destinationCoords=hasCoordinates?lat+","+lng:destination;
-    const googleUrl="https://www.google.com/maps/dir/?api=1&origin="+encodeURIComponent(originCoords)
-      +"&destination="+encodeURIComponent(destinationCoords)+"&travelmode=driving";
-    const kakaoAppUrl=hasCoordinates
-      ?"kakaomap://route?sp="+originCoords+"&ep="+lat+","+lng+"&by=car"
-      :null;
+    // External map apps resolve the device's current position themselves; Balletmate sends only the destination.
+    const googleUrl="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(hasCoordinates?lat+","+lng:destination)+"&travelmode=driving";
     const kakaoWebUrl=hasCoordinates
       ?"https://map.kakao.com/link/to/"+encodedName+","+lat+","+lng
       :"https://map.kakao.com/link/search/"+encodeURIComponent(destination);
     const hasNaverCoordinates=hasCoordinates&&lat>=31.43&&lat<=44.35&&lng>=122.37&&lng<=132;
     const naverAppUrl=hasNaverCoordinates
-      ?"nmap://route/car?slat="+origin.latitude+"&slng="+origin.longitude+"&sname="+encodeURIComponent("현재 위치")
-        +"&dlat="+lat+"&dlng="+lng+"&dname="+encodedName+"&appname=com.dlehdrb554.balletmate"
+      ?"nmap://route/car?dlat="+lat+"&dlng="+lng+"&dname="+encodedName+"&appname=com.dlehdrb554.balletmate"
       :"nmap://search?query="+encodeURIComponent(destination)+"&appname=com.dlehdrb554.balletmate";
     const naverStoreUrl=Platform.OS==="ios"
       ?"https://apps.apple.com/app/id311867728"
@@ -2092,10 +2051,6 @@ export default function Home() {
         return;
       }
       if(provider==="kakao"){
-        if(kakaoAppUrl){
-          try{await Linking.openURL(kakaoAppUrl);return;}
-          catch{}
-        }
         await Linking.openURL(kakaoWebUrl);
         return;
       }
@@ -2633,7 +2588,7 @@ export default function Home() {
 </View>}<FlatList data={visibleListRows} keyExtractor={i=>i.id} renderItem={renderStudioListItem} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled" initialNumToRender={25} maxToRenderPerBatch={25} windowSize={7} onEndReached={loadMoreListRows} onEndReachedThreshold={0.45} ListFooterComponent={listRows.length>visibleListRows.length?<Pressable onPress={loadMoreListRows} style={{padding:16,alignItems:"center"}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>학원 더 불러오기 · {visibleListRows.length}/{listRows.length}</Text></Pressable>:listRows.length>0?<Text style={{padding:16,textAlign:"center",fontSize:11,color:COLORS.muted}}>모든 학원을 확인했습니다.</Text>:null} ListEmptyComponent={<View style={{alignItems:"center",paddingHorizontal:24,paddingVertical:30,gap:9}}><Ionicons name="search-outline" size={28} color={COLORS.muted}/><Text style={styles.empty}>{backendState==="error"?"학원 정보를 불러올 수 없습니다.":"조건에 맞는 학원이 없어요."}</Text>{view==="list"&&<>{backendState==="error"?<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"700",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></>:<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>지역이나 수업 필터 때문에 결과가 없을 수 있어요.</Text><Pressable onPress={resetListFilters} style={{marginTop:4,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.pale}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>지역·검색·필터 초기화</Text></Pressable></>}</>}</View>}/></View>}
     </View>
     
-    <Modal visible={locationDisclosureOpen} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>{pendingDirectionsAfterDisclosure.current=null;setLocationDisclosureOpen(false);}}>
+    <Modal visible={locationDisclosureOpen} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setLocationDisclosureOpen(false)}>
       <View style={[styles.modalShade,{justifyContent:"center",paddingHorizontal:18,paddingBottom:bottomInsetPadding}]}>
         <View style={{width:"100%",maxWidth:480,maxHeight:"88%",borderRadius:22,backgroundColor:isDark?"#211D29":"#FFFFFF",padding:20,borderWidth:1,borderColor:isDark?"#514568":palette.line}}>
           <View style={{flexDirection:"row",alignItems:"center",gap:10,marginBottom:8}}>
@@ -2643,15 +2598,15 @@ export default function Home() {
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom:8}}>
             <View style={{padding:13,borderRadius:13,backgroundColor:isDark?"#30283D":"#F7F3FF",marginTop:8}}>
               <Text style={{fontSize:12,fontWeight:"700",color:isDark?"#E0D1FF":COLORS.purple,marginBottom:5}}>위치정보 이용 목적</Text>
-              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>현재 위치를 지도에 표시하고 주변 발레학원을 찾으며, 외부 지도 앱 길찾기에서 출발지를 설정하는 데 사용합니다. 위치 확인은 사용자가 GPS 버튼 또는 길찾기를 실행할 때 진행됩니다.</Text>
+              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>현재 위치를 발레메이트 지도에 표시하고 주변 발레학원을 찾는 데 사용합니다. 위치 확인은 사용자가 GPS 버튼을 실행할 때 진행됩니다.</Text>
             </View>
             <View style={{padding:13,borderRadius:13,backgroundColor:isDark?"#24212C":palette.bg,marginTop:9}}>
               <Text style={{fontSize:12,fontWeight:"700",color:isDark?"#E0D1FF":COLORS.purple,marginBottom:5}}>단말기 내부 처리</Text>
-              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>GPS 좌표와 검색 범위는 기기에 저장된 학원 좌표와 단말기 안에서 비교합니다. GPS 좌표를 Supabase 서버나 카카오 장소 검색 API로 전송하거나 회원 DB에 저장하지 않습니다. 단, 외부 지도 앱 길찾기를 실행하면 현재 GPS 좌표가 출발지로 선택한 지도 앱에 전달됩니다.</Text>
+              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>GPS 좌표와 검색 범위는 기기에 저장된 학원 좌표와 단말기 안에서 비교합니다. GPS 좌표를 Supabase 서버나 카카오 장소 검색 API로 전송하거나 회원 DB에 저장하지 않습니다. 외부 지도 앱 길찾기에는 학원 목적지만 전달하며 현재 위치는 각 지도 앱이 자체적으로 확인합니다.</Text>
             </View>
             <View style={{padding:13,borderRadius:13,backgroundColor:isDark?"#30283D":"#F7F3FF",marginTop:9}}>
               <Text style={{fontSize:12,fontWeight:"700",color:isDark?"#E0D1FF":COLORS.purple,marginBottom:5}}>카카오 지도 관련 안내</Text>
-              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>카카오 지도 SDK의 지도 타일 요청 과정에서 현재 화면에 표시되는 대략적인 지도 영역이 카카오에 전달될 수 있습니다. 직접 입력한 검색어도 장소 검색 서비스로 전달됩니다. 외부 지도 앱 길찾기를 이용하면 현재 위치 좌표는 출발지로, 선택한 학원의 좌표 또는 주소는 도착지로 선택한 지도 앱에 전달됩니다.</Text>
+              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>카카오 지도 SDK의 지도 타일 요청 과정에서 현재 화면에 표시되는 대략적인 지도 영역이 카카오에 전달될 수 있습니다. 직접 입력한 검색어도 장소 검색 서비스로 전달됩니다. 외부 지도 앱 길찾기에서는 선택한 학원의 목적지 정보만 해당 지도 앱에 전달됩니다.</Text>
             </View>
             <View style={{flexDirection:"row",gap:8,marginTop:10}}>
               <View style={{flex:1,padding:11,borderRadius:12,backgroundColor:isDark?"#24212C":palette.bg}}><Ionicons name="ban-outline" size={17} color={isDark?"#D7C9F2":COLORS.purple}/><Text style={{fontSize:11,fontWeight:"700",color:isDark?"#F0ECF6":COLORS.ink,marginTop:5}}>백그라운드 추적 없음</Text></View>
@@ -2660,8 +2615,8 @@ export default function Home() {
             <Text style={{fontSize:11,lineHeight:17,color:isDark?"#BEB6CA":COLORS.muted,marginTop:12}}>동의하지 않아도 지역을 직접 입력해 학원을 검색할 수 있습니다. 자세한 내용은 설정 › 서비스 약관 › 위치기반서비스 이용약관에서 확인할 수 있습니다.</Text>
           </ScrollView>
           <View style={{flexDirection:"row",gap:9,marginTop:14}}>
-            <Pressable onPress={()=>{pendingDirectionsAfterDisclosure.current=null;setLocationDisclosureOpen(false);}} style={{flex:1,minHeight:48,borderRadius:12,alignItems:"center",justifyContent:"center",backgroundColor:isDark?"#37313F":"#F1EEF5"}}><Text style={{fontSize:13,fontWeight:"700",color:isDark?"#E6E0ED":COLORS.ink}}>취소</Text></Pressable>
-            <Pressable onPress={()=>{setLocationDisclosureOpen(false);locationDisclosureAcceptedRef.current=true;void AsyncStorage.setItem("balletmate.locationDisclosureAccepted.v3","1").catch(()=>{});const pending=pendingDirectionsAfterDisclosure.current;pendingDirectionsAfterDisclosure.current=null;if(pending)void openDirections(pending.studio,pending.provider);else void locate();}} style={{flex:1.35,minHeight:48,borderRadius:12,alignItems:"center",justifyContent:"center",backgroundColor:COLORS.purple}}><Text style={{fontSize:13,fontWeight:"700",color:"#FFFFFF"}}>동의하고 계속</Text></Pressable>
+            <Pressable onPress={()=>setLocationDisclosureOpen(false)} style={{flex:1,minHeight:48,borderRadius:12,alignItems:"center",justifyContent:"center",backgroundColor:isDark?"#37313F":"#F1EEF5"}}><Text style={{fontSize:13,fontWeight:"700",color:isDark?"#E6E0ED":COLORS.ink}}>취소</Text></Pressable>
+            <Pressable onPress={()=>{setLocationDisclosureOpen(false);locationDisclosureAcceptedRef.current=true;void AsyncStorage.setItem("balletmate.locationDisclosureAccepted.v3","1").catch(()=>{});void locate();}} style={{flex:1.35,minHeight:48,borderRadius:12,alignItems:"center",justifyContent:"center",backgroundColor:COLORS.purple}}><Text style={{fontSize:13,fontWeight:"700",color:"#FFFFFF"}}>동의하고 계속</Text></Pressable>
           </View>
         </View>
       </View>
