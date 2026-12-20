@@ -98,7 +98,7 @@ function BottomNavigation(){
   if(isMapHome&&mapSheetRaised)return null;
   if(pathname==="/community"&&communityPostOpen)return null;
   if(isMapHome)return <View pointerEvents="box-none" style={{position:"absolute",left:FLOATING_NAV_SIDE,right:FLOATING_NAV_SIDE,bottom}}>{pill}</View>;
-  return <View style={{backgroundColor:pathname==="/community"?"transparent":dark?"#101010":palette.bg,paddingHorizontal:FLOATING_NAV_SIDE,paddingTop:8,paddingBottom:bottom}}>{pill}</View>;
+  return <View style={{backgroundColor:dark?"#101010":palette.bg,paddingHorizontal:FLOATING_NAV_SIDE,paddingTop:8,paddingBottom:bottom}}>{pill}</View>;
 }
 
 const TAB_ICONS={
