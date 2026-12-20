@@ -704,6 +704,7 @@ export default function Home() {
   const locationRequestId=useRef(0);
   const locationPermissionSyncId=useRef(0);
   const locationDisclosureAcceptedRef=useRef(false);
+  const pendingDirectionsAfterDisclosure=useRef<{studio:Studio;provider:"google"|"kakao"|"naver"}|null>(null);
   const [locationDisclosureOpen,setLocationDisclosureOpen]=useState(false);
   const locationWarmupGeneration=useRef(0);
   const warmedLocationRef=useRef<Location.LocationObject|null>(null);
@@ -2028,15 +2029,48 @@ export default function Home() {
   const visibleFilterSections=FILTER_SECTIONS.filter(section=>section.key!=="classType"||classTypeOptions.length>0||!!classTypeFilter);
   const resetListFilters=()=>{areaSearchRequestId.current++;if(areaSearchLoadingRef.current){areaSearchLoadingRef.current=false;setAreaSearchSubmitting(false);setBackendState(current=>current==="loading"?"empty":current);}searchSubmitRequestId.current++;setSearchSubmitting(false);resetFilters();setRegionProvince("전체");setRegionCity("전체");setSelectedListRegion("전체");setSearch("");setGlobalSearchStudios([]);setSearchMatches([]);setAreaLocked(false);Keyboard.dismiss();};
   const openDirections=async(studio:Studio,provider:"google"|"kakao"|"naver")=>{
+    if(provider==="kakao"&&!locationDisclosureAcceptedRef.current){
+      pendingDirectionsAfterDisclosure.current={studio,provider};
+      setLocationDisclosureOpen(true);
+      return;
+    }
     const lat=Number(studio.lat),lng=Number(studio.lng);
     const hasCoordinates=Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180;
     const destination=String(studio.address||studio.name||"").trim();
     const encodedName=encodeURIComponent(String(studio.name||destination||"발레 학원").trim());
     const googleDestination=hasCoordinates?lat+","+lng:destination;
     const googleUrl="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(googleDestination)+"&travelmode=driving";
-    const hasCurrentOrigin=!!(locationGranted&&currentLocation&&Number.isFinite(currentLocation.latitude)&&Number.isFinite(currentLocation.longitude));
-    const kakaoAppUrl=hasCoordinates&&hasCurrentOrigin
-      ?"kakaomap://route?sp="+currentLocation!.latitude+","+currentLocation!.longitude+"&ep="+lat+","+lng+"&by=car"
+    let kakaoOrigin:{latitude:number;longitude:number}|null=null;
+    if(provider==="kakao"){
+      let permission=await readLocationPermission();
+      if(!permission.granted){
+        try{await requestLocationPermission();}catch(error){console.warn("Kakao directions location permission request failed:",error);}
+        permission=await readLocationPermission();
+      }
+      if(!permission.granted){
+        Alert.alert("위치 권한 필요","카카오 길찾기에서 현재 위치를 출발지로 사용하려면 위치 권한을 허용해 주세요.");
+        return;
+      }
+      const servicesEnabled=await Location.hasServicesEnabledAsync().catch(()=>true);
+      if(!servicesEnabled){
+        Alert.alert("위치 서비스 꺼짐","카카오 길찾기를 이용하려면 기기의 위치 서비스를 켜 주세요.");
+        return;
+      }
+      const position=await startLocationWarmup();
+      if(!position){
+        Alert.alert("현재 위치 확인 실패","현재 위치를 확인하지 못했습니다. 위치 서비스를 확인한 뒤 다시 시도해 주세요.");
+        return;
+      }
+      kakaoOrigin={latitude:position.coords.latitude,longitude:position.coords.longitude};
+      if(!Number.isFinite(kakaoOrigin.latitude)||!Number.isFinite(kakaoOrigin.longitude)){
+        Alert.alert("현재 위치 확인 실패","올바른 현재 위치를 확인하지 못했습니다. 다시 시도해 주세요.");
+        return;
+      }
+      setLocationGranted(true);
+      setCurrentLocation(kakaoOrigin);
+    }
+    const kakaoAppUrl=hasCoordinates&&kakaoOrigin
+      ?"kakaomap://route?sp="+kakaoOrigin.latitude+","+kakaoOrigin.longitude+"&ep="+lat+","+lng+"&by=car"
       :null;
     const kakaoWebUrl=hasCoordinates
       ?"https://map.kakao.com/link/to/"+encodedName+","+lat+","+lng
@@ -2595,7 +2629,7 @@ export default function Home() {
 </View>}<FlatList data={visibleListRows} keyExtractor={i=>i.id} renderItem={renderStudioListItem} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled" initialNumToRender={25} maxToRenderPerBatch={25} windowSize={7} onEndReached={loadMoreListRows} onEndReachedThreshold={0.45} ListFooterComponent={listRows.length>visibleListRows.length?<Pressable onPress={loadMoreListRows} style={{padding:16,alignItems:"center"}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>학원 더 불러오기 · {visibleListRows.length}/{listRows.length}</Text></Pressable>:listRows.length>0?<Text style={{padding:16,textAlign:"center",fontSize:11,color:COLORS.muted}}>모든 학원을 확인했습니다.</Text>:null} ListEmptyComponent={<View style={{alignItems:"center",paddingHorizontal:24,paddingVertical:30,gap:9}}><Ionicons name="search-outline" size={28} color={COLORS.muted}/><Text style={styles.empty}>{backendState==="error"?"학원 정보를 불러올 수 없습니다.":"조건에 맞는 학원이 없어요."}</Text>{view==="list"&&<>{backendState==="error"?<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"700",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></>:<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>지역이나 수업 필터 때문에 결과가 없을 수 있어요.</Text><Pressable onPress={resetListFilters} style={{marginTop:4,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.pale}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>지역·검색·필터 초기화</Text></Pressable></>}</>}</View>}/></View>}
     </View>
     
-    <Modal visible={locationDisclosureOpen} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setLocationDisclosureOpen(false)}>
+    <Modal visible={locationDisclosureOpen} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>{pendingDirectionsAfterDisclosure.current=null;setLocationDisclosureOpen(false);}}>
       <View style={[styles.modalShade,{justifyContent:"center",paddingHorizontal:18,paddingBottom:bottomInsetPadding}]}>
         <View style={{width:"100%",maxWidth:480,maxHeight:"88%",borderRadius:22,backgroundColor:isDark?"#211D29":"#FFFFFF",padding:20,borderWidth:1,borderColor:isDark?"#514568":palette.line}}>
           <View style={{flexDirection:"row",alignItems:"center",gap:10,marginBottom:8}}>
@@ -2622,8 +2656,8 @@ export default function Home() {
             <Text style={{fontSize:11,lineHeight:17,color:isDark?"#BEB6CA":COLORS.muted,marginTop:12}}>동의하지 않아도 지역을 직접 입력해 학원을 검색할 수 있습니다. 자세한 내용은 설정 › 서비스 약관 › 위치기반서비스 이용약관에서 확인할 수 있습니다.</Text>
           </ScrollView>
           <View style={{flexDirection:"row",gap:9,marginTop:14}}>
-            <Pressable onPress={()=>setLocationDisclosureOpen(false)} style={{flex:1,minHeight:48,borderRadius:12,alignItems:"center",justifyContent:"center",backgroundColor:isDark?"#37313F":"#F1EEF5"}}><Text style={{fontSize:13,fontWeight:"700",color:isDark?"#E6E0ED":COLORS.ink}}>취소</Text></Pressable>
-            <Pressable onPress={()=>{setLocationDisclosureOpen(false);locationDisclosureAcceptedRef.current=true;void AsyncStorage.setItem("balletmate.locationDisclosureAccepted.v3","1").catch(()=>{});void locate();}} style={{flex:1.35,minHeight:48,borderRadius:12,alignItems:"center",justifyContent:"center",backgroundColor:COLORS.purple}}><Text style={{fontSize:13,fontWeight:"700",color:"#FFFFFF"}}>동의하고 계속</Text></Pressable>
+            <Pressable onPress={()=>{pendingDirectionsAfterDisclosure.current=null;setLocationDisclosureOpen(false);}} style={{flex:1,minHeight:48,borderRadius:12,alignItems:"center",justifyContent:"center",backgroundColor:isDark?"#37313F":"#F1EEF5"}}><Text style={{fontSize:13,fontWeight:"700",color:isDark?"#E6E0ED":COLORS.ink}}>취소</Text></Pressable>
+            <Pressable onPress={()=>{setLocationDisclosureOpen(false);locationDisclosureAcceptedRef.current=true;void AsyncStorage.setItem("balletmate.locationDisclosureAccepted.v3","1").catch(()=>{});const pending=pendingDirectionsAfterDisclosure.current;pendingDirectionsAfterDisclosure.current=null;if(pending)void openDirections(pending.studio,pending.provider);else void locate();}} style={{flex:1.35,minHeight:48,borderRadius:12,alignItems:"center",justifyContent:"center",backgroundColor:COLORS.purple}}><Text style={{fontSize:13,fontWeight:"700",color:"#FFFFFF"}}>동의하고 계속</Text></Pressable>
           </View>
         </View>
       </View>
