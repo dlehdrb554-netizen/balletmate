@@ -306,10 +306,22 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
     try{ applyUnsafe(message); }
     catch(e){ post({type:'error',message:(message&&message.type||'?')+': '+(e&&e.message?e.message:String(e))}); }
   }
+  function restoreRegion(region){
+    if(!map||!region)return;
+    cameraMoveUntil=Date.now()+900;
+    programmaticMove=true;
+    if(programmaticMoveTimer)clearTimeout(programmaticMoveTimer);
+    programmaticMoveTimer=setTimeout(function(){programmaticMove=false;programmaticMoveTimer=null;},900);
+    var targetLevel=levelFor(region.latitudeDelta);
+    if(map.getLevel()!==targetLevel)map.setLevel(targetLevel,{animate:false});
+    map.setCenter(new kakao.maps.LatLng(region.latitude,region.longitude));
+    emitRegion();
+  }
   function applyUnsafe(message){
     if(message.type==='markers')updateMarkers(message.markers,message.selectedId,message.searchedIds,message.compareIds,message.currentLocation);
     if(message.type==='animate')moveTo(message.region,message.duration);
     if(message.type==='pan')panOnly(message.latitude,message.longitude);
+    if(message.type==='restore')restoreRegion(message.region);
     if(message.type==='setTheme')setDarkMode(!!message.isDark);
   }
   // Do not detach map markers on pagehide. Android WebView can emit pagehide
