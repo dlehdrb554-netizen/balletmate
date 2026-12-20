@@ -399,6 +399,7 @@ const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
 ) {
   const webRef = useRef<WebView>(null);
   const mapReady = useRef(false);
+  const hasBeenReady = useRef(false);
   const pendingMessages = useRef<string[]>([]);
   const lastRegionRef = useRef<MapRegion>(initialRegion);
   // Build the WebView document once; theme changes are applied through postMessage
@@ -409,7 +410,7 @@ const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
     const serialized = JSON.stringify(message);
     if (!mapReady.current) {
       const type=(message as any)?.type;
-      if(type==="markers"||type==="animate"||type==="setTheme") pendingMessages.current=pendingMessages.current.filter(item=>JSON.parse(item).type!==type);
+      if(type==="markers"||type==="animate"||type==="pan"||type==="setTheme") pendingMessages.current=pendingMessages.current.filter(item=>JSON.parse(item).type!==type);
       pendingMessages.current.push(serialized);
       return;
     }
@@ -441,11 +442,22 @@ const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
     try {
       const message = JSON.parse(event.nativeEvent.data);
       if (message.type === "ready") {
+        const isWebViewReload = hasBeenReady.current;
         mapReady.current = true;
+        hasBeenReady.current = true;
         const queued = pendingMessages.current;
         pendingMessages.current = [];
+        const hasPendingCameraCommand = queued.some(serialized => {
+          const type = JSON.parse(serialized).type;
+          return type === "animate" || type === "pan";
+        });
         queued.forEach(serialized => webRef.current?.postMessage(serialized));
-        // Re-send the latest marker set after every WebView reload as well.
+        // If the WebView page restarted without a newer explicit camera command,
+        // restore the last viewport reported by Kakao instead of its original HTML centre.
+        if (isWebViewReload && !hasPendingCameraCommand) {
+          webRef.current?.postMessage(JSON.stringify({type:"restore",region:lastRegionRef.current}));
+        }
+        // Always send the latest marker set after the page is ready; this also restores search pins.
         webRef.current?.postMessage(JSON.stringify({
           type: "markers",
           markers,
