@@ -664,16 +664,13 @@ export default function Home() {
         setSelected(null);
         if(searchOverlayCardBackRef.current){
           searchOverlayCardBackRef.current=false;
-          setSearch("");
-          
-          setSearchFocused(true);
+          router.push({pathname:"/search",params:{initialQuery:committedSearch||search||undefined}});
         }
         return true;
       }
       if(searchOverlayCardBackRef.current){
         searchOverlayCardBackRef.current=false;
-        setSearch("");
-        setSearchFocused(true);
+        router.push({pathname:"/search",params:{initialQuery:committedSearch||search||undefined}});
         return true;
       }
       if(view!=="map"){enterMap();return true;}
@@ -1235,7 +1232,7 @@ export default function Home() {
     return()=>{active=false;};
   },[debouncedLiveSearch,searchFocused,searchableStudioIndex,backendState]);
   const submitSearch=async(queryOverride?:string)=>{
-    const openedFromSearchOverlay=searchFocused;
+    const openedFromSearchOverlay=searchFocused||searchOverlayCardBackRef.current;
     if(openedFromSearchOverlay)searchOverlayCardBackRef.current=true;
     const requestId=++searchSubmitRequestId.current;
     setSearchSubmitting(true);
@@ -1494,6 +1491,7 @@ export default function Home() {
     void AsyncStorage.getItem("balletmate.pending_search_query").then(async keyword=>{
       if(!active||!keyword?.trim())return;
       await AsyncStorage.removeItem("balletmate.pending_search_query");
+      searchOverlayCardBackRef.current=true;
       setSearch(keyword.trim());
       setSearchSubmitting(false);
       setTimeout(()=>{if(active)void submitSearchRef.current(keyword.trim());},80);
