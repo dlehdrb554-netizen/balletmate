@@ -2038,7 +2038,8 @@ export default function Home() {
     const kakaoWebUrl=hasCoordinates
       ?"https://map.kakao.com/link/to/"+encodedName+","+lat+","+lng
       :"https://map.kakao.com/link/search/"+encodeURIComponent(destination);
-    const naverAppUrl=hasCoordinates
+    const hasNaverCoordinates=hasCoordinates&&lat>=31.43&&lat<=44.35&&lng>=122.37&&lng<=132;
+    const naverAppUrl=hasNaverCoordinates
       ?"nmap://route/car?dlat="+lat+"&dlng="+lng+"&dname="+encodedName+"&appname=com.dlehdrb554.balletmate"
       :"nmap://search?query="+encodeURIComponent(destination)+"&appname=com.dlehdrb554.balletmate";
     const naverStoreUrl=Platform.OS==="ios"
