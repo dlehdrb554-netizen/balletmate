@@ -402,7 +402,7 @@ export default function Home() {
   const [reviewUserId,setReviewUserId]=useState<string|null>(null);
   const [reviewReportTarget,setReviewReportTarget]=useState<string|null>(null);
   const [reviewVerified,setReviewVerified]=useState(false);
-  const [mapProvider,setMapProvider]=useState<"google"|"kakao"|null>(null);
+  const [mapProvider,setMapProvider]=useState<"google"|"kakao"|"naver"|null>(null);
   const [mapSettingsOpen,setMapSettingsOpen]=useState(false);
   const [pendingDirectionsStudio,setPendingDirectionsStudio]=useState<Studio|null>(null);
   const selectedStudioForGesture=useRef<Studio|null>(null);
@@ -419,9 +419,9 @@ export default function Home() {
    useEffect(()=>{if(!reviewComposerOpen)return;if(view==="map"&&!compareResultOpen)listSheetRef.current?.expand();else detailSheetRef.current?.snapToIndex(1);},[reviewComposerOpen]);
   useEffect(()=>{setDetailShowTop(false);detailScrollRef.current?.scrollTo({y:0,animated:false});},[detailTab,detailStudio?.id]);
   useEffect(()=>{detailScrollRef.current?.scrollTo({y:0,animated:false});},[reviewComposerOpen]);
-  useEffect(()=>{AsyncStorage.getItem("balletmate.mapProvider.v1").then(value=>{if(value==="google"||value==="kakao")setMapProvider(value);}).catch(()=>{});
+  useEffect(()=>{AsyncStorage.getItem("balletmate.mapProvider.v1").then(value=>{if(value==="google"||value==="kakao"||value==="naver")setMapProvider(value);}).catch(()=>{});
     // 설정 화면(app/settings.tsx)에서 바꾸면 바로 반영
-    const sub=DeviceEventEmitter.addListener("balletmate:map-provider",(value:string)=>{if(value==="google"||value==="kakao")setMapProvider(value);});
+    const sub=DeviceEventEmitter.addListener("balletmate:map-provider",(value:string)=>{if(value==="google"||value==="kakao"||value==="naver")setMapProvider(value);});
     return()=>sub.remove();},[]);
   const saveStudioReview=async()=>{
     const client=supabase;
@@ -2027,20 +2027,46 @@ export default function Home() {
   };
   const visibleFilterSections=FILTER_SECTIONS.filter(section=>section.key!=="classType"||classTypeOptions.length>0||!!classTypeFilter);
   const resetListFilters=()=>{areaSearchRequestId.current++;if(areaSearchLoadingRef.current){areaSearchLoadingRef.current=false;setAreaSearchSubmitting(false);setBackendState(current=>current==="loading"?"empty":current);}searchSubmitRequestId.current++;setSearchSubmitting(false);resetFilters();setRegionProvince("전체");setRegionCity("전체");setSelectedListRegion("전체");setSearch("");setGlobalSearchStudios([]);setSearchMatches([]);setAreaLocked(false);Keyboard.dismiss();};
-  const openDirections=async(studio:Studio,provider:"google"|"kakao")=>{
-    const destination=studio.address||studio.name;
-    const url=provider==="google"
-      ? "https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(destination)+"&travelmode=driving"
-      : "kakaomap://route?ep="+studio.lng+","+studio.lat+"&by=CAR";
-    try{await Linking.openURL(url);}
-    catch{
-      const fallback=provider==="kakao"
-        ? "https://map.kakao.com/link/to/"+encodeURIComponent(studio.name)+","+studio.lat+","+studio.lng
-        : "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(destination);
-      Linking.openURL(fallback).catch(()=>Alert.alert("길찾기 연결","선택한 지도 앱 또는 웹 지도를 열 수 없습니다."));
+  const openDirections=async(studio:Studio,provider:"google"|"kakao"|"naver")=>{
+    const lat=Number(studio.lat),lng=Number(studio.lng);
+    const hasCoordinates=Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180;
+    const destination=String(studio.address||studio.name||"").trim();
+    const encodedName=encodeURIComponent(String(studio.name||destination||"발레 학원").trim());
+    const googleDestination=hasCoordinates?lat+","+lng:destination;
+    const googleUrl="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(googleDestination)+"&travelmode=driving";
+    const kakaoAppUrl=hasCoordinates?"kakaomap://route?ep="+lat+","+lng+"&by=car":null;
+    const kakaoWebUrl=hasCoordinates
+      ?"https://map.kakao.com/link/to/"+encodedName+","+lat+","+lng
+      :"https://map.kakao.com/link/search/"+encodeURIComponent(destination);
+    const naverAppUrl=hasCoordinates
+      ?"nmap://route/car?dlat="+lat+"&dlng="+lng+"&dname="+encodedName+"&appname=com.dlehdrb554.balletmate"
+      :"nmap://search?query="+encodeURIComponent(destination)+"&appname=com.dlehdrb554.balletmate";
+    const naverStoreUrl=Platform.OS==="ios"
+      ?"https://apps.apple.com/app/id311867728"
+      :"https://play.google.com/store/apps/details?id=com.nhn.android.nmap";
+    try{
+      if(provider==="google"){
+        await Linking.openURL(googleUrl);
+        return;
+      }
+      if(provider==="kakao"){
+        if(kakaoAppUrl){
+          try{await Linking.openURL(kakaoAppUrl);return;}
+          catch{}
+        }
+        await Linking.openURL(kakaoWebUrl);
+        return;
+      }
+      try{
+        await Linking.openURL(naverAppUrl);
+      }catch{
+        await Linking.openURL(naverStoreUrl);
+      }
+    }catch{
+      Alert.alert("길찾기 연결","지도 앱 또는 웹 지도를 열 수 없습니다. 잠시 후 다시 시도해 주세요.");
     }
   };
-  const selectMapProvider=async(provider:"google"|"kakao")=>{
+  const selectMapProvider=async(provider:"google"|"kakao"|"naver")=>{
     setMapProvider(provider);
     await AsyncStorage.setItem("balletmate.mapProvider.v1",provider).catch(()=>{});
     setMapSettingsOpen(false);
@@ -2625,7 +2651,8 @@ export default function Home() {
         <View style={styles.modalHead}><Text style={styles.modalTitle}>기본 길찾기 앱</Text><Pressable onPress={()=>{setMapSettingsOpen(false);setPendingDirectionsStudio(null);}}><Text style={styles.dismissText}>×</Text></Pressable></View>
         <Text style={styles.filterHint}>선택한 지도 앱을 기본으로 저장합니다. 다음부터는 길찾기를 누르면 바로 이 앱으로 열립니다.</Text>
         <Pressable style={[styles.mapProviderOption,mapProvider==="google"&&styles.mapProviderSelected]} onPress={()=>selectMapProvider("google")}><Ionicons name="map-outline" size={22} color={COLORS.purple}/><View style={{flex:1}}><Text style={styles.mapProviderTitle}>Google 지도</Text><Text style={styles.mapProviderSub}>구글 지도에서 길찾기</Text></View><Text style={styles.mapProviderCheck}>{mapProvider==="google"?"기본":"선택"}</Text></Pressable>
-        <Pressable style={[styles.mapProviderOption,mapProvider==="kakao"&&styles.mapProviderSelected]} onPress={()=>selectMapProvider("kakao")}><Ionicons name="navigate-outline" size={22} color={COLORS.purple}/><View style={{flex:1}}><Text style={styles.mapProviderTitle}>카카오맵</Text><Text style={styles.mapProviderSub}>카카오맵 앱 우선, 미설치 시 웹 지도</Text></View><Text style={styles.mapProviderCheck}>{mapProvider==="kakao"?"기본":"선택"}</Text></Pressable>
+        <Pressable style={[styles.mapProviderOption,mapProvider==="kakao"&&styles.mapProviderSelected]} onPress={()=>selectMapProvider("kakao")}><Ionicons name="navigate-outline" size={22} color={COLORS.purple}/><View style={{flex:1}}><Text style={styles.mapProviderTitle}>카카오맵</Text><Text style={styles.mapProviderSub}>카카오맵 앱 우선, 미설치 시 웹 길찾기</Text></View><Text style={styles.mapProviderCheck}>{mapProvider==="kakao"?"기본":"선택"}</Text></Pressable>
+        <Pressable style={[styles.mapProviderOption,mapProvider==="naver"&&styles.mapProviderSelected]} onPress={()=>selectMapProvider("naver")}><Ionicons name="location-outline" size={22} color={COLORS.purple}/><View style={{flex:1}}><Text style={styles.mapProviderTitle}>네이버 지도</Text><Text style={styles.mapProviderSub}>네이버 지도 앱으로 길찾기, 미설치 시 설치 안내</Text></View><Text style={styles.mapProviderCheck}>{mapProvider==="naver"?"기본":"선택"}</Text></Pressable>
       </View></View>
     </Modal>
     <Modal visible={compareResultOpen} animationType="slide" onRequestClose={()=>setCompareResultOpen(false)}>
