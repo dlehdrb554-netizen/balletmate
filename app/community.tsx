@@ -5,7 +5,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {Image as ExpoImage} from "expo-image";
 import {themeStyles } from "../lib/theme";
 import { Ionicons } from "@expo/vector-icons";
-import { ActivityIndicator, Alert, BackHandler, FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, Keyboard, Linking, useColorScheme, useWindowDimensions, DeviceEventEmitter} from "react-native";
+import { ActivityIndicator, Alert, BackHandler, FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View, Keyboard, Linking, useColorScheme, useWindowDimensions, DeviceEventEmitter} from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as MediaLibrary from "expo-media-library";
 import * as FileSystem from "expo-file-system/legacy";
@@ -119,7 +119,7 @@ export default function Community(){
  const [editCommentText,setEditCommentText]=useState("");
  const [editCommentPhoto,setEditCommentPhoto]=useState<ImagePicker.ImagePickerAsset|null>(null);
  const [editCommentPhotoUri,setEditCommentPhotoUri]=useState<string|null>(null);
- const commentDetailScrollRef=useRef<ScrollView|null>(null);
+ const commentDetailScrollRef=useRef<ScrollViewInstance|null>(null);
  const [loading,setLoading]=useState(true);
  const [loadError,setLoadError]=useState(false);
  const [refreshing,setRefreshing]=useState(false);
@@ -778,7 +778,7 @@ export default function Community(){
 
   <Modal visible={!!actionTarget} transparent animationType="fade" statusBarTranslucent onRequestClose={()=>setActionTarget(null)} onDismiss={flushAfterSheetClose}>
    <View style={{flex:1,justifyContent:"flex-end"}}>
-    <Pressable style={StyleSheet.absoluteFillObject} onPress={()=>setActionTarget(null)} accessibilityRole="button" accessibilityLabel="닫기"/>
+    <Pressable style={StyleSheet.absoluteFill} onPress={()=>setActionTarget(null)} accessibilityRole="button" accessibilityLabel="닫기"/>
    <View style={[s.sheet,{paddingBottom:Math.max(24,insets.bottom+16)}]}>
     <View style={s.grabber}/>
     {actionTarget&&(()=>{const t=actionTarget;const mine=t.item.author_id===userId;const canManage=mine||isAdmin;const close=()=>setActionTarget(null);
