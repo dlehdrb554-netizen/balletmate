@@ -5,7 +5,7 @@ type AnalyticsParams = Record<string, string | number | boolean | null | undefin
 async function getAnalytics() {
   if (Platform.OS !== "android" && Platform.OS !== "ios") return null;
   const module = await import("@react-native-firebase/analytics");
-  return module.default();
+  return module.getAnalytics();
 }
 
 /** Analytics errors must never interrupt normal app behavior. */
