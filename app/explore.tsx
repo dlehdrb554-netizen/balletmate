@@ -30,7 +30,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomPadding } from "../hooks/useBottomPadding";
 type Region = {latitude:number;longitude:number;latitudeDelta:number;longitudeDelta:number};
-import { fetchStudios, fetchStudioById, fetchStudiosByIds, fetchStudiosInBounds, searchStudiosByName, searchStudiosByKakao, mergeKakaoSearchResults, isExcludedStudioSearchResult, studioMatchesSearchText, rankStudioSearchResults, StudioRecord } from "../lib/studios";
+import { fetchStudios, fetchStudioById, fetchStudiosByIds, searchStudiosByName, searchStudiosByKakao, mergeKakaoSearchResults, isExcludedStudioSearchResult, studioMatchesSearchText, rankStudioSearchResults, StudioRecord } from "../lib/studios";
 import { fetchClassesForStudio, StudioClass } from "../lib/classes";
 import { searchStudiosByClassFilters, searchStudioIdsByClassName } from "../lib/class-search";
 // Prevent duplicate review prompts across Explore remounts.
@@ -942,25 +942,8 @@ export default function Home() {
       return [];
     }
   },[]);
-  const nearbySearchRequestId=useRef(0);
-  const loadNearbyStudios=useCallback(async(target:Region)=>{
-    const requestId=++nearbySearchRequestId.current;
-    setBackendState("loading");
-    try{
-      const rows=await fetchStudiosInBounds(target);
-      if(requestId!==nearbySearchRequestId.current)return;
-      const mapped=rows.map(mapStudioRecord).filter(studio=>!isExcludedStudioSearchResult(studio.name));
-      setGlobalSearchStudios(mapped);
-      setBackendState(mapped.length?"connected":"empty");
-    }catch(error){
-      if(requestId!==nearbySearchRequestId.current)return;
-      setBackendState("error");
-      setBackendErrorMessage(getStudioLoadErrorMessage(error));
-      setGlobalSearchStudios([]);
-    }
-  },[]);
   // Search uses the server result set first; full directory data is loaded on demand.
-  useEffect(()=>()=>{directoryLoadRequestId.current+=1;nearbySearchRequestId.current+=1;},[]);
+  useEffect(()=>()=>{directoryLoadRequestId.current+=1;},[]);
   useEffect(()=>{
     if(view==="list"&&!directoryLoadedRef.current&&backendState!=="loading"&&backendState!=="error")void loadAcademyDirectory();
   },[view,backendState,loadAcademyDirectory]);
@@ -1630,8 +1613,9 @@ export default function Home() {
       setSearchFocused(false);
       setSelected(null);
       setHasMapSearchRequested(true);
-      if(directoryLoadedRef.current){
-        const nearbyStudios=directoryStudios.filter(studio=>
+      const applyNearbyDirectory=(directory:Studio[])=>{
+        if(requestId!==locationRequestId.current)return;
+        const nearbyStudios=directory.filter(studio=>
           Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)
           &&Math.abs(studio.lat-target.latitude)<=target.latitudeDelta/2
           &&Math.abs(studio.lng-target.longitude)<=target.longitudeDelta/2
@@ -1639,10 +1623,14 @@ export default function Home() {
         );
         setGlobalSearchStudios(nearbyStudios);
         setBackendState(nearbyStudios.length?"connected":"empty");
+      };
+      if(directoryLoadedRef.current){
+        applyNearbyDirectory(directoryStudios);
       }else{
-        // Query only the GPS viewport instead of downloading every academy.
+        // Load the general academy directory without sending GPS coordinates or
+        // a GPS-derived viewport to Supabase, then filter the returned records locally.
         setGlobalSearchStudios([]);
-        void loadNearbyStudios(target);
+        void loadAcademyDirectory().then(applyNearbyDirectory);
       }
       setRegion(target);
       setSearchedRegion(target);
