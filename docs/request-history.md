@@ -450,3 +450,13 @@
 - 따라서 도메인·유료 SMTP·외부 유료 서비스 없이 발레메이트 발신자명/로고를 적용하거나 일반 회원에게 인증 메일을 보내는 설정 변경은 진행하지 않았다.
 - Supabase Auth와 기존 회원가입 코드는 그대로 유지한다. 추후 도메인 또는 무료/저비용 SMTP 선택지를 검토할 때 발신자명, HTML 템플릿, SPF/DKIM/DMARC를 함께 구성한다.
 - Supabase 공식 문서 및 변경 이력 확인: https://supabase.com/docs/guides/auth/auth-smtp 및 https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier
+
+
+### 2026-12-22 — 배너 광고 사전 검토
+- 첫 광고 형식은 배너만 대상으로 하고 전면/보상형/앱 실행 광고는 범위에서 제외.
+- AdMob을 우선 후보로 검토하되, 현재 앱(Expo 54 / RN 0.81.5 / Legacy Architecture)과 호환되는 SDK 버전을 확정하기 전에는 설치하지 않음.
+- 최신 react-native-google-mobile-ads v17 계열은 RN 0.86+ 및 New Architecture가 필요하므로 현재 앱에 바로 적용하지 않음. v16.4.0은 후보로만 기록하고 실제 Expo config plugin 및 네이티브 빌드 검증 전에는 호환 완료로 보지 않음.
+- 광고 SDK에 GPS 좌표·지도 viewport·Supabase 검색 좌표를 제공하지 않는 원칙을 명시.
+- Google Mobile Ads SDK의 IP 주소, 상호작용, 진단 정보, 기기/계정 식별자 수집 가능성을 Play Console Data safety와 개인정보처리방침 점검 항목에 추가.
+- Play Console의 광고 포함 여부 선언, UMP 동의 흐름, 테스트 광고 검증, 광고 배치 위치 결정을 출시 체크리스트에 추가.
+- AdMob 계정 및 실제 앱/광고 단위 ID가 아직 없어 광고 SDK·화면 코드·권한은 변경하지 않음.
