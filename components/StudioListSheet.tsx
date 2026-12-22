@@ -477,7 +477,7 @@ const styles = StyleSheet.create({
   },
   mapButtonIcon: { width: 16, height: 16, tintColor: "#FFFFFF" },
   mapButtonText: { color: "#FFFFFF", fontSize: 13, fontWeight: "700" },
-  sortDim: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(20,15,31,0.45)" },
+  sortDim: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(20,15,31,0.45)" },
   sortSheet: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 20 },
   sortTitle: { fontSize: 17, fontWeight: "700", paddingHorizontal: 20, paddingBottom: 8 },
   sortOption: { height: 52, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
