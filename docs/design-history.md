@@ -1,3 +1,13 @@
+## 2026-12-22 · 앱 아이콘과 스플래시 교체
+
+- 앱 아이콘을 하트 두 개가 겹친 B 모양으로 교체. 바탕은 브랜드 보라 `#6B4EE6`, 앞 하트는 흰색, 뒤 하트는 `#C3B5FB`
+- `assets/icon.png`를 1024×1024로 교체하고, 안드로이드용 여백 버전(`icon-android-foreground.png`)과 단색 버전(`icon-android-monochrome.png`)을 추가
+- 앱을 켤 때 처음 보이는 기본 화면(`app.json`의 `splash`)과 앱 안의 스플래시를 같은 보라 바탕·같은 마크로 통일
+- 앱 안의 스플래시 순서를 마크 → Balletmate → 발레 생활을 더 편리하게로 변경
+- 아이콘과 기본 화면은 새 빌드를 설치해야 바뀜
+- 되돌리기: 이 변경의 커밋을 revert
+- 수정 파일: `app.json`, `app/_layout.tsx`, `assets/icon.png`, `assets/icon-android-foreground.png`, `assets/icon-android-monochrome.png`, `assets/splash-mark.png`
+
 ## 2026-12-20 · 지도 WebView 재로드 위치 복원 및 커뮤니티 네비게이터 배경 정리
 
 - 지도 WebView가 내부 재로드되면 HTML 최초 생성 시점의 중심으로 되돌아갈 수 있어, 재로드 후 마지막으로 보고 있던 지도 중심·확대 수준을 복원하도록 보완

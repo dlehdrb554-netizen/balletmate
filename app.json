@@ -8,6 +8,11 @@
     "userInterfaceStyle": "light",
     "newArchEnabled": false,
     "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/icon-android-foreground.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#6B4EE6"
+    },
     "plugins": [
       "expo-router",
       "@react-native-firebase/app",
@@ -41,8 +46,9 @@
       "googleServicesFile": "./google-services.json",
       "versionCode": 1,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
-        "backgroundColor": "#641B4D"
+        "foregroundImage": "./assets/icon-android-foreground.png",
+        "monochromeImage": "./assets/icon-android-monochrome.png",
+        "backgroundColor": "#6B4EE6"
       },
       "permissions": [
         "ACCESS_COARSE_LOCATION",
