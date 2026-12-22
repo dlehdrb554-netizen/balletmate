@@ -37,7 +37,7 @@
       ]
     ],
     "android": {
-      "package": "com.dlehdrb554.balletmate",
+      "package": "com.balletmate.app",
       "googleServicesFile": "./google-services.json",
       "versionCode": 1,
       "adaptiveIcon": {
@@ -57,7 +57,7 @@
       "softwareKeyboardLayoutMode": "resize"
     },
     "ios": {
-      "bundleIdentifier": "com.dlehdrb554.balletmate",
+      "bundleIdentifier": "com.balletmate.app",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "주변 발레 학원을 찾기 위해 위치 권한이 필요합니다.",
         "NSPhotoLibraryUsageDescription": "발레 커뮤니티 게시글에 사진을 첨부하기 위해 사진 보관함 접근 권한이 필요합니다.",

@@ -1,3 +1,10 @@
+## 2026-12-22 · 앱 패키지 이름 변경 (출시 전)
+
+- Android package·iOS bundle identifier: `com.dlehdrb554.balletmate` → `com.balletmate.app`
+- 함께 바꾼 곳: 네이버 지도 `appname` 2곳, Play 스토어 평가 링크, 디버그 APK 확인 workflow
+- `google-services.json`은 Firebase 프로젝트 `ballet-mate`에 새 패키지 이름으로 Android 앱을 추가해 받은 파일로 교체해야 한다. 교체 전에는 Android 빌드가 실패한다.
+- 새 패키지는 기존 테스트 앱과 다른 앱으로 설치된다.
+
 ## 2026-12-20 · 지도 WebView 재로드 위치 복원 및 커뮤니티 네비게이터 배경 정리
 
 - 지도 WebView가 내부 재로드되면 HTML 최초 생성 시점의 중심으로 되돌아갈 수 있어, 재로드 후 마지막으로 보고 있던 지도 중심·확대 수준을 복원하도록 보완

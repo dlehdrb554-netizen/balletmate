@@ -2040,8 +2040,8 @@ export default function Home() {
       :"https://map.kakao.com/link/search/"+encodeURIComponent(destination);
     const hasNaverCoordinates=hasCoordinates&&lat>=31.43&&lat<=44.35&&lng>=122.37&&lng<=132;
     const naverAppUrl=hasNaverCoordinates
-      ?"nmap://route/car?dlat="+lat+"&dlng="+lng+"&dname="+encodedName+"&appname=com.dlehdrb554.balletmate"
-      :"nmap://search?query="+encodeURIComponent(destination)+"&appname=com.dlehdrb554.balletmate";
+      ?"nmap://route/car?dlat="+lat+"&dlng="+lng+"&dname="+encodedName+"&appname=com.balletmate.app"
+      :"nmap://search?query="+encodeURIComponent(destination)+"&appname=com.balletmate.app";
     const naverStoreUrl=Platform.OS==="ios"
       ?"https://apps.apple.com/app/id311867728"
       :"https://play.google.com/store/apps/details?id=com.nhn.android.nmap";
@@ -2206,7 +2206,7 @@ export default function Home() {
         if(!active)return;
         Alert.alert("Balletmate 이용 경험","발레 생활을 더 편리하게 이용하고 계신가요? Play 스토어에서 솔직한 의견을 들려주세요.",[
           {text:"나중에",style:"cancel",onPress:()=>{void AsyncStorage.setItem(dismissedKey,"1").catch(()=>{});}},
-          {text:"평가하기",onPress:()=>{void AsyncStorage.setItem(dismissedKey,"1").catch(()=>{});void Linking.openURL("https://play.google.com/store/apps/details?id=com.dlehdrb554.balletmate").catch(()=>Alert.alert("스토어 연결","Play 스토어에서 Balletmate를 검색해 주세요."));}}
+          {text:"평가하기",onPress:()=>{void AsyncStorage.setItem(dismissedKey,"1").catch(()=>{});void Linking.openURL("https://play.google.com/store/apps/details?id=com.balletmate.app").catch(()=>Alert.alert("스토어 연결","Play 스토어에서 Balletmate를 검색해 주세요."));}}
         ]);
       }catch{}
       finally{reviewPromptInFlight=false;}
