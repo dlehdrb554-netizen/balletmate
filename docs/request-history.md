@@ -475,3 +475,17 @@
 - 의존성 교차 확인 결과 Expo SDK 58의 기본 Kotlin은 2.2.10인 반면 React Native Firebase 27.x의 Firebase Android BoM 35는 Kotlin 2.4 메타데이터를 요구해 기본 SDK58 빌드와 충돌할 수 있음을 확인. 지원되지 않는 Kotlin 우회 플래그나 Firebase BoM 강제 override는 피하기 위해 RNFirebase를 Kotlin 2.2 계열과 호환되는 26.4.2 (Android BoM 34.18.0)로 조정. v26부터 New Architecture가 필수이므로 이번 아키텍처와 일치함.
 - 이 단계는 업그레이드 착수이며, 패키지 설치·Expo Doctor·Android Gradle 빌드·에뮬레이터 스모크 테스트는 아직 실행 전. 배너 UI 및 UMP 동의 흐름도 아직 추가하지 않음.
 - 핵심 위험: Gesture Handler 3는 2.x와 일부 API 차이가 있으므로 앱의 직접 API 사용과 Gorhom Bottom Sheet 제스처/스크롤 동작을 확인해야 함. Reanimated 4 + Bottom Sheet의 실제 Android 상호작용은 빌드 통과만으로 완료 처리하지 않고 기기에서 별도 확인.
+
+
+### 2026-12-22 — Expo SDK 58 마이그레이션 중간 검증
+- SDK58의 실제 설정 스키마에 맞춰 `newArchEnabled` 설정을 제거했다. SDK58에서는 New Architecture가 기본/필수이므로 별도 설정 키가 허용되지 않는다.
+- 기존 `splash` 설정은 SDK58에서 app config schema 오류를 발생시켜 `expo-splash-screen` 플러그인으로 이전했다. 기존 브랜드 배경색 `#6B4EE6`와 `icon-android-foreground.png`를 유지.
+- React Native 0.88의 `ScrollViewInstance` / `TextInputInstance` 참조 타입, `StyleSheet.absoluteFill`, FlatList 빈 footer 처리, Modal 콜백 반환값을 수정.
+- Gesture Handler 3에서 제거된 루트 `Swipeable` import를 `ReanimatedSwipeable` 경로로 전환.
+- React Native WebView 14의 제네릭 타입을 명시하고 RNFirebase Analytics를 `getAnalytics()` API로 갱신.
+- TypeScript 6에서 deprecated된 `baseUrl`을 제거하고 `paths` alias 설정은 유지.
+- Expo Doctor에서 확인한 SDK58 권장 패키지 버전(RN 0.88.2, Worklets 0.13.3, SVG 15.16.0, TypeScript 6.0.3)을 적용. Gesture Handler 3.5.1은 RN0.88 지원을 위해 SDK58 권장 기본값 3.3.0 대신 사용하고 Expo 의존성 검사에서만 제외.
+- CI 통과 확인(2026-12-22): `npm install`, `tsc --noEmit`, Kakao 검색 불변식, JSX raw-text 검사, Expo Doctor 20/20, Supabase Edge Function Deno 검사 모두 성공.
+- 기존 Android APK 빌드 워크플로에서 `gradle.properties` 마지막 줄 개행이 없어 JVM 옵션이 기존 autolinking 설정과 합쳐지는 문제를 발견해 `printf '\\n'` 개행 처리를 추가.
+- 현재 SDK58 / RN0.88.2 / New Architecture / RNFirebase 26.4.2 / AdMob 17.6.1 조합의 Android release APK 빌드 및 에뮬레이터 스모크 테스트 진행 중. 이 작업이 완료되기 전에는 네이티브 업그레이드 완료로 보지 않음.
+- 후속 필수 검증: Android 에뮬레이터 첫 실행, 지도 WebView 유지, 지도 검색/뒤로가기, Bottom Sheet 드래그·스냅·목록 스크롤, Firebase Analytics, 위치, 사진 선택/저장, 알림 권한/수신, 학원 관리자 기능. CI 스모크 테스트는 앱 프로세스 시작과 크래시 로그를 확인할 뿐 각 기능의 실사용 검증을 대체하지 않음.
