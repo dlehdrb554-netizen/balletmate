@@ -1,7 +1,7 @@
 name: TypeScript validation
 on:
   push:
-    branches: [main]
+    branches: [main, chore/expo-sdk58-admob-android]
   pull_request:
     branches: [main]
 jobs:
