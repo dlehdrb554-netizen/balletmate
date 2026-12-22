@@ -16,6 +16,8 @@
 - [x] 학원 정보 제보에 저작권/사진 삭제 요청 유형 추가
 - [x] Android versionCode 1
 - [x] Expo SDK 54 기본 Android target API 36 확인
+- [x] GPS 주변 검색에서 Supabase로 지도 영역·검색 좌표를 전송하지 않고 전체 학원 목록을 단말기에서 필터링
+- [x] 개인정보처리방침·위치기반서비스 약관을 단말기 로컬 검색 흐름과 일치하도록 수정
 
 ## Supabase에서 실행할 SQL
 
@@ -46,6 +48,7 @@ Edge Function 배포 workflow가 `delete-account`, `privacy-policy`를 배포한
 - [ ] 앱 액세스 지침 및 심사용 테스트 계정 제공 (로그인 기능 심사 시)
 - [ ] 스토어 설명·아이콘·스크린샷·연락처 등록
 - [ ] 새 앱은 Android API 36 이상 대상 빌드 사용
+- [ ] AAB의 실제 targetSdkVersion이 36 이상인지 확인 (app.json의 기본 설정만으로 완료 처리하지 않음)
 - [ ] Android App Bundle(AAB) 서명키 구성 및 업로드
 
 ## Data safety 작성 시 확인할 데이터 후보
@@ -53,7 +56,7 @@ Edge Function 배포 workflow가 `delete-account`, `privacy-policy`를 배포한
 실제 Play Console 응답은 배포된 앱과 Supabase 설정을 최종 확인한 뒤 작성한다.
 
 - 계정 식별자, 프로필 표시명, OAuth 제공자 정보 및 제공되는 이메일
-- 위치: 주변 학원 검색 시 지도 범위 좌표가 Supabase 조회 요청에 포함됨
+- 위치: 이용자가 위치 기능을 실행할 때 기기 위치를 확인하고, GPS 좌표 및 GPS 기반 지도 영역은 Supabase로 전송하지 않음. 주변 학원 기본 목록을 Supabase에서 내려받은 뒤 단말기에서 필터링함. 카카오 지도 타일 요청에는 현재 표시 영역이 전달될 수 있음.
 - 사진: 사용자가 선택해 공개 학원 갤러리에 업로드한 사진
 - 사용자 생성 콘텐츠: 커뮤니티 게시글·댓글·신고·차단 정보
 - 원장 관리 신청 정보 및 사업자 확인 자료 (해당 기능/기존 데이터가 실제 활성화된 경우)
@@ -65,6 +68,11 @@ Edge Function 배포 workflow가 `delete-account`, `privacy-policy`를 배포한
 - [ ] 원장 권한 보유 계정 탈퇴 시 권한 해제·공개 학원 자료 유지 확인
 - [ ] 커뮤니티 신고 접수, 차단/숨김, 관리자 신고 조회 및 콘텐츠 삭제
 - [ ] 학원 저작권/사진 삭제 제보와 관리자 처리
+- [ ] AAB 최종 병합 매니페스트에 ACCESS_BACKGROUND_LOCATION이 없는지 확인
+- [ ] AAB 최종 병합 매니페스트의 ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION 확인
+- [ ] ACCESS_FINE_LOCATION 사용 사유를 Play Console 선언에서 '주변 학원 검색(Search nearby)'로 설명하고, 대략적 위치만으로 충분한지 먼저 검증
+- [ ] 정확한 위치가 필수인 경우에만 정밀 위치 선언 제출: 지도 현재 위치 이동·주변 학원 검색 화면을 짧은 영상으로 시연하고 앱 심사 안내 제공
+- [ ] 위치 동의 안내가 OS 위치 권한 요청보다 먼저 표시되는지 확인
 - [ ] 위치 권한 허용/거부 각각 지도 동작
 - [ ] 사진 선택·업로드 및 갤러리 표시
 - [ ] 지도·검색·학원 상세·가격·시간표·즐겨찾기 회귀 테스트
