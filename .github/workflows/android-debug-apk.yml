@@ -12,6 +12,7 @@ on:
       - "components/**"
       - "lib/**"
       - "scripts/**"
+      - "plugins/**"
       - "assets/**"
       - "app.json"
       - "package.json"
