@@ -80,7 +80,7 @@ jobs:
         working-directory: android
         run: |
           sed -i '/^org.gradle.jvmargs=/d' gradle.properties
-          printf '\\n' >> gradle.properties
+          printf '\n' >> gradle.properties
           cat >> gradle.properties <<'EOF'
           org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8
           org.gradle.workers.max=2
