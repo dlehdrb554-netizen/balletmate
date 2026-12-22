@@ -460,3 +460,16 @@
 - Google Mobile Ads SDK의 IP 주소, 상호작용, 진단 정보, 기기/계정 식별자 수집 가능성을 Play Console Data safety와 개인정보처리방침 점검 항목에 추가.
 - Play Console의 광고 포함 여부 선언, UMP 동의 흐름, 테스트 광고 검증, 광고 배치 위치 결정을 출시 체크리스트에 추가.
 - AdMob 계정 및 실제 앱/광고 단위 ID가 아직 없어 광고 SDK·화면 코드·권한은 변경하지 않음.
+
+
+### 2026-12-22 — Android Expo SDK 58 / React Native 0.88 업그레이드 착수
+- 사용자가 기존 SDK 호환 시험 단계를 생략하고 신규 안정 버전으로 직접 업그레이드한 뒤 기존 기능을 점검하고, 그 다음 새 버전에서 배너 광고를 테스트하도록 요청.
+- 기준 브랜치 `main`은 Expo SDK 54 / React Native 0.81.5 / React 19.1.0 / Legacy Architecture였음.
+- 최신 안정 Expo SDK는 58이며 RN 0.88 / React 19.3.0을 사용한다. SDK 59는 2026-12-16 공개된 베타이므로 채택하지 않음.
+- 별도 브랜치 `chore/expo-sdk58-admob-android`에서 업그레이드 작업 시작. main은 변경하지 않음.
+- React Native Google Mobile Ads 17.6.1은 RN 0.86 이상 및 New Architecture를 요구하므로 SDK58과 함께 설치 대상으로 지정.
+- Reanimated 4.7.1 + Worklets 0.13.1, Gesture Handler 3.5.1, Bottom Sheet 5.2.14, React Native Firebase 27.2.0으로 의존성 업데이트를 시작함. Firebase 27은 New Architecture 요구사항과 RN 0.88 / Expo 58 지원을 명시함.
+- AdMob Android App ID는 사용자가 제공한 `ca-app-pub-4000598976361530~3008750095`로 설정. iOS App ID가 없고 iOS는 이번 작업 범위가 아니므로 Android 전용 설정만 추가.
+- EAS 빌드 Node 버전을 SDK58 최소 요구사항에 맞춰 22.13.0으로 조정.
+- 이 단계는 업그레이드 착수이며, 패키지 설치·Expo Doctor·Android Gradle 빌드·에뮬레이터 스모크 테스트는 아직 실행 전. 배너 UI 및 UMP 동의 흐름도 아직 추가하지 않음.
+- 핵심 위험: Gesture Handler 3는 2.x와 일부 API 차이가 있으므로 앱의 직접 API 사용과 Gorhom Bottom Sheet 제스처/스크롤 동작을 확인해야 함. Reanimated 4 + Bottom Sheet의 실제 Android 상호작용은 빌드 통과만으로 완료 처리하지 않고 기기에서 별도 확인.
