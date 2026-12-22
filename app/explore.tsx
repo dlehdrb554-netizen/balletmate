@@ -312,7 +312,7 @@ export default function Home() {
   const [filterCurrent,setFilterCurrent]=useState<FilterSectionKey>("age");
   const filterScrollRef=useRef<ScrollViewInstance|null>(null);
   const filterSectionY=useRef<Partial<Record<FilterSectionKey,number>>>({});
-  const filterTabsRef=useRef<ScrollView|null>(null);
+  const filterTabsRef=useRef<ScrollViewInstance|null>(null);
   const filterTabX=useRef<Partial<Record<FilterSectionKey,number>>>({});
   const openFilters=(focus:FilterSectionKey|null)=>{setFilterFocus(focus);setFilterCurrent(focus||"age");setFilterOpen(true);};
   const scrollFilterTo=(key:FilterSectionKey,animated=true)=>{
@@ -369,7 +369,7 @@ export default function Home() {
   // 사진 크게 보기 (Figma 149:2677 ③④): 학원 사진은 전체를 넘겨 보고, 가격표·시간표 이미지는 그 묶음만 보여 준다.
   const [photoViewerLabel,setPhotoViewerLabel]=useState<string|null>(null);
   const [photoViewerHint,setPhotoViewerHint]=useState(false);
-  const photoViewerStripRef=useRef<ScrollView|null>(null);
+  const photoViewerStripRef=useRef<ScrollViewInstance|null>(null);
   const showPhotoViewerIndex=useCallback((next:number)=>{
     const images=photoViewerImagesRef.current;
     if(next<0||next>=images.length||next===photoViewerIndexRef.current)return;
@@ -2554,7 +2554,7 @@ export default function Home() {
           <Pressable onPress={enterMap} accessibilityRole="button" style={{width:200,height:48,borderRadius:12,alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:palette.stroke}}><Text style={{fontSize:15,fontWeight:"700",color:isDark?"#F3EFFA":palette.ink}}>지도에서 찾기</Text></Pressable>
         </View>}
       </View>}
-      {view==="list"&&<View style={[StyleSheet.absoluteFillObject,{backgroundColor:isDark?"#17151D":COLORS.bg,zIndex:2,elevation:2}]}><View style={styles.listSortRow}><Text style={styles.listSortLabel}>학원 목록 · {listRows.length}곳</Text><Text style={styles.listSortChipText}>거리순</Text></View>{view==="list"&&<View style={{paddingHorizontal:12,paddingBottom:9}}>
+      {view==="list"&&<View style={[StyleSheet.absoluteFill,{backgroundColor:isDark?"#17151D":COLORS.bg,zIndex:2,elevation:2}]}><View style={styles.listSortRow}><Text style={styles.listSortLabel}>학원 목록 · {listRows.length}곳</Text><Text style={styles.listSortChipText}>거리순</Text></View>{view==="list"&&<View style={{paddingHorizontal:12,paddingBottom:9}}>
   <Text style={{fontSize:11,fontWeight:"700",color:COLORS.muted,marginBottom:6}}>지역 선택</Text>
   <View style={{flexDirection:"row",alignItems:"center",gap:7}}><Pressable onPress={()=>{setExpandedProvince(regionProvince==="전체"?null:regionProvince);setExpandedCity(regionCity!=="전체"?regionCity:(METRO_PROVINCES.includes(regionProvince)?"__districts__":null));setRegionPickerOpen(true);}} style={{flex:1,paddingHorizontal:12,paddingVertical:11,borderRadius:10,borderWidth:1,borderColor:COLORS.purple,backgroundColor:isDark?"#24202D":COLORS.white,flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}><Text numberOfLines={1} style={{flex:1,fontSize:13,fontWeight:"700",color:isDark?"#F3EFFA":COLORS.ink}}>{selectedListRegion!=="전체"?selectedListRegion:[regionProvince,regionCity].filter(x=>x!=="전체").join(" · ")||"전체 지역"}</Text><Text style={{color:isDark?"#D8C6FF":COLORS.purple,fontWeight:"700",fontSize:12}}>변경 ⌄</Text></Pressable>{(selectedListRegion!=="전체"||regionCity!=="전체"||regionProvince!=="전체")&&<Pressable onPress={()=>{setSelectedListRegion("전체");setRegionCity("전체");setRegionProvince("전체");}} style={{paddingHorizontal:10,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#292929":"#F2F0F6"}}><Text style={{fontSize:11,fontWeight:"700",color:isDark?"#FFFFFF":COLORS.ink}}>전체</Text></Pressable>}</View>
   <View style={{flexDirection:"row",gap:7,marginTop:10}}>
@@ -2764,7 +2764,7 @@ export default function Home() {
 <Modal visible={!!detailStudio&&!detailInSheet} animationType="none" transparent statusBarTranslucent onRequestClose={()=>{if(reviewComposerOpen){setReviewComposerOpen(false);return;}detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);}}>
 <GestureHandlerRootView style={{flex:1}}><View style={{flex:1}}>
 <View style={styles.modalShade}>
-<Pressable style={StyleSheet.absoluteFillObject} onPress={()=>{detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);}} accessibilityRole="button" accessibilityLabel="학원 상세정보 닫기"/>
+<Pressable style={StyleSheet.absoluteFill} onPress={()=>{detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);}} accessibilityRole="button" accessibilityLabel="학원 상세정보 닫기"/>
 <BottomSheet
   key={detailStudio ? detailStudio.id+"-"+detailRequestId.current : "detail-sheet-closed"}
   ref={detailSheetRef}
