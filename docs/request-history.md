@@ -441,3 +441,12 @@
 - Supabase 계정 삭제 확인: `dlehdrbros1` username이 `user_profiles`에 없고, username 또는 이메일 식별자로 검색한 `auth.users` 결과도 없으며, 해당 이름/소유자 식별자로 조회한 Storage 객체도 없다. 따라서 현재 DB에서 해당 계정의 잔존 데이터를 발견하지 못했다. 단, 삭제 전 계정 UUID를 확보한 로그/백업을 기준으로 한 완전한 삭제 증명은 아니다.
 - Play Console 점검표에 위치 권한 선언, AAB 병합 매니페스트 확인, API 36 검증 항목을 추가했다.
 - 실제 AAB 빌드·기기 테스트·Play Console 제출은 아직 수행하지 않았다.
+
+
+### 2026-12-22 — 회원가입 인증 메일 무료 운영 검토
+- Supabase 프로젝트 생성일은 2026-11-20이며 조직 요금제는 Free로 확인했다.
+- Supabase의 2026-06-03 정책 변경에 따라 해당 시점 이후 생성된 Free 프로젝트는 기본 SMTP를 사용하는 동안 Auth 이메일 템플릿을 수정할 수 없다.
+- 기본 SMTP는 프로젝트 팀에 사전 승인된 이메일 주소로만 발송 가능하며, 일반 회원가입용 운영 메일 발송 수단으로 사용할 수 없다.
+- 따라서 도메인·유료 SMTP·외부 유료 서비스 없이 발레메이트 발신자명/로고를 적용하거나 일반 회원에게 인증 메일을 보내는 설정 변경은 진행하지 않았다.
+- Supabase Auth와 기존 회원가입 코드는 그대로 유지한다. 추후 도메인 또는 무료/저비용 SMTP 선택지를 검토할 때 발신자명, HTML 템플릿, SPF/DKIM/DMARC를 함께 구성한다.
+- Supabase 공식 문서 및 변경 이력 확인: https://supabase.com/docs/guides/auth/auth-smtp 및 https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier
