@@ -471,5 +471,7 @@
 - Reanimated 4.7.1 + Worklets 0.13.1, Gesture Handler 3.5.1, Bottom Sheet 5.2.14, React Native Firebase 27.2.0으로 의존성 업데이트를 시작함. Firebase 27은 New Architecture 요구사항과 RN 0.88 / Expo 58 지원을 명시함.
 - AdMob Android App ID는 사용자가 제공한 `ca-app-pub-4000598976361530~3008750095`로 설정. iOS App ID가 없고 iOS는 이번 작업 범위가 아니므로 Android 전용 설정만 추가.
 - EAS 빌드 Node 버전을 SDK58 최소 요구사항에 맞춰 22.13.0으로 조정.
+
+- 의존성 교차 확인 결과 Expo SDK 58의 기본 Kotlin은 2.2.10인 반면 React Native Firebase 27.x의 Firebase Android BoM 35는 Kotlin 2.4 메타데이터를 요구해 기본 SDK58 빌드와 충돌할 수 있음을 확인. 지원되지 않는 Kotlin 우회 플래그나 Firebase BoM 강제 override는 피하기 위해 RNFirebase를 Kotlin 2.2 계열과 호환되는 26.4.2 (Android BoM 34.18.0)로 조정. v26부터 New Architecture가 필수이므로 이번 아키텍처와 일치함.
 - 이 단계는 업그레이드 착수이며, 패키지 설치·Expo Doctor·Android Gradle 빌드·에뮬레이터 스모크 테스트는 아직 실행 전. 배너 UI 및 UMP 동의 흐름도 아직 추가하지 않음.
 - 핵심 위험: Gesture Handler 3는 2.x와 일부 API 차이가 있으므로 앱의 직접 API 사용과 Gorhom Bottom Sheet 제스처/스크롤 동작을 확인해야 함. Reanimated 4 + Bottom Sheet의 실제 Android 상호작용은 빌드 통과만으로 완료 처리하지 않고 기기에서 별도 확인.
