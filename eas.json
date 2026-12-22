@@ -7,21 +7,24 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "environment": "development"
+      "environment": "development",
+      "node": "22.13.0"
     },
     "preview": {
       "distribution": "internal",
       "environment": "preview",
       "android": {
         "buildType": "apk"
-      }
+      },
+      "node": "22.13.0"
     },
     "production": {
       "distribution": "store",
       "environment": "production",
       "android": {
         "buildType": "app-bundle"
-      }
+      },
+      "node": "22.13.0"
     }
   }
 }
