@@ -1,3 +1,5 @@
+export const unstable_settings = { initialRouteName: "index" };
+
 import React, { useEffect, useState } from "react";
 import { Stack, useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -196,7 +198,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{flex:1}}>
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <StatusBar style={showSplash||colorScheme==="dark"?"light":"dark"}/>
-      <View style={{flex:1}}><Stack initialRouteName="index" screenOptions={{headerShown:false,animation:"none",freezeOnBlur:false,contentStyle:{backgroundColor:colorScheme==="dark"?"#101010":palette.bg}}}><Stack.Screen name="studio-manager" options={{animation:"none",presentation:"modal",contentStyle:{backgroundColor:colorScheme==="dark"?"#101010":palette.bg}}}/></Stack><BottomNavigation/></View>
+      <View style={{flex:1}}><Stack screenOptions={{headerShown:false,animation:"none",freezeOnBlur:false,contentStyle:{backgroundColor:colorScheme==="dark"?"#101010":palette.bg}}}><Stack.Screen name="studio-manager" options={{animation:"none",presentation:"modal",contentStyle:{backgroundColor:colorScheme==="dark"?"#101010":palette.bg}}}/></Stack><BottomNavigation/></View>
       {showSplash&&<View style={styles.splash}><Image source={require("../assets/splash-mark.png")} style={styles.splashLogo} resizeMode="contain"/><Text style={styles.splashBrand}>Balletmate</Text><Text style={styles.splashTagline}>발레 생활을 더 편리하게</Text></View>}
     </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -223,7 +225,7 @@ const styles=StyleSheet.create({
   navLabel:{fontSize:12,fontWeight:"700"},
   navBadge:{position:"absolute",top:-4,right:-6,minWidth:14,height:14,paddingHorizontal:3,borderRadius:7,backgroundColor:palette.brand,alignItems:"center",justifyContent:"center"},
   navBadgeText:{fontSize:8,fontWeight:"400",letterSpacing:-0.08,color:"#FFFFFF",includeFontPadding:false},
-  splash:{...StyleSheet.absoluteFillObject,backgroundColor:palette.brand,alignItems:"center",justifyContent:"center",zIndex:100,elevation:100},
+  splash:{...StyleSheet.absoluteFill,backgroundColor:palette.brand,alignItems:"center",justifyContent:"center",zIndex:100,elevation:100},
   splashLogo:{width:105,height:127,marginBottom:40},
   splashBrand:{fontSize:32,fontWeight:"700",color:"#FFFFFF",letterSpacing:-0.3},
   splashTagline:{fontSize:16,fontWeight:"500",color:"#F1EDFF",marginTop:10},
