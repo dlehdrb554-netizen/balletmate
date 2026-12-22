@@ -489,3 +489,18 @@
 - 기존 Android APK 빌드 워크플로에서 `gradle.properties` 마지막 줄 개행이 없어 JVM 옵션이 기존 autolinking 설정과 합쳐지는 문제를 발견해 `printf '\\n'` 개행 처리를 추가.
 - 현재 SDK58 / RN0.88.2 / New Architecture / RNFirebase 26.4.2 / AdMob 17.6.1 조합의 Android release APK 빌드 및 에뮬레이터 스모크 테스트 진행 중. 이 작업이 완료되기 전에는 네이티브 업그레이드 완료로 보지 않음.
 - 후속 필수 검증: Android 에뮬레이터 첫 실행, 지도 WebView 유지, 지도 검색/뒤로가기, Bottom Sheet 드래그·스냅·목록 스크롤, Firebase Analytics, 위치, 사진 선택/저장, 알림 권한/수신, 학원 관리자 기능. CI 스모크 테스트는 앱 프로세스 시작과 크래시 로그를 확인할 뿐 각 기능의 실사용 검증을 대체하지 않음.
+
+
+### 2026-12-22 — AdMob 배너 및 UMP 구현
+- Google Mobile Ads SDK v17.6.1을 Android에 추가하고 사용자 발급 App ID `ca-app-pub-4000598976361530~3008750095`를 Expo config plugin에 연결.
+- 실제 배너 광고 단위 ID `ca-app-pub-4000598976361530/9322877006`를 코드에 등록하되 기본값은 Google 공식 `TestIds.ADAPTIVE_BANNER`로 유지. `EXPO_PUBLIC_ADMOB_TEST_MODE=false`가 명시된 경우에만 사용자 실광고 단위로 전환.
+- `EXPO_PUBLIC_ADMOB_TEST_DEVICE_ID`가 지정되면 Mobile Ads 초기화 전에 테스트 기기 목록을 설정하도록 구현.
+- 앱 시작 스플래시가 종료된 뒤 UMP `AdsConsent.gatherConsent()` 실행, `canRequestAds` 확인 후 Android Mobile Ads SDK를 초기화. 동의가 허용되지 않으면 광고를 요청하지 않음.
+- `delayAppMeasurementInit=true`를 설정해 동의 전 앱 측정 시작을 지연.
+- `expo-build-properties`로 UMP Consent SDK ProGuard keep 규칙 추가.
+- 배너는 지도 화면에서만 표시하고, 지도 바텀시트보다 낮은 z/elevation으로 배치해 시트가 확장되면 시트 뒤에 가려지도록 구성. 시트 확장/축소 때 광고 컴포넌트를 반복 언마운트하지 않아 재요청을 줄임.
+- 배너는 절대 위치 오버레이이며 가로 폭을 화면 너비에서 80dp 제외해 우측 현재 위치 버튼을 피한다. 지도 WebView의 레이아웃 크기·마운트 상태·카메라 상태는 변경하지 않음. 즐겨찾기 등 다른 화면에서는 배너를 표시하지 않음.
+- 광고 요청 옵션에 GPS 좌표, 현재 위치, 지도 viewport 또는 학원 검색 좌표를 전달하지 않음.
+- CI 확인: TypeScript, Kakao 검색 불변식, JSX 검사, Expo Doctor, Supabase Deno 검사 성공. Android prebuild 후 Manifest의 AdMob App ID 및 측정 지연 메타데이터, UMP ProGuard 규칙 검사 성공.
+- Android release APK 빌드는 Reanimated 4 CMake 단계에서 진행 중. Reanimated 공식 문서가 Ninja 1.12.0 이상을 요구하는데 Android SDK 기본 Ninja가 1.10.2인 점을 확인해 Android SDK CMake 3.22.1을 설치하고 Ninja 1.12.1로 교체하도록 CI를 수정. 실제 APK 빌드와 에뮬레이터 실행 검증은 아직 완료 전.
+- iOS는 사용자 요청에 따라 이번 마이그레이션/광고 설정 범위에서 제외.
