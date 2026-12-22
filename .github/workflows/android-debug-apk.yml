@@ -19,7 +19,7 @@ on:
 
 concurrency:
   group: balletmate-android-apk-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -43,6 +43,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Install Ninja 1.12.1 for Reanimated 4
+        run: |
+          set -Eeuo pipefail
+          ninja_dir="$ANDROID_HOME/cmake/3.22.1/bin"
+          curl -fsSL https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-linux.zip -o /tmp/ninja-linux.zip
+          mkdir -p /tmp/ninja-1.12.1
+          unzip -oq /tmp/ninja-linux.zip -d /tmp/ninja-1.12.1
+          install -m 0755 /tmp/ninja-1.12.1/ninja "$ninja_dir/ninja"
+          test "$("$ninja_dir/ninja" --version)" = "1.12.1"
+          "$ninja_dir/ninja" --version
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
