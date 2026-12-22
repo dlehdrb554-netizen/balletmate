@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.13.0
       - run: npm install --no-audit --no-fund
       - run: npx tsc --noEmit
       - name: Verify Kakao search data boundaries
@@ -19,7 +19,7 @@ jobs:
       - name: Check React Native raw text nodes
         run: node scripts/check-jsx-text-nodes.cjs
       - name: Expo configuration and dependency health check
-        run: npx expo-doctor@1.20.5
+        run: npx expo-doctor@latest
       - name: Set up Deno for Supabase Edge Functions
         uses: denoland/setup-deno@v2
         with:
