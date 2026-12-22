@@ -52,8 +52,8 @@ jobs:
           set +o pipefail
           yes | "$sdkmanager" --licenses >/dev/null
           set -o pipefail
-          "$sdkmanager" "cmake;3.22.1"
-          ninja_dir="$ANDROID_HOME/cmake/3.22.1/bin"
+          "$sdkmanager" "cmake;3.31.1"
+          ninja_dir="$ANDROID_HOME/cmake/3.31.1/bin"
           curl -fsSL https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-linux.zip -o /tmp/ninja-linux.zip
           mkdir -p /tmp/ninja-1.12.1
           unzip -oq /tmp/ninja-linux.zip -d /tmp/ninja-1.12.1
@@ -130,6 +130,7 @@ jobs:
         env:
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          CMAKE_VERSION: "3.31.1"
         run: ./gradlew assembleRelease --no-daemon --stacktrace --info
 
       - name: Upload APK
