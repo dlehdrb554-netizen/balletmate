@@ -397,7 +397,7 @@ const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
   { initialRegion, markers, selectedId, searchedIds, compareIds, currentLocation, onRegionChangeComplete, onMarkerPress, onUserGesture, darkMode = false },
   ref
 ) {
-  const webRef = useRef<WebView>(null);
+  const webRef = useRef<WebView<{}>>(null);
   const mapReady = useRef(false);
   const hasBeenReady = useRef(false);
   const pendingMessages = useRef<string[]>([]);
@@ -482,7 +482,7 @@ const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
   };
   return (
     <View style={styles.container}>
-      <WebView
+      <WebView<{}>
         ref={webRef}
         source={webViewSource}
         originWhitelist={["*"]}
