@@ -13,6 +13,7 @@ import * as Notifications from "expo-notifications";
 import { trackEvent, trackScreenView } from "../lib/analytics";
 import { FLOATING_NAV_SIDE, FLOATING_NAV_HEIGHT, floatingNavBottom } from "../lib/layout";
 import { palette } from "../lib/tokens";
+import { AdMobProvider } from "../components/AdMobBanner";
 
 Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAlert:true,shouldPlaySound:true,shouldShowBanner:true,shouldShowList:true,shouldSetBadge:false})});
 
@@ -195,6 +196,7 @@ export default function RootLayout() {
     try{Appearance.setColorScheme?.("light");}catch{}
   },[]);
   return (
+    <AdMobProvider enabled={!showSplash}>
     <GestureHandlerRootView style={{flex:1}}>
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <StatusBar style={showSplash||colorScheme==="dark"?"light":"dark"}/>
@@ -202,6 +204,7 @@ export default function RootLayout() {
       {showSplash&&<View style={styles.splash}><Image source={require("../assets/splash-mark.png")} style={styles.splashLogo} resizeMode="contain"/><Text style={styles.splashBrand}>Balletmate</Text><Text style={styles.splashTagline}>발레 생활을 더 편리하게</Text></View>}
     </SafeAreaProvider>
     </GestureHandlerRootView>
+    </AdMobProvider>
   );
 }
 export function ErrorBoundary({retry}:any){
