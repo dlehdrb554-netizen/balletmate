@@ -25,7 +25,7 @@ export default function SignupConsent(){
  const s=useMemo(()=>styles(dark),[dark]);
  const router=useRouter();
  const params=useLocalSearchParams<{next?:string}>();
- const webViewRef=useRef<WebView>(null);
+ const webViewRef=useRef<WebView<{}>>(null);
  const [activeDoc,setActiveDoc]=useState<"terms"|"privacy"|null>(null);
  const [docReachedEnd,setDocReachedEnd]=useState(false);
  const [termsRead,setTermsRead]=useState(false);
@@ -86,7 +86,7 @@ export default function SignupConsent(){
      <Pressable onPress={()=>setActiveDoc(null)} hitSlop={8} style={s.modalClose} accessibilityRole="button" accessibilityLabel="닫기"><Ionicons name="close" size={24} color={palette.ink}/></Pressable>
      <Text style={s.modalTitle} numberOfLines={1}>{activeDoc==="terms"?"서비스 이용약관":"개인정보 처리방침"}</Text>
     </View>
-    {activeDoc&&<WebView key={activeDoc} source={activeDoc==="terms"?{html:TERMS_HTML}:{uri:PRIVACY_URL}} ref={webViewRef} onLoadEnd={()=>webViewRef.current?.injectJavaScript(SCROLL_SCRIPT)} onMessage={event=>{if(event.nativeEvent.data==="BOTTOM")setDocReachedEnd(true);}} javaScriptEnabled domStorageEnabled/>}
+    {activeDoc&&<WebView<{}> key={activeDoc} source={activeDoc==="terms"?{html:TERMS_HTML}:{uri:PRIVACY_URL}} ref={webViewRef} onLoadEnd={()=>webViewRef.current?.injectJavaScript(SCROLL_SCRIPT)} onMessage={event=>{if(event.nativeEvent.data==="BOTTOM")setDocReachedEnd(true);}} javaScriptEnabled domStorageEnabled/>}
     <View style={s.modalFooter}><Text style={[s.modalHint,docReachedEnd&&{color:OK_GREEN,fontWeight:"700"}]}>{docReachedEnd?"전문을 끝까지 확인했어요.":"전문을 맨 아래까지 스크롤해 주세요."}</Text><Pressable style={[s.primary,s.modalButton,!docReachedEnd&&s.disabled]} disabled={!docReachedEnd} onPress={closeDoc} accessibilityRole="button" accessibilityState={{disabled:!docReachedEnd}}><Text style={s.primaryText}>확인하고 돌아가기</Text></Pressable></View>
    </SafeAreaView>
   </Modal>
