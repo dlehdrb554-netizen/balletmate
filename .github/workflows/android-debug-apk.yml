@@ -71,6 +71,27 @@ jobs:
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
         run: npx expo prebuild --platform android --non-interactive
 
+      - name: Verify AdMob app ID and UMP R8 rule
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const manifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
+          const proguard = fs.readFileSync('android/app/proguard-rules.pro', 'utf8');
+          const checks = [
+            ['AdMob Android App ID', manifest.includes('com.google.android.gms.ads.APPLICATION_ID') && manifest.includes('ca-app-pub-4000598976361530~3008750095')],
+            ['Delayed AdMob measurement', manifest.includes('com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT')],
+            ['UMP R8 keep rule', proguard.includes('-keep class com.google.android.gms.internal.consent_sdk.** { *; }')],
+          ];
+          for (const [label, passed] of checks) {
+            if (!passed) {
+              console.error(`Missing native config: ${label}`);
+              process.exitCode = 1;
+            } else {
+              console.log(`Verified: ${label}`);
+            }
+          }
+          NODE
+
       - name: Verify Kakao key is embedded without printing it
         run: |
           npx expo config --type public --json > expo-config.json
