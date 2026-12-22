@@ -1829,8 +1829,7 @@ export default function Home() {
     return()=>{active=false;syncVersion++;subscription.unsubscribe();};
   },[favoritesReady]);
 
-  // Use the full in-memory directory only after the user has opened the list;
-  // otherwise query just the current map bounds.
+  // Use the full in-memory directory and filter map bounds on-device.
   const searchArea=async()=>{
     const requestId=++areaSearchRequestId.current;
     const target=region;
@@ -1843,11 +1842,13 @@ export default function Home() {
       if(directoryLoadedRef.current){
         localPool=[...new Map([...directoryStudios,...studios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()];
       }else{
+        // Fetch the full academy directory without sending the current map viewport
+        // (which may have originated from GPS) to Supabase. Search the viewport locally.
         setBackendState("loading");
         try{
-          const rows=await fetchStudiosInBounds(target);
+          localPool=await loadAcademyDirectory();
           if(requestId!==areaSearchRequestId.current)return;
-          localPool=rows.map(mapStudioRecord);
+          if(!directoryLoadedRef.current)throw new Error("학원 전체 목록을 불러오지 못했습니다.");
         }catch(error){
           if(requestId===areaSearchRequestId.current){
             setBackendState("error");
