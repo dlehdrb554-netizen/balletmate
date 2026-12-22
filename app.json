@@ -49,6 +49,14 @@
           "androidAppId": "ca-app-pub-4000598976361530~3008750095",
           "delayAppMeasurementInit": true
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "-keep class com.google.android.gms.internal.consent_sdk.** { *; }"
+          }
+        }
       ]
     ],
     "android": {
