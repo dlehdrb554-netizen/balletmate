@@ -80,39 +80,47 @@ Edge Function 배포 workflow가 `delete-account`, `privacy-policy`를 배포한
 - [ ] 서명된 AAB 설치/업로드 테스트
 
 
-## 배너 광고(AdMob) 사전 준비 — 2026-12-22
+## 배너 광고(AdMob) — Android 구현 및 출시 점검
 
-### 현재 결정
+### 현재 구현
 
-- 첫 광고 형식은 화면을 가리지 않는 고정형 배너만 검토한다. 전면 광고·보상형 광고·앱 실행 광고는 이번 범위에서 제외한다.
-- 광고 네트워크는 Google AdMob을 우선 후보로 둔다. 실제 앱 ID와 배너 광고 단위 ID는 AdMob 계정 생성 후 발급받아 환경별로 관리한다.
-- 광고 SDK에 앱의 GPS 좌표, 현재 위치, 지도 viewport 또는 Supabase 학원 검색 좌표를 전달하지 않는다. 위치 권한은 주변 학원 검색 기능에만 사용한다.
-- 배너 위치는 지도 조작·학원 상세·하단 탭을 가리지 않도록 별도 UI 검토 후 결정한다. 공통 화면에 무조건 고정 삽입하지 않는다.
+- [x] Android AdMob App ID: `ca-app-pub-4000598976361530~3008750095`
+- [x] Android Banner Ad Unit ID: `ca-app-pub-4000598976361530/9322877006`
+- [x] `react-native-google-mobile-ads@17.6.1` 설치 및 Expo config plugin 연결
+- [x] UMP 동의 확인 후에만 Mobile Ads SDK 초기화 및 광고 요청
+- [x] `delayAppMeasurementInit: true` 적용으로 동의 전 앱 측정 지연
+- [x] R8 최적화에서 UMP Consent SDK 클래스를 보존하는 ProGuard 규칙 추가
+- [x] 배너는 Android 지도 화면에만 표시. 학원 목록 바텀시트가 확장되면 시트 아래로 가려지며, 즐겨찾기 등 다른 화면에서는 노출하지 않음.
+- [x] 배너는 절대 위치 오버레이로 배치해 지도 WebView 크기나 마운트 상태를 변경하지 않음. 광고 로드 때문에 지도 카메라/검색 상태를 초기화하지 않음.
+- [x] 개발·미리보기 기본 광고 ID는 Google 공식 테스트 배너(`TestIds.ADAPTIVE_BANNER`). 실광고 단위는 `EXPO_PUBLIC_ADMOB_TEST_MODE=false`를 명시한 경우에만 사용.
+- [x] `EXPO_PUBLIC_ADMOB_TEST_DEVICE_ID`가 설정되면 SDK 초기화 전에 테스트 기기 목록에 반영.
+- [ ] Android release APK 빌드 및 에뮬레이터 실행 스모크 테스트 완료
+- [ ] 실제 Android 기기에서 테스트 배너 노출·레이아웃·화면 전환 검증
 
-### 호환성 검토
+### Android 기술 기준
 
-- 현재 앱은 Expo SDK 54 / React Native 0.81.5 / `newArchEnabled: false`다.
-- 현재 최신 `react-native-google-mobile-ads` v17 계열은 React Native 0.86 이상 및 New Architecture를 요구하므로 현재 앱에 그대로 설치하지 않는다.
-- v16.4.0은 확인 가능한 이전 릴리스지만, 현재 프로젝트의 Expo config plugin·Android 빌드·기존 React Native Firebase 조합에서 실제 빌드 검증 전에는 채택 완료로 처리하지 않는다.
-- SDK 추가 시 Expo Go가 아닌 EAS/개발 빌드가 필요하다. 테스트 광고로 먼저 검증하고 실 광고 ID는 검증 후 설정한다.
+- Expo SDK 58 / React Native 0.88.2 / React 19.3 / New Architecture.
+- Reanimated 4.7.1 / Worklets 0.13.3 / Gesture Handler 3.5.1 / Bottom Sheet 5.2.14.
+- React Native Firebase 26.4.2 (Expo SDK58 Android Kotlin 도구체인 호환).
+- iOS App ID는 제공되지 않았고 iOS는 현재 개발 범위에서 제외. iOS 빌드는 수행하지 않는다.
 
-### 개인정보·Play Console
+### 개인정보·Play Console 출시 전 필수 작업
 
-- Google Mobile Ads SDK는 IP 주소, 광고/앱 상호작용, 진단 정보, 기기/계정 식별자를 자동 수집·공유할 수 있다. IP 주소로 대략적 위치가 추정될 수 있으므로 개인정보처리방침과 Play Console Data safety 답변에 반영한다.
-- 앱에서 수집한 GPS 권한 기반 위치를 광고 목적으로 재사용하지 않는다. 위치 권한을 광고만을 위해 요청해서는 안 된다.
-- 광고 SDK를 실제 포함한 출시 빌드부터 Play Console의 광고 포함 여부를 '예'로 선언하고 스토어의 '광고 포함' 표시를 확인한다.
-- 광고 SDK의 실제 버전과 기능을 확정한 뒤 개인정보처리방침, Data safety, SDK 데이터 공개 항목을 다시 대조한다.
-- 광고 개인화/동의가 필요한 지역에 대비해 Google UMP 동의 흐름을 검토한다. 동의 처리 전 광고 요청을 시작하지 않도록 구현·검증한다.
+- [ ] 개인정보처리방침에 Google Mobile Ads SDK 데이터 처리 항목 추가. SDK가 처리할 수 있는 IP 주소, 광고/앱 상호작용, 진단 정보, 기기/광고 식별자 및 수신처를 실제 SDK 데이터 공개 기준에 맞춰 반영.
+- [ ] Play Console에서 광고 포함 여부를 '예'로 선언하고 스토어 광고 포함 표시 확인.
+- [ ] Play Console Data safety를 최종 출시 빌드와 SDK 데이터 공개 항목에 맞춰 갱신.
+- [ ] AdMob에서 UMP 개인정보 보호 메시지 및 적용 지역 설정 확인.
+- [ ] EEA 테스트가 필요한 경우 AdMob UMP 테스트 기기/테스트 지역 설정으로 동의 화면 확인.
+- [ ] 실제 광고 단위 테스트 전 기기를 AdMob 콘솔의 테스트 기기로 등록하거나 SDK 테스트 기기 ID를 설정. 테스트 모드 해제 상태에서 실제 광고를 클릭하지 않는다.
+- [ ] 실광고 사용 전까지 테스트 모드를 기본값으로 유지. 테스트 모드를 해제할 때는 등록된 테스트 기기에서 먼저 검증.
 
-### 진행 전제 / 미완료
+### 광고 기능 회귀 테스트
 
-- [ ] AdMob 계정 생성 및 Android 앱 등록
-- [ ] Android AdMob App ID 및 Banner Ad Unit ID 발급
-- [ ] SDK 버전 고정 및 Expo SDK 54 / RN 0.81.5 / Legacy Architecture 호환 빌드 검증
-- [ ] 광고 배너 노출 위치와 화면별 예외(지도·바텀시트·커뮤니티 상세) 결정
-- [ ] UMP 동의 처리 및 광고 SDK 초기화 순서 구현·테스트
-- [ ] 광고 SDK 데이터 수집 내용을 개인정보처리방침에 반영
-- [ ] Play Console 광고 포함 여부 및 Data safety 갱신
-- [ ] 테스트 광고가 실제 기기에서 정상 표시되는지 확인
+- [ ] 지도 화면 진입 후 테스트 배너 표시 및 로드 실패 시 앱 크래시가 없는지 확인.
+- [ ] 지도 드래그·줌·마커 선택·현재 위치 버튼이 광고 영역과 충돌하지 않는지 확인.
+- [ ] 학원 목록 바텀시트 확장/축소 중 광고가 시트를 가리지 않고 지도 WebView가 재마운트되지 않는지 확인.
+- [ ] 검색 오버레이, 학원 상세, 즐겨찾기, 커뮤니티, 마이페이지 이동 후 광고 노출 조건 확인.
+- [ ] 광고 SDK 요청에 GPS 좌표, 현재 위치, 지도 viewport, Supabase 학원 검색 좌표를 전달하지 않는지 코드 검토.
+- [ ] UMP 동의 불가/거부 상태에서는 광고 요청이 발생하지 않는지 확인.
 
-> 현재는 사전 검토만 완료했다. 광고 SDK, 광고 UI, 앱 권한은 아직 변경하지 않았다.
+> 현재 코드는 테스트 광고가 기본값이다. 실광고 노출·수익화 전환 및 Play Console 선언은 별도 검증 후 진행한다.
