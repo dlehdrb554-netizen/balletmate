@@ -47,6 +47,12 @@ jobs:
       - name: Install Ninja 1.12.1 for Reanimated 4
         run: |
           set -Eeuo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdkmanager"
+          set +o pipefail
+          yes | "$sdkmanager" --licenses >/dev/null
+          set -o pipefail
+          "$sdkmanager" "cmake;3.22.1"
           ninja_dir="$ANDROID_HOME/cmake/3.22.1/bin"
           curl -fsSL https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-linux.zip -o /tmp/ninja-linux.zip
           mkdir -p /tmp/ninja-1.12.1
