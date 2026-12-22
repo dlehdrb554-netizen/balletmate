@@ -7,13 +7,17 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/icon-android-foreground.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#6B4EE6"
-    },
     "plugins": [
       "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon-android-foreground.png",
+          "backgroundColor": "#6B4EE6",
+          "imageWidth": 200,
+          "resizeMode": "contain"
+        }
+      ],
       "@react-native-firebase/app",
       [
         "expo-location",
