@@ -42,7 +42,7 @@ const COLUMN_PATTERNS: Record<string, string[]> = {
 };
 
 const normalizeHeader = (value: string) =>
-  value.toLocaleLowerCase().replace(/[\\s_()[\\]·.]/g, "");
+  value.toLocaleLowerCase().replace(/[\s_()[\]·.]/g, "");
 
 function detectColumns(headers: string[]) {
   const result: Record<string, string> = {};
@@ -88,7 +88,7 @@ function parseTime(raw: unknown): string {
   }
   const text = String(raw ?? "").trim();
   if (!text) return "";
-  const match = text.match(/(오전|오후|am|pm)?\\s*(\\d{1,2})(?::(\\d{1,2})|시(?:\\s*(\\d{1,2})분?)?)?\\s*(오전|오후|am|pm)?/i);
+  const match = text.match(/(오전|오후|am|pm)?\s*(\d{1,2})(?::(\d{1,2})|시(?:\s*(\d{1,2})분?)?)?\s*(오전|오후|am|pm)?/i);
   if (!match) return "";
   let hour = Number(match[2]);
   const minute = Number(match[3] ?? match[4] ?? 0);
