@@ -15,7 +15,8 @@
 - [x] 공개 개인정보처리방침 Edge Function 초안
 - [x] 학원 정보 제보에 저작권/사진 삭제 요청 유형 추가
 - [x] Android versionCode 1
-- [x] Expo SDK 54 기본 Android target API 36 확인
+- [x] Expo SDK 58 / React Native 0.88.2 / New Architecture 업그레이드 반영
+- [ ] 최종 APK/AAB 병합 설정에서 targetSdkVersion 36 이상 확인
 - [x] GPS 주변 검색에서 Supabase로 지도 영역·검색 좌표를 전송하지 않고 전체 학원 목록을 단말기에서 필터링
 - [x] 개인정보처리방침·위치기반서비스 약관을 단말기 로컬 검색 흐름과 일치하도록 수정
 
