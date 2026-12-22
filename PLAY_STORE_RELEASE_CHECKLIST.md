@@ -78,3 +78,41 @@ Edge Function 배포 workflow가 `delete-account`, `privacy-policy`를 배포한
 - [ ] 지도·검색·학원 상세·가격·시간표·즐겨찾기 회귀 테스트
 - [ ] 실제 기기에서 앱 실행·복귀·화면 전환 테스트
 - [ ] 서명된 AAB 설치/업로드 테스트
+
+
+## 배너 광고(AdMob) 사전 준비 — 2026-12-22
+
+### 현재 결정
+
+- 첫 광고 형식은 화면을 가리지 않는 고정형 배너만 검토한다. 전면 광고·보상형 광고·앱 실행 광고는 이번 범위에서 제외한다.
+- 광고 네트워크는 Google AdMob을 우선 후보로 둔다. 실제 앱 ID와 배너 광고 단위 ID는 AdMob 계정 생성 후 발급받아 환경별로 관리한다.
+- 광고 SDK에 앱의 GPS 좌표, 현재 위치, 지도 viewport 또는 Supabase 학원 검색 좌표를 전달하지 않는다. 위치 권한은 주변 학원 검색 기능에만 사용한다.
+- 배너 위치는 지도 조작·학원 상세·하단 탭을 가리지 않도록 별도 UI 검토 후 결정한다. 공통 화면에 무조건 고정 삽입하지 않는다.
+
+### 호환성 검토
+
+- 현재 앱은 Expo SDK 54 / React Native 0.81.5 / `newArchEnabled: false`다.
+- 현재 최신 `react-native-google-mobile-ads` v17 계열은 React Native 0.86 이상 및 New Architecture를 요구하므로 현재 앱에 그대로 설치하지 않는다.
+- v16.4.0은 확인 가능한 이전 릴리스지만, 현재 프로젝트의 Expo config plugin·Android 빌드·기존 React Native Firebase 조합에서 실제 빌드 검증 전에는 채택 완료로 처리하지 않는다.
+- SDK 추가 시 Expo Go가 아닌 EAS/개발 빌드가 필요하다. 테스트 광고로 먼저 검증하고 실 광고 ID는 검증 후 설정한다.
+
+### 개인정보·Play Console
+
+- Google Mobile Ads SDK는 IP 주소, 광고/앱 상호작용, 진단 정보, 기기/계정 식별자를 자동 수집·공유할 수 있다. IP 주소로 대략적 위치가 추정될 수 있으므로 개인정보처리방침과 Play Console Data safety 답변에 반영한다.
+- 앱에서 수집한 GPS 권한 기반 위치를 광고 목적으로 재사용하지 않는다. 위치 권한을 광고만을 위해 요청해서는 안 된다.
+- 광고 SDK를 실제 포함한 출시 빌드부터 Play Console의 광고 포함 여부를 '예'로 선언하고 스토어의 '광고 포함' 표시를 확인한다.
+- 광고 SDK의 실제 버전과 기능을 확정한 뒤 개인정보처리방침, Data safety, SDK 데이터 공개 항목을 다시 대조한다.
+- 광고 개인화/동의가 필요한 지역에 대비해 Google UMP 동의 흐름을 검토한다. 동의 처리 전 광고 요청을 시작하지 않도록 구현·검증한다.
+
+### 진행 전제 / 미완료
+
+- [ ] AdMob 계정 생성 및 Android 앱 등록
+- [ ] Android AdMob App ID 및 Banner Ad Unit ID 발급
+- [ ] SDK 버전 고정 및 Expo SDK 54 / RN 0.81.5 / Legacy Architecture 호환 빌드 검증
+- [ ] 광고 배너 노출 위치와 화면별 예외(지도·바텀시트·커뮤니티 상세) 결정
+- [ ] UMP 동의 처리 및 광고 SDK 초기화 순서 구현·테스트
+- [ ] 광고 SDK 데이터 수집 내용을 개인정보처리방침에 반영
+- [ ] Play Console 광고 포함 여부 및 Data safety 갱신
+- [ ] 테스트 광고가 실제 기기에서 정상 표시되는지 확인
+
+> 현재는 사전 검토만 완료했다. 광고 SDK, 광고 UI, 앱 권한은 아직 변경하지 않았다.
