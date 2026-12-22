@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../lib/supabase";
+import { removePushTokenBeforeLogout } from "../lib/push-token";
 
 import AdminCommunityReports from "../components/AdminCommunityReports";
 import AdminStudioReviewReports from "../components/AdminStudioReviewReports";
@@ -359,7 +360,7 @@ export default function Admin() {
     if(error)Alert.alert("로그인 실패",getUserErrorMessage(error));else {setSession(data.session);await checkAdmin(data.session);}
     setBusy(false);
   };
-  const logout=async()=>{await supabase?.auth.signOut();setSession(null);setAuthorized(false);};
+  const logout=async()=>{await removePushTokenBeforeLogout();await supabase?.auth.signOut();setSession(null);setAuthorized(false);};
   const startEdit=(r:StudioRow)=>{
     editingCoordinatesRef.current={id:r.id,latitude:Number(r.latitude),longitude:Number(r.longitude),sourceName:r.source_name||null};
     setEditing(r.id);setForm({name:r.name,latitude:String(r.latitude),longitude:String(r.longitude),district:r.district||"",address:r.address||"",phone:r.phone||"",website_url:r.website_url||"",source_url:r.source_url||"",source_name:r.source_name||"",verified_at:r.verified_at?r.verified_at.slice(0,10):"",adult_classes:r.adult_classes,kids_classes:r.kids_classes,is_active:r.is_active});
