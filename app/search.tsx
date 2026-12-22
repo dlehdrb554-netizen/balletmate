@@ -1,5 +1,5 @@
 import React,{useCallback,useEffect,useRef,useState} from "react";
-import {Alert,FlatList,Keyboard,Pressable,StyleSheet,Text,TextInput,View,useColorScheme} from "react-native";
+import {Alert,FlatList,Keyboard,Pressable,StyleSheet,Text,TextInput, type TextInputInstance,View,useColorScheme} from "react-native";
 import {SafeAreaView,useSafeAreaInsets} from "react-native-safe-area-context";
 import {Ionicons} from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -19,7 +19,7 @@ export default function SearchScreen(){
  const isDark=useColorScheme()==="dark";
  const [keyword,setKeyword]=useState("");
  const [recent,setRecent]=useState<string[]>([]);
- const inputRef=useRef<TextInput|null>(null);
+ const inputRef=useRef<TextInputInstance|null>(null);
  const colors={bg:isDark?"#101014":palette.bg,surface:isDark?"#1D1B24":"#FFFFFF",text:isDark?"#F3EFFA":palette.ink,muted:isDark?"#AAA3B8":"#777180",line:isDark?"#393342":palette.line,purple:isDark?palette.brandOnDark:palette.brand};
  const loadRecent=useCallback(async()=>{
   try{
