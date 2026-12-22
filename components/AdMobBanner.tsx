@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { Platform } from "react-native";
+import { Platform, useWindowDimensions } from "react-native";
 import mobileAds, {
   AdsConsent,
   BannerAd,
@@ -72,6 +72,7 @@ export function AdMobProvider({
 
 export function AdMobBanner() {
   const ready = useContext(AdMobReadyContext);
+  const { width: screenWidth } = useWindowDimensions();
   if (!ready || Platform.OS !== "android") return null;
 
   // Keep all development/preview builds on Google's demo inventory by default.
@@ -86,6 +87,7 @@ export function AdMobBanner() {
     <BannerAd
       unitId={unitId}
       size={BannerAdSize.LARGE_ANCHORED_ADAPTIVE_BANNER}
+      width={Math.max(0, Math.floor(screenWidth - 80))}
       onAdFailedToLoad={(error) => {
         console.warn("[AdMob] Banner failed to load.", error);
       }}
