@@ -44,11 +44,13 @@ jobs:
             adb install --no-streaming -r artifacts/app-release.apk
             adb shell monkey -p com.dlehdrb554.balletmate 1
             sleep 35
+            adb shell pidof com.dlehdrb554.balletmate >/dev/null
             adb shell screencap -p /sdcard/balletmate.png
             adb pull /sdcard/balletmate.png artifacts/balletmate.png
             adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
             adb pull /sdcard/window.xml artifacts/window.xml >/dev/null 2>&1 || true
             adb logcat -d -b all -v threadtime > artifacts/android-logcat.txt
+            rm -f artifacts/app-release.apk
             if grep -q "FATAL EXCEPTION" artifacts/android-logcat.txt; then
               grep -n -A 100 -B 15 "FATAL EXCEPTION" artifacts/android-logcat.txt || true
               exit 1
