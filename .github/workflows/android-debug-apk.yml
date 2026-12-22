@@ -123,6 +123,8 @@ jobs:
           org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8
           org.gradle.workers.max=2
           org.gradle.parallel=false
+          # CI smoke APK only: 64-bit phone and x86_64 emulator targets.
+          reactNativeArchitectures=arm64-v8a,x86_64
           EOF
 
       - name: Build standalone release APK
