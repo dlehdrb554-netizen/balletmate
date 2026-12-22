@@ -2,7 +2,7 @@ import React,{useCallback,useEffect,useRef,useState} from "react";
 import {ActivityIndicator,Alert,DeviceEventEmitter,FlatList,Pressable,StyleSheet,Text,View,useColorScheme} from "react-native";
 import {SafeAreaView} from "react-native-safe-area-context";
 import {Ionicons} from "@expo/vector-icons";
-import {Swipeable} from "react-native-gesture-handler";
+import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import {useFocusEffect,useRouter} from "expo-router";
 import {supabase} from "../lib/supabase";
 import { palette } from "../lib/tokens";
@@ -84,7 +84,7 @@ export default function NotificationsScreen(){
     <ScreenHeader title="알림" onBack={()=>router.back()} right={<Pressable onPress={clearAll} disabled={busy||items.length===0} hitSlop={8} accessibilityRole="button"><Text style={[s.readAll,{color:items.length?palette.brand:palette.sub}]}>모두 지우기</Text></Pressable>}/>
     {loading?<View style={s.center}><ActivityIndicator color={palette.brand}/></View>
     :loadError?<View style={s.center}><View style={s.emptyIcon}><Ionicons name="alert-circle-outline" size={28} color={palette.sub}/></View><Text style={s.emptyTitle}>알림을 불러오지 못했어요</Text><Text style={s.emptyText}>{loadError}</Text><Pressable onPress={()=>void load()} hitSlop={8} accessibilityRole="button"><Text style={s.retry}>다시 시도</Text></Pressable></View>
-    :<FlatList data={items} keyExtractor={x=>x.id} contentContainerStyle={items.length?{paddingBottom:28}:{flexGrow:1}} ListFooterComponent={items.length?<Text style={s.swipeHint}>밀어서 지울 수 있어요</Text>:null} ListEmptyComponent={<View style={s.center}><View style={s.emptyIcon}><Ionicons name="notifications-off-outline" size={28} color={palette.sub}/></View><Text style={s.emptyTitle}>새로운 알림이 없어요</Text><Text style={s.emptyText}>학원 소식, 커뮤니티 댓글, 서비스 안내가 여기에 모여요.</Text></View>} renderItem={({item})=>{const kind=kindOf(item);const unread=!item.read_at;return <Swipeable renderRightActions={()=> <Pressable onPress={()=>void removeItem(item)} style={s.swipeDelete} accessibilityRole="button" accessibilityLabel="알림 삭제"><Text style={s.swipeText}>삭제</Text></Pressable>} overshootRight={false}>
+    :<FlatList data={items} keyExtractor={x=>x.id} contentContainerStyle={items.length?{paddingBottom:28}:{flexGrow:1}} ListFooterComponent={items.length?<Text style={s.swipeHint}>밀어서 지울 수 있어요</Text>:undefined} ListEmptyComponent={<View style={s.center}><View style={s.emptyIcon}><Ionicons name="notifications-off-outline" size={28} color={palette.sub}/></View><Text style={s.emptyTitle}>새로운 알림이 없어요</Text><Text style={s.emptyText}>학원 소식, 커뮤니티 댓글, 서비스 안내가 여기에 모여요.</Text></View>} renderItem={({item})=>{const kind=kindOf(item);const unread=!item.read_at;return <Swipeable renderRightActions={()=> <Pressable onPress={()=>void removeItem(item)} style={s.swipeDelete} accessibilityRole="button" accessibilityLabel="알림 삭제"><Text style={s.swipeText}>삭제</Text></Pressable>} overshootRight={false}>
       <Pressable onPress={()=>void openItem(item)} style={[s.item,{backgroundColor:unread?palette.surfaceMuted:palette.surface}]} accessibilityRole="button" accessibilityLabel={`${kind.label}, ${item.title}${unread?", 읽지 않음":""}`}>
         <View style={s.kindIcon}><Ionicons name={kind.icon} size={20} color={palette.brand}/></View>
         <View style={{flex:1,minWidth:0,gap:4}}>
