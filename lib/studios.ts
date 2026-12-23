@@ -144,7 +144,7 @@ export function invalidateStudioDirectoryCache(): void {
 
 export function searchStudiosByName(query:string, options?:{limit?:number;center?:{latitude:number;longitude:number};bounds?:{north:number;south:number;east:number;west:number}}):Promise<StudioRecord[]> {
   if(!supabase)return Promise.resolve([]);
-  const term=query.trim().replace(/[%_,()]/g," ").replace(/\\s+/g," ").trim();
+  const term=query.trim().replace(/[%_,()]/g," ").replace(/\s+/g," ").trim();
   if(term.length<2)return Promise.resolve([]);
   const resultLimit=Math.max(1,Math.min(10,Math.floor(options?.limit??10)));
   const center=options?.center;
@@ -159,8 +159,8 @@ export function searchStudiosByName(query:string, options?:{limit?:number;center
 
   const request=(async()=>{
     const columns="id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at";
-    const compact=(value:string)=>value.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
-    const variants=[...new Set([term,compact(term),...term.split(/\\s+/).filter(token=>token.length>=2)])];
+    const compact=(value:string)=>value.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
+    const variants=[...new Set([term,compact(term),...term.split(/\s+/).filter(token=>token.length>=2)])];
     const patterns=variants.flatMap(value=>[`name.ilike.%${value}%`,`district.ilike.%${value}%`,`address.ilike.%${value}%`]);
     let data:any[]|null=null;
     const rpcResult=await supabase!.rpc("search_studios",{
