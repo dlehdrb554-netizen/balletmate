@@ -1134,7 +1134,7 @@ export default function Home() {
     const normalized=query.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
     setLiveRemoteStudios([]);
     setLiveClassSearchIds([]);
-    if(!searchFocused||!supabase||query.length<2||backendState==="loading"){
+    if(!searchFocused||!supabase||query.length<2){
       setLiveSearchLoading(false);
       setClassSearchLoading(false);
       return;
@@ -1204,24 +1204,8 @@ export default function Home() {
     const q=query.toLowerCase();
     const regionKey=Object.keys(REGIONAL_SEARCH).sort((a,b)=>b.length-a.length).find(key=>q.includes(key));
     let searchIndex=searchableStudioIndex;
-    // On a cold launch, reuse the in-flight full-directory request instead of
-    // issuing competing name/Kakao queries while the local index is still loading.
-    if(!searchIndex.length&&backendState==="loading"){
-      try{
-        const rows=await fetchStudios();
-        if(requestId!==searchSubmitRequestId.current)return;
-        const mapped=rows.map(mapStudioRecord);
-        searchIndex=mapped.map(studio=>({
-          studio,
-          normalizedName:normalizeStudioSearchText(studio.name),
-          normalizedLocation:normalizeStudioSearchText([studio.address,studio.area].filter(Boolean).join(" "))
-        }));
-        setDirectoryStudios(mapped);
-      }catch(error){
-        if(requestId!==searchSubmitRequestId.current)return;
-        console.warn("Initial directory wait failed; falling back to remote search:",error);
-      }
-    }
+    // Never block a user search on the full directory download.
+    // Use the local index if ready; otherwise query the compact server search immediately.
     const localMatches=rankStudioSearchResults(query,searchIndex
       .filter(entry=>studioMatchesSearchIndex(query,entry)&&!isExcludedStudioSearchResult(entry.studio.name))
       .map(entry=>entry.studio)).slice(0,10);
@@ -2507,7 +2491,7 @@ export default function Home() {
     <View style={styles.content}>
       <View style={styles.mapWrap} onLayout={event=>{const height=Math.round(event.nativeEvent.layout.height);setMapWrapHeight(current=>current===height?current:height);}}>
         <KakaoMap ref={map} initialRegion={region} markers={mapMarkers} selectedId={selected?.id??null} searchedIds={searchedStudioIds} compareIds={compareIds} currentLocation={locationGranted?currentLocation:null} onRegionChangeComplete={handleMapRegionChange} onMarkerPress={handleMapMarkerPress} onUserGesture={handleMapUserGesture} darkMode={isDark} />
-        {view==="map"&&<View pointerEvents="box-none" style={{position:"absolute",left:16,right:64,bottom:mapListSheetCollapsedHeight+8,height:60,alignItems:"center",justifyContent:"center",zIndex:10,elevation:10}}><AdMobBanner/></View>}
+
         {view==="map"&&<>
         {(!hasMapSearchRequested||mapMoved)&&<Pressable style={styles.areaSearch} disabled={areaSearchSubmitting||mapGesturePending} onPress={searchArea} accessibilityRole="button"><Image source={UI_ICONS.refresh} style={[{width:16,height:16},isDark&&{tintColor:"#E4E4E7"}]}/><Text style={styles.areaSearchText}>{areaSearchSubmitting?"검색 중…":mapGesturePending?"지도 이동 중…":"현 지도에서 검색"}</Text></Pressable>}
         {backendState==="error"&&<View style={{position:"absolute",top:12,left:16,right:16,zIndex:5,alignItems:"center",padding:12,borderRadius:12,backgroundColor:isDark?"#302323":"#FFF1F0",borderWidth:1,borderColor:isDark?"#68403D":"#F0C8C4"}}><Text style={{fontSize:12,color:isDark?"#FFDAD6":"#9B302A",textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:8,borderRadius:9,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"700",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></View>}
@@ -2863,6 +2847,9 @@ export default function Home() {
               <Pressable disabled={searchSubmitting} style={[styles.searchSheetSubmit,{backgroundColor:isDark?"#49336B":COLORS.purple,opacity:searchSubmitting?0.75:1}]} onPress={()=>{const q=search.trim();void submitSearch(q);}}>
                 {searchSubmitting?<ActivityIndicator size="small" color="#FFFFFF"/>:<Ionicons name="search" size={17} color="#FFFFFF"/>}<Text style={styles.searchSheetSubmitText}>{searchSubmitting?"검색 중입니다…":`‘${search.trim()}’ 전체 검색`}</Text>
               </Pressable>
+              <View style={{alignItems:"center",justifyContent:"center",paddingTop:8,minHeight:54}}>
+                <AdMobBanner/>
+              </View>
             </>}
           </View>
         </KeyboardAvoidingView>
