@@ -1,3 +1,4 @@
+import { AdMobBanner } from "../components/AdMobBanner";
 import React, {useCallback, useEffect, useRef, useState, useMemo} from "react";
 import * as Clipboard from "expo-clipboard";
 import { getUserErrorMessage } from "../lib/error-utils";
@@ -707,6 +708,7 @@ export default function Community(){
    <Text style={[s.heading,!selected&&{paddingLeft:12}]} numberOfLines={1}>{selected?selected.category:"커뮤니티"}</Text>
    {selected&&<Pressable onPress={()=>setActionTarget({kind:"post",item:selected})} hitSlop={6} style={s.headerIcon} accessibilityRole="button" accessibilityLabel="더보기"><Ionicons name="ellipsis-vertical" size={20} color={isDark?"#FFFFFF":palette.ink}/></Pressable>}
   </View>
+  {!selected&&<View style={{minHeight:54,alignItems:"center",justifyContent:"center",paddingVertical:4}}><AdMobBanner/></View>}
   {selected?
    <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":"height"} keyboardVerticalOffset={Platform.OS==="ios"?insets.top:0}><ScrollView ref={commentDetailScrollRef} onContentSizeChange={()=>{if(commentPhoto||keyboardVisible)requestAnimationFrame(()=>commentDetailScrollRef.current?.scrollToEnd({animated:true}));}} contentContainerStyle={s.detailContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
     <Pressable style={s.postDetail} onLongPress={()=>void copyPostBody(selected)} delayLongPress={400}>
