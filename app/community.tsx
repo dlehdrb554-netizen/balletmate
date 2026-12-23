@@ -708,7 +708,6 @@ export default function Community(){
    <Text style={[s.heading,!selected&&{paddingLeft:12}]} numberOfLines={1}>{selected?selected.category:"커뮤니티"}</Text>
    {selected&&<Pressable onPress={()=>setActionTarget({kind:"post",item:selected})} hitSlop={6} style={s.headerIcon} accessibilityRole="button" accessibilityLabel="더보기"><Ionicons name="ellipsis-vertical" size={20} color={isDark?"#FFFFFF":palette.ink}/></Pressable>}
   </View>
-  {!selected&&<View style={{minHeight:54,alignItems:"center",justifyContent:"center",paddingVertical:4}}><AdMobBanner/></View>}
   {selected?
    <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":"height"} keyboardVerticalOffset={Platform.OS==="ios"?insets.top:0}><ScrollView ref={commentDetailScrollRef} onContentSizeChange={()=>{if(commentPhoto||keyboardVisible)requestAnimationFrame(()=>commentDetailScrollRef.current?.scrollToEnd({animated:true}));}} contentContainerStyle={s.detailContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
     <Pressable style={s.postDetail} onLongPress={()=>void copyPostBody(selected)} delayLongPress={400}>
@@ -774,7 +773,8 @@ export default function Community(){
       {!!item.image_urls?.length&&<ExpoImage source={{uri:item.image_urls[0]}} cachePolicy="memory-disk" contentFit="cover" style={s.rowThumb}/>}
      </Pressable>} ListEmptyComponent={loadError?<View><Text style={s.empty}>게시글을 불러오지 못했습니다.</Text><Pressable onPress={()=>{setLoading(true);loadPosts();}}><Text style={s.openLabel}>다시 시도</Text></Pressable></View>:<Text style={s.empty}>아직 게시글이 없습니다. 첫 추천을 남겨보세요!</Text>}/>
     }
-    <Pressable onPress={openComposer} style={[s.fab,{bottom:4}]} accessibilityRole="button" accessibilityLabel="글쓰기"><Ionicons name="pencil-outline" size={18} color="#FFFFFF"/><Text style={s.fabText}>글쓰기</Text></Pressable>
+    <Pressable onPress={openComposer} style={[s.fab,{bottom:64}]} accessibilityRole="button" accessibilityLabel="글쓰기"><Ionicons name="pencil-outline" size={18} color="#FFFFFF"/><Text style={s.fabText}>글쓰기</Text></Pressable>
+    {!selected&&<View style={{position:"absolute",left:0,right:0,bottom:4,minHeight:54,alignItems:"center",justifyContent:"center",paddingVertical:4}}><AdMobBanner/></View>}
    </>
   }
 
