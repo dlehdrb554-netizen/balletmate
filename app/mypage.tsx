@@ -1,4 +1,3 @@
-import { AdMobBanner } from "../components/AdMobBanner";
 import React,{useEffect,useState,useMemo} from "react";
 import { getUserErrorMessage } from "../lib/error-utils";
 import {ActivityIndicator,Alert,BackHandler,DeviceEventEmitter,Image,KeyboardAvoidingView,Modal,Platform,Pressable,ScrollView,StyleSheet,Switch,Text,TextInput,View,useColorScheme} from "react-native";
@@ -173,8 +172,7 @@ export default function MyPage(){
  </Pressable>;
  if(!authChecked||!user)return <SafeAreaView style={s.safe}><View style={{flex:1,alignItems:"center",justifyContent:"center",gap:8}}><ActivityIndicator color={C.purple}/><Text style={s.rowDesc}>로그인 확인 중…</Text></View></SafeAreaView>;
  return <SafeAreaView style={s.safe}><ScreenHeader title={menu?title:"마이페이지"} onBack={goBack}/>
- <View style={{minHeight:54,alignItems:"center",justifyContent:"center",paddingVertical:4}}><AdMobBanner/></View>
- {!menu?<ScrollView contentContainerStyle={s.scroll}>
+  {!menu?<ScrollView contentContainerStyle={s.scroll}>
   <View style={s.profile}>
    <View style={{flexDirection:"row",alignItems:"center",gap:14}}>
     <Pressable onPress={changeProfilePhoto} disabled={avatarUploading} accessibilityRole="button" accessibilityLabel="프로필 사진 바꾸기">
