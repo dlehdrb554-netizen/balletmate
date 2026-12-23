@@ -1398,6 +1398,31 @@ export default function Home() {
       if(requestId!==searchSubmitRequestId.current)return;
     }
     const mapped:Studio[]=remoteRows.map(mapStudioRecord);
+
+    // Academy-name matches must be shown without waiting for optional class-title lookup.
+    // Class-title matches are merged afterward so they cannot delay the first result.
+    const immediateAcademyMatches=rankStudioSearchResults(query,[...new Map([
+      ...localMatches,...mapped,
+    ].filter(studio=>studioMatchesSearchText(query,studio)&&!isExcludedStudioSearchResult(studio.name))
+      .map(studio=>[studio.id,studio])).values()]);
+    if(immediateAcademyMatches.length){
+      applyMapSearchResults(immediateAcademyMatches.slice(0,10));
+      setSearchSubmitting(false);
+      void (async()=>{
+        const matchingClassIds=await classSearchPromise;
+        if(requestId!==searchSubmitRequestId.current)return;
+        setClassSearchIds(matchingClassIds);
+        const knownIds=new Set([...studios,...directoryStudios,...immediateAcademyMatches].map(studio=>studio.id));
+        const missingClassIds=matchingClassIds.filter(id=>!knownIds.has(id)).slice(0,10);
+        const classRows=missingClassIds.length?(await fetchStudiosByIds(missingClassIds).catch(()=>[])).map(mapStudioRecord):[];
+        if(requestId!==searchSubmitRequestId.current)return;
+        const classOnly=classRows.filter(studio=>matchingClassIds.includes(studio.id)&&!studioMatchesSearchText(query,studio));
+        if(!classOnly.length)return;
+        setSearchMatches(current=>[...new Map([...current,...classOnly].map(studio=>[studio.id,studio])).values()].slice(0,10));
+        setGlobalSearchStudios(current=>[...new Map([...current,...classOnly].map(studio=>[studio.id,studio])).values()].slice(0,10));
+      })().catch(error=>console.warn("Supplemental class title search failed:",error));
+      return;
+    }
     let matchingClassIds:string[]=[];
     let classStudios:Studio[]=[];
     if(supabase&&query.length>=2){
