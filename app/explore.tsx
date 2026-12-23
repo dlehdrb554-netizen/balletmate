@@ -1343,6 +1343,39 @@ export default function Home() {
         website_url:item.websiteUrl||null,source_url:item.sourceUrl||null,source_name:item.sourceName||null,
         is_kakao_live_search:!!item.isKakaoLiveSearch,verified_at:item.verifiedAt||null,
       }));
+
+      // Show matching database results immediately. Kakao and class-title lookups
+      // are supplemental and must never delay the primary academy search result.
+      const immediateDatabaseMatches=rankStudioSearchResults(query,[...new Map([
+        ...localMatches,
+        ...dbResult.rows.map(mapStudioRecord),
+      ].filter(studio=>studioMatchesSearchText(query,studio)&&!isExcludedStudioSearchResult(studio.name))
+        .map(studio=>[studio.id,studio])).values()]);
+      if(immediateDatabaseMatches.length){
+        applyMapSearchResults(immediateDatabaseMatches.slice(0,10));
+        setSearchSubmitting(false);
+        void (async()=>{
+          const [kakaoResult,matchingClassIds]=await Promise.all([kakaoPromise,classSearchPromise]);
+          if(requestId!==searchSubmitRequestId.current)return;
+          setClassSearchIds(matchingClassIds);
+          const mergedRows=mergeKakaoSearchResults(kakaoResult.rows,[...dbResult.rows,...localCandidates]);
+          const kakaoMapped=mergedRows.map(mapStudioRecord);
+          const knownIds=new Set([...studios,...directoryStudios,...immediateDatabaseMatches,...kakaoMapped].map(studio=>studio.id));
+          const missingClassIds=matchingClassIds.filter(id=>!knownIds.has(id)).slice(0,10);
+          const classRows=missingClassIds.length?(await fetchStudiosByIds(missingClassIds).catch(()=>[])).map(mapStudioRecord):[];
+          if(requestId!==searchSubmitRequestId.current)return;
+          const additions=[...kakaoMapped,...classRows].filter(studio=>
+            !isExcludedStudioSearchResult(studio.name)&&
+            (studio.isKakaoLiveSearch||matchingClassIds.includes(studio.id))&&
+            !immediateDatabaseMatches.some(existing=>existing.id===studio.id)
+          );
+          if(!additions.length)return;
+          setSearchMatches(current=>[...new Map([...current,...additions].map(studio=>[studio.id,studio])).values()].slice(0,10));
+          setGlobalSearchStudios(current=>[...new Map([...current,...additions].map(studio=>[studio.id,studio])).values()].slice(0,10));
+        })().catch(error=>console.warn("Supplemental academy search failed:",error));
+        return;
+      }
+
       if(!directoryLoadedRef.current&&dbResult.rows.length){
         const earlyById=new Map<string,any>();
         dbResult.rows.forEach(row=>{if(row?.id)earlyById.set(String(row.id),row);});
