@@ -1178,7 +1178,7 @@ export default function Home() {
       }
     })();
     return()=>{active=false;};
-  },[debouncedLiveSearch,searchFocused,searchableStudioIndex,backendState]);
+  },[debouncedLiveSearch,searchFocused,searchableStudioIndex]);
   const submitSearch=async(queryOverride?:string)=>{
     const openedFromSearchOverlay=searchFocused||searchOverlayCardBackRef.current;
     if(openedFromSearchOverlay)searchOverlayCardBackRef.current=true;
@@ -1203,7 +1203,7 @@ export default function Home() {
     if(requestId!==searchSubmitRequestId.current)return;
     const q=query.toLowerCase();
     const regionKey=Object.keys(REGIONAL_SEARCH).sort((a,b)=>b.length-a.length).find(key=>q.includes(key));
-    let searchIndex=searchableStudioIndex;
+    const searchIndex=searchableStudioIndex;
     // Never block a user search on the full directory download.
     // Use the local index if ready; otherwise query the compact server search immediately.
     const localMatches=rankStudioSearchResults(query,searchIndex
