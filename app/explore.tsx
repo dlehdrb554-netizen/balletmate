@@ -1296,6 +1296,7 @@ export default function Home() {
     // the remaining exact matches so the first cached row cannot hide other results.
     if(localMatches.length){
       applyMapSearchResults(localMatches);
+      setSearchSubmitting(false);
       if(directoryLoadedRef.current){
         setSearchSubmitting(false);
         void searchStudioIdsByClassName(query).then(async ids=>{
