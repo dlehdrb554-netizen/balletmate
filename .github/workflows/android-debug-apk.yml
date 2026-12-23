@@ -97,8 +97,8 @@ jobs:
           ./gradlew :app:dependencyInsight --configuration releaseRuntimeClasspath --dependency androidx.room:room-runtime | tee /tmp/room-dependency.txt
           ./gradlew :app:dependencyInsight --configuration releaseRuntimeClasspath --dependency androidx.startup:startup-runtime
           grep -q 'androidx.work:work-runtime:2.12.0' /tmp/workmanager-dependency.txt
-          grep -q 'androidx.room:room-runtime:2.8.5' /tmp/room-dependency.txt
-          echo "Verified WorkManager 2.12.0 and Room 2.8.5 are selected."
+          grep -q 'androidx.room:room-runtime:2.7.0' /tmp/room-dependency.txt
+          echo "Verified WorkManager 2.12.0 and Room 2.7.0 are selected."
 
       - name: Verify AdMob app ID and UMP R8 rule
         run: |
