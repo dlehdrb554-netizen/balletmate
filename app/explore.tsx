@@ -1299,9 +1299,6 @@ export default function Home() {
         console.warn("Class title search failed:",error);
         return [] as string[];
       });
-      const dbResult=await dbPromise;
-      logSearchTiming("database-result-consumed",{count:dbResult.rows.length});
-      if(requestId!==searchSubmitRequestId.current)return;
       const localCandidates=localMatches.map(item=>({
         id:item.id,name:item.name,latitude:item.lat,longitude:item.lng,
         district:item.area,address:item.address||null,phone:item.phone||null,
@@ -1311,6 +1308,26 @@ export default function Home() {
         website_url:item.websiteUrl||null,source_url:item.sourceUrl||null,source_name:item.sourceName||null,
         is_kakao_live_search:!!item.isKakaoLiveSearch,verified_at:item.verifiedAt||null,
       }));
+
+      // Let a fast Kakao response publish list-only suggestions immediately,
+      // instead of waiting for the independent database RPC to finish first.
+      // If the database later returns canonical rows, those replace this preview.
+      let databaseResultReady=false;
+      void kakaoPromise.then(kakaoResult=>{
+        if(requestId!==searchSubmitRequestId.current||databaseResultReady||kakaoResult.error||!kakaoResult.rows.length)return;
+        const earlyRows=rankStudioSearchResults(query,
+          mergeKakaoSearchResults(kakaoResult.rows,localCandidates).map(mapStudioRecord)
+            .filter(studio=>!isExcludedStudioSearchResult(studio.name)));
+        if(!earlyRows.length)return;
+        logSearchTiming("kakao-early-results-ready",{count:earlyRows.length});
+        applyMapSearchResults(earlyRows.slice(0,10));
+        setSearchSubmitting(false);
+      }).catch(error=>console.warn("Early Kakao search publish failed:",error));
+
+      const dbResult=await dbPromise;
+      databaseResultReady=true;
+      logSearchTiming("database-result-consumed",{count:dbResult.rows.length});
+      if(requestId!==searchSubmitRequestId.current)return;
 
       // Show matching database results immediately. Kakao and class-title lookups
       // are supplemental and must never delay the primary academy search result.
