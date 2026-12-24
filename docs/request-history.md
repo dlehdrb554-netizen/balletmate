@@ -724,3 +724,12 @@
 - 추가 CI 수정: Expo Router의 `useNavigation` 타입이 현재 루트 navigator 이벤트 맵에서 `beforeRemove`를 노출하지 않아 TS2345 발생. 런타임 이벤트 이름은 유지하고 해당 navigation 객체에 한해 listener 등록부를 좁게 캐스팅해 타입 오류를 제거. 커밋 `2a6b05c9`. 해당 커밋 CI 재검증 대기.
 
 - 추가 회귀 스크립트 보정: 실제 코드의 타입 단언 `(navigation as any).addListener(...)`와 assertion의 검색 문자열이 불일치해 정적 검사만 실패. 런타임 구현 변경 없이 `addListener("beforeRemove"`를 기준으로 검사하도록 수정. CI에서 Kakao/검색 ranking/엄격 검색 테스트는 통과한 뒤 해당 assertion에서 실패한 로그 확인. 커밋 `38951576`.
+
+
+## 2026-12-24 — 검색 화면 전환 경쟁 조건 제거
+- 원인 확인: 검색 제출 직후 Search 화면이 `DeviceEventEmitter`를 동기 발행하고 Explore가 즉시 큐를 소비한 뒤 다음 프레임에 검색을 시작했다. 이 시점은 `router.back()`의 화면 전환 및 Explore 포커스 복귀 완료를 보장하지 않는다. 포커스 기반 큐 소비도 동시에 유지되어 전달 경로가 두 개로 중복되어 있었다.
+- 수정: 검색 화면은 요청 큐에 검색어를 동기 저장한 뒤 `router.back()`만 수행한다. Explore는 기존 `useFocusEffect`에서 포커스가 실제 복귀한 뒤 큐를 한 번 소비하고 검색을 시작한다. 조기 이벤트 경로를 제거해 화면 전환과 검색 실행의 순서를 단일화했다.
+- 추가 수정: Search 화면이 Stack에서 재사용될 때 이전 검색어 및 `submittingRef` 잠금이 남지 않도록 화면 포커스 때 초기화한다. `initialQuery`가 없으면 검색어도 명시적으로 빈 문자열로 초기화한다.
+- Supabase 검색 함수, 좌표 미전송 정책, 검색 RPC 인자, Kakao 보조 검색, 수업명 검색, 지도 WebView 생명주기, 검색 결과 표시 로직은 변경하지 않았다.
+- 회귀 검사: 즉시 이벤트 발행/수신이 존재하지 않고, 검색 큐 기록 후 뒤로 이동하며, Explore 포커스 시점에만 큐를 소비하는지 검사하도록 갱신.
+- 검증 대기: TypeScript/정적 회귀검사/Android 빌드 CI 실행 후 결과 확인. 실제 단말에서 키보드 제출, 검색 버튼, 최근 검색, 뒤로가기 재진입을 포함한 반복 테스트 필요.
