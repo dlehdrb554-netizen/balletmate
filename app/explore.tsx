@@ -1440,18 +1440,6 @@ export default function Home() {
     Alert.alert("검색 결과 없음","학원명이나 지원하는 지역명을 입력해 주세요.");
   };
   const submitSearchRef=useRef(submitSearch);submitSearchRef.current=submitSearch;
-  // The search route emits synchronously before popping. Start on the next frame,
-  // after navigation has returned, instead of relying solely on focus-event timing.
-  useEffect(()=>{
-    const subscription=DeviceEventEmitter.addListener("balletmate:submit-search",()=>{
-      const pending=consumeQueuedSearchRequest();
-      if(!pending)return;
-      searchOverlayCardBackRef.current=true;
-      setSearch(pending.query);
-      requestAnimationFrame(()=>{void submitSearchRef.current(pending.query);});
-    });
-    return()=>subscription.remove();
-  },[]);
   useEffect(()=>{
     const subscription=DeviceEventEmitter.addListener("balletmate:search-overlay-closed",()=>closeSearchOverlay());
     return()=>subscription.remove();
