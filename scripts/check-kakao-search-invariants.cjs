@@ -116,7 +116,7 @@ assert.ok(exploreSource.includes("AsyncStorage.getItem(PENDING_SEARCH_KEY)"), "E
 assert.ok(exploreSource.includes("setTimeout(()=>{if(active)void submitSearchRef.current(query);},80)"), "Search must start after the native-stack transition settles.");
 assert.ok(exploreSource.includes('autoFocus:"false"'), "Returning from results must not reopen the keyboard over the search overlay.");
 assert.ok(exploreSource.includes('autoFocus:"true"'), "Opening the search overlay from the map must focus the input.");
-assert.ok(exploreSource.includes('if(!searchIndex.length&&backendState==="loading")'), "Text search must reuse an in-flight directory load.");
+assert.ok(exploreSource.includes('if(!directoryLoadedRef.current&&backendState==="loading")'), "Text search must reuse an in-flight directory load even when cached partial matches exist.");
 assert.ok(exploreSource.includes('DeviceEventEmitter.addListener("balletmate:search-overlay-closed"'), "Explore must clear stale overlay query state when the route is removed.");
 assert.ok(searchQueueSource.includes("pendingRequest = { id, query: normalized }"));
 const queueCompiled = ts.transpileModule(searchQueueSource, {
