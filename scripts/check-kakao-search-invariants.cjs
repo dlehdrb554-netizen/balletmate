@@ -112,7 +112,16 @@ assert.ok(searchScreenSource.includes("queueSearchRequest(normalized)"), "Search
 assert.ok(exploreSource.includes("consumeQueuedSearchRequest()"), "Explore must consume a queued request after regaining focus.");
 assert.ok(exploreSource.includes("const pending=consumeQueuedSearchRequest();"), "Search must be dispatched from the map screen focus lifecycle.");
 assert.ok(searchQueueSource.includes("pendingRequest = { id, query: normalized }"));
-assert.ok(searchQueueSource.includes(String.raw`replace(/\s+/g, " ")`), "Queued search normalization must collapse whitespace correctly.");
+const queueCompiled = ts.transpileModule(searchQueueSource, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+}).outputText;
+const queueModule = { exports: {} };
+new Function("module", "exports", queueCompiled)(queueModule, queueModule.exports);
+const firstQueuedId = queueModule.exports.queueSearchRequest("  서울   강남  ");
+assert.equal(firstQueuedId, 1);
+assert.deepEqual(queueModule.exports.consumeQueuedSearchRequest(), { id: 1, query: "서울 강남" });
+assert.equal(queueModule.exports.consumeQueuedSearchRequest(), null, "Queued search requests must be consumed once.");
+assert.equal(queueModule.exports.queueSearchRequest("   "), 0, "Empty normalized queries must not be queued.");
 assert.ok(searchQueueSource.includes("pendingRequest = null"), "Queued requests must be consumed exactly once.");
 assert.equal(searchScreenSource.includes("balletmate:submit-search"), false, "The previous fire-before-navigation event handoff must be removed.");
 assert.equal(searchScreenSource.includes("balletmate.pending_search_query"), false);
