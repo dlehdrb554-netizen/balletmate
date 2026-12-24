@@ -133,8 +133,8 @@ assert.ok(searchQueueSource.includes("pendingRequest = null"), "Queued requests 
 assert.ok(exploreSource.includes("areaSearchRequestId.current++"), "A text search must invalidate any in-flight viewport search.");
 assert.ok(exploreSource.includes("searchSubmitRequestId.current++"), "A viewport search must invalidate any in-flight text search.");
 assert.ok(exploreSource.includes(".slice(0,120)"), "WebView marker payload must be bounded while preserving the full list result set.");
-assert.equal(searchScreenSource.includes("balletmate.pending_search_query"), false);
-assert.equal(exploreSource.includes("balletmate.pending_search_query"), false);
+assert.ok(searchScreenSource.includes("balletmate.pending_search_query"));
+assert.ok(exploreSource.includes("balletmate.pending_search_query"));
 assert.equal(/liveSearchMatches|debouncedLiveSearch|liveRemoteStudios|liveClassSearchIds|liveClassSearchRequestId/.test(exploreSource), false);
 
 const mapTagIndex = exploreSource.indexOf("<KakaoMap ref={map}");
