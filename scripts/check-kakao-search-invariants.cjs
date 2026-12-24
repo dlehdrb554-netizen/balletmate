@@ -104,33 +104,16 @@ assert.equal(studioMatchesSearchText("서울 강서구", { name: "발레학원",
 console.log("Strict search invariants passed: exact academy name, region substring and multi-token region.");
 
 const exploreSource = fs.readFileSync(path.join(__dirname, "..", "app", "explore.tsx"), "utf8");
-const searchScreenSource = fs.readFileSync(path.join(__dirname, "..", "app", "search.tsx"), "utf8");
 const mapSource = fs.readFileSync(path.join(__dirname, "..", "components", "KakaoMap.tsx"), "utf8");
 
-const searchQueueSource = fs.readFileSync(path.join(__dirname, "..", "lib", "searchRequestQueue.ts"), "utf8");
-assert.ok(searchScreenSource.includes("queueSearchRequest(normalized)"), "Search screen must queue the query synchronously before popping.");
-assert.equal(searchScreenSource.includes("PENDING_SEARCH_KEY"), false, "Search handoff must not wait for persistent storage.");
-assert.ok(searchScreenSource.includes("BackHandler.addEventListener"), "Android system back must explicitly close the search route.");
-assert.ok(searchScreenSource.includes('DeviceEventEmitter.emit("balletmate:search-overlay-closed")'), "Explicit overlay close must clear Explore's search state.");
-assert.ok(exploreSource.includes("const pending=consumeQueuedSearchRequest();"), "Explore must consume the queued query once after regaining focus.");
-assert.ok(exploreSource.includes("requestAnimationFrame(()=>{void submitSearchRef.current(pending.query);})"), "Search must dispatch on the next UI frame after focus.");
-assert.ok(exploreSource.includes('autoFocus:"false"'), "Returning from results must not reopen the keyboard over the search overlay.");
-assert.ok(exploreSource.includes('autoFocus:"true"'), "Opening the search overlay from the map must focus the input.");
-assert.ok(exploreSource.includes('initialQuery:committedSearch||search||""'), "Opening a fresh search route must explicitly clear stale initialQuery params.");
+assert.ok(exploreSource.includes("setSearchFocused(true);"), "Search must open as an in-place Explore modal, not a separate route.");
+assert.ok(exploreSource.includes("setSearchOverlayAutoFocus(true);"), "Opening search from the map must focus the input.");
+assert.ok(exploreSource.includes("setSearchOverlayAutoFocus(false);"), "Returning from results must keep the keyboard hidden.");
+assert.ok(exploreSource.includes("<TextInput ref={searchInputRef} autoFocus={searchOverlayAutoFocus}"), "Search modal must control autofocus by entry path.");
+assert.equal(exploreSource.includes('pathname:"/search"'), false, "Explore search must not navigate through a second route.");
+assert.equal(exploreSource.includes("consumeQueuedSearchRequest"), false, "Explore search must not use an inter-screen handoff queue.");
 assert.equal(exploreSource.slice(exploreSource.indexOf("const submitSearch=async"),exploreSource.indexOf("const submitSearchRef")).includes("loadAcademyDirectory()"), false, "Text search must not trigger or await the full viewport directory fetch.");
 assert.ok(exploreSource.includes('DeviceEventEmitter.addListener("balletmate:search-overlay-closed"'), "Explore must clear stale overlay query state when the route is removed.");
-assert.ok(searchQueueSource.includes("pendingRequest = { id, query: normalized }"));
-const queueCompiled = ts.transpileModule(searchQueueSource, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-}).outputText;
-const queueModule = { exports: {} };
-new Function("module", "exports", queueCompiled)(queueModule, queueModule.exports);
-const firstQueuedId = queueModule.exports.queueSearchRequest("  서울   강남  ");
-assert.equal(firstQueuedId, 1);
-assert.deepEqual(queueModule.exports.consumeQueuedSearchRequest(), { id: 1, query: "서울 강남" });
-assert.equal(queueModule.exports.consumeQueuedSearchRequest(), null, "Queued search requests must be consumed once.");
-assert.equal(queueModule.exports.queueSearchRequest("   "), 0, "Empty normalized queries must not be queued.");
-assert.ok(searchQueueSource.includes("pendingRequest = null"), "Queued requests must be consumed exactly once.");
 assert.ok(exploreSource.includes("areaSearchRequestId.current++"), "A text search must invalidate any in-flight viewport search.");
 assert.ok(exploreSource.includes("searchSubmitRequestId.current++"), "A viewport search must invalidate any in-flight text search.");
 assert.ok(exploreSource.includes(".slice(0,120)"), "WebView marker payload must be bounded while preserving the full list result set.");
@@ -144,6 +127,15 @@ assert.ok(mapTagIndex >= 0 && mapOnlyUiIndex > mapTagIndex, "KakaoMap must remai
 assert.equal(exploreSource.includes("searchStudiosByName(query,{limit:10,center:"), false, "Text search must not send map coordinates to Supabase.");
 assert.ok(mapSource.includes("const html = useMemo(() => buildHtml(lastRegionRef.current, darkMode), []);"), "Kakao WebView document must remain stable across renders.");
 
+const closeSearchStart = exploreSource.indexOf("const closeSearchOverlay=useCallback");
+const closeSearchEnd = exploreSource.indexOf("const restoreSearchOverlay",closeSearchStart);
+const closeSearchBlock = exploreSource.slice(closeSearchStart,closeSearchEnd);
+assert.ok(closeSearchBlock.includes('setSearch("");') && closeSearchBlock.includes('setCommittedSearch("");'), "Closing the search modal must clear both input and committed query.");
+assert.ok(closeSearchBlock.includes("setSearchMatches([])") && closeSearchBlock.includes("setGlobalSearchStudios([])"), "Closing the search modal must clear stale results.");
+const restoreSearchStart = exploreSource.indexOf("const restoreSearchOverlay=()=>");
+const restoreSearchEnd = exploreSource.indexOf("const closeRegionSearch",restoreSearchStart);
+const restoreSearchBlock = exploreSource.slice(restoreSearchStart,restoreSearchEnd);
+assert.ok(restoreSearchBlock.includes("setSearchOverlayAutoFocus(false)") && restoreSearchBlock.includes("setSearchFocused(true)"), "Back from results must restore query without reopening keyboard.");
 const submitSearchStart = exploreSource.indexOf("const submitSearch=async");
 const submitSearchEnd = exploreSource.indexOf("const submitSearchRef", submitSearchStart);
 assert.ok(submitSearchStart >= 0 && submitSearchEnd > submitSearchStart, "Search submit handler must exist.");
