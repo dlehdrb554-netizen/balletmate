@@ -645,4 +645,13 @@
 - [ ] 지도 WebView mount/unmount 및 재로딩 여부 계측
 - [ ] 광고 로드/실패/재진입 후 글쓰기 버튼과 겹치지 않는지 실기기 확인
 
+
+## 2026-12-24 — CI 실패 원인 확인 및 회귀 스크립트 수정
+
+- 최신 TypeScript CI(`45ef9547`, run `51555320430`) 실패 로그 확인.
+- 실패 단계는 `npx tsc --noEmit`; 앱 검색 코드가 아니라 `scripts/check-kakao-search-invariants.cjs:135`에서 잘못 삽입된 문자 리터럴 `\\n\\n` 및 정규식 이스케이프 때문에 TS1127 Invalid character가 발생.
+- 해당 줄을 별도 `communitySource` 변수와 단순 문자열 `includes()` assertion으로 교체해 파서 오류 원인을 제거.
+- 수정 커밋: `655cd7df`.
+- 수정 커밋 CI 재실행 결과는 아직 대기 중. TypeScript/회귀 검사/Android APK 성공으로 간주하지 않음.
+
 **마지막 갱신:** 2026-12-24
