@@ -3,7 +3,7 @@ import {Alert,DeviceEventEmitter,FlatList,Keyboard,Pressable,StyleSheet,Text,Tex
 import {SafeAreaView,useSafeAreaInsets} from "react-native-safe-area-context";
 import {Ionicons} from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import {useLocalSearchParams,useNavigation,useRouter} from "expo-router";
+import {useFocusEffect,useLocalSearchParams,useNavigation,useRouter} from "expo-router";
 import { palette } from "../lib/tokens";
 import { queueSearchRequest } from "../lib/searchRequestQueue";
 
@@ -31,7 +31,16 @@ export default function SearchScreen(){
    setRecent(Array.isArray(parsed)?parsed.filter((item:any)=>typeof item==="string").slice(0,MAX_RECENT):[]);
   }catch{setRecent([]);}
  },[]);
- useEffect(()=>{void loadRecent();if(params.initialQuery)setKeyword(String(params.initialQuery));const timer=setTimeout(()=>inputRef.current?.focus(),220);return()=>clearTimeout(timer);},[loadRecent,params.initialQuery]);
+ useEffect(()=>{void loadRecent();},[loadRecent]);
+ useFocusEffect(useCallback(()=>{
+  // A Stack route can be reused. Never carry a previous submission lock or query
+  // into a newly opened search session.
+  submittingRef.current=false;
+  setSubmitting(false);
+  setKeyword(params.initialQuery?String(params.initialQuery):"");
+  const timer=setTimeout(()=>inputRef.current?.focus(),220);
+  return()=>clearTimeout(timer);
+ },[params.initialQuery]));
  useEffect(()=>(navigation as any).addListener("beforeRemove",()=>{if(!submittingRef.current)DeviceEventEmitter.emit("balletmate:search-overlay-closed");}),[navigation]);
 
  const saveSearch=async(value:string)=>{
@@ -51,9 +60,9 @@ export default function SearchScreen(){
   Keyboard.dismiss();
   // Search must not wait for AsyncStorage. The mounted Explore screen receives this event directly.
   void saveSearch(normalized).catch(error=>console.warn("Recent search save failed:",error));
-  const requestId=queueSearchRequest(normalized);
-  if(!requestId){submittingRef.current=false;setSubmitting(false);return;}
-  DeviceEventEmitter.emit("balletmate:submit-search",requestId);
+  if(!queueSearchRequest(normalized)){submittingRef.current=false;setSubmitting(false);return;}
+  // Queue synchronously, then let Explore consume only after it regains focus.
+  // Do not dispatch a second, pre-transition event from this route.
   router.back();
  };
  const deleteOne=async(value:string)=>{
