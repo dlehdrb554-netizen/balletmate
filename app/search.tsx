@@ -44,8 +44,8 @@ export default function SearchScreen(){
    return;
   }
   let active=true;
+  setSuggestionsLoading(true);
   const timer=setTimeout(()=>{
-   setSuggestionsLoading(true);
    void searchStudiosByName(query,{limit:8}).then(rows=>{
     if(active&&requestId===suggestionRequestRef.current)setSuggestions(rows);
    }).catch(error=>{
@@ -109,6 +109,7 @@ export default function SearchScreen(){
   </View>
   <View style={styles.sectionHeader}>
    <Text style={[styles.sectionTitle,{color:palette.ink}]}>{keyword.trim().length>=2?"학원 검색 추천":"최근 검색"}</Text>
+   {keyword.trim().length>=2&&suggestionsLoading&&<ActivityIndicator size="small" color={palette.brand}/>}
    {keyword.trim().length<2&&recent.length>0&&<Pressable onPress={()=>Alert.alert("최근 검색어 전체 삭제","최근 검색어를 모두 삭제할까요?",[{text:"취소",style:"cancel"},{text:"전체 삭제",style:"destructive",onPress:()=>void deleteAll()}])}><Text style={{fontSize:13,fontWeight:"500",color:palette.sub}}>전체 삭제</Text></Pressable>}
   </View>
   {keyword.trim().length>=2?<>
