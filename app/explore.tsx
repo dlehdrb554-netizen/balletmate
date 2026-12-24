@@ -237,6 +237,7 @@ export default function Home() {
   const [regionSearchCandidates,setRegionSearchCandidates]=useState<{key:string;label:string;studios:Studio[];center:Region}[]>([]);
   const [regionSearchOpen,setRegionSearchOpen]=useState(false);
   const [searchSubmitting,setSearchSubmitting]=useState(false);
+  const [searchKeyboardVisible,setSearchKeyboardVisible]=useState(false);
   const areaSearchRequestId=useRef(0);
   const searchSubmitRequestId=useRef(0);
   const [pendingMapTarget,setPendingMapTarget]=useState<Region|null>(null);
@@ -250,6 +251,12 @@ export default function Home() {
   const view: "map"|"list"|"favorites" = routeParams.view==="favorites" ? "favorites" : routeParams.view==="list" ? "list" : "map";
   // While the list sheet is raised it covers the floating tab bar (Figma ②·③); tell the root layout to hide it.
   const mapListSheetCovering=view==="map"&&mapListSheetRaised;
+  useEffect(()=>{
+    const show=Keyboard.addListener("keyboardDidShow",()=>setSearchKeyboardVisible(true));
+    const hide=Keyboard.addListener("keyboardDidHide",()=>setSearchKeyboardVisible(false));
+    return()=>{show.remove();hide.remove();};
+  },[]);
+
   useFocusEffect(useCallback(()=>{
     DeviceEventEmitter.emit("balletmate:map-sheet-raised",mapListSheetCovering);
     return()=>{DeviceEventEmitter.emit("balletmate:map-sheet-raised",false);};
@@ -2881,7 +2888,7 @@ export default function Home() {
       <View style={styles.searchSheetShade}>
         <Pressable style={StyleSheet.absoluteFill} onPress={closeSearchOverlay}/>
         <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={styles.searchSheetKeyboard}>
-          <View style={[styles.searchSheet,{backgroundColor:isDark?"#17151D":"#FFFFFF",paddingTop:insets.top+10,paddingBottom:search.trim()?Math.max(116,insets.bottom+116):Math.max(16,insets.bottom+12)}]}>
+          <View style={[styles.searchSheet,{backgroundColor:isDark?"#17151D":"#FFFFFF",paddingTop:insets.top+10,paddingBottom:search.trim()&&!searchKeyboardVisible?Math.max(116,insets.bottom+116):Math.max(16,insets.bottom+12)}]}>
             <View style={styles.searchSheetHandle}/>
             <View style={styles.searchSheetHeader}>
               <View style={[styles.searchOverlayInputBox,{backgroundColor:isDark?"#24212C":"#FFFFFF",borderColor:isDark?"#514568":"#E1DFEA"}]}>
@@ -2913,7 +2920,7 @@ export default function Home() {
                 {searchSubmitting?<ActivityIndicator size="small" color="#FFFFFF"/>:<Ionicons name="search" size={17} color="#FFFFFF"/>}<Text style={styles.searchSheetSubmitText}>{searchSubmitting?"검색 중입니다…":`‘${search.trim()}’ 전체 검색`}</Text>
               </Pressable>
             </>}
-            {search.trim()&&<View pointerEvents="box-none" style={{position:"absolute",left:0,right:0,bottom:Math.max(4,insets.bottom),height:100,alignItems:"center",justifyContent:"center"}}>
+            {search.trim()&&!searchKeyboardVisible&&<View pointerEvents="box-none" style={{position:"absolute",left:0,right:0,bottom:Math.max(4,insets.bottom),height:100,alignItems:"center",justifyContent:"center"}}>
               <AdMobBanner/>
             </View>}
           </View>
