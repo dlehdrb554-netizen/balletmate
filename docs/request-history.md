@@ -709,3 +709,14 @@
 - 검증 항목: 연속 공백 정규화, 요청 ID 발급, 요청 1회 소비, 두 번째 소비 시 null, 공백 입력 거부.
 - 수정 커밋: `f22fc808b249cfb60a46764e4458a9a581d56764`.
 - 이전 커밋 `4c1d3996` 기준 CI 전체 성공: TypeScript, Kakao 경계 불변조건, RN raw text, Expo Doctor, Supabase Edge Function Deno check 모두 통과. 단, 이번 런타임 검사 추가 커밋은 새 CI 확인 전.
+
+
+## 2026-12-24 — 검색 다중 탭·뒤로가기 초기화·현 지도 검색 렉·광고 버튼 위치 통합 수정
+- 사용자 재현 증상: 검색 버튼을 2~3회 눌러야 실행, 결과에서 두 번 뒤로가기 후 검색어가 남는 경우, 현 지도 검색 직후 오버레이 검색 시 심한 정체, 글쓰기 버튼이 광고보다 과도하게 위에 위치.
+- 검색 요청 전달: `app/search.tsx`에서 요청 큐 기록 직후 `balletmate:submit-search` 이벤트를 동기 발행. `app/explore.tsx`는 이벤트를 즉시 수신해 큐를 한 번 소비하고 다음 프레임에 검색을 실행. 기존 포커스 복귀 소비는 이벤트 전달 누락 시 fallback으로 유지.
+- 뒤로가기 초기화: Search 화면의 navigation `beforeRemove`에서 사용자가 직접 닫는 경우에만 닫힘 이벤트 발행. 검색 제출로 pop되는 경우는 제외. Explore는 `closeSearchOverlay`를 실행해 검색어/오버레이 결과/요청 상태를 초기화.
+- 현 지도 검색과 텍스트 검색의 경합 차단: 새 텍스트 검색은 진행 중 viewport 검색 ID를 무효화하고, 새 viewport 검색은 진행 중 텍스트/수업명 검색 ID를 무효화. viewport 검색 중복 호출도 조기 차단.
+- WebView 부하 제한: 지도 마커 전달을 최대 120개로 제한하되 검색 결과 리스트의 전체 데이터는 유지. 대량 marker JSON 전달과 Kakao WebView 업데이트로 인한 UI 정체를 줄이기 위한 조치.
+- 광고/FAB: `AdMobBanner`가 실제 렌더된 adaptive banner 높이를 `onLayout`으로 보고. 커뮤니티 글쓰기 버튼의 bottom을 `bannerHeight + 12dp`로 계산해 배너 바로 위 8dp 간격으로 배치. 기존 임의 140dp 고정값 제거.
+- 회귀 검사: 검색 handoff 이벤트, beforeRemove 초기화, 검색/현지도 검색 상호 취소, 지도 마커 상한, 실제 배너 높이 기반 FAB 위치를 정적 검사에 추가.
+- 주의: 코드/정적 검사만으로 실제 기기 탭 응답, 검색 체감 속도, adaptive banner 실제 높이의 화면 배치는 확정하지 않음. CI와 Android 빌드 확인 후 기기 검증이 필요.
