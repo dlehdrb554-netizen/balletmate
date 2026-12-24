@@ -144,6 +144,9 @@ assert.ok(submitSearchBlock.includes("listSheetRef.current?.collapse();"), "A ne
 assert.ok(submitSearchBlock.includes("requestAnimationFrame(()=>setTimeout(resolve,0))"), "Search work must yield one UI frame after dismissing the modal keyboard.");
 assert.ok(submitSearchBlock.includes("requestId!==searchSubmitRequestId.current"), "Stale search requests must not overwrite a newer query.");
 assert.ok(submitSearchBlock.includes("void kakaoPromise.then("), "Kakao fallback must resolve asynchronously without blocking the first result.");
+const earlyKakaoPublishIndex=submitSearchBlock.indexOf("Kakao response publish list-only suggestions immediately");
+const databaseAwaitIndex=submitSearchBlock.indexOf("const dbResult=await dbPromise;");
+assert.ok(earlyKakaoPublishIndex>=0&&earlyKakaoPublishIndex<databaseAwaitIndex, "A fast Kakao response must be able to publish before the database RPC completes.");
 assert.ok(submitSearchBlock.includes("void classSearchPromise.then("), "Class-title fallback must resolve independently.");
 assert.equal(submitSearchBlock.includes("const kakaoResult=await kakaoPromise"), false, "Primary search must not await Kakao before publishing results.");
 assert.ok(source.includes("KAKAO_STUDIO_SEARCH_CACHE_MS = 5 * 60_000"), "Repeated identical Kakao searches must use the short-lived memory cache.");
