@@ -225,7 +225,6 @@ export default function Home() {
   const [areaSearchSubmitting,setAreaSearchSubmitting]=useState(false);
   const areaSearchLoadingRef=useRef(false);
   const [search,setSearch]=useState("");
- const [debouncedLiveSearch,setDebouncedLiveSearch]=useState("");
  const [searchFocused,setSearchFocused]=useState(false);
  const [committedSearch,setCommittedSearch]=useState("");
  const [recentSearches,setRecentSearches]=useState<string[]>([]);
@@ -235,8 +234,6 @@ export default function Home() {
   const [classSearchIds,setClassSearchIds]=useState<string[]>([]);
   const [globalSearchStudios,setGlobalSearchStudios]=useState<Studio[]>([]);
   const [searchMatches,setSearchMatches]=useState<Studio[]>([]);
-   const [liveRemoteStudios,setLiveRemoteStudios]=useState<Studio[]>([]);
-   const [liveSearchLoading,setLiveSearchLoading]=useState(false);
   const [regionSearchCandidates,setRegionSearchCandidates]=useState<{key:string;label:string;studios:Studio[];center:Region}[]>([]);
   const [regionSearchOpen,setRegionSearchOpen]=useState(false);
   const [searchSubmitting,setSearchSubmitting]=useState(false);
@@ -831,27 +828,12 @@ export default function Home() {
   // Typing must stay local so each keystroke cannot trigger a database request.
 
   const deferredSearch=useDeferredValue(search);
-  const normalizedLiveQuery=search.trim().toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-  const liveSearchRequestId=useRef(0);
   const mergedStudios=useMemo(()=>[...new Map([...studios,...directoryStudios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()],[studios,directoryStudios,globalSearchStudios]);
   const searchableStudioIndex=useMemo(()=>mergedStudios.map(studio=>({
     studio,
     normalizedName:normalizeStudioSearchText(studio.name),
     normalizedLocation:normalizeStudioSearchText([studio.address,studio.area].filter(Boolean).join(" "))
   })),[mergedStudios]);
-  const liveClassSearchRequestId=useRef(0);
-  const [liveClassSearchIds,setLiveClassSearchIds]=useState<string[]>([]);
-  const liveSearchMatches=useMemo(()=>{
-    if(!normalizedLiveQuery)return [];
-    const localMatches=searchableStudioIndex.filter(entry=>studioMatchesSearchIndex(search,entry)).map(entry=>entry.studio);
-    const classIds=new Set(liveClassSearchIds);
-    const classMatches=classIds.size?mergedStudios.filter(studio=>classIds.has(studio.id)):[];
-    const merged=[...new Map([...localMatches,...liveRemoteStudios,...classMatches].map(studio=>[studio.id,studio])).values()]
-      .filter(studio=>!isExcludedStudioSearchResult(studio.name));
-    const textMatches=rankStudioSearchResults(search,merged);
-    const classOnly=merged.filter(studio=>classIds.has(studio.id)&&!studioMatchesSearchText(debouncedLiveSearch,studio));
-    return [...textMatches,...classOnly.filter(studio=>!textMatches.some(item=>item.id===studio.id))].slice(0,10);
-  },[normalizedLiveQuery,search,searchableStudioIndex,mergedStudios,liveRemoteStudios,liveClassSearchIds]);
   const normalizedSearch=deferredSearch.trim().toLowerCase();
   const mapSearchFilter=committedSearch.trim().toLowerCase();
   const classSearchIdSet=useMemo(()=>new Set(classSearchIds),[classSearchIds]);
@@ -1092,7 +1074,6 @@ export default function Home() {
     // Cancel pending full/live searches before dismissing the overlay so late
     // network responses cannot compete with the back-navigation transition.
     searchSubmitRequestId.current++;
-    liveClassSearchRequestId.current++;
     setSearchSubmitting(false);
     setLiveSearchLoading(false);
     setClassSearchLoading(false);
@@ -1122,63 +1103,6 @@ export default function Home() {
     setRegionSearchOpen(false);
     restoreSearchOverlay();
   };
-  // 짧은 디바운스로 입력 요청을 묶고 로컬 결과는 즉시 표시합니다.
-  useEffect(()=>{
-    const timer=setTimeout(()=>setDebouncedLiveSearch(search),180);
-    return()=>clearTimeout(timer);
-  },[search]);
-  // 입력 중 로컬 인덱스와 서버 학원 검색을 병행하고, 학원 결과가 없을 때 수업명까지 조회합니다.
-  useEffect(()=>{
-    const requestId=++liveClassSearchRequestId.current;
-    const query=debouncedLiveSearch.trim();
-    const normalized=query.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-    setLiveRemoteStudios([]);
-    setLiveClassSearchIds([]);
-    if(!searchFocused||!supabase||query.length<2){
-      setLiveSearchLoading(false);
-      setClassSearchLoading(false);
-      return;
-    }
-    let active=true;
-    const isCurrent=()=>active&&requestId===liveClassSearchRequestId.current;
-    const hasLocalMatches=searchableStudioIndex.some(entry=>studioMatchesSearchText(query,entry.studio));
-    if(hasLocalMatches&&directoryLoadedRef.current){
-      setLiveSearchLoading(false);
-      setClassSearchLoading(false);
-      return()=>{active=false;};
-    }
-    setLiveSearchLoading(true);
-    setClassSearchLoading(false);
-    void (async()=>{
-      try{
-        const rows=await searchStudiosByName(query,{limit:10,center:{latitude:region.latitude,longitude:region.longitude},bounds:{north:region.latitude+region.latitudeDelta/2,south:region.latitude-region.latitudeDelta/2,east:region.longitude+region.longitudeDelta/2,west:region.longitude-region.longitudeDelta/2}});
-        if(!isCurrent())return;
-        const remote=rows.filter(row=>!isExcludedStudioSearchResult(row.name)).map(mapStudioRecord);
-        setLiveRemoteStudios(remote);
-        const hasLocalOrRemote=searchableStudioIndex.some(entry=>studioMatchesSearchText(query,entry.studio))||remote.length>0;
-        if(!hasLocalOrRemote){
-          setClassSearchLoading(true);
-          const ids=await searchStudioIdsByClassName(query);
-          if(!isCurrent())return;
-          setLiveClassSearchIds(ids);
-          if(ids.length){
-            const classRows=await fetchStudiosByIds(ids.slice(0,10));
-            if(!isCurrent())return;
-            const classStudios=classRows.map(mapStudioRecord);
-            setLiveRemoteStudios(current=>[...new Map([...current,...classStudios].map(studio=>[studio.id,studio])).values()].slice(0,10));
-          }
-        }
-      }catch(error){
-        if(isCurrent())console.warn("Live academy search failed:",error);
-      }finally{
-        if(isCurrent()){
-          setLiveSearchLoading(false);
-          setClassSearchLoading(false);
-        }
-      }
-    })();
-    return()=>{active=false;};
-  },[debouncedLiveSearch,searchFocused,searchableStudioIndex]);
   const submitSearch=async(queryOverride?:string)=>{
     const openedFromSearchOverlay=searchFocused||searchOverlayCardBackRef.current;
     if(openedFromSearchOverlay)searchOverlayCardBackRef.current=true;
@@ -1637,15 +1561,12 @@ export default function Home() {
         setAreaSearchSubmitting(false);
         setBackendState(current=>current==="loading"?"empty":current);
       }
-      liveClassSearchRequestId.current++;
       Keyboard.dismiss();
       setSearch("");
       setCommittedSearch("");
       setClassSearchIds([]);
       setGlobalSearchStudios([]);
       setSearchMatches([]);
-      setLiveRemoteStudios([]);
-      setLiveSearchLoading(false);
       setClassSearchLoading(false);
       setSearchSubmitting(false);
       
@@ -2886,23 +2807,11 @@ export default function Home() {
                 <Pressable onPress={()=>void deleteRecentSearch(item)} hitSlop={10} style={styles.recentSearchDelete}><Ionicons name="close" size={17} color={isDark?"#B9B1C5":COLORS.muted}/></Pressable>
               </View>} ListEmptyComponent={<View style={{alignItems:"center",paddingTop:28}}><Ionicons name="time-outline" size={28} color={COLORS.muted}/><Text style={{fontSize:13,color:isDark?"#B9B1C5":COLORS.muted,marginTop:10}}>최근 검색어가 없습니다.</Text></View>}/>
             </>:<>
-              <View style={styles.liveSearchHeading}>
-                <Text style={{fontSize:13,fontWeight:"700",color:isDark?"#F3EFFA":COLORS.ink}}>{searchSubmitting?"검색 중…":<>검색 결과 <Text style={{color:palette.brand}}>{liveSearchMatches.length}</Text></>}</Text>
-                {(classSearchLoading||liveSearchLoading)&&<ActivityIndicator size="small" color={COLORS.purple}/>}
+              <View style={{paddingHorizontal:20,paddingVertical:18}}>
+                <Text style={{fontSize:12,lineHeight:19,color:isDark?"#B9B1C5":COLORS.muted}}>입력한 검색어는 검색 버튼을 누르면 전체 학원 데이터에서 조회합니다.</Text>
               </View>
-              <FlatList data={liveSearchMatches} keyExtractor={item=>item.id} keyboardShouldPersistTaps="handled" style={{flexGrow:0,flexShrink:1,maxHeight:Math.min(windowHeight*0.52,440)}} contentContainerStyle={{paddingHorizontal:16,paddingBottom:0}} ItemSeparatorComponent={()=><View style={{height:1,backgroundColor:isDark?"#393342":COLORS.line}}/>} ListEmptyComponent={<View style={{paddingHorizontal:20,paddingVertical:18}}><Text style={{fontSize:12,lineHeight:19,color:isDark?"#B9B1C5":COLORS.muted}}>{searchSubmitting||liveSearchLoading?"학원 정보를 검색하고 있어요.":"일치하는 학원이 없습니다. 학원 이름과 지역을 확인하거나 새 학원을 제보해 주세요."}</Text>{!searchSubmitting&&!liveSearchLoading&&<Pressable onPress={()=>{closeSearchOverlay();router.push("/studio-report");}} style={{marginTop:13,minHeight:44,borderRadius:11,backgroundColor:isDark?"#49336B":COLORS.pale,alignItems:"center",justifyContent:"center"}}><Text style={{fontSize:13,fontWeight:"700",color:isDark?"#E0D4FF":COLORS.purple}}>검색되지 않는 학원 등록 제보</Text></Pressable>}</View>} renderItem={({item})=><Pressable style={styles.liveSearchRow} onPress={()=>{
-                const next={latitude:item.lat,longitude:item.lng,latitudeDelta:0.009,longitudeDelta:0.009};
-                setGlobalSearchStudios(liveSearchMatches);setSearchMatches(liveSearchMatches);searchOverlayCardBackRef.current=true;setSearchFocused(false);Keyboard.dismiss();setSelected(item);setAreaLocked(false);setMapMoved(false);setSearchedRegion(next);setRegion(next);setPendingMapTarget(next);enterMap();
-              }}>
-                <View style={styles.liveSearchIcon}><Ionicons name="location-outline" size={18} color={COLORS.purple}/></View>
-                <View style={{flex:1,minWidth:0}}>
-                  <Text numberOfLines={1} style={[styles.searchResultName,{color:isDark?"#F5F1FA":COLORS.ink}]}>{item.name}</Text>
-                  <Text numberOfLines={1} style={[styles.searchResultAddress,{color:isDark?"#B9B1C5":COLORS.muted}]}>{item.address||item.area||"지역 정보 없음"}</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={17} color={isDark?"#A9A2B5":COLORS.muted}/>
-              </Pressable>}/>
               <Pressable onPress={()=>{closeSearchOverlay();router.push({pathname:"/studio-report",params:{academyName:search.trim()}});}} style={{alignSelf:"center",paddingVertical:9,paddingHorizontal:12}}><Text style={{fontSize:11,fontWeight:"700",color:isDark?palette.brandOnDark:COLORS.purple}}>찾는 학원이 없나요? 신규 학원 제보</Text></Pressable>
-              <Pressable disabled={searchSubmitting} style={[styles.searchSheetSubmit,{backgroundColor:isDark?"#49336B":COLORS.purple,opacity:searchSubmitting?0.75:1}]} onPress={()=>{const q=search.trim();void submitSearch(q);}}>
+              <Pressable disabled={searchSubmitting||!search.trim()} style={[styles.searchSheetSubmit,{backgroundColor:isDark?"#49336B":COLORS.purple,opacity:searchSubmitting||!search.trim()?0.75:1}]} onPress={()=>{void submitSearch(search.trim());}}>
                 {searchSubmitting?<ActivityIndicator size="small" color="#FFFFFF"/>:<Ionicons name="search" size={17} color="#FFFFFF"/>}<Text style={styles.searchSheetSubmitText}>{searchSubmitting?"검색 중입니다…":`‘${search.trim()}’ 전체 검색`}</Text>
               </Pressable>
               <View style={{alignItems:"center",justifyContent:"center",paddingTop:8,minHeight:54}}>
