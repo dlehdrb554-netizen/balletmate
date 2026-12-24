@@ -81,6 +81,56 @@ const studioMatchesSearchIndex=(query:string,entry:{normalizedName:string;normal
   const tokens=query.trim().split(/\s+/).map(normalizeStudioSearchText).filter(Boolean);
   return tokens.length>1&&tokens.every(token=>entry.normalizedLocation.includes(token));
 };
+
+type SearchIndexEntry={studio:Studio;normalizedName:string;normalizedLocation:string};
+type SearchOverlayFieldProps={
+  initialValue:string; searchIndex:SearchIndexEntry[]; isDark:boolean;
+  inputRef:React.RefObject<TextInputInstance|null>; styles:any;
+  onValueChange:(value:string)=>void; onSubmit:(query:string)=>void; onCancel:()=>void;
+};
+const SearchOverlayField=React.memo(function SearchOverlayField({
+  initialValue,searchIndex,isDark,inputRef,styles,onValueChange,onSubmit,onCancel
+}:SearchOverlayFieldProps){
+  const [query,setQuery]=useState(initialValue);
+  useEffect(()=>{setQuery(initialValue);},[initialValue]);
+  const suggestions=useMemo(()=>{
+    const needle=normalizeStudioSearchText(query);
+    if(!needle)return [];
+    return searchIndex
+      .filter(entry=>studioMatchesSearchIndex(query,entry)&&!isExcludedStudioSearchResult(entry.studio.name))
+      .sort((a,b)=>Number(b.normalizedName.startsWith(needle))-Number(a.normalizedName.startsWith(needle)))
+      .slice(0,10);
+  },[query,searchIndex]);
+  const changeQuery=(value:string)=>{setQuery(value);onValueChange(value);};
+  const chooseSuggestion=(studio:Studio)=>{changeQuery(studio.name);onSubmit(studio.name);};
+  return <>
+    <View style={styles.searchSheetHeader}>
+      <View style={[styles.searchOverlayInputBox,{backgroundColor:isDark?"#24212C":"#FFFFFF",borderColor:isDark?"#514568":"#E1DFEA"}]}>
+        <Image source={UI_ICONS.search} style={{width:24,height:24}}/>
+        <TextInput ref={inputRef} value={query} onChangeText={changeQuery}
+          onSubmitEditing={()=>{const value=query.trim();if(value)onSubmit(value);}}
+          returnKeyType="search" placeholder="학원명, 지역, 수업명을 검색해보세요"
+          placeholderTextColor={isDark?"#AAA3B5":"#706E7B"}
+          style={[styles.searchOverlayInput,{color:isDark?"#FFFFFF":palette.ink,backgroundColor:"transparent"}]}
+          autoCorrect={false} autoCapitalize="none"/>
+        {!!query&&<Pressable onPress={()=>changeQuery("")} hitSlop={9}><Ionicons name="close-circle" size={19} color={isDark?"#B9B1C5":COLORS.muted}/></Pressable>}
+      </View>
+      <Pressable onPress={onCancel} hitSlop={8} style={styles.searchSheetCancel}><Text style={{fontSize:14,fontWeight:"700",color:isDark?"#D2C5EA":COLORS.purple}}>취소</Text></Pressable>
+    </View>
+    {!!query.trim()&&<FlatList data={suggestions} keyExtractor={item=>item.studio.id}
+      keyboardShouldPersistTaps="always" style={{maxHeight:320,flexGrow:0}}
+      contentContainerStyle={{paddingHorizontal:18,paddingBottom:8}}
+      ItemSeparatorComponent={()=><View style={{height:1,backgroundColor:isDark?"#393342":COLORS.line}}/>}
+      renderItem={({item})=><Pressable onPress={()=>chooseSuggestion(item.studio)}
+        style={{minHeight:52,justifyContent:"center",paddingVertical:8,paddingHorizontal:2}}>
+        <Text numberOfLines={1} style={{fontSize:14,fontWeight:"700",color:isDark?"#F3EFFA":COLORS.ink}}>{item.studio.name}</Text>
+        <Text numberOfLines={1} style={{fontSize:11,marginTop:3,color:isDark?"#B9B1C5":COLORS.muted}}>{item.studio.address||item.studio.area||"지역 정보 없음"}</Text>
+      </Pressable>}
+      ListEmptyComponent={<View style={{paddingHorizontal:4,paddingVertical:18}}><Text style={{fontSize:12,color:isDark?"#B9B1C5":COLORS.muted}}>로컬 데이터에서 일치하는 학원을 찾지 못했어요. 전체 검색을 이용해 주세요.</Text></View>}
+    />}
+  </>;
+});
+
 const mapStudioRecord = (r: StudioRecord): Studio => {
   const hasPublicAddressCoordinates=String(r.source_name||"").includes("주소기반산업지원서비스");
   return {
@@ -225,6 +275,13 @@ export default function Home() {
   const [areaSearchSubmitting,setAreaSearchSubmitting]=useState(false);
   const areaSearchLoadingRef=useRef(false);
   const [search,setSearch]=useState("");
+  const searchInputValueRef=useRef("");
+  const [searchHasText,setSearchHasText]=useState(false);
+  const handleSearchInputChange=useCallback((value:string)=>{
+    searchInputValueRef.current=value;
+    const hasText=!!value.trim();
+    setSearchHasText(current=>current===hasText?current:hasText);
+  },[]);
  const [searchFocused,setSearchFocused]=useState(false);
  const [committedSearch,setCommittedSearch]=useState("");
  const [recentSearches,setRecentSearches]=useState<string[]>([]);
@@ -1079,6 +1136,8 @@ export default function Home() {
     ]);
   };
   const openSearchOverlay=()=>{
+    searchInputValueRef.current=search;
+    setSearchHasText(!!search.trim());
     setSearchFocused(true);
     void loadRecentSearches();
     requestAnimationFrame(()=>searchInputRef.current?.focus());
@@ -1095,6 +1154,8 @@ export default function Home() {
     setAreaSearchSubmitting(false);
     searchOverlayCardBackRef.current=false;
     setSearch("");
+    searchInputValueRef.current="";
+    setSearchHasText(false);
     setCommittedSearch("");
     setSearchMatches([]);
     setClassSearchIds([]);
@@ -1136,9 +1197,11 @@ export default function Home() {
     listSheetRef.current?.collapse();
     // Close the input sheet before async search work; results use their own modal.
     setSearchFocused(false);
-    const query=(queryOverride??search).trim();
+    const query=(queryOverride??searchInputValueRef.current??search).trim();
     setCommittedSearch(query);
-    if(queryOverride!==undefined)setSearch(query);
+    searchInputValueRef.current=query;
+    setSearch(query);
+    setSearchHasText(!!query);
     // A new query must never inherit the previous query's selected academy/results.
     setSelected(null);
     setGlobalSearchStudios([]);
@@ -1212,13 +1275,16 @@ export default function Home() {
       const firstTarget=valid.find(item=>!item.isKakaoLiveSearch);
       setSearchMatches(limitedItems);
       setGlobalSearchStudios(limitedItems);
-      // Use the existing map list sheet as the only search-results surface.
-      listSheetRef.current?.expand();
+      // Enter the map first, then expand the existing sheet after the route/layout
+      // commit. Expanding before the transition can be overwritten by sheet effects.
       setSearchFocused(false);
       setSelected(null);
       setAreaLocked(false);
       setMapMoved(false);
       enterMap();
+      requestAnimationFrame(()=>{
+        if(requestId===searchSubmitRequestId.current)listSheetRef.current?.expand();
+      });
       if(firstTarget){
         const next:Region={latitude:firstTarget.lat,longitude:firstTarget.lng,latitudeDelta:0.018,longitudeDelta:0.018};
         setSearchedRegion(next);
@@ -2905,17 +2971,14 @@ export default function Home() {
       <View style={styles.searchSheetShade}>
         <Pressable style={StyleSheet.absoluteFill} onPress={closeSearchOverlay}/>
         <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={styles.searchSheetKeyboard}>
-          <View style={[styles.searchSheet,{backgroundColor:isDark?"#17151D":"#FFFFFF",paddingTop:insets.top+10,paddingBottom:search.trim()&&!searchKeyboardVisible?Math.max(116,insets.bottom+116):Math.max(16,insets.bottom+12)}]}>
+          <View style={[styles.searchSheet,{backgroundColor:isDark?"#17151D":"#FFFFFF",paddingTop:insets.top+10,paddingBottom:searchHasText&&!searchKeyboardVisible?Math.max(116,insets.bottom+116):Math.max(16,insets.bottom+12)}]}>
             <View style={styles.searchSheetHandle}/>
-            <View style={styles.searchSheetHeader}>
-              <View style={[styles.searchOverlayInputBox,{backgroundColor:isDark?"#24212C":"#FFFFFF",borderColor:isDark?"#514568":"#E1DFEA"}]}>
-                <Image source={UI_ICONS.search} style={{width:24,height:24}}/>
-                <TextInput ref={searchInputRef} value={search} onChangeText={setSearch} onSubmitEditing={()=>{const q=search.trim();if(q){Keyboard.dismiss();void submitSearch(q);}}} returnKeyType="search" placeholder="학원명, 지역, 수업명을 검색해보세요" placeholderTextColor={isDark?"#AAA3B5":"#706E7B"} style={[styles.searchOverlayInput,{color:isDark?"#FFFFFF":palette.ink,backgroundColor:"transparent"}]} autoCorrect={false} autoCapitalize="none"/>
-                {!!search&&<Pressable onPress={()=>setSearch("")} hitSlop={9}><Ionicons name="close-circle" size={19} color={isDark?"#B9B1C5":COLORS.muted}/></Pressable>}
-              </View>
-              <Pressable onPress={closeSearchOverlay} hitSlop={8} style={styles.searchSheetCancel}><Text style={{fontSize:14,fontWeight:"700",color:isDark?"#D2C5EA":COLORS.purple}}>취소</Text></Pressable>
-            </View>
-            {!search.trim()?<>
+            <SearchOverlayField initialValue={search} searchIndex={searchableStudioIndex}
+              isDark={isDark} inputRef={searchInputRef} styles={styles}
+              onValueChange={handleSearchInputChange}
+              onSubmit={query=>{Keyboard.dismiss();void submitSearch(query);}}
+              onCancel={closeSearchOverlay}/>
+            {!searchHasText?<>
               <View style={styles.recentSearchHeader}>
                 <Text style={[styles.recentSearchTitle,{color:isDark?"#F3EFFA":COLORS.ink}]}>최근 검색어</Text>
                 {recentSearches.length>0&&<Pressable onPress={clearAllRecent}><Text style={{fontSize:12,fontWeight:"700",color:isDark?palette.brandOnDark:COLORS.purple}}>전체 삭제</Text></Pressable>}
@@ -2929,15 +2992,12 @@ export default function Home() {
                 <Pressable onPress={()=>void deleteRecentSearch(item)} hitSlop={10} style={styles.recentSearchDelete}><Ionicons name="close" size={17} color={isDark?"#B9B1C5":COLORS.muted}/></Pressable>
               </View>} ListEmptyComponent={<View style={{alignItems:"center",paddingTop:28}}><Ionicons name="time-outline" size={28} color={COLORS.muted}/><Text style={{fontSize:13,color:isDark?"#B9B1C5":COLORS.muted,marginTop:10}}>최근 검색어가 없습니다.</Text></View>}/>
             </>:<>
-              <View style={{paddingHorizontal:20,paddingVertical:18}}>
-                <Text style={{fontSize:12,lineHeight:19,color:isDark?"#B9B1C5":COLORS.muted}}>입력한 검색어는 검색 버튼을 누르면 전체 학원 데이터에서 조회합니다.</Text>
-              </View>
-              <Pressable onPress={()=>{closeSearchOverlay();router.push({pathname:"/studio-report",params:{academyName:search.trim()}});}} style={{alignSelf:"center",paddingVertical:9,paddingHorizontal:12}}><Text style={{fontSize:11,fontWeight:"700",color:isDark?palette.brandOnDark:COLORS.purple}}>찾는 학원이 없나요? 신규 학원 제보</Text></Pressable>
-              <Pressable disabled={searchSubmitting||!search.trim()} style={[styles.searchSheetSubmit,{backgroundColor:isDark?"#49336B":COLORS.purple,opacity:searchSubmitting||!search.trim()?0.75:1}]} onPress={()=>{void submitSearch(search.trim());}}>
-                {searchSubmitting?<ActivityIndicator size="small" color="#FFFFFF"/>:<Ionicons name="search" size={17} color="#FFFFFF"/>}<Text style={styles.searchSheetSubmitText}>{searchSubmitting?"검색 중입니다…":`‘${search.trim()}’ 전체 검색`}</Text>
+              <Pressable onPress={()=>{const query=searchInputValueRef.current.trim();closeSearchOverlay();router.push({pathname:"/studio-report",params:{academyName:query}});}} style={{alignSelf:"center",paddingVertical:9,paddingHorizontal:12}}><Text style={{fontSize:11,fontWeight:"700",color:isDark?palette.brandOnDark:COLORS.purple}}>찾는 학원이 없나요? 신규 학원 제보</Text></Pressable>
+              <Pressable disabled={searchSubmitting||!searchInputValueRef.current.trim()} style={[styles.searchSheetSubmit,{backgroundColor:isDark?"#49336B":COLORS.purple,opacity:searchSubmitting||!searchInputValueRef.current.trim()?0.75:1}]} onPress={()=>{void submitSearch(searchInputValueRef.current.trim());}}>
+                {searchSubmitting?<ActivityIndicator size="small" color="#FFFFFF"/>:<Ionicons name="search" size={17} color="#FFFFFF"/>}<Text style={styles.searchSheetSubmitText}>{searchSubmitting?"검색 중입니다…":`‘${searchInputValueRef.current.trim()}’ 전체 검색`}</Text>
               </Pressable>
             </>}
-            {search.trim()&&!searchKeyboardVisible&&<View pointerEvents="box-none" style={{position:"absolute",left:0,right:0,bottom:Math.max(4,insets.bottom),height:100,alignItems:"center",justifyContent:"center"}}>
+            {searchHasText&&!searchKeyboardVisible&&<View pointerEvents="box-none" style={{position:"absolute",left:0,right:0,bottom:Math.max(4,insets.bottom),height:100,alignItems:"center",justifyContent:"center"}}>
               <AdMobBanner/>
             </View>}
           </View>
