@@ -1482,22 +1482,17 @@ export default function Home() {
     Alert.alert("검색 결과 없음","학원명이나 지원하는 지역명을 입력해 주세요.");
   };
   const submitSearchRef=useRef(submitSearch);submitSearchRef.current=submitSearch;
-  useFocusEffect(useCallback(()=>{
-    let active=true;
-    void AsyncStorage.getItem("balletmate.pending_search_query").then(async keyword=>{
-      if(!active||!keyword?.trim())return;
-      await AsyncStorage.removeItem("balletmate.pending_search_query");
-      if(!active){
-        await AsyncStorage.setItem("balletmate.pending_search_query",keyword);
-        return;
-      }
+  useEffect(()=>{
+    const subscription=DeviceEventEmitter.addListener("balletmate:submit-search",(value:unknown)=>{
+      const keyword=String(value??"").trim();
+      if(!keyword)return;
       searchOverlayCardBackRef.current=true;
-      setSearch(keyword.trim());
+      setSearch(keyword);
       setSearchSubmitting(false);
-      void submitSearchRef.current(keyword.trim());
-    }).catch(()=>{});
-    return()=>{active=false;};
-  },[]));
+      void submitSearchRef.current(keyword);
+    });
+    return()=>subscription.remove();
+  },[]);
   const readLocationPermission=async()=>{
     // Android's PackageManager runtime state is authoritative after process restart.
     let foreground:Location.LocationPermissionResponse|null=null;
