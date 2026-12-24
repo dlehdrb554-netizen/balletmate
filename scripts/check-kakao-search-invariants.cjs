@@ -148,7 +148,8 @@ assert.ok(submitSearchBlock.includes("void classSearchPromise.then("), "Class-ti
 assert.equal(submitSearchBlock.includes("const kakaoResult=await kakaoPromise"), false, "Primary search must not await Kakao before publishing results.");
 assert.ok(source.includes("KAKAO_STUDIO_SEARCH_CACHE_MS = 5 * 60_000"), "Repeated identical Kakao searches must use the short-lived memory cache.");
 assert.ok(exploreSource.includes('bottom:Math.max(4,insets.bottom),height:100'), "Search banner must be anchored at the bottom safe area.");
-assert.ok(exploreSource.includes('paddingBottom:search.trim()?Math.max(116,insets.bottom+116)'), "Search content must reserve space above the bottom banner.");
+assert.ok(exploreSource.includes("search.trim()&&!searchKeyboardVisible&&<View"), "Search banner must not mount while the keyboard is open.");
+assert.ok(exploreSource.includes('paddingBottom:search.trim()&&!searchKeyboardVisible?Math.max(116,insets.bottom+116)'), "Search content must reserve space above the bottom banner.");
 
 assert.ok(exploreSource.includes("if(searchOverlayCardBackRef.current){") && exploreSource.includes("restoreSearchOverlay();"), "Back from search results must restore the same in-place search modal.");
 assert.ok(exploreSource.includes('view==="map"&&searchSubmitting&&<View pointerEvents="none"'), "Remote search must show visible progress on the map.");
