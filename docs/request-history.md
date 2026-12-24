@@ -654,4 +654,28 @@
 - 수정 커밋: `655cd7df`.
 - 수정 커밋 CI 재실행 결과는 아직 대기 중. TypeScript/회귀 검사/Android APK 성공으로 간주하지 않음.
 
+
+## 2026-12-24 — 검색 Flow 응답성 개선 작업
+
+### 사용자 요청
+- 검색 Flow와 검색 속도 최적화를 모두 마친 뒤 종합 점검.
+- 검색 1회 실행, 오버레이 과부하 방지, 기존 기능 유지, KakaoMap/WebView 재마운트 방지를 필수 조건으로 유지.
+
+### 구조 재점검
+- 검색 제출 직후 `submitSearch`가 실행되며 로컬 인덱스 필터링, 지역 주소 그룹화, Supabase/Kakao/수업명 요청을 시작함. 이 시점이 검색 화면 pop/키보드 dismiss 및 지도 화면 전환 애니메이션과 겹칠 수 있었음.
+- 특히 지역 검색 분기는 로컬 학원 전체의 주소를 동기 순회·그룹화하므로 화면 전환과 같은 프레임 구간에 실행되면 저사양/중급 Android에서 UI 정체를 유발할 수 있음.
+- 지도/WebView는 계속 mapWrap 안에 상시 렌더링되고 map-only UI 조건문 바깥에 유지됨.
+
+### 이번 구현
+- `app/explore.tsx`: React Native `InteractionManager.runAfterInteractions`를 사용해 화면 전환/키보드 dismiss 상호작용이 끝난 뒤 로컬 검색 인덱스 처리와 원격 요청을 시작하도록 변경. 새 검색 요청이 그 전에 들어오면 requestId 검사로 이전 작업을 중단.
+- `scripts/check-kakao-search-invariants.cjs`: 검색이 interaction 이후 시작되는지, 오래된 요청이 새 요청 결과를 덮어쓰지 않는지 검사 추가.
+- 검색 데이터 소스, 지역 검색, 수업명 검색, Kakao 실시간 보완 검색, 좌표 미전송 정책 및 KakaoMap 마운트 위치는 변경하지 않음.
+
+### 검증 상태
+- 코드 반영 커밋: `c73f0d27` (interaction 이후 검색 작업), `4f4715fa` (회귀 assertion).
+- GitHub Actions TypeScript/회귀 검사/Android APK 빌드 결과 확인 대기 중.
+- 이 변경은 화면 전환 중 동기 작업이 겹치는 것을 줄이는 응답성 개선이며, 실제 검색 API 지연 자체를 단축했다고 간주하지 않음.
+- Android 실기기에서 첫 검색, 반복 검색, 오버레이 연속 검색, 검색별 latency, KakaoMap/WebView mount/unmount는 아직 검증 전.
+
+
 **마지막 갱신:** 2026-12-24
