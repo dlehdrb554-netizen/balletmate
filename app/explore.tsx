@@ -631,7 +631,7 @@ export default function Home() {
         if(detailStudio){detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);}
         setSelected(null);
         Keyboard.dismiss();
-        listSheetRef.current?.close();
+        listSheetRef.current?.collapse();
         restoreSearchOverlay();
         return true;
       }
@@ -1115,7 +1115,7 @@ export default function Home() {
     Keyboard.dismiss();
     // Remove the previous query's visible result sheet immediately. A new query
     // must never leave stale map results visible while its remote lookup runs.
-    listSheetRef.current?.close();
+    listSheetRef.current?.collapse();
     // Close the input sheet before async search work; results use their own modal.
     setSearchFocused(false);
     const query=(queryOverride??search).trim();
