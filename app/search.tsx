@@ -1,5 +1,5 @@
 import React,{useCallback,useEffect,useRef,useState} from "react";
-import {Alert,FlatList,Keyboard,Pressable,StyleSheet,Text,TextInput, type TextInputInstance,View,useColorScheme} from "react-native";
+import {Alert,DeviceEventEmitter,FlatList,Keyboard,Pressable,StyleSheet,Text,TextInput, type TextInputInstance,View,useColorScheme} from "react-native";
 import {SafeAreaView,useSafeAreaInsets} from "react-native-safe-area-context";
 import {Ionicons} from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -7,7 +7,6 @@ import {useLocalSearchParams,useRouter} from "expo-router";
 import { palette } from "../lib/tokens";
 
 const RECENT_KEY="recent_searches_v1";
-const PENDING_KEY="balletmate.pending_search_query";
 const MAX_RECENT=10;
 
 export default function SearchScreen(){
@@ -42,20 +41,16 @@ export default function SearchScreen(){
   await AsyncStorage.setItem(RECENT_KEY,JSON.stringify(next));
   setRecent(next);
  };
- const submit=async(value=keyword)=>{
+ const submit=(value=keyword)=>{
   const normalized=value.trim().replace(/\s+/g," ").normalize("NFC");
   if(!normalized||submittingRef.current)return;
   submittingRef.current=true;
   setSubmitting(true);
   Keyboard.dismiss();
-  try{
-   await Promise.all([saveSearch(normalized),AsyncStorage.setItem(PENDING_KEY,normalized)]);
-   router.back();
-  }catch{
-   submittingRef.current=false;
-   setSubmitting(false);
-   Alert.alert("검색 저장 실패","검색어를 전달하지 못했습니다. 다시 시도해 주세요.");
-  }
+  // Search must not wait for AsyncStorage. The mounted Explore screen receives this event directly.
+  void saveSearch(normalized).catch(error=>console.warn("Recent search save failed:",error));
+  DeviceEventEmitter.emit("balletmate:submit-search",normalized);
+  router.back();
  };
  const deleteOne=async(value:string)=>{
   const next=recent.filter(item=>item!==value);
