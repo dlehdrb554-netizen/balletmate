@@ -25,7 +25,6 @@ const UI_ICONS={
 };
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect, useLocalSearchParams, useRootNavigationState, useRouter } from "expo-router";
-import { consumeQueuedSearchRequest } from "../lib/searchRequestQueue";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   ActivityIndicator, Animated, AppState, BackHandler, FlatList, Keyboard, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, type ScrollViewInstance, type TextInputInstance, StyleSheet, Text, TextInput, View, Platform, Alert, Image, ToastAndroid, useColorScheme, useWindowDimensions, PanResponder, DeviceEventEmitter, PermissionsAndroid} from "react-native";
@@ -227,6 +226,7 @@ export default function Home() {
   const areaSearchLoadingRef=useRef(false);
   const [search,setSearch]=useState("");
  const [searchFocused,setSearchFocused]=useState(false);
+ const [searchOverlayAutoFocus,setSearchOverlayAutoFocus]=useState(true);
  const [committedSearch,setCommittedSearch]=useState("");
  const [recentSearches,setRecentSearches]=useState<string[]>([]);
  const searchInputRef=useRef<TextInputInstance|null>(null);
@@ -1073,7 +1073,9 @@ export default function Home() {
     ]);
   };
   const openSearchOverlay=()=>{
-    router.push({pathname:"/search",params:{initialQuery:committedSearch||search||"",autoFocus:"true"}});
+    setSearchOverlayAutoFocus(true);
+    setSearchFocused(true);
+    void loadRecentSearches();
   };
   const closeSearchOverlay=useCallback(()=>{
     // Cancel pending full searches before dismissing the overlay so late
@@ -1101,7 +1103,10 @@ export default function Home() {
   const restoreSearchOverlay=()=>{
     if(!searchOverlayCardBackRef.current)return;
     searchOverlayCardBackRef.current=false;
-    router.push({pathname:"/search",params:{initialQuery:committedSearch||search||"",autoFocus:"false"}});
+    // Restore the same mounted search modal and query, but keep the keyboard hidden
+    // so the next Android back press closes the overlay instead of only hiding IME.
+    setSearchOverlayAutoFocus(false);
+    setSearchFocused(true);
   };
   const closeRegionSearch=()=>{
     setRegionSearchOpen(false);
@@ -1441,20 +1446,6 @@ export default function Home() {
     Alert.alert("검색 결과 없음","학원명이나 지원하는 지역명을 입력해 주세요.");
   };
   const submitSearchRef=useRef(submitSearch);submitSearchRef.current=submitSearch;
-  useEffect(()=>{
-    const subscription=DeviceEventEmitter.addListener("balletmate:search-overlay-closed",()=>closeSearchOverlay());
-    return()=>subscription.remove();
-  },[closeSearchOverlay]);
-  useFocusEffect(useCallback(()=>{
-    const pending=consumeQueuedSearchRequest();
-    if(!pending)return;
-    searchOverlayCardBackRef.current=true;
-    setSearch(pending.query);
-    setSearchSubmitting(false);
-    // Explore is focused again and the native-stack pop has started. Dispatch
-    // on the next UI frame; no storage round-trip or arbitrary delay is needed.
-    requestAnimationFrame(()=>{void submitSearchRef.current(pending.query);});
-  },[]));
   const readLocationPermission=async()=>{
     // Android's PackageManager runtime state is authoritative after process restart.
     let foreground:Location.LocationPermissionResponse|null=null;
@@ -2835,7 +2826,7 @@ export default function Home() {
             <View style={styles.searchSheetHeader}>
               <View style={[styles.searchOverlayInputBox,{backgroundColor:isDark?"#24212C":"#FFFFFF",borderColor:isDark?"#514568":"#E1DFEA"}]}>
                 <Image source={UI_ICONS.search} style={{width:24,height:24}}/>
-                <TextInput ref={searchInputRef} autoFocus value={search} onChangeText={setSearch} onSubmitEditing={()=>{const q=search.trim();if(q){Keyboard.dismiss();void submitSearch(q);}}} returnKeyType="search" placeholder="학원명, 지역, 수업명을 검색해보세요" placeholderTextColor={isDark?"#AAA3B5":"#706E7B"} style={[styles.searchOverlayInput,{color:isDark?"#FFFFFF":palette.ink,backgroundColor:"transparent"}]} autoCorrect={false} autoCapitalize="none"/>
+                <TextInput ref={searchInputRef} autoFocus={searchOverlayAutoFocus} value={search} onChangeText={setSearch} onSubmitEditing={()=>{const q=search.trim();if(q){Keyboard.dismiss();void submitSearch(q);}}} returnKeyType="search" placeholder="학원명, 지역, 수업명을 검색해보세요" placeholderTextColor={isDark?"#AAA3B5":"#706E7B"} style={[styles.searchOverlayInput,{color:isDark?"#FFFFFF":palette.ink,backgroundColor:"transparent"}]} autoCorrect={false} autoCapitalize="none"/>
                 {!!search&&<Pressable onPress={()=>setSearch("")} hitSlop={9}><Ionicons name="close-circle" size={19} color={isDark?"#B9B1C5":COLORS.muted}/></Pressable>}
               </View>
               <Pressable onPress={closeSearchOverlay} hitSlop={8} style={styles.searchSheetCancel}><Text style={{fontSize:14,fontWeight:"700",color:isDark?"#D2C5EA":COLORS.purple}}>취소</Text></Pressable>
