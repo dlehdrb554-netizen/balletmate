@@ -115,12 +115,10 @@ assert.ok(exploreSource.includes("<TextInput ref={searchInputRef} value={search}
 assert.equal(exploreSource.includes('pathname:"/search"'), false, "Explore search must not navigate through a second route.");
 assert.equal(exploreSource.includes("consumeQueuedSearchRequest"), false, "Explore search must not use an inter-screen handoff queue.");
 assert.equal(exploreSource.slice(exploreSource.indexOf("const submitSearch=async"),exploreSource.indexOf("const submitSearchRef")).includes("loadAcademyDirectory()"), false, "Text search must not trigger or await the full viewport directory fetch.");
-assert.ok(exploreSource.includes('DeviceEventEmitter.addListener("balletmate:search-overlay-closed"'), "Explore must clear stale overlay query state when the route is removed.");
+assert.equal(exploreSource.includes("balletmate:search-overlay-closed"), false, "In-place modal close must not depend on a cross-route event.");
 assert.ok(exploreSource.includes("areaSearchRequestId.current++"), "A text search must invalidate any in-flight viewport search.");
 assert.ok(exploreSource.includes("searchSubmitRequestId.current++"), "A viewport search must invalidate any in-flight text search.");
 assert.ok(exploreSource.includes(".slice(0,120)"), "WebView marker payload must be bounded while preserving the full list result set.");
-assert.ok(searchScreenSource.includes("queueSearchRequest(normalized)"));
-assert.ok(exploreSource.includes("consumeQueuedSearchRequest()"));
 assert.equal(/liveSearchMatches|debouncedLiveSearch|liveRemoteStudios|liveClassSearchIds|liveClassSearchRequestId/.test(exploreSource), false);
 
 const mapTagIndex = exploreSource.indexOf("<KakaoMap ref={map}");
@@ -143,9 +141,9 @@ const submitSearchEnd = exploreSource.indexOf("const submitSearchRef", submitSea
 assert.ok(submitSearchStart >= 0 && submitSearchEnd > submitSearchStart, "Search submit handler must exist.");
 const submitSearchBlock = exploreSource.slice(submitSearchStart, submitSearchEnd);
 assert.ok(submitSearchBlock.includes("listSheetRef.current?.collapse();"), "A new search must close the previous result sheet before loading.");
-assert.ok(submitSearchBlock.includes("requestAnimationFrame(()=>setTimeout(resolve,0))"), "Search work must yield one UI frame after navigation returns.");
+assert.ok(submitSearchBlock.includes("requestAnimationFrame(()=>setTimeout(resolve,0))"), "Search work must yield one UI frame after dismissing the modal keyboard.");
 assert.ok(submitSearchBlock.includes("requestId!==searchSubmitRequestId.current"), "Stale search requests must not overwrite a newer query.");
-assert.ok(exploreSource.includes("if(searchOverlayCardBackRef.current){") && exploreSource.includes("restoreSearchOverlay();"), "Back from search results must restore the actual search route.");
+assert.ok(exploreSource.includes("if(searchOverlayCardBackRef.current){") && exploreSource.includes("restoreSearchOverlay();"), "Back from search results must restore the same in-place search modal.");
 assert.ok(exploreSource.includes('view==="map"&&searchSubmitting&&<View pointerEvents="none"'), "Remote search must show visible progress on the map.");
 
 const communitySource = fs.readFileSync(path.join(__dirname, "..", "app", "community.tsx"), "utf8");
@@ -154,4 +152,4 @@ assert.ok(communitySource.includes("<AdMobBanner onHeightChange={handleBannerHei
 const adSource = fs.readFileSync(path.join(__dirname, "..", "components", "AdMobBanner.tsx"), "utf8");
 assert.ok(adSource.includes("onLayout={event=>onHeightChange?.(Math.ceil(event.nativeEvent.layout.height))}"), "Adaptive banner must report its actual rendered height.");
 
-console.log("Map/search lifecycle invariants passed: focus-queued single submission, no autocomplete, no map-coordinate query, stable map mount, stale-sheet reset, search-route back navigation, visible loading, and FAB/banner separation.");
+console.log("Map/search lifecycle invariants passed: single in-place modal, one-frame focus, query reset on close, keyboard hidden on restore, no directory wait, no autocomplete, no map-coordinate query, stable map mount, visible loading, and FAB/banner separation.");
