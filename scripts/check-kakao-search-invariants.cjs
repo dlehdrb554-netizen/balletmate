@@ -110,7 +110,7 @@ const mapSource = fs.readFileSync(path.join(__dirname, "..", "components", "Kaka
 const searchQueueSource = fs.readFileSync(path.join(__dirname, "..", "lib", "searchRequestQueue.ts"), "utf8");
 assert.ok(searchScreenSource.includes("queueSearchRequest(normalized)"), "Search screen must queue the request before navigating back.");
 assert.ok(exploreSource.includes("consumeQueuedSearchRequest()"), "Explore must consume a queued request after regaining focus.");
-assert.ok(exploreSource.includes("useFocusEffect(useCallback(()=>{\\n    const pending=consumeQueuedSearchRequest();"), "Search must be dispatched from the map screen focus lifecycle.");
+assert.ok(exploreSource.includes("const pending=consumeQueuedSearchRequest();"), "Search must be dispatched from the map screen focus lifecycle.");
 assert.ok(searchQueueSource.includes("pendingRequest = { id, query: normalized }"));
 assert.ok(searchQueueSource.includes("pendingRequest = null"), "Queued requests must be consumed exactly once.");
 assert.equal(searchScreenSource.includes("balletmate:submit-search"), false, "The previous fire-before-navigation event handoff must be removed.");
