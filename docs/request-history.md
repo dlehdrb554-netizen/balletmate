@@ -733,3 +733,13 @@
 - Supabase 검색 함수, 좌표 미전송 정책, 검색 RPC 인자, Kakao 보조 검색, 수업명 검색, 지도 WebView 생명주기, 검색 결과 표시 로직은 변경하지 않았다.
 - 회귀 검사: 즉시 이벤트 발행/수신이 존재하지 않고, 검색 큐 기록 후 뒤로 이동하며, Explore 포커스 시점에만 큐를 소비하는지 검사하도록 갱신.
 - 검증 대기: TypeScript/정적 회귀검사/Android 빌드 CI 실행 후 결과 확인. 실제 단말에서 키보드 제출, 검색 버튼, 최근 검색, 뒤로가기 재진입을 포함한 반복 테스트 필요.
+
+
+## 2026-12-24 — 검색 전달·뒤로가기·현 지도 검색 경합 재수정
+- 실사용 회귀 확인: 12/24 인메모리 큐 + Explore 포커스 전달로 바꾼 뒤에도 1회 검색 실행이 보장되지 않았고, native-stack의 `beforeRemove` 이벤트에 의존한 오버레이 초기화도 Android 뒤로가기에서 동작하지 않을 수 있었음.
+- 검색 전달을 기존 정상 동작 이력이 있는 AsyncStorage pending-query handoff로 복원. 검색 화면은 pending query 저장 완료 후 pop, Explore는 focus 복귀 후 80ms 뒤 한 번만 소비·실행. 최근 검색 저장은 검색 전달과 분리해 비동기로 처리.
+- Android 뒤로가기는 Search 화면에서 `BackHandler`로 직접 처리하고, 헤더 뒤로가기도 동일한 닫기 함수 사용. 닫기 시 Explore 초기화 이벤트를 명시적으로 발행. native-stack `beforeRemove`에만 의존하지 않음.
+- 검색 결과에서 오버레이 복귀 시 `autoFocus:false`로 열어 키보드가 다음 뒤로가기 입력을 가로채지 않게 함. 지도에서 처음 오버레이를 열 때만 자동 포커스.
+- 현 지도 검색이 전체 디렉터리를 읽는 중에는 텍스트 검색도 기존 `loadAcademyDirectory` 단일 진행 요청을 재사용하고, 별도 DB/Kakao 검색을 동시에 시작하지 않도록 복원.
+- 좌표 미전송 정책, Supabase RPC 인자, 검색 결과 정합성, Kakao 보조 검색, 지도 WebView 마운트 구조는 유지.
+- 검증 대기: 새 CI TypeScript/검색 회귀/Android APK. Android GitHub-hosted emulator smoke test는 이전 실행에서 에뮬레이터 자체가 부팅되지 않아 실패했으며 앱 크래시 실패로 해석하지 않음.
