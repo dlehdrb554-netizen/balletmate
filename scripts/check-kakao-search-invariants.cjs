@@ -107,8 +107,13 @@ const exploreSource = fs.readFileSync(path.join(__dirname, "..", "app", "explore
 const searchScreenSource = fs.readFileSync(path.join(__dirname, "..", "app", "search.tsx"), "utf8");
 const mapSource = fs.readFileSync(path.join(__dirname, "..", "components", "KakaoMap.tsx"), "utf8");
 
-assert.ok(searchScreenSource.includes('DeviceEventEmitter.emit("balletmate:submit-search",normalized)'));
-assert.ok(exploreSource.includes('DeviceEventEmitter.addListener("balletmate:submit-search"'));
+const searchQueueSource = fs.readFileSync(path.join(__dirname, "..", "lib", "searchRequestQueue.ts"), "utf8");
+assert.ok(searchScreenSource.includes("queueSearchRequest(normalized)"), "Search screen must queue the request before navigating back.");
+assert.ok(exploreSource.includes("consumeQueuedSearchRequest()"), "Explore must consume a queued request after regaining focus.");
+assert.ok(exploreSource.includes("useFocusEffect(useCallback(()=>{\\n    const pending=consumeQueuedSearchRequest();"), "Search must be dispatched from the map screen focus lifecycle.");
+assert.ok(searchQueueSource.includes("pendingRequest = { id, query: normalized }"));
+assert.ok(searchQueueSource.includes("pendingRequest = null"), "Queued requests must be consumed exactly once.");
+assert.equal(searchScreenSource.includes("balletmate:submit-search"), false, "The previous fire-before-navigation event handoff must be removed.");
 assert.equal(searchScreenSource.includes("balletmate.pending_search_query"), false);
 assert.equal(exploreSource.includes("balletmate.pending_search_query"), false);
 assert.equal(/liveSearchMatches|debouncedLiveSearch|liveRemoteStudios|liveClassSearchIds|liveClassSearchRequestId/.test(exploreSource), false);
@@ -127,4 +132,4 @@ assert.ok(submitSearchBlock.includes("listSheetRef.current?.collapse();"), "A ne
 assert.ok(exploreSource.includes("if(searchOverlayCardBackRef.current){") && exploreSource.includes("restoreSearchOverlay();"), "Back from search results must restore the actual search route.");
 assert.ok(exploreSource.includes('view==="map"&&searchSubmitting&&<View pointerEvents="none"'), "Remote search must show visible progress on the map.");
 
-console.log("Map/search lifecycle invariants passed: direct submission, no autocomplete, no map-coordinate query, stable map mount, stale-sheet reset, search-route back navigation, and visible loading.");
+assert.ok(/style=\\{\\[s\\.fab,\\{bottom:140\\}\\]\\}/.test(fs.readFileSync(path.join(__dirname, "..", "app", "community.tsx"), "utf8")), "Community write button must clear the adaptive banner area.");\n\nconsole.log("Map/search lifecycle invariants passed: focus-queued single submission, no autocomplete, no map-coordinate query, stable map mount, stale-sheet reset, search-route back navigation, visible loading, and FAB/banner separation.");
