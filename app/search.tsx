@@ -92,7 +92,7 @@ export default function SearchScreen(){
  };
  return <SafeAreaView style={[styles.safe,{backgroundColor:palette.surface,paddingTop:Math.max(insets.top,0)}]}>
   <View style={[styles.header,{borderBottomColor:colors.line}]}>
-   <Pressable onPress={closeOverlay} disabled={submitting} hitSlop={8} style={styles.back}> accessibilityRole="button" accessibilityLabel="뒤로가기"><Ionicons name="chevron-back" size={24} color={palette.ink}/></Pressable>
+   <Pressable onPress={closeOverlay} disabled={submitting} hitSlop={8} style={styles.back} accessibilityRole="button" accessibilityLabel="뒤로가기"><Ionicons name="chevron-back" size={24} color={palette.ink}/></Pressable>
    <View style={[styles.searchBox,{backgroundColor:palette.surfaceMuted}]}>
     <Ionicons name="search-outline" size={20} color={palette.sub}/>
     <TextInput ref={inputRef} value={keyword} onChangeText={setKeyword} onSubmitEditing={()=>void submit()} editable={!submitting} returnKeyType="search" placeholder="학원명, 지역, 수업명 검색" placeholderTextColor={palette.sub} style={[styles.input,{color:palette.ink}]} autoCorrect={false} autoCapitalize="none"/>
