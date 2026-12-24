@@ -568,9 +568,10 @@
 - KakaoMap/WebView 마운트 구조, 기존 검색 데이터 소스, 지도 좌표 미전송 정책은 변경하지 않음.
 
 ### 검증 상태
-- 수정 전 최신 기준 커밋 `f0d70c7e`의 TypeScript validation은 GitHub Actions에서 성공 확인.
+- 수정 전 기준 커밋 `f0d70c7e`의 TypeScript validation은 GitHub Actions에서 성공 확인.
 - 이번 수정 커밋: `83ec7e19` (뒤로가기/이전 시트 정리), `0da6b6e3` (검색 진행 표시), `5f04a567` (회귀 검사 추가).
-- 위 수정 커밋에 대한 신규 CI, 회귀 스크립트 실행, Android APK 빌드 및 실기기 테스트는 아직 결과 확인 전. 성공으로 간주하지 않음.
+- 커밋 `83ec7e19`의 TypeScript CI에서 `StudioListSheetHandle`에 없는 `close()` 메서드를 호출한 오류 2건을 확인. 실제 공개 핸들 API는 `collapse()`이므로 커밋 `0929f174`에서 두 호출을 교체하고 회귀 assertion도 같은 API를 확인하도록 수정. 이 수정 이후 CI 재실행은 대기 중.
+- 위 수정 커밋에 대한 최신 CI, 회귀 스크립트 실행, Android APK 빌드 및 실기기 테스트는 아직 결과 확인 전. 성공으로 간주하지 않음.
 - 실기기에서 첫 검색 응답 시간, 검색 반복, 뒤로가기 2단계, 지도 WebView mount/unmount 계측은 여전히 필수.
 
 - 추가 진단: `app/explore.tsx`에 개발 빌드 전용 검색 단계 계측을 추가. DB 검색, Kakao 검색, 수업명 검색의 완료 시간과 결과 수, 최종 결과 준비 시간을 로그로 남기며 검색어 원문은 기록하지 않음. 실제 기기에서 느린 구간을 분리해 측정하기 위한 용도이며 운영 빌드에는 로그가 출력되지 않음.
