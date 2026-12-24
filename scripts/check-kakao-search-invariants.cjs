@@ -103,3 +103,20 @@ assert.equal(studioMatchesSearchText("서울 강서구", { name: "발레학원",
 
 console.log("Strict search invariants passed: exact academy name, region substring and multi-token region.");
 
+const exploreSource = fs.readFileSync(path.join(__dirname, "..", "app", "explore.tsx"), "utf8");
+const searchScreenSource = fs.readFileSync(path.join(__dirname, "..", "app", "search.tsx"), "utf8");
+const mapSource = fs.readFileSync(path.join(__dirname, "..", "components", "KakaoMap.tsx"), "utf8");
+
+assert.ok(searchScreenSource.includes('DeviceEventEmitter.emit("balletmate:submit-search",normalized)'));
+assert.ok(exploreSource.includes('DeviceEventEmitter.addListener("balletmate:submit-search"'));
+assert.equal(searchScreenSource.includes("balletmate.pending_search_query"), false);
+assert.equal(exploreSource.includes("balletmate.pending_search_query"), false);
+assert.equal(/liveSearchMatches|debouncedLiveSearch|liveRemoteStudios|liveClassSearchIds|liveClassSearchRequestId/.test(exploreSource), false);
+
+const mapTagIndex = exploreSource.indexOf("<KakaoMap ref={map}");
+const mapOnlyUiIndex = exploreSource.indexOf('{view==="map"&&<>', mapTagIndex);
+assert.ok(mapTagIndex >= 0 && mapOnlyUiIndex > mapTagIndex, "KakaoMap must remain mounted outside map-only conditional UI.");
+assert.equal(/searchStudiosByName\\(query,\\{limit:10,center:/.test(exploreSource), false, "Text search must not send map coordinates to Supabase.");
+assert.ok(mapSource.includes("const html = useMemo(() => buildHtml(lastRegionRef.current, darkMode), []);"), "Kakao WebView document must remain stable across renders.");
+
+console.log("Map/search lifecycle invariants passed: direct submission, no autocomplete, no map-coordinate query, stable map mount.");
