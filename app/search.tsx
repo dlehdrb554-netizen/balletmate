@@ -32,7 +32,7 @@ export default function SearchScreen(){
   }catch{setRecent([]);}
  },[]);
  useEffect(()=>{void loadRecent();if(params.initialQuery)setKeyword(String(params.initialQuery));const timer=setTimeout(()=>inputRef.current?.focus(),220);return()=>clearTimeout(timer);},[loadRecent,params.initialQuery]);
- useEffect(()=>navigation.addListener("beforeRemove",()=>{if(!submittingRef.current)DeviceEventEmitter.emit("balletmate:search-overlay-closed");}),[navigation]);
+ useEffect(()=>(navigation as any).addListener("beforeRemove",()=>{if(!submittingRef.current)DeviceEventEmitter.emit("balletmate:search-overlay-closed");}),[navigation]);
 
  const saveSearch=async(value:string)=>{
   const normalized=value.trim().replace(/\s+/g," ").normalize("NFC");
