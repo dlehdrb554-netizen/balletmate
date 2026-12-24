@@ -30,7 +30,7 @@ import {
   ActivityIndicator, Animated, AppState, BackHandler, FlatList, Keyboard, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, type ScrollViewInstance, type TextInputInstance, StyleSheet, Text, TextInput, View, Platform, Alert, Image, ToastAndroid, useColorScheme, useWindowDimensions, PanResponder, DeviceEventEmitter, PermissionsAndroid} from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomPadding } from "../hooks/useBottomPadding";
-import { consumeQueuedSearchRequest } from "../lib/searchRequestQueue";
+const PENDING_SEARCH_KEY="balletmate.pending_search_query";
 type Region = {latitude:number;longitude:number;latitudeDelta:number;longitudeDelta:number};
 import { fetchStudios, fetchStudioById, fetchStudiosByIds, searchStudiosByName, searchStudiosByKakao, mergeKakaoSearchResults, isExcludedStudioSearchResult, studioMatchesSearchText, rankStudioSearchResults, StudioRecord } from "../lib/studios";
 import { fetchClassesForStudio, StudioClass } from "../lib/classes";
@@ -1073,7 +1073,7 @@ export default function Home() {
     ]);
   };
   const openSearchOverlay=()=>{
-    router.push({pathname:"/search",params:{initialQuery:committedSearch||search||undefined}});
+    router.push({pathname:"/search",params:{initialQuery:committedSearch||search||undefined,autoFocus:"true"}});
   };
   const closeSearchOverlay=useCallback(()=>{
     // Cancel pending full searches before dismissing the overlay so late
@@ -1101,7 +1101,7 @@ export default function Home() {
   const restoreSearchOverlay=()=>{
     if(!searchOverlayCardBackRef.current)return;
     searchOverlayCardBackRef.current=false;
-    router.push({pathname:"/search",params:{initialQuery:committedSearch||search||undefined}});
+    router.push({pathname:"/search",params:{initialQuery:committedSearch||search||undefined,autoFocus:"false"}});
   };
   const closeRegionSearch=()=>{
     setRegionSearchOpen(false);
@@ -1146,9 +1146,18 @@ export default function Home() {
     if(requestId!==searchSubmitRequestId.current)return;
     const q=query.toLowerCase();
     const regionKey=Object.keys(REGIONAL_SEARCH).sort((a,b)=>b.length-a.length).find(key=>q.includes(key));
-    const searchIndex=searchableStudioIndex;
-    // Never block a user search on the full directory download.
-    // Use the local index if ready; otherwise query the compact server search immediately.
+    let searchIndex=searchableStudioIndex;
+    // If "search this map" is already loading the complete directory, reuse that
+    // same in-flight fetch instead of competing with it using DB and Kakao requests.
+    if(!searchIndex.length&&backendState==="loading"){
+      const rows=await loadAcademyDirectory();
+      if(requestId!==searchSubmitRequestId.current)return;
+      searchIndex=rows.map(studio=>({
+        studio,
+        normalizedName:normalizeStudioSearchText(studio.name),
+        normalizedLocation:normalizeStudioSearchText([studio.address,studio.area].filter(Boolean).join(" "))
+      }));
+    }
     const localMatches=rankStudioSearchResults(query,searchIndex
       .filter(entry=>studioMatchesSearchIndex(query,entry)&&!isExcludedStudioSearchResult(entry.studio.name))
       .map(entry=>entry.studio)).slice(0,10);
@@ -1445,12 +1454,22 @@ export default function Home() {
     return()=>subscription.remove();
   },[closeSearchOverlay]);
   useFocusEffect(useCallback(()=>{
-    const pending=consumeQueuedSearchRequest();
-    if(pending){
+    let active=true;
+    void AsyncStorage.getItem(PENDING_SEARCH_KEY).then(async pending=>{
+      const query=String(pending||"").trim();
+      if(!active||!query)return;
+      await AsyncStorage.removeItem(PENDING_SEARCH_KEY);
+      if(!active){
+        await AsyncStorage.setItem(PENDING_SEARCH_KEY,query);
+        return;
+      }
       searchOverlayCardBackRef.current=true;
-      setSearch(pending.query);
-      void submitSearchRef.current(pending.query);
-    }
+      setSearch(query);
+      // Allow the native-stack pop and map focus/layout to settle before
+      // starting search work. This was the previously working handoff path.
+      setTimeout(()=>{if(active)void submitSearchRef.current(query);},80);
+    }).catch(error=>console.warn("Pending search handoff failed:",error));
+    return()=>{active=false;};
   },[]));
   const readLocationPermission=async()=>{
     // Android's PackageManager runtime state is authoritative after process restart.
