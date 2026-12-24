@@ -109,11 +109,14 @@ const mapSource = fs.readFileSync(path.join(__dirname, "..", "components", "Kaka
 
 const searchQueueSource = fs.readFileSync(path.join(__dirname, "..", "lib", "searchRequestQueue.ts"), "utf8");
 assert.ok(searchScreenSource.includes("queueSearchRequest(normalized)"), "Search screen must queue the request before navigating back.");
-assert.ok(searchScreenSource.includes('DeviceEventEmitter.emit("balletmate:submit-search",requestId)'), "Search submit must synchronously notify the mounted Explore route.");
+assert.ok(searchScreenSource.includes("queueSearchRequest(normalized)"), "Search submit must synchronously queue the query before navigating back.");
+assert.ok(searchScreenSource.includes("useFocusEffect(useCallback"), "Search route must reset its query and submit lock whenever it regains focus.");
+assert.equal(searchScreenSource.includes("balletmate:submit-search"), false, "Search must not dispatch before the map route regains focus.");
 assert.ok(searchScreenSource.includes('addListener("beforeRemove"'), "Closing the overlay by button or system back must reset Explore search state.");
 assert.ok(exploreSource.includes("consumeQueuedSearchRequest()"), "Explore must consume a queued request after regaining focus.");
 assert.ok(exploreSource.includes("const pending=consumeQueuedSearchRequest();"), "Search must be dispatched from the map screen focus lifecycle.");
-assert.ok(exploreSource.includes('DeviceEventEmitter.addListener("balletmate:submit-search"'), "Explore must handle the immediate search handoff without waiting for focus timing.");
+assert.ok(exploreSource.includes("useFocusEffect(useCallback(()=>{\n    const pending=consumeQueuedSearchRequest();"), "Explore must consume the queued request only after regaining focus.");
+assert.equal(exploreSource.includes("balletmate:submit-search"), false, "Explore must not consume a search request before navigation focus is restored.");
 assert.ok(exploreSource.includes('DeviceEventEmitter.addListener("balletmate:search-overlay-closed"'), "Explore must clear stale overlay query state when the route is removed.");
 assert.ok(searchQueueSource.includes("pendingRequest = { id, query: normalized }"));
 const queueCompiled = ts.transpileModule(searchQueueSource, {
