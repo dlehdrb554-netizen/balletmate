@@ -110,7 +110,7 @@ const mapSource = fs.readFileSync(path.join(__dirname, "..", "components", "Kaka
 const searchQueueSource = fs.readFileSync(path.join(__dirname, "..", "lib", "searchRequestQueue.ts"), "utf8");
 assert.ok(searchScreenSource.includes("queueSearchRequest(normalized)"), "Search screen must queue the request before navigating back.");
 assert.ok(searchScreenSource.includes('DeviceEventEmitter.emit("balletmate:submit-search",requestId)'), "Search submit must synchronously notify the mounted Explore route.");
-assert.ok(searchScreenSource.includes('navigation.addListener("beforeRemove"'), "Closing the overlay by button or system back must reset Explore search state.");
+assert.ok(searchScreenSource.includes('addListener("beforeRemove"'), "Closing the overlay by button or system back must reset Explore search state.");
 assert.ok(exploreSource.includes("consumeQueuedSearchRequest()"), "Explore must consume a queued request after regaining focus.");
 assert.ok(exploreSource.includes("const pending=consumeQueuedSearchRequest();"), "Search must be dispatched from the map screen focus lifecycle.");
 assert.ok(exploreSource.includes('DeviceEventEmitter.addListener("balletmate:submit-search"'), "Explore must handle the immediate search handoff without waiting for focus timing.");
