@@ -1879,6 +1879,11 @@ export default function Home() {
     const target=region;
     const queryAtStart=committedSearch.trim();
     const normalizedTerm=queryAtStart.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
+    // Run optional class-title matching while the local directory is being loaded.
+    const classIdsPromise:Promise<string[]>=queryAtStart.length>=2
+      ?searchStudioIdsByClassName(queryAtStart).catch(()=>[])
+      :Promise.resolve([]);
+
     areaSearchLoadingRef.current=true;
     setAreaSearchSubmitting(true);
     try{
@@ -1902,9 +1907,8 @@ export default function Home() {
           return;
         }
       }
-      let viewportClassIds:string[]=[];
       setClassSearchIds([]);
-      if(queryAtStart.length>=2){try{viewportClassIds=await searchStudioIdsByClassName(queryAtStart);}catch{viewportClassIds=[];}}
+      const viewportClassIds=await classIdsPromise;
       if(requestId!==areaSearchRequestId.current)return;
       setClassSearchIds(viewportClassIds);
       const viewportClassSet=new Set(viewportClassIds);
