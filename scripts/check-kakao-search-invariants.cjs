@@ -157,6 +157,10 @@ assert.ok(exploreSource.includes('paddingBottom:search.trim()&&!searchKeyboardVi
 assert.ok(exploreSource.includes("if(searchOverlayCardBackRef.current){") && exploreSource.includes("restoreSearchOverlay();"), "Back from search results must restore the same in-place search modal.");
 assert.ok(exploreSource.includes('view==="map"&&searchSubmitting&&<View pointerEvents="none"'), "Remote search must show visible progress on the map.");
 
+const edgeSource = fs.readFileSync(path.join(__dirname, "..", "supabase", "functions", "search-studios-kakao", "index.ts"), "utf8");
+assert.ok(edgeSource.includes("normalize(query).length >= 6"), "Specific academy-name searches must avoid waiting for a second Kakao page.");
+assert.ok(edgeSource.includes("[{ term: queries[0], page: 1 }]"), "Specific academy-name searches must use only the first Kakao page.");
+
 const communitySource = fs.readFileSync(path.join(__dirname, "..", "app", "community.tsx"), "utf8");
 assert.ok(communitySource.includes("style={[s.fab,{bottom:bannerHeight+12}]}"), "Community write button must sit directly above the measured adaptive banner.");
 assert.ok(communitySource.includes("<AdMobBanner onHeightChange={handleBannerHeightChange}/>"), "Community must measure the actual banner height.");
