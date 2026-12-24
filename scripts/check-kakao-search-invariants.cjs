@@ -107,9 +107,11 @@ const exploreSource = fs.readFileSync(path.join(__dirname, "..", "app", "explore
 const mapSource = fs.readFileSync(path.join(__dirname, "..", "components", "KakaoMap.tsx"), "utf8");
 
 assert.ok(exploreSource.includes("setSearchFocused(true);"), "Search must open as an in-place Explore modal, not a separate route.");
-assert.ok(exploreSource.includes("setSearchOverlayAutoFocus(true);"), "Opening search from the map must focus the input.");
-assert.ok(exploreSource.includes("setSearchOverlayAutoFocus(false);"), "Returning from results must keep the keyboard hidden.");
-assert.ok(exploreSource.includes("<TextInput ref={searchInputRef} autoFocus={searchOverlayAutoFocus}"), "Search modal must control autofocus by entry path.");
+const openSearchStart = exploreSource.indexOf("const openSearchOverlay=()=>");
+const openSearchEnd = exploreSource.indexOf("const closeSearchOverlay",openSearchStart);
+const openSearchBlock = exploreSource.slice(openSearchStart,openSearchEnd);
+assert.ok(openSearchBlock.includes("setSearchFocused(true)") && openSearchBlock.includes("requestAnimationFrame(()=>searchInputRef.current?.focus())"), "Opening search must focus the input in the same modal.");
+assert.ok(exploreSource.includes("<TextInput ref={searchInputRef} value={search}"), "Search modal input must not auto-focus when restored from results.");
 assert.equal(exploreSource.includes('pathname:"/search"'), false, "Explore search must not navigate through a second route.");
 assert.equal(exploreSource.includes("consumeQueuedSearchRequest"), false, "Explore search must not use an inter-screen handoff queue.");
 assert.equal(exploreSource.slice(exploreSource.indexOf("const submitSearch=async"),exploreSource.indexOf("const submitSearchRef")).includes("loadAcademyDirectory()"), false, "Text search must not trigger or await the full viewport directory fetch.");
@@ -135,7 +137,7 @@ assert.ok(closeSearchBlock.includes("setSearchMatches([])") && closeSearchBlock.
 const restoreSearchStart = exploreSource.indexOf("const restoreSearchOverlay=()=>");
 const restoreSearchEnd = exploreSource.indexOf("const closeRegionSearch",restoreSearchStart);
 const restoreSearchBlock = exploreSource.slice(restoreSearchStart,restoreSearchEnd);
-assert.ok(restoreSearchBlock.includes("setSearchOverlayAutoFocus(false)") && restoreSearchBlock.includes("setSearchFocused(true)"), "Back from results must restore query without reopening keyboard.");
+assert.ok(restoreSearchBlock.includes("setSearchFocused(true)") && !restoreSearchBlock.includes("focus()"), "Back from results must restore query without reopening keyboard.");
 const submitSearchStart = exploreSource.indexOf("const submitSearch=async");
 const submitSearchEnd = exploreSource.indexOf("const submitSearchRef", submitSearchStart);
 assert.ok(submitSearchStart >= 0 && submitSearchEnd > submitSearchStart, "Search submit handler must exist.");
