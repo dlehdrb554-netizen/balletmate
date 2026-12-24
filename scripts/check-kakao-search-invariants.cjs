@@ -111,7 +111,14 @@ const openSearchStart = exploreSource.indexOf("const openSearchOverlay=()=>");
 const openSearchEnd = exploreSource.indexOf("const closeSearchOverlay",openSearchStart);
 const openSearchBlock = exploreSource.slice(openSearchStart,openSearchEnd);
 assert.ok(openSearchBlock.includes("setSearchFocused(true)") && openSearchBlock.includes("requestAnimationFrame(()=>searchInputRef.current?.focus())"), "Opening search must focus the input in the same modal.");
-assert.ok(exploreSource.includes("<TextInput ref={searchInputRef} value={search}"), "Search modal input must not auto-focus when restored from results.");
+assert.ok(exploreSource.includes("<SearchOverlayField initialValue={search}"), "Search input must be isolated from the large Explore render tree.");
+assert.equal(exploreSource.includes("onChangeText={setSearch}"), false, "Typing must not update the root Explore search state on every keystroke.");
+const autocompleteStart=exploreSource.indexOf("const SearchOverlayField=React.memo");
+const autocompleteEnd=exploreSource.indexOf("const mapStudioRecord",autocompleteStart);
+const autocompleteBlock=exploreSource.slice(autocompleteStart,autocompleteEnd);
+assert.ok(autocompleteBlock.includes("studioMatchesSearchIndex(query,entry)"), "Autocomplete must filter the local studio index.");
+assert.ok(autocompleteBlock.includes(".slice(0,10)"), "Local autocomplete must be capped at ten rows.");
+assert.ok(autocompleteBlock.includes('keyboardShouldPersistTaps="always"'), "Autocomplete rows must remain selectable while the keyboard is open.");
 assert.equal(exploreSource.includes('pathname:"/search"'), false, "Explore search must not navigate through a second route.");
 assert.equal(exploreSource.includes("consumeQueuedSearchRequest"), false, "Explore search must not use an inter-screen handoff queue.");
 assert.equal(exploreSource.slice(exploreSource.indexOf("const submitSearch=async"),exploreSource.indexOf("const submitSearchRef")).includes("loadAcademyDirectory()"), false, "Text search must not trigger or await the full viewport directory fetch.");
@@ -141,6 +148,11 @@ const submitSearchEnd = exploreSource.indexOf("const submitSearchRef", submitSea
 assert.ok(submitSearchStart >= 0 && submitSearchEnd > submitSearchStart, "Search submit handler must exist.");
 const submitSearchBlock = exploreSource.slice(submitSearchStart, submitSearchEnd);
 assert.ok(submitSearchBlock.includes("listSheetRef.current?.collapse();"), "A new search must close the previous result sheet before loading.");
+const applyResultsStart=submitSearchBlock.indexOf("const applyMapSearchResults=");
+const applyResultsEnd=submitSearchBlock.indexOf("if(!localMatches.length)",applyResultsStart);
+const applyResultsBlock=submitSearchBlock.slice(applyResultsStart,applyResultsEnd);
+assert.ok(applyResultsBlock.indexOf("enterMap();")>=0 && applyResultsBlock.indexOf("enterMap();")<applyResultsBlock.indexOf("requestAnimationFrame("), "Map route transition must begin before expanding the results sheet.");
+assert.ok(applyResultsBlock.includes("if(requestId===searchSubmitRequestId.current)listSheetRef.current?.expand();"), "Deferred sheet expansion must be guarded against stale searches.");
 assert.ok(submitSearchBlock.includes("requestAnimationFrame(()=>setTimeout(resolve,0))"), "Search work must yield one UI frame after dismissing the modal keyboard.");
 assert.ok(submitSearchBlock.includes("requestId!==searchSubmitRequestId.current"), "Stale search requests must not overwrite a newer query.");
 assert.ok(submitSearchBlock.includes("void kakaoPromise.then("), "Kakao fallback must resolve asynchronously without blocking the first result.");
@@ -151,8 +163,8 @@ assert.ok(submitSearchBlock.includes("void classSearchPromise.then("), "Class-ti
 assert.equal(submitSearchBlock.includes("const kakaoResult=await kakaoPromise"), false, "Primary search must not await Kakao before publishing results.");
 assert.ok(source.includes("KAKAO_STUDIO_SEARCH_CACHE_MS = 5 * 60_000"), "Repeated identical Kakao searches must use the short-lived memory cache.");
 assert.ok(exploreSource.includes('bottom:Math.max(4,insets.bottom),height:100'), "Search banner must be anchored at the bottom safe area.");
-assert.ok(exploreSource.includes("search.trim()&&!searchKeyboardVisible&&<View"), "Search banner must not mount while the keyboard is open.");
-assert.ok(exploreSource.includes('paddingBottom:search.trim()&&!searchKeyboardVisible?Math.max(116,insets.bottom+116)'), "Search content must reserve space above the bottom banner.");
+assert.ok(exploreSource.includes("searchHasText&&!searchKeyboardVisible&&<View"), "Search banner must not mount while the keyboard is open.");
+assert.ok(exploreSource.includes('paddingBottom:searchHasText&&!searchKeyboardVisible?Math.max(116,insets.bottom+116)'), "Search content must reserve space above the bottom banner.");
 
 assert.ok(exploreSource.includes("if(searchOverlayCardBackRef.current){") && exploreSource.includes("restoreSearchOverlay();"), "Back from search results must restore the same in-place search modal.");
 assert.ok(exploreSource.includes('view==="map"&&searchSubmitting&&<View pointerEvents="none"'), "Remote search must show visible progress on the map.");
@@ -167,4 +179,4 @@ assert.ok(communitySource.includes("<AdMobBanner onHeightChange={handleBannerHei
 const adSource = fs.readFileSync(path.join(__dirname, "..", "components", "AdMobBanner.tsx"), "utf8");
 assert.ok(adSource.includes("onLayout={event=>onHeightChange?.(Math.ceil(event.nativeEvent.layout.height))}"), "Adaptive banner must report its actual rendered height.");
 
-console.log("Map/search lifecycle invariants passed: single in-place modal, one-frame focus, query reset on close, keyboard hidden on restore, no directory wait, no autocomplete, no map-coordinate query, stable map mount, visible loading, and FAB/banner separation.");
+console.log("Map/search lifecycle invariants passed: isolated local autocomplete (max 10), no per-keystroke Explore state updates, single in-place modal, one-frame focus, stale-request guards, deferred sheet expansion, stable map/WebView lifecycle, visible loading, and FAB/banner separation.");
