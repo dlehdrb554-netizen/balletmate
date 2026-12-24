@@ -701,3 +701,11 @@
 - 추가 관찰/미해결: 광고 배너는 loaded 전 absolute+opacity 0으로 렌더되어 실제 높이를 레이아웃에 예약하지 않으며, 커뮤니티 FAB는 고정 bottom 140dp. 기기별 adaptive banner 높이·safe-area와 실제 겹침을 보장하지 못하므로 레이아웃 설계를 별도로 수정해야 함.
 - 추가 관찰/미해결: 검색 데이터 소스는 DB 결과 우선 표시와 Kakao/class 보강 구조이나, 지역 검색 후보가 현재 로드된 배열에 의존할 수 있음. 데이터 디렉터리 초기화·검색 요청 경쟁·중복 호출을 더 추적해야 함.
 - 검증 상태: 코드 구조 점검에서 발견한 문제 수정. 해당 변경의 CI, 로컬 타입 검사, 검색 불변조건, Android 빌드/에뮬레이터 및 실제 기기 테스트는 아직 완료되지 않음. 통과로 간주하지 않는다.
+
+
+## 2026-12-24 검색 요청 큐 런타임 회귀검사 강화
+- 전체 점검 중 정적 소스 문자열 비교만으로는 검색 큐의 실제 동작을 충분히 보장하지 못한다고 판단.
+- `scripts/check-kakao-search-invariants.cjs`에서 `lib/searchRequestQueue.ts`를 TypeScript transpile 후 실제 실행하도록 변경.
+- 검증 항목: 연속 공백 정규화, 요청 ID 발급, 요청 1회 소비, 두 번째 소비 시 null, 공백 입력 거부.
+- 수정 커밋: `f22fc808b249cfb60a46764e4458a9a581d56764`.
+- 이전 커밋 `4c1d3996` 기준 CI 전체 성공: TypeScript, Kakao 경계 불변조건, RN raw text, Expo Doctor, Supabase Edge Function Deno check 모두 통과. 단, 이번 런타임 검사 추가 커밋은 새 CI 확인 전.
