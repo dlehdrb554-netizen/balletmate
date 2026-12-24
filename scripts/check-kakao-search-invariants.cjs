@@ -109,8 +109,12 @@ const mapSource = fs.readFileSync(path.join(__dirname, "..", "components", "Kaka
 
 const searchQueueSource = fs.readFileSync(path.join(__dirname, "..", "lib", "searchRequestQueue.ts"), "utf8");
 assert.ok(searchScreenSource.includes("queueSearchRequest(normalized)"), "Search screen must queue the request before navigating back.");
+assert.ok(searchScreenSource.includes('DeviceEventEmitter.emit("balletmate:submit-search",requestId)'), "Search submit must synchronously notify the mounted Explore route.");
+assert.ok(searchScreenSource.includes('navigation.addListener("beforeRemove"'), "Closing the overlay by button or system back must reset Explore search state.");
 assert.ok(exploreSource.includes("consumeQueuedSearchRequest()"), "Explore must consume a queued request after regaining focus.");
 assert.ok(exploreSource.includes("const pending=consumeQueuedSearchRequest();"), "Search must be dispatched from the map screen focus lifecycle.");
+assert.ok(exploreSource.includes('DeviceEventEmitter.addListener("balletmate:submit-search"'), "Explore must handle the immediate search handoff without waiting for focus timing.");
+assert.ok(exploreSource.includes('DeviceEventEmitter.addListener("balletmate:search-overlay-closed"'), "Explore must clear stale overlay query state when the route is removed.");
 assert.ok(searchQueueSource.includes("pendingRequest = { id, query: normalized }"));
 const queueCompiled = ts.transpileModule(searchQueueSource, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
@@ -123,7 +127,9 @@ assert.deepEqual(queueModule.exports.consumeQueuedSearchRequest(), { id: 1, quer
 assert.equal(queueModule.exports.consumeQueuedSearchRequest(), null, "Queued search requests must be consumed once.");
 assert.equal(queueModule.exports.queueSearchRequest("   "), 0, "Empty normalized queries must not be queued.");
 assert.ok(searchQueueSource.includes("pendingRequest = null"), "Queued requests must be consumed exactly once.");
-assert.equal(searchScreenSource.includes("balletmate:submit-search"), false, "The previous fire-before-navigation event handoff must be removed.");
+assert.ok(exploreSource.includes("areaSearchRequestId.current++"), "A text search must invalidate any in-flight viewport search.");
+assert.ok(exploreSource.includes("searchSubmitRequestId.current++"), "A viewport search must invalidate any in-flight text search.");
+assert.ok(exploreSource.includes(".slice(0,120)"), "WebView marker payload must be bounded while preserving the full list result set.");
 assert.equal(searchScreenSource.includes("balletmate.pending_search_query"), false);
 assert.equal(exploreSource.includes("balletmate.pending_search_query"), false);
 assert.equal(/liveSearchMatches|debouncedLiveSearch|liveRemoteStudios|liveClassSearchIds|liveClassSearchRequestId/.test(exploreSource), false);
@@ -145,6 +151,9 @@ assert.ok(exploreSource.includes("if(searchOverlayCardBackRef.current){") && exp
 assert.ok(exploreSource.includes('view==="map"&&searchSubmitting&&<View pointerEvents="none"'), "Remote search must show visible progress on the map.");
 
 const communitySource = fs.readFileSync(path.join(__dirname, "..", "app", "community.tsx"), "utf8");
-assert.ok(communitySource.includes("style={[s.fab,{bottom:140}]}"), "Community write button must clear the adaptive banner area.");
+assert.ok(communitySource.includes("style={[s.fab,{bottom:bannerHeight+12}]}"), "Community write button must sit directly above the measured adaptive banner.");
+assert.ok(communitySource.includes("<AdMobBanner onHeightChange={handleBannerHeightChange}/>"), "Community must measure the actual banner height.");
+const adSource = fs.readFileSync(path.join(__dirname, "..", "components", "AdMobBanner.tsx"), "utf8");
+assert.ok(adSource.includes("onLayout={event=>onHeightChange?.(Math.ceil(event.nativeEvent.layout.height))}"), "Adaptive banner must report its actual rendered height.");
 
 console.log("Map/search lifecycle invariants passed: focus-queued single submission, no autocomplete, no map-coordinate query, stable map mount, stale-sheet reset, search-route back navigation, visible loading, and FAB/banner separation.");
