@@ -63,7 +63,7 @@ async function fetchStudiosInternal(): Promise<StudioRecord[]> {
 
   const selectColumns = "id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at";
   const searchColumns = "search_days,search_time_slots,search_levels,search_class_durations,search_adult,search_kids";
-  const PAGE_SIZE = 300;
+  const PAGE_SIZE = 500;
   const PAGE_CONCURRENCY = 3;
   // Build a fresh Supabase query for every page: range() mutates its builder.
   // Stable secondary ordering prevents equal academy names crossing page boundaries.
