@@ -108,15 +108,16 @@ const searchScreenSource = fs.readFileSync(path.join(__dirname, "..", "app", "se
 const mapSource = fs.readFileSync(path.join(__dirname, "..", "components", "KakaoMap.tsx"), "utf8");
 
 const searchQueueSource = fs.readFileSync(path.join(__dirname, "..", "lib", "searchRequestQueue.ts"), "utf8");
-assert.ok(searchScreenSource.includes('const PENDING_SEARCH_KEY="balletmate.pending_search_query"'), "Search screen must use the persisted pending-query handoff.");
-assert.ok(searchScreenSource.includes("AsyncStorage.setItem(PENDING_SEARCH_KEY,normalized)"), "Search screen must persist the query before popping.");
+assert.ok(searchScreenSource.includes("queueSearchRequest(normalized)"), "Search screen must queue the query synchronously before popping.");
+assert.equal(searchScreenSource.includes("PENDING_SEARCH_KEY"), false, "Search handoff must not wait for persistent storage.");
 assert.ok(searchScreenSource.includes("BackHandler.addEventListener"), "Android system back must explicitly close the search route.");
 assert.ok(searchScreenSource.includes('DeviceEventEmitter.emit("balletmate:search-overlay-closed")'), "Explicit overlay close must clear Explore's search state.");
-assert.ok(exploreSource.includes("AsyncStorage.getItem(PENDING_SEARCH_KEY)"), "Explore must consume the pending query after regaining focus.");
-assert.ok(exploreSource.includes("setTimeout(()=>{if(active)void submitSearchRef.current(query);},80)"), "Search must start after the native-stack transition settles.");
+assert.ok(exploreSource.includes("const pending=consumeQueuedSearchRequest();"), "Explore must consume the queued query once after regaining focus.");
+assert.ok(exploreSource.includes("requestAnimationFrame(()=>{void submitSearchRef.current(pending.query);})"), "Search must dispatch on the next UI frame after focus.");
 assert.ok(exploreSource.includes('autoFocus:"false"'), "Returning from results must not reopen the keyboard over the search overlay.");
 assert.ok(exploreSource.includes('autoFocus:"true"'), "Opening the search overlay from the map must focus the input.");
-assert.ok(exploreSource.includes('if(!directoryLoadedRef.current&&backendState==="loading")'), "Text search must reuse an in-flight directory load even when cached partial matches exist.");
+assert.ok(exploreSource.includes('initialQuery:committedSearch||search||""'), "Opening a fresh search route must explicitly clear stale initialQuery params.");
+assert.equal(exploreSource.slice(exploreSource.indexOf("const submitSearch=async"),exploreSource.indexOf("const submitSearchRef")).includes("loadAcademyDirectory()"), false, "Text search must not trigger or await the full viewport directory fetch.");
 assert.ok(exploreSource.includes('DeviceEventEmitter.addListener("balletmate:search-overlay-closed"'), "Explore must clear stale overlay query state when the route is removed.");
 assert.ok(searchQueueSource.includes("pendingRequest = { id, query: normalized }"));
 const queueCompiled = ts.transpileModule(searchQueueSource, {
