@@ -1,19 +1,18 @@
 import React,{useCallback,useEffect,useRef,useState} from "react";
-import {Alert,DeviceEventEmitter,FlatList,Keyboard,Pressable,StyleSheet,Text,TextInput, type TextInputInstance,View,useColorScheme} from "react-native";
+import {Alert,BackHandler,DeviceEventEmitter,FlatList,Keyboard,Pressable,StyleSheet,Text,TextInput, type TextInputInstance,View,useColorScheme} from "react-native";
 import {SafeAreaView,useSafeAreaInsets} from "react-native-safe-area-context";
 import {Ionicons} from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import {useFocusEffect,useLocalSearchParams,useNavigation,useRouter} from "expo-router";
+import {useFocusEffect,useLocalSearchParams,useRouter} from "expo-router";
 import { palette } from "../lib/tokens";
-import { queueSearchRequest } from "../lib/searchRequestQueue";
+const PENDING_SEARCH_KEY="balletmate.pending_search_query";
 
 const RECENT_KEY="recent_searches_v1";
 const MAX_RECENT=10;
 
 export default function SearchScreen(){
  const router=useRouter();
- const navigation=useNavigation();
- const params=useLocalSearchParams<{initialQuery?:string}>();
+ const params=useLocalSearchParams<{initialQuery?:string;autoFocus?:string}>();
  const submittingRef=useRef(false);
  const [submitting,setSubmitting]=useState(false);
  const insets=useSafeAreaInsets();
@@ -38,10 +37,23 @@ export default function SearchScreen(){
   submittingRef.current=false;
   setSubmitting(false);
   setKeyword(params.initialQuery?String(params.initialQuery):"");
-  const timer=setTimeout(()=>inputRef.current?.focus(),220);
-  return()=>clearTimeout(timer);
- },[params.initialQuery]));
- useEffect(()=>(navigation as any).addListener("beforeRemove",()=>{if(!submittingRef.current)DeviceEventEmitter.emit("balletmate:search-overlay-closed");}),[navigation]);
+  const timer=params.autoFocus==="false"?null:setTimeout(()=>inputRef.current?.focus(),220);
+  return()=>{if(timer)clearTimeout(timer);};
+ },[params.initialQuery,params.autoFocus]));
+ const closeOverlay=useCallback(()=>{
+  if(submittingRef.current)return;
+  DeviceEventEmitter.emit("balletmate:search-overlay-closed");
+  Keyboard.dismiss();
+  router.back();
+ },[router]);
+ useFocusEffect(useCallback(()=>{
+  const subscription=BackHandler.addEventListener("hardwareBackPress",()=>{
+   if(submittingRef.current)return true;
+   closeOverlay();
+   return true;
+  });
+  return()=>subscription.remove();
+ },[closeOverlay]));
 
  const saveSearch=async(value:string)=>{
   const normalized=value.trim().replace(/\s+/g," ").normalize("NFC");
@@ -58,12 +70,15 @@ export default function SearchScreen(){
   submittingRef.current=true;
   setSubmitting(true);
   Keyboard.dismiss();
-  // Search must not wait for AsyncStorage. The mounted Explore screen receives this event directly.
+  // Persist only the handoff token before navigating. Recent-search storage is
+  // independent and must never delay the actual search.
   void saveSearch(normalized).catch(error=>console.warn("Recent search save failed:",error));
-  if(!queueSearchRequest(normalized)){submittingRef.current=false;setSubmitting(false);return;}
-  // Queue synchronously, then let Explore consume only after it regains focus.
-  // Do not dispatch a second, pre-transition event from this route.
-  router.back();
+  void AsyncStorage.setItem(PENDING_SEARCH_KEY,normalized).then(()=>router.back()).catch(error=>{
+   submittingRef.current=false;
+   setSubmitting(false);
+   console.warn("Search handoff failed:",error);
+   Alert.alert("검색 전달 실패","검색을 시작하지 못했습니다. 다시 시도해 주세요.");
+  });
  };
  const deleteOne=async(value:string)=>{
   const next=recent.filter(item=>item!==value);
@@ -77,7 +92,7 @@ export default function SearchScreen(){
  };
  return <SafeAreaView style={[styles.safe,{backgroundColor:palette.surface,paddingTop:Math.max(insets.top,0)}]}>
   <View style={[styles.header,{borderBottomColor:colors.line}]}>
-   <Pressable onPress={()=>router.back()} disabled={submitting} hitSlop={8} style={styles.back} accessibilityRole="button" accessibilityLabel="뒤로가기"><Ionicons name="chevron-back" size={24} color={palette.ink}/></Pressable>
+   <Pressable onPress={closeOverlay} disabled={submitting} hitSlop={8} style={styles.back> accessibilityRole="button" accessibilityLabel="뒤로가기"><Ionicons name="chevron-back" size={24} color={palette.ink}/></Pressable>
    <View style={[styles.searchBox,{backgroundColor:palette.surfaceMuted}]}>
     <Ionicons name="search-outline" size={20} color={palette.sub}/>
     <TextInput ref={inputRef} value={keyword} onChangeText={setKeyword} onSubmitEditing={()=>void submit()} editable={!submitting} returnKeyType="search" placeholder="학원명, 지역, 수업명 검색" placeholderTextColor={palette.sub} style={[styles.input,{color:palette.ink}]} autoCorrect={false} autoCapitalize="none"/>
