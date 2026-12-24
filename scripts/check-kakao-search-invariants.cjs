@@ -143,6 +143,13 @@ const submitSearchBlock = exploreSource.slice(submitSearchStart, submitSearchEnd
 assert.ok(submitSearchBlock.includes("listSheetRef.current?.collapse();"), "A new search must close the previous result sheet before loading.");
 assert.ok(submitSearchBlock.includes("requestAnimationFrame(()=>setTimeout(resolve,0))"), "Search work must yield one UI frame after dismissing the modal keyboard.");
 assert.ok(submitSearchBlock.includes("requestId!==searchSubmitRequestId.current"), "Stale search requests must not overwrite a newer query.");
+assert.ok(submitSearchBlock.includes("void kakaoPromise.then("), "Kakao fallback must resolve asynchronously without blocking the first result.");
+assert.ok(submitSearchBlock.includes("void classSearchPromise.then("), "Class-title fallback must resolve independently.");
+assert.equal(submitSearchBlock.includes("const kakaoResult=await kakaoPromise"), false, "Primary search must not await Kakao before publishing results.");
+assert.ok(source.includes("KAKAO_STUDIO_SEARCH_CACHE_MS = 5 * 60_000"), "Repeated identical Kakao searches must use the short-lived memory cache.");
+assert.ok(exploreSource.includes('bottom:Math.max(4,insets.bottom),height:64'), "Search banner must be anchored at the bottom safe area.");
+assert.ok(exploreSource.includes('paddingBottom:search.trim()?Math.max(84,insets.bottom+84)'), "Search content must reserve space above the bottom banner.");
+
 assert.ok(exploreSource.includes("if(searchOverlayCardBackRef.current){") && exploreSource.includes("restoreSearchOverlay();"), "Back from search results must restore the same in-place search modal.");
 assert.ok(exploreSource.includes('view==="map"&&searchSubmitting&&<View pointerEvents="none"'), "Remote search must show visible progress on the map.");
 
