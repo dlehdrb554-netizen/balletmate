@@ -1,10 +1,11 @@
 import React,{useCallback,useEffect,useRef,useState} from "react";
-import {Alert,DeviceEventEmitter,FlatList,Keyboard,Pressable,StyleSheet,Text,TextInput, type TextInputInstance,View,useColorScheme} from "react-native";
+import {Alert,FlatList,Keyboard,Pressable,StyleSheet,Text,TextInput, type TextInputInstance,View,useColorScheme} from "react-native";
 import {SafeAreaView,useSafeAreaInsets} from "react-native-safe-area-context";
 import {Ionicons} from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {useLocalSearchParams,useRouter} from "expo-router";
 import { palette } from "../lib/tokens";
+import { queueSearchRequest } from "../lib/searchRequestQueue";
 
 const RECENT_KEY="recent_searches_v1";
 const MAX_RECENT=10;
@@ -48,7 +49,7 @@ export default function SearchScreen(){
   Keyboard.dismiss();
   // Search must not wait for AsyncStorage. The mounted Explore screen receives this event directly.
   void saveSearch(normalized).catch(error=>console.warn("Recent search save failed:",error));
-  DeviceEventEmitter.emit("balletmate:submit-search",normalized);
+  queueSearchRequest(normalized);
   router.back();
  };
  const deleteOne=async(value:string)=>{
