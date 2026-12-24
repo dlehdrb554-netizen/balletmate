@@ -1071,11 +1071,10 @@ export default function Home() {
     router.push({pathname:"/search",params:{initialQuery:committedSearch||search||undefined}});
   };
   const closeSearchOverlay=()=>{
-    // Cancel pending full/live searches before dismissing the overlay so late
+    // Cancel pending full searches before dismissing the overlay so late
     // network responses cannot compete with the back-navigation transition.
     searchSubmitRequestId.current++;
     setSearchSubmitting(false);
-    setLiveSearchLoading(false);
     setClassSearchLoading(false);
     Keyboard.dismiss();
     areaSearchRequestId.current++;
