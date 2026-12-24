@@ -720,3 +720,5 @@
 - 광고/FAB: `AdMobBanner`가 실제 렌더된 adaptive banner 높이를 `onLayout`으로 보고. 커뮤니티 글쓰기 버튼의 bottom을 `bannerHeight + 12dp`로 계산해 배너 바로 위 8dp 간격으로 배치. 기존 임의 140dp 고정값 제거.
 - 회귀 검사: 검색 handoff 이벤트, beforeRemove 초기화, 검색/현지도 검색 상호 취소, 지도 마커 상한, 실제 배너 높이 기반 FAB 위치를 정적 검사에 추가.
 - 주의: 코드/정적 검사만으로 실제 기기 탭 응답, 검색 체감 속도, adaptive banner 실제 높이의 화면 배치는 확정하지 않음. CI와 Android 빌드 확인 후 기기 검증이 필요.
+
+- 추가 CI 수정: Expo Router의 `useNavigation` 타입이 현재 루트 navigator 이벤트 맵에서 `beforeRemove`를 노출하지 않아 TS2345 발생. 런타임 이벤트 이름은 유지하고 해당 navigation 객체에 한해 listener 등록부를 좁게 캐스팅해 타입 오류를 제거. 커밋 `2a6b05c9`. 해당 커밋 CI 재검증 대기.
