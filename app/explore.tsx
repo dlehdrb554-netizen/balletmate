@@ -2993,8 +2993,8 @@ export default function Home() {
               </View>} ListEmptyComponent={<View style={{alignItems:"center",paddingTop:28}}><Ionicons name="time-outline" size={28} color={COLORS.muted}/><Text style={{fontSize:13,color:isDark?"#B9B1C5":COLORS.muted,marginTop:10}}>최근 검색어가 없습니다.</Text></View>}/>
             </>:<>
               <Pressable onPress={()=>{const query=searchInputValueRef.current.trim();closeSearchOverlay();router.push({pathname:"/studio-report",params:{academyName:query}});}} style={{alignSelf:"center",paddingVertical:9,paddingHorizontal:12}}><Text style={{fontSize:11,fontWeight:"700",color:isDark?palette.brandOnDark:COLORS.purple}}>찾는 학원이 없나요? 신규 학원 제보</Text></Pressable>
-              <Pressable disabled={searchSubmitting||!searchInputValueRef.current.trim()} style={[styles.searchSheetSubmit,{backgroundColor:isDark?"#49336B":COLORS.purple,opacity:searchSubmitting||!searchInputValueRef.current.trim()?0.75:1}]} onPress={()=>{void submitSearch(searchInputValueRef.current.trim());}}>
-                {searchSubmitting?<ActivityIndicator size="small" color="#FFFFFF"/>:<Ionicons name="search" size={17} color="#FFFFFF"/>}<Text style={styles.searchSheetSubmitText}>{searchSubmitting?"검색 중입니다…":`‘${searchInputValueRef.current.trim()}’ 전체 검색`}</Text>
+              <Pressable disabled={searchSubmitting||!searchHasText} style={[styles.searchSheetSubmit,{backgroundColor:isDark?"#49336B":COLORS.purple,opacity:searchSubmitting||!searchHasText?0.75:1}]} onPress={()=>{void submitSearch(searchInputValueRef.current.trim());}}>
+                {searchSubmitting?<ActivityIndicator size="small" color="#FFFFFF"/>:<Ionicons name="search" size={17} color="#FFFFFF"/>}<Text style={styles.searchSheetSubmitText}>{searchSubmitting?"검색 중입니다…":"전체 학원 검색"}</Text>
               </Pressable>
             </>}
             {searchHasText&&!searchKeyboardVisible&&<View pointerEvents="box-none" style={{position:"absolute",left:0,right:0,bottom:Math.max(4,insets.bottom),height:100,alignItems:"center",justifyContent:"center"}}>
