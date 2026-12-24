@@ -1349,15 +1349,76 @@ export default function Home() {
           setSearchSubmitting(false);
         }
       }
-      const kakaoResult=await kakaoPromise;
-      logSearchTiming("kakao-result-consumed",{count:kakaoResult.rows.length});
-      if(requestId!==searchSubmitRequestId.current)return;
-      kakaoSearchFailure=kakaoResult.error;
-      const mergedRows=mergeKakaoSearchResults(kakaoResult.rows,[...dbResult.rows,...localCandidates]);
-      const byId=new Map<string,any>();
-      [...dbResult.rows,...mergedRows].forEach(row=>{if(row?.id)byId.set(String(row.id),row);});
-      remoteRows=[...byId.values()];
-      if(requestId!==searchSubmitRequestId.current)return;
+      // If the database has no academy-name match, do not make the first
+      // visible result wait for Kakao. Resolve Kakao and class-title fallback
+      // independently; whichever finishes first can publish results.
+      if(regionKey){
+        const point=REGIONAL_SEARCH[regionKey];
+        const next={latitude:point.latitude,longitude:point.longitude,latitudeDelta:0.035,longitudeDelta:0.035};
+        setHasMapSearchRequested(true);
+        setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);
+        setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);enterMap();
+        setSearchSubmitting(false);setSearchFocused(false);searchOverlayCardBackRef.current=false;
+        return;
+      }
+      let fallbackFound=false;
+      let pendingFallbacks=2;
+      const publishFallback=(items:Studio[])=>{
+        if(requestId!==searchSubmitRequestId.current||!items.length)return;
+        const unique=[...new Map(items.map(item=>[item.id,item])).values()];
+        if(!fallbackFound){
+          fallbackFound=true;
+          applyMapSearchResults(unique.slice(0,10));
+        }else{
+          setSearchMatches(current=>[...new Map([...current,...unique].map(item=>[item.id,item])).values()].slice(0,10));
+          setGlobalSearchStudios(current=>[...new Map([...current,...unique].map(item=>[item.id,item])).values()].slice(0,10));
+        }
+        setSearchSubmitting(false);
+      };
+      const finishFallback=()=>{
+        if(requestId!==searchSubmitRequestId.current)return;
+        pendingFallbacks-=1;
+        if(pendingFallbacks!==0||fallbackFound)return;
+        setSearchSubmitting(false);
+        setSearchFocused(false);
+        searchOverlayCardBackRef.current=false;
+        if(kakaoSearchFailure){
+          const userMessage=getKakaoSearchErrorMessage(kakaoSearchFailure);
+          Alert.alert(userMessage.title,userMessage.message);
+        }else{
+          Alert.alert("검색 결과 없음","학원명이나 지원하는 지역명을 입력해 주세요.");
+        }
+      };
+      void kakaoPromise.then(kakaoResult=>{
+        if(requestId!==searchSubmitRequestId.current)return;
+        logSearchTiming("kakao-result-consumed",{count:kakaoResult.rows.length});
+        kakaoSearchFailure=kakaoResult.error;
+        if(kakaoResult.error)return;
+        const merged=mergeKakaoSearchResults(kakaoResult.rows,[...dbResult.rows,...localCandidates]);
+        const rows=rankStudioSearchResults(query,merged.map(mapStudioRecord)
+          .filter(studio=>!isExcludedStudioSearchResult(studio.name)));
+        publishFallback(rows.slice(0,10));
+      }).catch(error=>{
+        kakaoSearchFailure=error;
+        console.warn("Kakao studio search failed:",error);
+      }).finally(finishFallback);
+      void classSearchPromise.then(async ids=>{
+        if(requestId!==searchSubmitRequestId.current)return;
+        setClassSearchIds(ids);
+        if(!ids.length)return;
+        const known=[...studios,...directoryStudios];
+        const knownIds=new Set(known.map(studio=>studio.id));
+        const missing=ids.filter(id=>!knownIds.has(id)).slice(0,10);
+        const fetched=missing.length?(await fetchStudiosByIds(missing).catch(()=>[])).map(mapStudioRecord):[];
+        if(requestId!==searchSubmitRequestId.current)return;
+        const classOnly=[...known,...fetched].filter(studio=>
+          ids.includes(studio.id)&&!studioMatchesSearchText(query,studio)&&
+          !isExcludedStudioSearchResult(studio.name));
+        publishFallback(classOnly.slice(0,10));
+      }).catch(error=>{
+        console.warn("Supplemental class title search failed:",error);
+      }).finally(finishFallback);
+      return;
     }
     const mapped:Studio[]=remoteRows.map(mapStudioRecord);
 
@@ -2819,7 +2880,7 @@ export default function Home() {
       <View style={styles.searchSheetShade}>
         <Pressable style={StyleSheet.absoluteFill} onPress={closeSearchOverlay}/>
         <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={styles.searchSheetKeyboard}>
-          <View style={[styles.searchSheet,{backgroundColor:isDark?"#17151D":"#FFFFFF",paddingTop:insets.top+10,paddingBottom:Math.max(16,insets.bottom+12)}]}>
+          <View style={[styles.searchSheet,{backgroundColor:isDark?"#17151D":"#FFFFFF",paddingTop:insets.top+10,paddingBottom:search.trim()?Math.max(84,insets.bottom+84):Math.max(16,insets.bottom+12)}]}>
             <View style={styles.searchSheetHandle}/>
             <View style={styles.searchSheetHeader}>
               <View style={[styles.searchOverlayInputBox,{backgroundColor:isDark?"#24212C":"#FFFFFF",borderColor:isDark?"#514568":"#E1DFEA"}]}>
@@ -2850,10 +2911,10 @@ export default function Home() {
               <Pressable disabled={searchSubmitting||!search.trim()} style={[styles.searchSheetSubmit,{backgroundColor:isDark?"#49336B":COLORS.purple,opacity:searchSubmitting||!search.trim()?0.75:1}]} onPress={()=>{void submitSearch(search.trim());}}>
                 {searchSubmitting?<ActivityIndicator size="small" color="#FFFFFF"/>:<Ionicons name="search" size={17} color="#FFFFFF"/>}<Text style={styles.searchSheetSubmitText}>{searchSubmitting?"검색 중입니다…":`‘${search.trim()}’ 전체 검색`}</Text>
               </Pressable>
-              <View style={{alignItems:"center",justifyContent:"center",paddingTop:8,minHeight:54}}>
-                <AdMobBanner/>
-              </View>
             </>}
+            {search.trim()&&<View pointerEvents="box-none" style={{position:"absolute",left:0,right:0,bottom:Math.max(4,insets.bottom),height:64,alignItems:"center",justifyContent:"center"}}>
+              <AdMobBanner/>
+            </View>}
           </View>
         </KeyboardAvoidingView>
       </View>
