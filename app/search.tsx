@@ -39,7 +39,6 @@ export default function SearchScreen(){
   const key=normalized.toLocaleLowerCase("ko-KR");
   const next=[normalized,...stored.filter(item=>item.trim().replace(/\s+/g," ").normalize("NFC").toLocaleLowerCase("ko-KR")!==key)].slice(0,MAX_RECENT);
   await AsyncStorage.setItem(RECENT_KEY,JSON.stringify(next));
-  setRecent(next);
  };
  const submit=(value=keyword)=>{
   const normalized=value.trim().replace(/\s+/g," ").normalize("NFC");
