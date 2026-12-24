@@ -116,7 +116,7 @@ assert.equal(/liveSearchMatches|debouncedLiveSearch|liveRemoteStudios|liveClassS
 const mapTagIndex = exploreSource.indexOf("<KakaoMap ref={map}");
 const mapOnlyUiIndex = exploreSource.indexOf('{view==="map"&&<>', mapTagIndex);
 assert.ok(mapTagIndex >= 0 && mapOnlyUiIndex > mapTagIndex, "KakaoMap must remain mounted outside map-only conditional UI.");
-assert.equal(/searchStudiosByName\\(query,\\{limit:10,center:/.test(exploreSource), false, "Text search must not send map coordinates to Supabase.");
+assert.equal(exploreSource.includes("searchStudiosByName(query,{limit:10,center:"), false, "Text search must not send map coordinates to Supabase.");
 assert.ok(mapSource.includes("const html = useMemo(() => buildHtml(lastRegionRef.current, darkMode), []);"), "Kakao WebView document must remain stable across renders.");
 
 console.log("Map/search lifecycle invariants passed: direct submission, no autocomplete, no map-coordinate query, stable map mount.");
