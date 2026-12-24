@@ -1107,6 +1107,10 @@ export default function Home() {
     const openedFromSearchOverlay=searchFocused||searchOverlayCardBackRef.current;
     if(openedFromSearchOverlay)searchOverlayCardBackRef.current=true;
     const requestId=++searchSubmitRequestId.current;
+    const searchStartedAt=Date.now();
+    const logSearchTiming=(stage:string,detail?:Record<string,number>)=>{
+      if(__DEV__)console.info("[BalletmateSearchTiming]",{stage,elapsedMs:Date.now()-searchStartedAt,...detail});
+    };
     setSearchSubmitting(true);
     Keyboard.dismiss();
     // Remove the previous query's visible result sheet immediately. A new query
@@ -1248,19 +1252,32 @@ export default function Home() {
     let classSearchPromise:Promise<string[]>=Promise.resolve([]);
     if(supabase&&query.length>=2){
       // Start both sources together, but do not make a fast database result wait for Kakao.
-      const dbPromise=searchStudiosByName(query,{limit:10}).then(rows=>({rows,error:null as any})).catch(error=>{
+      const dbPromise=searchStudiosByName(query,{limit:10}).then(rows=>{
+        logSearchTiming("database-complete",{count:rows.length});
+        return {rows,error:null as any};
+      }).catch(error=>{
+        logSearchTiming("database-failed");
         console.warn("Database studio search failed:",error);
         return {rows:[] as any[],error};
       });
-      const kakaoPromise=searchStudiosByKakao(query).then(rows=>({rows,error:null as any})).catch(error=>{
+      const kakaoPromise=searchStudiosByKakao(query).then(rows=>{
+        logSearchTiming("kakao-complete",{count:rows.length});
+        return {rows,error:null as any};
+      }).catch(error=>{
+        logSearchTiming("kakao-failed");
         console.warn("Kakao studio search failed:",error);
         return {rows:[] as any[],error};
       });
-      classSearchPromise=searchStudioIdsByClassName(query).catch(error=>{
+      classSearchPromise=searchStudioIdsByClassName(query).then(ids=>{
+        logSearchTiming("class-title-complete",{count:ids.length});
+        return ids;
+      }).catch(error=>{
+        logSearchTiming("class-title-failed");
         console.warn("Class title search failed:",error);
         return [] as string[];
       });
       const dbResult=await dbPromise;
+      logSearchTiming("database-result-consumed",{count:dbResult.rows.length});
       if(requestId!==searchSubmitRequestId.current)return;
       const localCandidates=localMatches.map(item=>({
         id:item.id,name:item.name,latitude:item.lat,longitude:item.lng,
@@ -1317,6 +1334,7 @@ export default function Home() {
         }
       }
       const kakaoResult=await kakaoPromise;
+      logSearchTiming("kakao-result-consumed",{count:kakaoResult.rows.length});
       if(requestId!==searchSubmitRequestId.current)return;
       kakaoSearchFailure=kakaoResult.error;
       const mergedRows=mergeKakaoSearchResults(kakaoResult.rows,[...dbResult.rows,...localCandidates]);
@@ -1374,6 +1392,7 @@ export default function Home() {
       return;
     }
     if(matching.length){
+      logSearchTiming("results-ready",{count:matching.length});
       setAreaLocked(false);
       const textOrdered=rankStudioSearchResults(query,matching);
       const classOnly=matching.filter(studio=>matchingClassIds.includes(studio.id)&&!studioMatchesSearchText(query,studio));
