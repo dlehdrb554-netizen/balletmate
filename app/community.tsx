@@ -773,7 +773,7 @@ export default function Community(){
       {!!item.image_urls?.length&&<ExpoImage source={{uri:item.image_urls[0]}} cachePolicy="memory-disk" contentFit="cover" style={s.rowThumb}/>}
      </Pressable>} ListEmptyComponent={loadError?<View><Text style={s.empty}>게시글을 불러오지 못했습니다.</Text><Pressable onPress={()=>{setLoading(true);loadPosts();}}><Text style={s.openLabel}>다시 시도</Text></Pressable></View>:<Text style={s.empty}>아직 게시글이 없습니다. 첫 추천을 남겨보세요!</Text>}/>
     }
-    <Pressable onPress={openComposer} style={[s.fab,{bottom:100}]} accessibilityRole="button" accessibilityLabel="글쓰기"><Ionicons name="pencil-outline" size={16} color="#FFFFFF"/><Text style={s.fabText}>글쓰기</Text></Pressable>
+    <Pressable onPress={openComposer} style={[s.fab,{bottom:140}]} accessibilityRole="button" accessibilityLabel="글쓰기"><Ionicons name="pencil-outline" size={16} color="#FFFFFF"/><Text style={s.fabText}>글쓰기</Text></Pressable>
     {!selected&&<AdMobBanner/>}
    </>
   }
