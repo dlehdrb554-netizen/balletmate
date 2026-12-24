@@ -1149,7 +1149,7 @@ export default function Home() {
     let searchIndex=searchableStudioIndex;
     // If "search this map" is already loading the complete directory, reuse that
     // same in-flight fetch instead of competing with it using DB and Kakao requests.
-    if(!searchIndex.length&&backendState==="loading"){
+    if(!directoryLoadedRef.current&&backendState==="loading"){
       const rows=await loadAcademyDirectory();
       if(requestId!==searchSubmitRequestId.current)return;
       searchIndex=rows.map(studio=>({
