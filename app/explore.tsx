@@ -2473,6 +2473,10 @@ export default function Home() {
     <View style={styles.content}>
       <View style={styles.mapWrap} onLayout={event=>{const height=Math.round(event.nativeEvent.layout.height);setMapWrapHeight(current=>current===height?current:height);}}>
         <KakaoMap ref={map} initialRegion={region} markers={mapMarkers} selectedId={selected?.id??null} searchedIds={searchedStudioIds} compareIds={compareIds} currentLocation={locationGranted?currentLocation:null} onRegionChangeComplete={handleMapRegionChange} onMarkerPress={handleMapMarkerPress} onUserGesture={handleMapUserGesture} darkMode={isDark} />
+        {view==="map"&&searchSubmitting&&<View pointerEvents="none" style={{position:"absolute",top:64,alignSelf:"center",zIndex:6,elevation:6,flexDirection:"row",alignItems:"center",gap:8,paddingHorizontal:14,paddingVertical:9,borderRadius:20,backgroundColor:isDark?"#292333":"#FFFFFF",borderWidth:1,borderColor:isDark?"#51485E":"#E8E3EE"}}>
+          <ActivityIndicator size="small" color={isDark?"#D8C6FF":COLORS.purple}/>
+          <Text style={{fontSize:12,fontWeight:"700",color:isDark?"#F3EFFA":COLORS.ink}}>검색 중…</Text>
+        </View>}
 
         {view==="map"&&<>
         {(!hasMapSearchRequested||mapMoved)&&<Pressable style={styles.areaSearch} disabled={areaSearchSubmitting||mapGesturePending} onPress={searchArea} accessibilityRole="button"><Image source={UI_ICONS.refresh} style={[{width:16,height:16},isDark&&{tintColor:"#E4E4E7"}]}/><Text style={styles.areaSearchText}>{areaSearchSubmitting?"검색 중…":mapGesturePending?"지도 이동 중…":"현 지도에서 검색"}</Text></Pressable>}
