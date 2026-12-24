@@ -773,8 +773,8 @@ export default function Community(){
       {!!item.image_urls?.length&&<ExpoImage source={{uri:item.image_urls[0]}} cachePolicy="memory-disk" contentFit="cover" style={s.rowThumb}/>}
      </Pressable>} ListEmptyComponent={loadError?<View><Text style={s.empty}>게시글을 불러오지 못했습니다.</Text><Pressable onPress={()=>{setLoading(true);loadPosts();}}><Text style={s.openLabel}>다시 시도</Text></Pressable></View>:<Text style={s.empty}>아직 게시글이 없습니다. 첫 추천을 남겨보세요!</Text>}/>
     }
-    <Pressable onPress={openComposer} style={[s.fab,{bottom:100}]} accessibilityRole="button" accessibilityLabel="글쓰기"><Ionicons name="pencil-outline" size={18} color="#FFFFFF"/><Text style={s.fabText}>글쓰기</Text></Pressable>
-    {!selected&&<View style={{position:"absolute",left:0,right:0,bottom:4,minHeight:54,alignItems:"center",justifyContent:"center",paddingVertical:4}}><AdMobBanner/></View>}
+    <Pressable onPress={openComposer} style={[s.fab,{bottom:100}]} accessibilityRole="button" accessibilityLabel="글쓰기"><Ionicons name="pencil-outline" size={16} color="#FFFFFF"/><Text style={s.fabText}>글쓰기</Text></Pressable>
+    {!selected&&<AdMobBanner/>}
    </>
   }
 
@@ -932,8 +932,8 @@ const createSRedesign = (dark:boolean) => StyleSheet.create(themeStyles({
  preview:{fontSize:13,lineHeight:20,color:palette.muted},
  rowMeta:{fontSize:12,color:palette.sub},
  rowThumb:{width:64,height:64,borderRadius:8,backgroundColor:palette.brandPale},
- fab:{position:"absolute",right:16,height:48,paddingLeft:16,paddingRight:18,borderRadius:24,flexDirection:"row",alignItems:"center",gap:6,backgroundColor:palette.brand,shadowColor:palette.brand,shadowOpacity:0.3,shadowRadius:12,shadowOffset:{width:0,height:4},elevation:6},
- fabText:{fontSize:15,fontWeight:"700",color:"#FFFFFF"},
+ fab:{position:"absolute",right:16,height:40,paddingLeft:13,paddingRight:15,borderRadius:20,flexDirection:"row",alignItems:"center",gap:5,backgroundColor:palette.brand,shadowColor:palette.brand,shadowOpacity:0.24,shadowRadius:9,shadowOffset:{width:0,height:3},elevation:5},
+ fabText:{fontSize:14,fontWeight:"700",color:"#FFFFFF"},
  detailContent:{paddingBottom:24},
  postDetail:{paddingHorizontal:16,paddingTop:20,paddingBottom:20,gap:16},
  postTitle:{fontSize:19,fontWeight:"700",color:palette.ink,lineHeight:26},
