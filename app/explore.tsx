@@ -865,7 +865,10 @@ export default function Home() {
     const markerSource=hasActiveMapFilters?results:(!areaLocked&&searchMatches.length?searchMatches:results);
     const visible=new Map((hasMapSearchRequested?markerSource:[]).map(studio=>[studio.id,studio]));
     if(selected&&(!hasActiveMapFilters||results.some(studio=>studio.id===selected.id)))visible.set(selected.id,selected);
-    return [...visible.values()].filter(studio=>!studio.isKakaoLiveSearch&&Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)&&Math.abs(studio.lat)<=90&&Math.abs(studio.lng)<=180)
+    // Keep the complete result set in the list, but bound WebView marker updates.
+    // Large viewport searches can contain hundreds of records; serializing every pin
+    // on each map update blocks gestures and makes the next overlay search feel frozen.
+    return [...visible.values()].filter(studio=>!studio.isKakaoLiveSearch&&Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)&&Math.abs(studio.lat)<=90&&Math.abs(studio.lng)<=180).slice(0,120)
       .map(studio=>({id:studio.id,name:studio.name,area:studio.area,latitude:studio.lat,longitude:studio.lng,saved:favoriteIds.includes(studio.id),promotion:studio.coupon||eventStudioIds.has(studio.id)}));
   },[results,searchMatches,areaLocked,selected,hasMapSearchRequested,hasActiveMapFilters,favoriteIds,eventStudioIds]);
   const searchedStudioIds=useMemo(()=>hasActiveMapFilters?[]:searchMatches.map(item=>item.id),[searchMatches,hasActiveMapFilters]);
@@ -1072,7 +1075,7 @@ export default function Home() {
   const openSearchOverlay=()=>{
     router.push({pathname:"/search",params:{initialQuery:committedSearch||search||undefined}});
   };
-  const closeSearchOverlay=()=>{
+  const closeSearchOverlay=useCallback(()=>{
     // Cancel pending full searches before dismissing the overlay so late
     // network responses cannot compete with the back-navigation transition.
     searchSubmitRequestId.current++;
@@ -1094,7 +1097,7 @@ export default function Home() {
     setMapGesturePending(false);
     
     setSearchFocused(false);
-  };
+  },[]);
   const restoreSearchOverlay=()=>{
     if(!searchOverlayCardBackRef.current)return;
     searchOverlayCardBackRef.current=false;
@@ -1108,6 +1111,10 @@ export default function Home() {
     const openedFromSearchOverlay=searchFocused||searchOverlayCardBackRef.current;
     if(openedFromSearchOverlay)searchOverlayCardBackRef.current=true;
     const requestId=++searchSubmitRequestId.current;
+    // A new text search supersedes any in-flight viewport scan. They must never
+    // compete to update the same result arrays or keep each other in a loading state.
+    areaSearchRequestId.current++;
+    if(areaSearchLoadingRef.current){areaSearchLoadingRef.current=false;setAreaSearchSubmitting(false);}
     const searchStartedAt=Date.now();
     const logSearchTiming=(stage:string,detail?:Record<string,number>)=>{
       if(__DEV__)console.info("[BalletmateSearchTiming]",{stage,elapsedMs:Date.now()-searchStartedAt,...detail});
@@ -1433,6 +1440,22 @@ export default function Home() {
     Alert.alert("검색 결과 없음","학원명이나 지원하는 지역명을 입력해 주세요.");
   };
   const submitSearchRef=useRef(submitSearch);submitSearchRef.current=submitSearch;
+  // The search route emits synchronously before popping. Start on the next frame,
+  // after navigation has returned, instead of relying solely on focus-event timing.
+  useEffect(()=>{
+    const subscription=DeviceEventEmitter.addListener("balletmate:submit-search",()=>{
+      const pending=consumeQueuedSearchRequest();
+      if(!pending)return;
+      searchOverlayCardBackRef.current=true;
+      setSearch(pending.query);
+      requestAnimationFrame(()=>{void submitSearchRef.current(pending.query);});
+    });
+    return()=>subscription.remove();
+  },[]);
+  useEffect(()=>{
+    const subscription=DeviceEventEmitter.addListener("balletmate:search-overlay-closed",()=>closeSearchOverlay());
+    return()=>subscription.remove();
+  },[closeSearchOverlay]);
   useFocusEffect(useCallback(()=>{
     const pending=consumeQueuedSearchRequest();
     if(pending){
@@ -1815,6 +1838,11 @@ export default function Home() {
 
   // Use the full in-memory directory and filter map bounds on-device.
   const searchArea=async()=>{
+    if(areaSearchLoadingRef.current)return;
+    // Viewport search supersedes text/class searches already running.
+    searchSubmitRequestId.current++;
+    setSearchSubmitting(false);
+    setClassSearchLoading(false);
     const requestId=++areaSearchRequestId.current;
     const target=region;
     const queryAtStart=committedSearch.trim();
