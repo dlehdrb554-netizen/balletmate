@@ -119,4 +119,12 @@ assert.ok(mapTagIndex >= 0 && mapOnlyUiIndex > mapTagIndex, "KakaoMap must remai
 assert.equal(exploreSource.includes("searchStudiosByName(query,{limit:10,center:"), false, "Text search must not send map coordinates to Supabase.");
 assert.ok(mapSource.includes("const html = useMemo(() => buildHtml(lastRegionRef.current, darkMode), []);"), "Kakao WebView document must remain stable across renders.");
 
-console.log("Map/search lifecycle invariants passed: direct submission, no autocomplete, no map-coordinate query, stable map mount.");
+const submitSearchStart = exploreSource.indexOf("const submitSearch=async");
+const submitSearchEnd = exploreSource.indexOf("const submitSearchRef", submitSearchStart);
+assert.ok(submitSearchStart >= 0 && submitSearchEnd > submitSearchStart, "Search submit handler must exist.");
+const submitSearchBlock = exploreSource.slice(submitSearchStart, submitSearchEnd);
+assert.ok(submitSearchBlock.includes("listSheetRef.current?.close();"), "A new search must close the previous result sheet before loading.");
+assert.ok(exploreSource.includes("if(searchOverlayCardBackRef.current){") && exploreSource.includes("restoreSearchOverlay();"), "Back from search results must restore the actual search route.");
+assert.ok(exploreSource.includes('view==="map"&&searchSubmitting&&<View pointerEvents="none"'), "Remote search must show visible progress on the map.");
+
+console.log("Map/search lifecycle invariants passed: direct submission, no autocomplete, no map-coordinate query, stable map mount, stale-sheet reset, search-route back navigation, and visible loading.");
