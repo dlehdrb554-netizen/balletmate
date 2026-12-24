@@ -112,6 +112,7 @@ assert.ok(searchScreenSource.includes("queueSearchRequest(normalized)"), "Search
 assert.ok(exploreSource.includes("consumeQueuedSearchRequest()"), "Explore must consume a queued request after regaining focus.");
 assert.ok(exploreSource.includes("const pending=consumeQueuedSearchRequest();"), "Search must be dispatched from the map screen focus lifecycle.");
 assert.ok(searchQueueSource.includes("pendingRequest = { id, query: normalized }"));
+assert.ok(searchQueueSource.includes(String.raw`replace(/\s+/g, " ")`), "Queued search normalization must collapse whitespace correctly.");
 assert.ok(searchQueueSource.includes("pendingRequest = null"), "Queued requests must be consumed exactly once.");
 assert.equal(searchScreenSource.includes("balletmate:submit-search"), false, "The previous fire-before-navigation event handoff must be removed.");
 assert.equal(searchScreenSource.includes("balletmate.pending_search_query"), false);
@@ -129,7 +130,7 @@ const submitSearchEnd = exploreSource.indexOf("const submitSearchRef", submitSea
 assert.ok(submitSearchStart >= 0 && submitSearchEnd > submitSearchStart, "Search submit handler must exist.");
 const submitSearchBlock = exploreSource.slice(submitSearchStart, submitSearchEnd);
 assert.ok(submitSearchBlock.includes("listSheetRef.current?.collapse();"), "A new search must close the previous result sheet before loading.");
-assert.ok(submitSearchBlock.includes("InteractionManager.runAfterInteractions"), "Expensive search work must wait until navigation interactions finish.");
+assert.ok(submitSearchBlock.includes("requestAnimationFrame(()=>setTimeout(resolve,0))"), "Search work must yield one UI frame after navigation returns.");
 assert.ok(submitSearchBlock.includes("requestId!==searchSubmitRequestId.current"), "Stale search requests must not overwrite a newer query.");
 assert.ok(exploreSource.includes("if(searchOverlayCardBackRef.current){") && exploreSource.includes("restoreSearchOverlay();"), "Back from search results must restore the actual search route.");
 assert.ok(exploreSource.includes('view==="map"&&searchSubmitting&&<View pointerEvents="none"'), "Remote search must show visible progress on the map.");
