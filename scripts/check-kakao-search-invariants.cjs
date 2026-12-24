@@ -123,7 +123,7 @@ const submitSearchStart = exploreSource.indexOf("const submitSearch=async");
 const submitSearchEnd = exploreSource.indexOf("const submitSearchRef", submitSearchStart);
 assert.ok(submitSearchStart >= 0 && submitSearchEnd > submitSearchStart, "Search submit handler must exist.");
 const submitSearchBlock = exploreSource.slice(submitSearchStart, submitSearchEnd);
-assert.ok(submitSearchBlock.includes("listSheetRef.current?.close();"), "A new search must close the previous result sheet before loading.");
+assert.ok(submitSearchBlock.includes("listSheetRef.current?.collapse();"), "A new search must close the previous result sheet before loading.");
 assert.ok(exploreSource.includes("if(searchOverlayCardBackRef.current){") && exploreSource.includes("restoreSearchOverlay();"), "Back from search results must restore the actual search route.");
 assert.ok(exploreSource.includes('view==="map"&&searchSubmitting&&<View pointerEvents="none"'), "Remote search must show visible progress on the map.");
 
