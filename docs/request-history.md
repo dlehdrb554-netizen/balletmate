@@ -679,3 +679,13 @@
 
 
 **마지막 갱신:** 2026-12-24
+
+
+## 2026-12-24 CI 실패 수정 — InteractionManager 타입 제거
+- 요청: 사용자가 최신 CI 실패를 확인하고 원인 수정 요청.
+- 원인: `app/explore.tsx`에서 React Native의 `InteractionManager`를 import하고 `runAfterInteractions`를 호출했으나, 현재 프로젝트 React Native 0.88.2 타입 정의에 해당 export가 없어 TypeScript 오류(TS2305) 발생.
+- 수정 파일: `app/explore.tsx`.
+- 변경: `InteractionManager` import/호출 제거. 검색 작업 전 UI 프레임을 양보하도록 `requestAnimationFrame(() => setTimeout(resolve, 0))` 기반 비동기 yield로 대체. 검색 요청 ID 검사는 yield 직후 그대로 유지.
+- 실패한 CI: TypeScript validation run 51558840338, commit cfc0a234a756bd50548c8f3a4dbb3f671a81a55b. 실패 단계는 `npx tsc --noEmit`; 오류는 `app/explore.tsx(30,65)`의 TS2305.
+- 수정 커밋: 392c2a4b9564a6912ec7b23418b4743e188706ce.
+- 검증 상태: 수정 후 CI 재실행 결과 미확인. RN 런타임/실기기에서 프레임 yield 및 검색 응답성 검증도 미완료.
