@@ -504,3 +504,47 @@
 - CI 확인: TypeScript, Kakao 검색 불변식, JSX 검사, Expo Doctor, Supabase Deno 검사 성공. Android prebuild 후 Manifest의 AdMob App ID 및 측정 지연 메타데이터, UMP ProGuard 규칙 검사 성공.
 - Android release APK 빌드는 Reanimated 4 CMake 단계에서 진행 중. Reanimated 공식 문서가 Ninja 1.12.0 이상을 요구하는데 Android SDK 기본 Ninja가 1.10.2인 점을 확인해 Android SDK CMake 3.22.1을 설치하고 Ninja 1.12.1로 교체하도록 CI를 수정. 실제 APK 빌드와 에뮬레이터 실행 검증은 아직 완료 전.
 - iOS는 사용자 요청에 따라 이번 마이그레이션/광고 설정 범위에서 제외.
+
+## 2026-12-24 — 검색 속도·첫 검색 누락·지도 마운트 유지
+
+### 사용자 요청
+- 검색 자동완성은 더 이상 필요하지 않으므로 완전히 제거.
+- 검색 버튼을 누르면 첫 입력부터 즉시 검색되어야 하며, 첫 실행은 결과가 없고 두 번째 버튼을 눌러야 검색되는 현상을 해결.
+- 검색 응답을 빠르고 정확하게 개선.
+- 검색 화면 전환 중 지도/Kakao WebView의 불필요한 mount/unmount 및 재생성이 발생하지 않도록 기존 생명주기를 유지.
+- 진행 중인 모든 변경·요청·검사 결과를 요청 이력 문서에 지속 기록.
+
+### 원인 분석
+- 검색 화면(`app/search.tsx`)에서 AsyncStorage에 pending query를 저장한 뒤 뒤로 이동하고, 지도 화면(`app/explore.tsx`)의 focus 시점에 값을 읽어 검색하는 간접 전달 구조였다. 저장/화면 포커스 타이밍에 의존하므로 첫 검색 누락 가능성이 있었다.
+- 지도 화면의 레거시 실시간 검색/자동완성 상태 및 요청 로직이 별도로 남아 있어 검색 버튼 검색과 경쟁하거나 불필요한 네트워크 요청을 만들 수 있었다.
+- KakaoMap은 지도 화면 컴포넌트 바깥 조건부 UI에 배치되어 있으며, 이를 검색 오버레이 상태에 따라 조건부 렌더링하지 않는 것이 지도 재마운트 방지의 핵심이다.
+- Supabase 검색 RPC 자체의 과거 평균 지연은 약 175ms로 확인됐고, Kakao 보조 검색 및 수업명/학원 디렉터리 조회가 전체 응답을 늦출 수 있음을 기존 로그에서 확인했다.
+
+### 변경 내용
+- `app/search.tsx`: AsyncStorage pending-query handoff 제거. 검색 버튼에서 `DeviceEventEmitter` 이벤트를 즉시 발행하고 화면을 닫도록 변경. 최근 검색 저장은 검색 시작을 막지 않도록 비동기 처리.
+- `app/explore.tsx`: 항상 마운트된 Explore 화면이 이벤트를 구독해 즉시 `submitSearch`를 호출하도록 변경. focus 기반 pending-query 읽기 제거.
+- `app/explore.tsx`: 입력 중 실시간 자동완성/검색 상태·요청 로직과 자동완성 UI 제거. 사용자가 검색 버튼을 눌렀을 때 전체 검색 실행.
+- `app/explore.tsx`: 텍스트 검색의 Supabase 요청에서 지도 중심/영역 좌표 인자를 제거. 기존 위치정보 최소화 결정을 유지.
+- `components/KakaoMap.tsx`: 지도 WebView의 문서 생성/렌더링 생명주기는 변경하지 않음. 지도 컴포넌트가 검색 UI의 조건부 렌더링에 포함되지 않는 구조를 회귀 검사에 추가.
+- 기존 검색 결과 처리, 검색 오버레이 복귀, 학원 상세창, 지도 카메라 이동 로직은 보존 대상으로 설정.
+
+### 회귀 검사 및 실패 이력
+- 검색 이벤트 발행/구독, pending-key 제거, 자동완성 잔여 코드 제거, KakaoMap 상시 렌더링 위치, 지도 좌표 미전송, WebView 문서 안정성을 `scripts/check-kakao-search-invariants.cjs`에 추가.
+- 2026-12-24 CI에서 해당 검사 스크립트의 새 정규식 assertion이 TypeScript 파서 오류(`TS1005: ')' expected`, line 119)를 발생시킴. 앱 런타임 코드 오류로 확인된 것은 아니며 테스트 스크립트 문법 오류임.
+- 후속 커밋 `a8f74eea`에서 복잡한 정규식을 단순 문자열 포함 검사로 교체해 문법 오류를 수정. 해당 커밋의 CI 재실행 결과는 아직 확인 전.
+- `b7e2056b`에서 TypeScript validation은 성공했으나 그 이후 추가한 회귀 검사 스크립트의 문법 오류로 `d6881b09` CI가 실패. 따라서 최신 코드 전체의 통과로 기록하지 않음.
+- Android APK workflow는 이전 SHA에서 취소/진행 중이었으며, 최신 커밋의 APK 성공으로 기록하지 않음.
+- 실제 Android 기기에서 검색 첫 실행, 검색 응답 시간, 지도 WebView mount/unmount 횟수는 아직 측정하지 않음.
+
+### 후속 필수 확인
+- [ ] 최신 커밋에서 TypeScript validation 통과
+- [ ] Kakao 검색 불변식/지도 생명주기 회귀 스크립트 통과
+- [ ] JSX raw-text, Expo Doctor, Supabase Edge Function 검사 통과
+- [ ] Android standalone APK 빌드 성공
+- [ ] 실기기에서 검색 버튼 1회 입력 시 즉시 검색되고 중복 실행되지 않는지 확인
+- [ ] 검색 화면 열기/닫기 및 검색 실행 중 Kakao WebView mount/unmount가 발생하지 않는지 실제 계측으로 확인
+- [ ] 기존 지도 이동, 학원 마커/상세창, 검색 결과 목록, 뒤로가기, 최근 검색 기능 회귀 확인
+- [ ] 실제 검색 지연을 단계별로 계측해 DB/Kakao/수업명/디렉터리 요청 중 병목 재확인
+
+
+**마지막 갱신:** 2026-12-24
