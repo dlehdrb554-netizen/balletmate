@@ -132,4 +132,7 @@ assert.ok(submitSearchBlock.includes("listSheetRef.current?.collapse();"), "A ne
 assert.ok(exploreSource.includes("if(searchOverlayCardBackRef.current){") && exploreSource.includes("restoreSearchOverlay();"), "Back from search results must restore the actual search route.");
 assert.ok(exploreSource.includes('view==="map"&&searchSubmitting&&<View pointerEvents="none"'), "Remote search must show visible progress on the map.");
 
-assert.ok(/style=\\{\\[s\\.fab,\\{bottom:140\\}\\]\\}/.test(fs.readFileSync(path.join(__dirname, "..", "app", "community.tsx"), "utf8")), "Community write button must clear the adaptive banner area.");\n\nconsole.log("Map/search lifecycle invariants passed: focus-queued single submission, no autocomplete, no map-coordinate query, stable map mount, stale-sheet reset, search-route back navigation, visible loading, and FAB/banner separation.");
+const communitySource = fs.readFileSync(path.join(__dirname, "..", "app", "community.tsx"), "utf8");
+assert.ok(communitySource.includes("style={[s.fab,{bottom:140}]}"), "Community write button must clear the adaptive banner area.");
+
+console.log("Map/search lifecycle invariants passed: focus-queued single submission, no autocomplete, no map-coordinate query, stable map mount, stale-sheet reset, search-route back navigation, visible loading, and FAB/banner separation.");
