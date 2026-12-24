@@ -1359,6 +1359,7 @@ export default function Home() {
         setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);
         setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);enterMap();
         setSearchSubmitting(false);setSearchFocused(false);searchOverlayCardBackRef.current=false;
+        searchSubmitRequestId.current++;
         return;
       }
       let fallbackFound=false;
@@ -2880,7 +2881,7 @@ export default function Home() {
       <View style={styles.searchSheetShade}>
         <Pressable style={StyleSheet.absoluteFill} onPress={closeSearchOverlay}/>
         <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={styles.searchSheetKeyboard}>
-          <View style={[styles.searchSheet,{backgroundColor:isDark?"#17151D":"#FFFFFF",paddingTop:insets.top+10,paddingBottom:search.trim()?Math.max(84,insets.bottom+84):Math.max(16,insets.bottom+12)}]}>
+          <View style={[styles.searchSheet,{backgroundColor:isDark?"#17151D":"#FFFFFF",paddingTop:insets.top+10,paddingBottom:search.trim()?Math.max(116,insets.bottom+116):Math.max(16,insets.bottom+12)}]}>
             <View style={styles.searchSheetHandle}/>
             <View style={styles.searchSheetHeader}>
               <View style={[styles.searchOverlayInputBox,{backgroundColor:isDark?"#24212C":"#FFFFFF",borderColor:isDark?"#514568":"#E1DFEA"}]}>
@@ -2912,7 +2913,7 @@ export default function Home() {
                 {searchSubmitting?<ActivityIndicator size="small" color="#FFFFFF"/>:<Ionicons name="search" size={17} color="#FFFFFF"/>}<Text style={styles.searchSheetSubmitText}>{searchSubmitting?"검색 중입니다…":`‘${search.trim()}’ 전체 검색`}</Text>
               </Pressable>
             </>}
-            {search.trim()&&<View pointerEvents="box-none" style={{position:"absolute",left:0,right:0,bottom:Math.max(4,insets.bottom),height:64,alignItems:"center",justifyContent:"center"}}>
+            {search.trim()&&<View pointerEvents="box-none" style={{position:"absolute",left:0,right:0,bottom:Math.max(4,insets.bottom),height:100,alignItems:"center",justifyContent:"center"}}>
               <AdMobBanner/>
             </View>}
           </View>
