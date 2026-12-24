@@ -1,9 +1,9 @@
 import React,{useCallback,useEffect,useRef,useState} from "react";
-import {Alert,FlatList,Keyboard,Pressable,StyleSheet,Text,TextInput, type TextInputInstance,View,useColorScheme} from "react-native";
+import {Alert,DeviceEventEmitter,FlatList,Keyboard,Pressable,StyleSheet,Text,TextInput, type TextInputInstance,View,useColorScheme} from "react-native";
 import {SafeAreaView,useSafeAreaInsets} from "react-native-safe-area-context";
 import {Ionicons} from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import {useLocalSearchParams,useRouter} from "expo-router";
+import {useLocalSearchParams,useNavigation,useRouter} from "expo-router";
 import { palette } from "../lib/tokens";
 import { queueSearchRequest } from "../lib/searchRequestQueue";
 
@@ -12,6 +12,7 @@ const MAX_RECENT=10;
 
 export default function SearchScreen(){
  const router=useRouter();
+ const navigation=useNavigation();
  const params=useLocalSearchParams<{initialQuery?:string}>();
  const submittingRef=useRef(false);
  const [submitting,setSubmitting]=useState(false);
@@ -31,6 +32,7 @@ export default function SearchScreen(){
   }catch{setRecent([]);}
  },[]);
  useEffect(()=>{void loadRecent();if(params.initialQuery)setKeyword(String(params.initialQuery));const timer=setTimeout(()=>inputRef.current?.focus(),220);return()=>clearTimeout(timer);},[loadRecent,params.initialQuery]);
+ useEffect(()=>navigation.addListener("beforeRemove",()=>{if(!submittingRef.current)DeviceEventEmitter.emit("balletmate:search-overlay-closed");}),[navigation]);
 
  const saveSearch=async(value:string)=>{
   const normalized=value.trim().replace(/\s+/g," ").normalize("NFC");
@@ -49,7 +51,9 @@ export default function SearchScreen(){
   Keyboard.dismiss();
   // Search must not wait for AsyncStorage. The mounted Explore screen receives this event directly.
   void saveSearch(normalized).catch(error=>console.warn("Recent search save failed:",error));
-  queueSearchRequest(normalized);
+  const requestId=queueSearchRequest(normalized);
+  if(!requestId){submittingRef.current=false;setSubmitting(false);return;}
+  DeviceEventEmitter.emit("balletmate:submit-search",requestId);
   router.back();
  };
  const deleteOne=async(value:string)=>{
