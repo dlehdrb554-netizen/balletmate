@@ -627,11 +627,12 @@ export default function Home() {
       if(regionPickerOpen){if(expandedCity){setExpandedCity(null);return true;}if(expandedProvince){setExpandedProvince(null);return true;}setRegionPickerOpen(false);return true;}
       if(filterOpen){setFilterOpen(false);return true;}
       if(searchFocused){closeSearchOverlay();return true;}
-      if(searchOverlayCardBackRef.current&&(detailStudio||selected)){
+      if(searchOverlayCardBackRef.current){
         if(detailStudio){detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);}
         setSelected(null);
         Keyboard.dismiss();
-        setSearchFocused(true);
+        listSheetRef.current?.close();
+        restoreSearchOverlay();
         return true;
       }
       if(detailStudio){detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);return true;}
@@ -1108,6 +1109,9 @@ export default function Home() {
     const requestId=++searchSubmitRequestId.current;
     setSearchSubmitting(true);
     Keyboard.dismiss();
+    // Remove the previous query's visible result sheet immediately. A new query
+    // must never leave stale map results visible while its remote lookup runs.
+    listSheetRef.current?.close();
     // Close the input sheet before async search work; results use their own modal.
     setSearchFocused(false);
     const query=(queryOverride??search).trim();
