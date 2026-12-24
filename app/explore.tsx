@@ -74,12 +74,15 @@ const getStudioLoadErrorMessage=(error:any)=>{
   return getUserErrorMessage(error,"학원 정보를 불러오지 못했어요. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.");
 };
 const normalizeStudioSearchText=(value:unknown)=>String(value??"").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"");
-const studioMatchesSearchIndex=(query:string,entry:{normalizedName:string;normalizedLocation:string})=>{
-  const needle=normalizeStudioSearchText(query);
+const studioMatchesNormalizedSearchIndex=(needle:string,tokens:string[],entry:{normalizedName:string;normalizedLocation:string})=>{
   if(!needle)return false;
   if(entry.normalizedName.includes(needle)||entry.normalizedLocation.includes(needle))return true;
-  const tokens=query.trim().split(/\s+/).map(normalizeStudioSearchText).filter(Boolean);
   return tokens.length>1&&tokens.every(token=>entry.normalizedLocation.includes(token));
+};
+const studioMatchesSearchIndex=(query:string,entry:{normalizedName:string;normalizedLocation:string})=>{
+  const needle=normalizeStudioSearchText(query);
+  const tokens=query.trim().split(/\s+/).map(normalizeStudioSearchText).filter(Boolean);
+  return studioMatchesNormalizedSearchIndex(needle,tokens,entry);
 };
 
 type SearchIndexEntry={studio:Studio;normalizedName:string;normalizedLocation:string};
@@ -96,8 +99,9 @@ const SearchOverlayField=React.memo(function SearchOverlayField({
   const suggestions=useMemo(()=>{
     const needle=normalizeStudioSearchText(query);
     if(!needle)return [];
+    const tokens=query.trim().split(/\s+/).map(normalizeStudioSearchText).filter(Boolean);
     return searchIndex
-      .filter(entry=>studioMatchesSearchIndex(query,entry)&&!isExcludedStudioSearchResult(entry.studio.name))
+      .filter(entry=>studioMatchesNormalizedSearchIndex(needle,tokens,entry)&&!isExcludedStudioSearchResult(entry.studio.name))
       .sort((a,b)=>Number(b.normalizedName.startsWith(needle))-Number(a.normalizedName.startsWith(needle)))
       .slice(0,10);
   },[query,searchIndex]);
