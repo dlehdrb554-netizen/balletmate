@@ -84,8 +84,12 @@ Deno.serve(async (req) => {
   const queries = [query];
   const errors: string[] = [];
 
-  // Kakao lookups are independent; fetch the first page of two useful variants concurrently.
-  const kakaoTasks = [{ term: queries[0], page: 1 }, { term: queries[0], page: 2 }];
+  // Long, specific academy-name queries are unlikely to need page 2.
+  // Avoid making an exact-name search wait for a second Kakao request when
+  // the app can display at most 10 results anyway. Keep two pages for broad terms.
+  const kakaoTasks = normalize(query).length >= 6
+    ? [{ term: queries[0], page: 1 }]
+    : [{ term: queries[0], page: 1 }, { term: queries[0], page: 2 }];
   const kakaoResults = await Promise.all(kakaoTasks.map(async ({ term, page }) => {
     const endpoint = new URL("https://dapi.kakao.com/v2/local/search/keyword.json");
     endpoint.searchParams.set("query", term);
