@@ -226,7 +226,6 @@ export default function Home() {
   const areaSearchLoadingRef=useRef(false);
   const [search,setSearch]=useState("");
  const [searchFocused,setSearchFocused]=useState(false);
- const [searchOverlayAutoFocus,setSearchOverlayAutoFocus]=useState(true);
  const [committedSearch,setCommittedSearch]=useState("");
  const [recentSearches,setRecentSearches]=useState<string[]>([]);
  const searchInputRef=useRef<TextInputInstance|null>(null);
@@ -1073,9 +1072,9 @@ export default function Home() {
     ]);
   };
   const openSearchOverlay=()=>{
-    setSearchOverlayAutoFocus(true);
     setSearchFocused(true);
     void loadRecentSearches();
+    requestAnimationFrame(()=>searchInputRef.current?.focus());
   };
   const closeSearchOverlay=useCallback(()=>{
     // Cancel pending full searches before dismissing the overlay so late
@@ -1103,9 +1102,8 @@ export default function Home() {
   const restoreSearchOverlay=()=>{
     if(!searchOverlayCardBackRef.current)return;
     searchOverlayCardBackRef.current=false;
-    // Restore the same mounted search modal and query, but keep the keyboard hidden
-    // so the next Android back press closes the overlay instead of only hiding IME.
-    setSearchOverlayAutoFocus(false);
+    // Restore the same mounted search modal and query without focusing the input.
+    // The next Android back press therefore closes the modal, not just the keyboard.
     setSearchFocused(true);
   };
   const closeRegionSearch=()=>{
@@ -2826,7 +2824,7 @@ export default function Home() {
             <View style={styles.searchSheetHeader}>
               <View style={[styles.searchOverlayInputBox,{backgroundColor:isDark?"#24212C":"#FFFFFF",borderColor:isDark?"#514568":"#E1DFEA"}]}>
                 <Image source={UI_ICONS.search} style={{width:24,height:24}}/>
-                <TextInput ref={searchInputRef} autoFocus={searchOverlayAutoFocus} value={search} onChangeText={setSearch} onSubmitEditing={()=>{const q=search.trim();if(q){Keyboard.dismiss();void submitSearch(q);}}} returnKeyType="search" placeholder="학원명, 지역, 수업명을 검색해보세요" placeholderTextColor={isDark?"#AAA3B5":"#706E7B"} style={[styles.searchOverlayInput,{color:isDark?"#FFFFFF":palette.ink,backgroundColor:"transparent"}]} autoCorrect={false} autoCapitalize="none"/>
+                <TextInput ref={searchInputRef} value={search} onChangeText={setSearch} onSubmitEditing={()=>{const q=search.trim();if(q){Keyboard.dismiss();void submitSearch(q);}}} returnKeyType="search" placeholder="학원명, 지역, 수업명을 검색해보세요" placeholderTextColor={isDark?"#AAA3B5":"#706E7B"} style={[styles.searchOverlayInput,{color:isDark?"#FFFFFF":palette.ink,backgroundColor:"transparent"}]} autoCorrect={false} autoCapitalize="none"/>
                 {!!search&&<Pressable onPress={()=>setSearch("")} hitSlop={9}><Ionicons name="close-circle" size={19} color={isDark?"#B9B1C5":COLORS.muted}/></Pressable>}
               </View>
               <Pressable onPress={closeSearchOverlay} hitSlop={8} style={styles.searchSheetCancel}><Text style={{fontSize:14,fontWeight:"700",color:isDark?"#D2C5EA":COLORS.purple}}>취소</Text></Pressable>
