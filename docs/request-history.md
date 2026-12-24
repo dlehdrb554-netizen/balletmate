@@ -722,3 +722,5 @@
 - 주의: 코드/정적 검사만으로 실제 기기 탭 응답, 검색 체감 속도, adaptive banner 실제 높이의 화면 배치는 확정하지 않음. CI와 Android 빌드 확인 후 기기 검증이 필요.
 
 - 추가 CI 수정: Expo Router의 `useNavigation` 타입이 현재 루트 navigator 이벤트 맵에서 `beforeRemove`를 노출하지 않아 TS2345 발생. 런타임 이벤트 이름은 유지하고 해당 navigation 객체에 한해 listener 등록부를 좁게 캐스팅해 타입 오류를 제거. 커밋 `2a6b05c9`. 해당 커밋 CI 재검증 대기.
+
+- 추가 회귀 스크립트 보정: 실제 코드의 타입 단언 `(navigation as any).addListener(...)`와 assertion의 검색 문자열이 불일치해 정적 검사만 실패. 런타임 구현 변경 없이 `addListener("beforeRemove"`를 기준으로 검사하도록 수정. CI에서 Kakao/검색 ranking/엄격 검색 테스트는 통과한 뒤 해당 assertion에서 실패한 로그 확인. 커밋 `38951576`.
