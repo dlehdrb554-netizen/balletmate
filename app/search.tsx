@@ -5,7 +5,7 @@ import {Ionicons} from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {useFocusEffect,useLocalSearchParams,useRouter} from "expo-router";
 import { palette } from "../lib/tokens";
-const PENDING_SEARCH_KEY="balletmate.pending_search_query";
+import { queueSearchRequest } from "../lib/searchRequestQueue";
 
 const RECENT_KEY="recent_searches_v1";
 const MAX_RECENT=10;
@@ -70,15 +70,11 @@ export default function SearchScreen(){
   submittingRef.current=true;
   setSubmitting(true);
   Keyboard.dismiss();
-  // Persist only the handoff token before navigating. Recent-search storage is
-  // independent and must never delay the actual search.
+  // Queue in memory and pop immediately. Search dispatch must not wait for
+  // disk I/O or recent-search persistence.
+  queueSearchRequest(normalized);
   void saveSearch(normalized).catch(error=>console.warn("Recent search save failed:",error));
-  void AsyncStorage.setItem(PENDING_SEARCH_KEY,normalized).then(()=>router.back()).catch(error=>{
-   submittingRef.current=false;
-   setSubmitting(false);
-   console.warn("Search handoff failed:",error);
-   Alert.alert("검색 전달 실패","검색을 시작하지 못했습니다. 다시 시도해 주세요.");
-  });
+  router.back();
  };
  const deleteOne=async(value:string)=>{
   const next=recent.filter(item=>item!==value);
