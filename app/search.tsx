@@ -108,14 +108,10 @@ export default function SearchScreen(){
    <Pressable onPress={()=>void submit()} disabled={!keyword.trim()||submitting} style={{paddingHorizontal:4,minHeight:44,justifyContent:"center"}} accessibilityRole="button"><Text style={{fontSize:15,fontWeight:"700",color:keyword.trim()&&!submitting?palette.brand:palette.sub}}>검색</Text></Pressable>
   </View>
   <View style={styles.sectionHeader}>
-   <Text style={[styles.sectionTitle,{color:palette.ink}]}>최근 검색</Text>
-   {recent.length>0&&<Pressable onPress={()=>Alert.alert("최근 검색어 전체 삭제","최근 검색어를 모두 삭제할까요?",[{text:"취소",style:"cancel"},{text:"전체 삭제",style:"destructive",onPress:()=>void deleteAll()}])}><Text style={{fontSize:13,fontWeight:"500",color:palette.sub}}>전체 삭제</Text></Pressable>}
+   <Text style={[styles.sectionTitle,{color:palette.ink}]}>{keyword.trim().length>=2?"학원 검색 추천":"최근 검색"}</Text>
+   {keyword.trim().length<2&&recent.length>0&&<Pressable onPress={()=>Alert.alert("최근 검색어 전체 삭제","최근 검색어를 모두 삭제할까요?",[{text:"취소",style:"cancel"},{text:"전체 삭제",style:"destructive",onPress:()=>void deleteAll()}])}><Text style={{fontSize:13,fontWeight:"500",color:palette.sub}}>전체 삭제</Text></Pressable>}
   </View>
   {keyword.trim().length>=2?<>
-   <View style={styles.sectionHeader}>
-    <Text style={[styles.sectionTitle,{color:palette.ink}]}>학원 검색 추천</Text>
-    {suggestionsLoading&&<ActivityIndicator size="small" color={palette.brand}/>}
-   </View>
    <FlatList data={suggestions} keyExtractor={item=>item.id} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingLeft:16,paddingRight:12,paddingBottom:insets.bottom+24,flexGrow:1}} renderItem={({item})=><View style={styles.row}>
     <Pressable onPress={()=>void submit(item.name)} disabled={submitting} style={styles.suggestionItem}>
      <Ionicons name="location-outline" size={18} color={palette.brand}/>
