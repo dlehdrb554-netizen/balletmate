@@ -116,7 +116,7 @@ assert.equal(exploreSource.includes("onChangeText={setSearch}"), false, "Typing 
 const autocompleteStart=exploreSource.indexOf("const SearchOverlayField=React.memo");
 const autocompleteEnd=exploreSource.indexOf("const mapStudioRecord",autocompleteStart);
 const autocompleteBlock=exploreSource.slice(autocompleteStart,autocompleteEnd);
-assert.ok(autocompleteBlock.includes("studioMatchesSearchIndex(query,entry)"), "Autocomplete must filter the local studio index.");
+assert.ok(autocompleteBlock.includes("studioMatchesNormalizedSearchIndex(needle,tokens,entry)"), "Autocomplete must filter the local studio index using a query normalized only once per keystroke.");
 assert.ok(autocompleteBlock.includes(".slice(0,10)"), "Local autocomplete must be capped at ten rows.");
 assert.ok(autocompleteBlock.includes('keyboardShouldPersistTaps="always"'), "Autocomplete rows must remain selectable while the keyboard is open.");
 assert.equal(exploreSource.includes('pathname:"/search"'), false, "Explore search must not navigate through a second route.");
