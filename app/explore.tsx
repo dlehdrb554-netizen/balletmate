@@ -25,12 +25,12 @@ const UI_ICONS={
 };
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect, useLocalSearchParams, useRootNavigationState, useRouter } from "expo-router";
+import { consumeQueuedSearchRequest } from "../lib/searchRequestQueue";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   ActivityIndicator, Animated, AppState, BackHandler, FlatList, Keyboard, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, type ScrollViewInstance, type TextInputInstance, StyleSheet, Text, TextInput, View, Platform, Alert, Image, ToastAndroid, useColorScheme, useWindowDimensions, PanResponder, DeviceEventEmitter, PermissionsAndroid} from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomPadding } from "../hooks/useBottomPadding";
-const PENDING_SEARCH_KEY="balletmate.pending_search_query";
 type Region = {latitude:number;longitude:number;latitudeDelta:number;longitudeDelta:number};
 import { fetchStudios, fetchStudioById, fetchStudiosByIds, searchStudiosByName, searchStudiosByKakao, mergeKakaoSearchResults, isExcludedStudioSearchResult, studioMatchesSearchText, rankStudioSearchResults, StudioRecord } from "../lib/studios";
 import { fetchClassesForStudio, StudioClass } from "../lib/classes";
@@ -1073,7 +1073,7 @@ export default function Home() {
     ]);
   };
   const openSearchOverlay=()=>{
-    router.push({pathname:"/search",params:{initialQuery:committedSearch||search||undefined,autoFocus:"true"}});
+    router.push({pathname:"/search",params:{initialQuery:committedSearch||search||"",autoFocus:"true"}});
   };
   const closeSearchOverlay=useCallback(()=>{
     // Cancel pending full searches before dismissing the overlay so late
@@ -1101,7 +1101,7 @@ export default function Home() {
   const restoreSearchOverlay=()=>{
     if(!searchOverlayCardBackRef.current)return;
     searchOverlayCardBackRef.current=false;
-    router.push({pathname:"/search",params:{initialQuery:committedSearch||search||undefined,autoFocus:"false"}});
+    router.push({pathname:"/search",params:{initialQuery:committedSearch||search||"",autoFocus:"false"}});
   };
   const closeRegionSearch=()=>{
     setRegionSearchOpen(false);
@@ -1147,17 +1147,9 @@ export default function Home() {
     const q=query.toLowerCase();
     const regionKey=Object.keys(REGIONAL_SEARCH).sort((a,b)=>b.length-a.length).find(key=>q.includes(key));
     let searchIndex=searchableStudioIndex;
-    // If "search this map" is already loading the complete directory, reuse that
-    // same in-flight fetch instead of competing with it using DB and Kakao requests.
-    if(!directoryLoadedRef.current&&backendState==="loading"){
-      const rows=await loadAcademyDirectory();
-      if(requestId!==searchSubmitRequestId.current)return;
-      searchIndex=rows.map(studio=>({
-        studio,
-        normalizedName:normalizeStudioSearchText(studio.name),
-        normalizedLocation:normalizeStudioSearchText([studio.address,studio.area].filter(Boolean).join(" "))
-      }));
-    }
+    // Text search is independent from the full-directory viewport scan.
+    // Never start or await another full fetch here: use the ready local index
+    // when available and otherwise query the compact server search immediately.
     const localMatches=rankStudioSearchResults(query,searchIndex
       .filter(entry=>studioMatchesSearchIndex(query,entry)&&!isExcludedStudioSearchResult(entry.studio.name))
       .map(entry=>entry.studio)).slice(0,10);
@@ -1454,22 +1446,14 @@ export default function Home() {
     return()=>subscription.remove();
   },[closeSearchOverlay]);
   useFocusEffect(useCallback(()=>{
-    let active=true;
-    void AsyncStorage.getItem(PENDING_SEARCH_KEY).then(async pending=>{
-      const query=String(pending||"").trim();
-      if(!active||!query)return;
-      await AsyncStorage.removeItem(PENDING_SEARCH_KEY);
-      if(!active){
-        await AsyncStorage.setItem(PENDING_SEARCH_KEY,query);
-        return;
-      }
-      searchOverlayCardBackRef.current=true;
-      setSearch(query);
-      // Allow the native-stack pop and map focus/layout to settle before
-      // starting search work. This was the previously working handoff path.
-      setTimeout(()=>{if(active)void submitSearchRef.current(query);},80);
-    }).catch(error=>console.warn("Pending search handoff failed:",error));
-    return()=>{active=false;};
+    const pending=consumeQueuedSearchRequest();
+    if(!pending)return;
+    searchOverlayCardBackRef.current=true;
+    setSearch(pending.query);
+    setSearchSubmitting(false);
+    // Explore is focused again and the native-stack pop has started. Dispatch
+    // on the next UI frame; no storage round-trip or arbitrary delay is needed.
+    requestAnimationFrame(()=>{void submitSearchRef.current(pending.query);});
   },[]));
   const readLocationPermission=async()=>{
     // Android's PackageManager runtime state is authoritative after process restart.
