@@ -1,10 +1,11 @@
 import React,{useCallback,useEffect,useRef,useState} from "react";
-import {Alert,FlatList,Keyboard,Pressable,StyleSheet,Text,TextInput, type TextInputInstance,View,useColorScheme} from "react-native";
+import {ActivityIndicator,Alert,FlatList,Keyboard,Pressable,StyleSheet,Text,TextInput, type TextInputInstance,View,useColorScheme} from "react-native";
 import {SafeAreaView,useSafeAreaInsets} from "react-native-safe-area-context";
 import {Ionicons} from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {useLocalSearchParams,useRouter} from "expo-router";
 import { palette } from "../lib/tokens";
+import { searchStudiosByName, type StudioRecord } from "../lib/studios";
 
 const RECENT_KEY="recent_searches_v1";
 const PENDING_KEY="balletmate.pending_search_query";
@@ -20,6 +21,9 @@ export default function SearchScreen(){
  const [keyword,setKeyword]=useState("");
  const [recent,setRecent]=useState<string[]>([]);
  const inputRef=useRef<TextInputInstance|null>(null);
+ const [suggestions,setSuggestions]=useState<StudioRecord[]>([]);
+ const [suggestionsLoading,setSuggestionsLoading]=useState(false);
+ const suggestionRequestRef=useRef(0);
  const colors={bg:isDark?"#101014":palette.bg,surface:isDark?"#1D1B24":"#FFFFFF",text:isDark?"#F3EFFA":palette.ink,muted:isDark?"#AAA3B8":"#777180",line:isDark?"#393342":palette.line,purple:isDark?palette.brandOnDark:palette.brand};
  const loadRecent=useCallback(async()=>{
   try{
@@ -31,6 +35,31 @@ export default function SearchScreen(){
   }catch{setRecent([]);}
  },[]);
  useEffect(()=>{void loadRecent();if(params.initialQuery)setKeyword(String(params.initialQuery));const timer=setTimeout(()=>inputRef.current?.focus(),220);return()=>clearTimeout(timer);},[loadRecent,params.initialQuery]);
+ useEffect(()=>{
+  const query=keyword.trim();
+  const requestId=++suggestionRequestRef.current;
+  if(query.length<2){
+   setSuggestions([]);
+   setSuggestionsLoading(false);
+   return;
+  }
+  let active=true;
+  const timer=setTimeout(()=>{
+   setSuggestionsLoading(true);
+   void searchStudiosByName(query,{limit:8}).then(rows=>{
+    if(active&&requestId===suggestionRequestRef.current)setSuggestions(rows);
+   }).catch(error=>{
+    if(active&&requestId===suggestionRequestRef.current){
+     setSuggestions([]);
+     console.warn("Academy autocomplete failed:",error);
+    }
+   }).finally(()=>{
+    if(active&&requestId===suggestionRequestRef.current)setSuggestionsLoading(false);
+   });
+  },240);
+  return()=>{active=false;clearTimeout(timer);};
+ },[keyword]);
+
  const saveSearch=async(value:string)=>{
   const normalized=value.trim().replace(/\s+/g," ").normalize("NFC");
   if(!normalized)return;
@@ -46,10 +75,11 @@ export default function SearchScreen(){
   if(!normalized||submittingRef.current)return;
   submittingRef.current=true;
   setSubmitting(true);
+  suggestionRequestRef.current++;
+  setSuggestionsLoading(false);
   Keyboard.dismiss();
   try{
-   await saveSearch(normalized);
-   await AsyncStorage.setItem(PENDING_KEY,normalized);
+   await Promise.all([saveSearch(normalized),AsyncStorage.setItem(PENDING_KEY,normalized)]);
    router.back();
   }catch{
    submittingRef.current=false;
@@ -81,10 +111,28 @@ export default function SearchScreen(){
    <Text style={[styles.sectionTitle,{color:palette.ink}]}>최근 검색</Text>
    {recent.length>0&&<Pressable onPress={()=>Alert.alert("최근 검색어 전체 삭제","최근 검색어를 모두 삭제할까요?",[{text:"취소",style:"cancel"},{text:"전체 삭제",style:"destructive",onPress:()=>void deleteAll()}])}><Text style={{fontSize:13,fontWeight:"500",color:palette.sub}}>전체 삭제</Text></Pressable>}
   </View>
-  <FlatList data={recent} keyExtractor={(item,index)=>item+index} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingLeft:16,paddingRight:4,paddingBottom:insets.bottom+24,flexGrow:1}} renderItem={({item})=><View style={styles.row}>
+  {keyword.trim().length>=2?<>
+   <View style={styles.sectionHeader}>
+    <Text style={[styles.sectionTitle,{color:palette.ink}]}>학원 검색 추천</Text>
+    {suggestionsLoading&&<ActivityIndicator size="small" color={palette.brand}/>}
+   </View>
+   <FlatList data={suggestions} keyExtractor={item=>item.id} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingLeft:16,paddingRight:12,paddingBottom:insets.bottom+24,flexGrow:1}} renderItem={({item})=><View style={styles.row}>
+    <Pressable onPress={()=>void submit(item.name)} disabled={submitting} style={styles.suggestionItem}>
+     <Ionicons name="location-outline" size={18} color={palette.brand}/>
+     <View style={{flex:1,minWidth:0}}>
+      <Text numberOfLines={1} style={{fontSize:14,fontWeight:"600",color:palette.ink}}>{item.name}</Text>
+      <Text numberOfLines={1} style={{fontSize:12,color:palette.sub,marginTop:3}}>{item.address||item.district||"지역 정보 없음"}</Text>
+     </View>
+     <Ionicons name="arrow-up-left" size={16} color={palette.sub}/>
+    </Pressable>
+   </View>} ListEmptyComponent={<View style={styles.empty}>
+    {suggestionsLoading?<Text style={{fontSize:13,color:palette.muted}}>학원을 찾고 있어요…</Text>:<><Ionicons name="search-outline" size={26} color={palette.sub}/><Text style={{fontSize:13,color:palette.muted,marginTop:10}}>일치하는 학원이 없습니다.</Text></>}
+   </View>}/>
+  </>:<FlatList data={recent} keyExtractor={(item,index)=>item+index} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingLeft:16,paddingRight:4,paddingBottom:insets.bottom+24,flexGrow:1}} renderItem={({item})=><View style={styles.row}>
     <Pressable onPress={()=>void submit(item)} disabled={submitting} style={styles.recentItem}><Ionicons name="time-outline" size={18} color={palette.sub}/><Text numberOfLines={1} style={{fontSize:15,color:palette.ink,flex:1}}>{item}</Text></Pressable>
     <Pressable onPress={()=>void deleteOne(item)} hitSlop={4} style={styles.delete} accessibilityRole="button" accessibilityLabel={item+" 검색어 지우기"}><Ionicons name="close" size={18} color={palette.sub}/></Pressable>
-   </View>} ListEmptyComponent={<View style={styles.empty}><Ionicons name="time-outline" size={28} color={palette.sub}/><Text style={{fontSize:13,color:palette.muted,marginTop:10}}>최근 검색어가 없습니다.</Text></View>}/>
+   </View>} ListEmptyComponent={<View style={styles.empty}><Ionicons name="time-outline" size={28} color={palette.sub}/><Text style={{fontSize:13,color:palette.muted,marginTop:10}}>최근 검색어가 없습니다.</Text></View>}/>}
+
  </SafeAreaView>;
 }
 
@@ -98,6 +146,7 @@ const styles=StyleSheet.create({
  sectionTitle:{fontSize:15,fontWeight:"700"},
  row:{minHeight:52,flexDirection:"row",alignItems:"center"},
  recentItem:{flex:1,minHeight:52,flexDirection:"row",alignItems:"center",gap:11},
+ suggestionItem:{flex:1,minHeight:58,flexDirection:"row",alignItems:"center",gap:11},
  delete:{width:44,height:44,alignItems:"center",justifyContent:"center"},
  empty:{flex:1,minHeight:220,alignItems:"center",justifyContent:"center"}
 });
