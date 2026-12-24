@@ -30,6 +30,7 @@ import {
   ActivityIndicator, Animated, AppState, BackHandler, FlatList, Keyboard, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, type ScrollViewInstance, type TextInputInstance, StyleSheet, Text, TextInput, View, Platform, Alert, Image, ToastAndroid, useColorScheme, useWindowDimensions, PanResponder, DeviceEventEmitter, PermissionsAndroid} from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomPadding } from "../hooks/useBottomPadding";
+import { consumeQueuedSearchRequest } from "../lib/searchRequestQueue";
 type Region = {latitude:number;longitude:number;latitudeDelta:number;longitudeDelta:number};
 import { fetchStudios, fetchStudioById, fetchStudiosByIds, searchStudiosByName, searchStudiosByKakao, mergeKakaoSearchResults, isExcludedStudioSearchResult, studioMatchesSearchText, rankStudioSearchResults, StudioRecord } from "../lib/studios";
 import { fetchClassesForStudio, StudioClass } from "../lib/classes";
@@ -1428,17 +1429,14 @@ export default function Home() {
     Alert.alert("검색 결과 없음","학원명이나 지원하는 지역명을 입력해 주세요.");
   };
   const submitSearchRef=useRef(submitSearch);submitSearchRef.current=submitSearch;
-  useEffect(()=>{
-    const subscription=DeviceEventEmitter.addListener("balletmate:submit-search",(value:unknown)=>{
-      const keyword=String(value??"").trim();
-      if(!keyword)return;
+  useFocusEffect(useCallback(()=>{
+    const pending=consumeQueuedSearchRequest();
+    if(pending){
       searchOverlayCardBackRef.current=true;
-      setSearch(keyword);
-      setSearchSubmitting(false);
-      void submitSearchRef.current(keyword);
-    });
-    return()=>subscription.remove();
-  },[]);
+      setSearch(pending.query);
+      void submitSearchRef.current(pending.query);
+    }
+  },[]));
   const readLocationPermission=async()=>{
     // Android's PackageManager runtime state is authoritative after process restart.
     let foreground:Location.LocationPermissionResponse|null=null;
