@@ -31,6 +31,8 @@ export async function searchStudioIdsByClassName(query: string): Promise<string[
   }
   requestCount += 1;
   const request = (async () => {
+    const startedAt=Date.now();
+    console.info("[BalletmatePerf]",{stage:"class-title-query-start",queryLength:query.trim().length});
     const { data, error } = await supabase
       .from("classes")
       .select("studio_id,title")
@@ -43,6 +45,7 @@ export async function searchStudioIdsByClassName(query: string): Promise<string[
       .map((row: any) => row.studio_id)
       .filter((id: any): id is string => typeof id === "string"))];
     nameCache.set(normalized, { savedAt: Date.now(), studioIds });
+    console.info("[BalletmatePerf]",{stage:"class-title-query-complete",rows:data?.length??0,studios:studioIds.length,elapsedMs:Date.now()-startedAt});
     return studioIds;
   })().catch((error) => {
     requestCount = Math.max(0, requestCount - 1);
