@@ -1270,9 +1270,10 @@ export default function Home() {
     // Text search is independent from the full-directory viewport scan.
     // Never start or await another full fetch here: use the ready local index
     // when available and otherwise query the compact server search immediately.
+    const localSearchStartedAt=Date.now();
     traceSearch("local-index-start",{indexCount:searchIndex.length});
     const localMatches=findSearchIndexMatches(query,searchIndex,10,true).map(entry=>entry.studio);
-    traceSearch("local-index-complete",{count:localMatches.length,indexCount:searchIndex.length});
+    traceSearch("local-index-complete",{count:localMatches.length,indexCount:searchIndex.length,elapsedMs:Date.now()-localSearchStartedAt});
     // Resolve region names only from academy addresses/coordinates already stored on-device.
     // This intentionally avoids geocoding and any map remount or SDK reinitialization.
     const regionQuery=(query.trim().split(/\s+/).pop()||query).toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
