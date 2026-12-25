@@ -2003,7 +2003,6 @@ export default function Home() {
       }
     }catch(error){
       logAreaSearch("viewport-search-error",{message:String(error)});
-      throw error;
     }finally{
       if(requestId===areaSearchRequestId.current){
         areaSearchLoadingRef.current=false;
