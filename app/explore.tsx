@@ -1431,6 +1431,26 @@ export default function Home() {
       // instead of waiting for the independent database RPC to finish first.
       // If the database later returns canonical rows, those replace this preview.
       let databaseResultReady=false;
+
+      // Class-title search is independent of academy-name search. Let it publish
+      // a useful result while the database RPC is still in flight.
+      void classSearchPromise.then(async ids=>{
+        if(requestId!==searchSubmitRequestId.current||databaseResultReady||!ids.length)return;
+        setClassSearchIds(ids);
+        const known=[...studios,...directoryStudios,...localMatches];
+        const knownIds=new Set(known.map(studio=>studio.id));
+        const missing=ids.filter(id=>!knownIds.has(id)).slice(0,10);
+        const fetched=missing.length?(await fetchStudiosByIds(missing).catch(()=>[])).map(mapStudioRecord):[];
+        if(requestId!==searchSubmitRequestId.current||databaseResultReady)return;
+        const classOnly=[...known,...fetched].filter(studio=>
+          ids.includes(studio.id)&&!studioMatchesSearchText(query,studio)&&
+          !isExcludedStudioSearchResult(studio.name));
+        if(!classOnly.length)return;
+        logSearchTiming("class-title-early-results-ready",{count:classOnly.length});
+        applyMapSearchResults(classOnly.slice(0,10));
+        setSearchSubmitting(false);
+      }).catch(error=>console.warn("Early class-title search publish failed:",error));
+
       void kakaoPromise.then(kakaoResult=>{
         if(requestId!==searchSubmitRequestId.current||databaseResultReady||kakaoResult.error||!kakaoResult.rows.length){traceSearch("kakao-early-publish-skipped",{currentRequest:requestId===searchSubmitRequestId.current,databaseResultReady,error:!!kakaoResult.error,rowCount:kakaoResult.rows.length});return;}
         const earlyRows=rankStudioSearchResults(query,
