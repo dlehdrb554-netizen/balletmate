@@ -1237,7 +1237,7 @@ export default function Home() {
     void trackEvent("academy_search_submit",{query_length:Math.min(query.length,100)});
     void saveRecentSearch(query).catch(error=>console.warn("Recent search save failed:",error));
 
-    // Start local matching and remote lookups in the same turn; keyboard
+    // Start local matching and owned-data lookups in the same turn; keyboard
     // dismissal and the map transition must not add an artificial frame delay.
     if(requestId!==searchSubmitRequestId.current)return;
     const q=query.toLowerCase();
@@ -1294,7 +1294,7 @@ export default function Home() {
       selectRegionCandidate(candidates[0]);
       return;
     }
-    // Only the first result batch may navigate/animate the map. Later DB/Kakao/class responses enrich the list only.
+    // Only the first result batch may navigate/animate the map. Later database/class responses enrich the list only.
     let mapTransitionCommitted=false;
     const applyMapSearchResults=(items:Studio[])=>{
       traceSearch("result-batch-received",{count:items.length,mapTransitionCommitted,overlayOpen:searchOverlayOpenRef.current});
