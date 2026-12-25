@@ -320,10 +320,12 @@ export default function Home() {
   // While the list sheet is raised it covers the floating tab bar (Figma ②·③); tell the root layout to hide it.
   const mapListSheetCovering=view==="map"&&mapListSheetRaised;
   useEffect(()=>{
-    const show=Keyboard.addListener("keyboardDidShow",()=>setSearchKeyboardVisible(true));
-    const hide=Keyboard.addListener("keyboardDidHide",()=>setSearchKeyboardVisible(false));
+    const show=Keyboard.addListener("keyboardDidShow",()=>{traceSearch("keyboard-shown");setSearchKeyboardVisible(true);});
+    const hide=Keyboard.addListener("keyboardDidHide",()=>{traceSearch("keyboard-hidden");setSearchKeyboardVisible(false);});
     return()=>{show.remove();hide.remove();};
   },[]);
+  useEffect(()=>{traceSearch(searchSubmitting?"search-loading-visible":"search-loading-hidden",{overlayOpen:searchOverlayOpenRef.current});},[searchSubmitting]);
+  useEffect(()=>{traceSearch(searchFocused?"search-overlay-visible":"search-overlay-hidden",{overlayOpen:searchOverlayOpenRef.current});},[searchFocused]);
 
   useFocusEffect(useCallback(()=>{
     DeviceEventEmitter.emit("balletmate:map-sheet-raised",mapListSheetCovering);
@@ -1215,8 +1217,9 @@ export default function Home() {
     listSheetRef.current?.collapse();
     traceSearch("previous-result-sheet-collapse-requested",{hasSheetRef:!!listSheetRef.current});
     // Close the input sheet before async search work; results use their own modal.
-    if(!searchOverlayOpenRef.current)setSearchFocused(false);
+    setSearchFocused(false);
     searchOverlayOpenRef.current=false;
+    traceSearch("overlay-dismissed-for-submit");
     const query=(queryOverride??searchInputValueRef.current??search).trim();
     setCommittedSearch(query);
     searchInputValueRef.current=query;
