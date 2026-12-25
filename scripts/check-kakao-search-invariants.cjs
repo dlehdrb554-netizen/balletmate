@@ -152,7 +152,7 @@ const applyResultsStart=submitSearchBlock.indexOf("const applyMapSearchResults="
 const applyResultsEnd=submitSearchBlock.indexOf("if(!localMatches.length)",applyResultsStart);
 const applyResultsBlock=submitSearchBlock.slice(applyResultsStart,applyResultsEnd);
 assert.ok(applyResultsBlock.indexOf("enterMap();")>=0 && applyResultsBlock.indexOf("enterMap();")<applyResultsBlock.indexOf("requestAnimationFrame("), "Map route transition must begin before expanding the results sheet.");
-assert.ok(applyResultsBlock.includes("if(requestId===searchSubmitRequestId.current)listSheetRef.current?.expand();"), "Deferred sheet expansion must be guarded against stale searches.");
+assert.ok(applyResultsBlock.includes("const current=requestId===searchSubmitRequestId.current;") && applyResultsBlock.includes("if(current)listSheetRef.current?.expand();"), "Deferred sheet expansion must be guarded against stale searches.");
 assert.ok(submitSearchBlock.includes("requestAnimationFrame(()=>setTimeout(resolve,0))"), "Search work must yield one UI frame after dismissing the modal keyboard.");
 assert.ok(submitSearchBlock.includes("requestId!==searchSubmitRequestId.current"), "Stale search requests must not overwrite a newer query.");
 assert.ok(submitSearchBlock.includes("let mapTransitionCommitted=false"), "A search request may commit the map transition only once.");
