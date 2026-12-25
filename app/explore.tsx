@@ -434,6 +434,7 @@ export default function Home() {
   const studioOwnerNoticesOffset=useRef(0);
   const studioOwnerNoticesLoadingRef=useRef(false);
   const detailRequestId=useRef(0);
+  const detailTrace=useRef<{requestId:number;studioId:string;startedAt:number;surface:string;layoutLogged:boolean}|null>(null);
   const [detailExpanded,setDetailExpanded]=useState(false);
   const [detailContentError,setDetailContentError]=useState<string|null>(null);
   const [detailTab,setDetailTab]=useState<"home"|"price"|"schedule"|"reviews"|"photos"|"notices">("home");
@@ -513,6 +514,18 @@ export default function Home() {
     .onEnd(event=>{if(event.translationY < -45)runOnJS(openSelectedStudioFromCard)();}),[openSelectedStudioFromCard]);
   const detailSheetRef=useRef<BottomSheet|null>(null);
   useEffect(()=>{if(detailStudio)detailSheetRef.current?.snapToIndex(0);},[detailStudio?.id]);
+  useEffect(()=>{
+    if(!detailStudio)return;
+    const trace=detailTrace.current;
+    if(!trace||trace.studioId!==detailStudio.id)return;
+    console.info("[BalletmateDetailTrace]",{stage:"detail-state-committed",requestId:trace.requestId,studioId:trace.studioId,surface:trace.surface,elapsedMs:Date.now()-trace.startedAt,at:Date.now()});
+    let secondFrame=0;
+    const firstFrame=requestAnimationFrame(()=>{
+      console.info("[BalletmateDetailTrace]",{stage:"detail-first-frame",requestId:trace.requestId,studioId:trace.studioId,surface:trace.surface,elapsedMs:Date.now()-trace.startedAt,at:Date.now()});
+      secondFrame=requestAnimationFrame(()=>console.info("[BalletmateDetailTrace]",{stage:"detail-second-frame",requestId:trace.requestId,studioId:trace.studioId,surface:trace.surface,elapsedMs:Date.now()-trace.startedAt,at:Date.now()}));
+    });
+    return()=>{cancelAnimationFrame(firstFrame);if(secondFrame)cancelAnimationFrame(secondFrame);};
+  },[detailStudio?.id]);
    useEffect(()=>{if(!reviewComposerOpen)return;if(view==="map"&&!compareResultOpen)listSheetRef.current?.expand();else detailSheetRef.current?.snapToIndex(1);},[reviewComposerOpen]);
   useEffect(()=>{setDetailShowTop(false);detailScrollRef.current?.scrollTo({y:0,animated:false});},[detailTab,detailStudio?.id]);
   useEffect(()=>{detailScrollRef.current?.scrollTo({y:0,animated:false});},[reviewComposerOpen]);
@@ -2219,9 +2232,12 @@ export default function Home() {
     }
   };
   const openDetail=async(s:Studio)=>{
+    const detailStartedAt=Date.now();
+    const requestId=++detailRequestId.current;
+    detailTrace.current={requestId,studioId:s.id,startedAt:detailStartedAt,surface:view==="map"&&!compareResultOpen?"map-list-sheet":"detail-modal",layoutLogged:false};
+    console.info("[BalletmateDetailTrace]",{stage:"detail-open-request",requestId,studioId:s.id,surface:detailTrace.current.surface,at:detailStartedAt});
     void trackEvent("academy_detail_view");
     if(supabase)supabase.rpc("record_studio_detail_view",{p_studio_id:s.id}).then(({error})=>{if(error)console.warn("Studio view metric unavailable:",error.message);});
-    const requestId=++detailRequestId.current;
     setDetailTab("home");
     setDetailExpanded(false);
     setDetailStudio(s);
@@ -2438,7 +2454,7 @@ export default function Home() {
   };
   const detailFooterComponent=(props:any)=><BottomSheetFooter {...props}>{renderDetailFooter(0)}</BottomSheetFooter>;
   const detailBody=detailStudio?(
- <BottomSheetScrollView ref={detailScrollRef} removeClippedSubviews={false} onScroll={event=>{if(!reviewComposerOpen){handleDetailScroll(event);if(detailTab==="notices"){const {layoutMeasurement,contentOffset,contentSize}=event.nativeEvent;if(contentSize.height-layoutMeasurement.height-contentOffset.y<220)void loadMoreStudioOwnerNotices();}}}} nestedScrollEnabled={Platform.OS==="android"} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{flex:1,minHeight:0}} contentContainerStyle={{paddingHorizontal:0,paddingTop:0,paddingBottom:reviewComposerOpen?Math.max(140,insets.bottom+140):Math.max(10,insets.bottom)+10+48+16}}>{reviewComposerOpen ? <>
+ <BottomSheetScrollView ref={detailScrollRef} removeClippedSubviews={false} onLayout={event=>{const trace=detailTrace.current;if(trace&&trace.studioId===detailStudio?.id&&!trace.layoutLogged){trace.layoutLogged=true;console.info("[BalletmateDetailTrace]",{stage:"detail-content-layout",requestId:trace.requestId,studioId:trace.studioId,surface:trace.surface,elapsedMs:Date.now()-trace.startedAt,width:event.nativeEvent.layout.width,height:event.nativeEvent.layout.height,at:Date.now()});}}} onScroll={event=>{if(!reviewComposerOpen){handleDetailScroll(event);if(detailTab==="notices"){const {layoutMeasurement,contentOffset,contentSize}=event.nativeEvent;if(contentSize.height-layoutMeasurement.height-contentOffset.y<220)void loadMoreStudioOwnerNotices();}}}} nestedScrollEnabled={Platform.OS==="android"} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{flex:1,minHeight:0}} contentContainerStyle={{paddingHorizontal:0,paddingTop:0,paddingBottom:reviewComposerOpen?Math.max(140,insets.bottom+140):Math.max(10,insets.bottom)+10+48+16}}>{reviewComposerOpen ? <>
   <StudioReviewComposer isDark={isDark} studioName={detailStudio?.name||"학원"} editing={!!editingReviewId} verified={reviewVerified} rating={reviewRating} setRating={setReviewRating} ageGroup={reviewAgeGroup} setAgeGroup={setReviewAgeGroup} level={reviewLevel} setLevel={setReviewLevel} weekdays={reviewWeekdays} toggleWeekday={day=>setReviewWeekdays(current=>current.includes(day)?current.filter(value=>value!==day):[...current,day])} timeBand={reviewTimeBand} setTimeBand={value=>setReviewTimeBand(value as any)} duration={reviewDuration} setDuration={setReviewDuration} handsOn={reviewHandsOn} setHandsOn={value=>setReviewHandsOn(value as any)} pros={reviewPros} setPros={setReviewPros} cons={reviewCons} setCons={setReviewCons} onBack={()=>setReviewComposerOpen(false)} onOpenCode={()=>setAttendanceCodeOpen(true)}/>
  </> : <>
 
@@ -2911,9 +2927,10 @@ export default function Home() {
   bottomInset={insets.bottom}
   topInset={Math.max(8,insets.top)}
   footerComponent={detailFooterComponent}
+  onAnimate={(fromIndex,toIndex,fromPosition,toPosition)=>{const trace=detailTrace.current;if(trace)console.info("[BalletmateDetailTrace]",{stage:"detail-modal-animate",requestId:trace.requestId,studioId:trace.studioId,fromIndex,toIndex,fromPosition,toPosition,elapsedMs:Date.now()-trace.startedAt,at:Date.now()});}}
   backgroundStyle={{backgroundColor:isDark?"#1D1D22":"#FFFFFF",borderTopLeftRadius:24,borderTopRightRadius:24}}
   handleIndicatorStyle={{width:64,height:7,backgroundColor:isDark?"#77717F":"#A8A3B0"}}
-  onChange={index=>{if(index<0){if(reviewComposerOpen){setReviewComposerOpen(false);setDetailExpanded(false);detailSheetRef.current?.snapToIndex(0);return;}detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);return;}setDetailExpanded(index===1);}}
+  onChange={index=>{const trace=detailTrace.current;if(trace)console.info("[BalletmateDetailTrace]",{stage:"detail-modal-index-change",requestId:trace.requestId,studioId:trace.studioId,index,elapsedMs:Date.now()-trace.startedAt,at:Date.now()});if(index<0){if(reviewComposerOpen){setReviewComposerOpen(false);setDetailExpanded(false);detailSheetRef.current?.snapToIndex(0);return;}detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);return;}setDetailExpanded(index===1);}}
   keyboardBehavior="interactive"
   android_keyboardInputMode="adjustResize"
 >
