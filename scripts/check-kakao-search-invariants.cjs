@@ -116,8 +116,12 @@ assert.equal(exploreSource.includes("onChangeText={setSearch}"), false, "Typing 
 const autocompleteStart=exploreSource.indexOf("const SearchOverlayField=React.memo");
 const autocompleteEnd=exploreSource.indexOf("const mapStudioRecord",autocompleteStart);
 const autocompleteBlock=exploreSource.slice(autocompleteStart,autocompleteEnd);
-assert.ok(autocompleteBlock.includes("studioMatchesNormalizedSearchIndex(needle,tokens,entry)"), "Autocomplete must filter the local studio index using a query normalized only once per keystroke.");
-assert.ok(autocompleteBlock.includes(".slice(0,10)"), "Local autocomplete must be capped at ten rows.");
+assert.ok(autocompleteBlock.includes("findSearchIndexMatches(query,searchIndex,10,false)"), "Autocomplete must use the bounded single-pass local index matcher.");
+assert.ok(exploreSource.includes("while(position>0&&top[position-1].score<score)position--"), "Search ranking must retain only the top candidates instead of sorting every match.");
+assert.ok(exploreSource.includes("findSearchIndexMatches(query,searchIndex,10,true)"), "Submitted local search must reuse the optimized index matcher.");
+assert.ok(exploreSource.includes("useEffect(()=>{void loadRecentSearches();},[loadRecentSearches])"), "Recent searches must be prefetched before the search overlay is opened.");
+assert.equal(openSearchBlock.includes("loadRecentSearches()"),false,"Opening the search overlay must not wait on AsyncStorage.");
+assert.ok(autocompleteBlock.includes("findSearchIndexMatches(query,searchIndex,10,false)"), "Local autocomplete must be capped at ten rows.");
 assert.ok(autocompleteBlock.includes('keyboardShouldPersistTaps="always"'), "Autocomplete rows must remain selectable while the keyboard is open.");
 assert.equal(exploreSource.includes('pathname:"/search"'), false, "Explore search must not navigate through a second route.");
 assert.equal(exploreSource.includes("consumeQueuedSearchRequest"), false, "Explore search must not use an inter-screen handoff queue.");
@@ -173,9 +177,8 @@ assert.ok(submitSearchBlock.includes("searchStudioIdsByClassName(query"), "Class
 assert.equal(submitSearchBlock.includes("searchStudiosByKakao("), false, "Academy search must not invoke Kakao Local API.");
 assert.equal(submitSearchBlock.includes("mergeKakaoSearchResults("), false, "Search results must not be merged with external Kakao places.");
 assert.equal(exploreSource.includes("searchStudiosByKakao("), false, "Explore must not call the Kakao search function.");
-assert.ok(exploreSource.includes('bottom:Math.max(4,insets.bottom),height:100'), "Search banner must be anchored at the bottom safe area.");
-assert.ok(exploreSource.includes("searchHasText&&!searchKeyboardVisible&&<View"), "Search banner must not mount while the keyboard is open.");
-assert.ok(exploreSource.includes('paddingBottom:searchHasText&&!searchKeyboardVisible?Math.max(116,insets.bottom+116)'), "Search content must reserve space above the bottom banner.");
+assert.equal(exploreSource.includes("AdMobBanner"),false,"Explore search overlay must not render advertising.");
+assert.ok(exploreSource.includes("paddingBottom:Math.max(16,insets.bottom+12)"),"Search overlay must use normal bottom spacing without an ad reservation.");
 
 assert.ok(exploreSource.includes("if(searchOverlayCardBackRef.current){") && exploreSource.includes("restoreSearchOverlay();"), "Back from search results must restore the same in-place search modal.");
 assert.ok(exploreSource.includes('view==="map"&&searchSubmitting&&<View pointerEvents="none"'), "Remote search must show visible progress on the map.");
