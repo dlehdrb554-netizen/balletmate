@@ -711,7 +711,7 @@ export default function Home() {
       if(searchOverlayCardBackRef.current){
         if(detailStudio){detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);}
         setSelected(null);
-        Keyboard.dismiss();
+        // submitSearch already dismissed the keyboard before showing results.
         listSheetRef.current?.collapse();
         restoreSearchOverlay();
         return true;
