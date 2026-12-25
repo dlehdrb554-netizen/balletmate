@@ -301,6 +301,12 @@ export default function Home() {
   const [searchKeyboardVisible,setSearchKeyboardVisible]=useState(false);
   const areaSearchRequestId=useRef(0);
   const searchSubmitRequestId=useRef(0);
+  const searchTraceRef=useRef({requestId:0,startedAt:0});
+  const searchOverlayOpenRef=useRef(false);
+  const traceSearch=(stage:string,detail:Record<string,unknown>={})=>{
+    const trace=searchTraceRef.current;
+    console.info("[BalletmateSearchTrace]",{requestId:trace.requestId,stage,elapsedMs:trace.startedAt?Date.now()-trace.startedAt:0,at:Date.now(),...detail});
+  };
   const [pendingMapTarget,setPendingMapTarget]=useState<Region|null>(null);
   const [classSearchLoading,setClassSearchLoading]=useState(false);
   const [selected,setSelected]=useState<Studio|null>(null);
@@ -310,6 +316,7 @@ export default function Home() {
   // The route parameter is the single source of truth for map/list/favorites.
   // Do not mirror it in useState: mirrored state can leave the tab highlight and content out of sync.
   const view: "map"|"list"|"favorites" = routeParams.view==="favorites" ? "favorites" : routeParams.view==="list" ? "list" : "map";
+  useEffect(()=>{traceSearch("route-view-committed",{view,overlayOpen:searchOverlayOpenRef.current,activeRequest:searchSubmitRequestId.current});},[view]);
   // While the list sheet is raised it covers the floating tab bar (Figma ②·③); tell the root layout to hide it.
   const mapListSheetCovering=view==="map"&&mapListSheetRaised;
   useEffect(()=>{
@@ -1140,6 +1147,8 @@ export default function Home() {
     ]);
   };
   const openSearchOverlay=()=>{
+    searchOverlayOpenRef.current=true;
+    traceSearch("overlay-open",{view,searchHasText:!!search.trim(),activeRequest:searchSubmitRequestId.current});
     searchInputValueRef.current=search;
     setSearchHasText(!!search.trim());
     setSearchFocused(true);
@@ -1147,6 +1156,8 @@ export default function Home() {
     requestAnimationFrame(()=>searchInputRef.current?.focus());
   };
   const closeSearchOverlay=useCallback(()=>{
+    traceSearch("overlay-close",{activeRequest:searchSubmitRequestId.current});
+    searchOverlayOpenRef.current=false;
     // Cancel pending full searches before dismissing the overlay so late
     // network responses cannot compete with the back-navigation transition.
     searchSubmitRequestId.current++;
@@ -1191,16 +1202,19 @@ export default function Home() {
     areaSearchRequestId.current++;
     if(areaSearchLoadingRef.current){areaSearchLoadingRef.current=false;setAreaSearchSubmitting(false);}
     const searchStartedAt=Date.now();
-    const logSearchTiming=(stage:string,detail?:Record<string,number>)=>{
-      if(__DEV__)console.info("[BalletmateSearchTiming]",{stage,elapsedMs:Date.now()-searchStartedAt,...detail});
-    };
+    searchTraceRef.current={requestId,startedAt:searchStartedAt};
+    const logSearchTiming=(stage:string,detail?:Record<string,number>)=>traceSearch(stage,detail);
+    traceSearch("submit-start",{queryLength:(queryOverride??searchInputValueRef.current??search).length,openedFromSearchOverlay,view,overlayOpen:searchOverlayOpenRef.current});
     setSearchSubmitting(true);
     Keyboard.dismiss();
+    traceSearch("keyboard-dismiss-requested");
     // Remove the previous query's visible result sheet immediately. A new query
     // must never leave stale map results visible while its remote lookup runs.
     listSheetRef.current?.collapse();
+    traceSearch("previous-result-sheet-collapse-requested",{hasSheetRef:!!listSheetRef.current});
     // Close the input sheet before async search work; results use their own modal.
     setSearchFocused(false);
+    searchOverlayOpenRef.current=false;
     const query=(queryOverride??searchInputValueRef.current??search).trim();
     setCommittedSearch(query);
     searchInputValueRef.current=query;
@@ -1212,24 +1226,29 @@ export default function Home() {
     setSearchMatches([]);
     setClassSearchIds([]);
     setHasMapSearchRequested(false);
-    if(!query){setAreaLocked(false);setSearchSubmitting(false);setSearchFocused(false);return;}
+    if(!query){traceSearch("submit-empty");setAreaLocked(false);setSearchSubmitting(false);setSearchFocused(false);return;}
+    traceSearch("query-committed",{queryLength:query.length});
     void trackEvent("academy_search_submit",{query_length:Math.min(query.length,100)});
     void saveRecentSearch(query).catch(error=>console.warn("Recent search save failed:",error));
 
     // Let navigation, keyboard dismissal and the persistent map finish their
     // interactions before scanning the local directory or starting remote work.
     // This keeps the search overlay transition responsive on mid-range Android.
+    traceSearch("ui-yield-start");
     await new Promise<void>(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
-    if(requestId!==searchSubmitRequestId.current)return;
+    traceSearch("ui-yield-complete");
+    if(requestId!==searchSubmitRequestId.current){traceSearch("aborted-after-ui-yield",{currentRequestId:searchSubmitRequestId.current});return;}
     const q=query.toLowerCase();
     const regionKey=Object.keys(REGIONAL_SEARCH).sort((a,b)=>b.length-a.length).find(key=>q.includes(key));
     let searchIndex=searchableStudioIndex;
     // Text search is independent from the full-directory viewport scan.
     // Never start or await another full fetch here: use the ready local index
     // when available and otherwise query the compact server search immediately.
+    traceSearch("local-index-start",{indexCount:searchIndex.length});
     const localMatches=rankStudioSearchResults(query,searchIndex
       .filter(entry=>studioMatchesSearchIndex(query,entry)&&!isExcludedStudioSearchResult(entry.studio.name))
       .map(entry=>entry.studio)).slice(0,10);
+    traceSearch("local-index-complete",{count:localMatches.length,indexCount:searchIndex.length});
     // Resolve region names only from academy addresses/coordinates already stored on-device.
     // This intentionally avoids geocoding and any map remount or SDK reinitialization.
     const regionQuery=(query.trim().split(/\s+/).pop()||query).toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
@@ -1239,6 +1258,7 @@ export default function Home() {
       .map(item=>[item.id,item])).values()]:[];
     const regionGroups=new Map<string,{label:string;studios:Studio[]}>();
     if(shouldSearchRegion&&regionQuery.length>=2){
+      traceSearch("region-scan-start",{sourceCount:regionSource.length,regionQuery});
       for(const item of regionSource){
         const address=String(item.address||item.area||"").replace(/,/g," ").split(/\s+/).filter(Boolean);
         const matchedIndex=address.findIndex(token=>token.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"").includes(regionQuery));
@@ -1257,6 +1277,7 @@ export default function Home() {
         group.studios.push(item);
         regionGroups.set(key,group);
       }
+      traceSearch("region-scan-complete",{groupCount:regionGroups.size,sourceCount:regionSource.length});
     }
     const candidates=[...regionGroups.entries()].map(([key,group])=>{
       const latitudes=group.studios.map(item=>item.lat),longitudes=group.studios.map(item=>item.lng);
@@ -1271,8 +1292,18 @@ export default function Home() {
       selectRegionCandidate(candidates[0]);
       return;
     }
-    // Commit the query to the map immediately: show cached matches before waiting for network search.
+    // Only the first result batch may navigate/animate the map. Later DB/Kakao/class responses enrich the list only.
+    let mapTransitionCommitted=false;
     const applyMapSearchResults=(items:Studio[])=>{
+      traceSearch("result-batch-received",{count:items.length,mapTransitionCommitted,overlayOpen:searchOverlayOpenRef.current});
+      if(mapTransitionCommitted){
+        setSearchMatches(current=>[...new Map([...current,...items].map(item=>[item.id,item])).values()].slice(0,10));
+        setGlobalSearchStudios(current=>[...new Map([...current,...items].map(item=>[item.id,item])).values()].slice(0,10));
+        traceSearch("late-result-batch-merged",{count:items.length});
+        return;
+      }
+      mapTransitionCommitted=true;
+      traceSearch("first-map-transition-commit",{count:items.length});
       setHasMapSearchRequested(true);
       const limitedItems=items.slice(0,10);
       const valid=limitedItems.filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&Math.abs(item.lat)<=90&&Math.abs(item.lng)<=180);
@@ -1285,17 +1316,22 @@ export default function Home() {
       setSelected(null);
       setAreaLocked(false);
       setMapMoved(false);
+      traceSearch("map-route-transition-requested");
       enterMap();
       requestAnimationFrame(()=>{
-        if(requestId===searchSubmitRequestId.current)listSheetRef.current?.expand();
+        const current=requestId===searchSubmitRequestId.current;
+        traceSearch("result-sheet-expand-frame",{currentRequest:current,hasSheetRef:!!listSheetRef.current});
+        if(current)listSheetRef.current?.expand();
       });
       if(firstTarget){
+        traceSearch("map-target-selected",{studioId:firstTarget.id,hasValidCoordinates:true});
         const next:Region={latitude:firstTarget.lat,longitude:firstTarget.lng,latitudeDelta:0.018,longitudeDelta:0.018};
         setSearchedRegion(next);
         setRegion(next);
         setPendingMapTarget(next);
       }
       if(limitedItems.length===1&&valid.length===1){
+        traceSearch("single-result-detail-selected",{studioId:limitedItems[0].id});
         const target=limitedItems[0];
         const next={latitude:target.lat,longitude:target.lng,latitudeDelta:0.009,longitudeDelta:0.009};
         setSelected(target);
@@ -1306,6 +1342,7 @@ export default function Home() {
       }
     };
     if(!localMatches.length){
+      traceSearch("no-local-match-remote-path");
       setSearchMatches([]);
       setGlobalSearchStudios([]);
       
@@ -1345,6 +1382,7 @@ export default function Home() {
     let classSearchPromise:Promise<string[]>=Promise.resolve([]);
     if(supabase&&query.length>=2){
       // Start both sources together, but do not make a fast database result wait for Kakao.
+      traceSearch("remote-requests-start",{database:true,kakao:true,classTitle:true});
       const dbPromise=searchStudiosByName(query,{limit:10}).then(rows=>{
         logSearchTiming("database-complete",{count:rows.length});
         return {rows,error:null as any};
@@ -1384,7 +1422,7 @@ export default function Home() {
       // If the database later returns canonical rows, those replace this preview.
       let databaseResultReady=false;
       void kakaoPromise.then(kakaoResult=>{
-        if(requestId!==searchSubmitRequestId.current||databaseResultReady||kakaoResult.error||!kakaoResult.rows.length)return;
+        if(requestId!==searchSubmitRequestId.current||databaseResultReady||kakaoResult.error||!kakaoResult.rows.length){traceSearch("kakao-early-publish-skipped",{currentRequest:requestId===searchSubmitRequestId.current,databaseResultReady,error:!!kakaoResult.error,rowCount:kakaoResult.rows.length});return;}
         const earlyRows=rankStudioSearchResults(query,
           mergeKakaoSearchResults(kakaoResult.rows,localCandidates).map(mapStudioRecord)
             .filter(studio=>!isExcludedStudioSearchResult(studio.name)));
@@ -2049,19 +2087,21 @@ export default function Home() {
   };
   useEffect(()=>{
     if(view!=="map"||!pendingMapTarget)return;
+    traceSearch("map-target-effect-start",{latitude:pendingMapTarget.latitude,longitude:pendingMapTarget.longitude,hasMapRef:!!map.current});
     let cancelled=false;
     let attempts=0;
     let timer:ReturnType<typeof setTimeout>;
     const moveMap=()=>{
       if(cancelled)return;
-      if(map.current){map.current.animateToRegion(pendingMapTarget,450);setPendingMapTarget(null);return;}
+      if(map.current){traceSearch("map-camera-animation-start",{attempts,durationMs:450});map.current.animateToRegion(pendingMapTarget,450);setPendingMapTarget(null);return;}
       attempts+=1;
+      traceSearch("map-ref-not-ready",{attempts});
       if(attempts<6)timer=setTimeout(moveMap,100);
       else setPendingMapTarget(null);
     };
     // The map ref is already committed when this effect runs; avoid an extra 220ms wait.
     moveMap();
-    return()=>{cancelled=true;clearTimeout(timer);};
+    return()=>{cancelled=true;clearTimeout(timer);traceSearch("map-target-effect-cleanup",{attempts});};
   },[view,pendingMapTarget]);
   const activeFilters=(adult?1:0)+(kids?1:0)+(coupon?1:0)+(eventOnly?1:0)+(level?1:0)+(dayFilters.length?1:0)+(timeFilter?1:0)+(durationFilter!==null?1:0)+(classTypeFilter?1:0)+(maxDistance!==null?1:0);
   const removeCompareStudio=useCallback((studioId:string)=>{
