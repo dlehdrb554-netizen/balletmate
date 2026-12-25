@@ -158,9 +158,16 @@ export function searchStudiosByName(query:string, options?:{limit?:number;center
     .map(value=>Number.isFinite(value)?Number(value).toFixed(5):"").join(",");
   const cacheKey=term.toLocaleLowerCase("ko-KR")+":"+resultLimit+":"+spatial;
   const cached=studioNameSearchCache.get(cacheKey);
-  if(cached&&Date.now()-cached.savedAt<STUDIO_NAME_SEARCH_CACHE_MS)return Promise.resolve(cached.rows);
+  if(cached&&Date.now()-cached.savedAt<STUDIO_NAME_SEARCH_CACHE_MS){
+    console.info("[BalletmateSearchTrace]",{stage:"academy-search-cache-hit",rows:cached.rows.length,queryLength:term.length});
+    return Promise.resolve(cached.rows);
+  }
   const pending=studioNameSearchInFlight.get(cacheKey);
-  if(pending)return pending;
+  if(pending){
+    console.info("[BalletmateSearchTrace]",{stage:"academy-search-inflight-join",queryLength:term.length});
+    return pending;
+  }
+  console.info("[BalletmateSearchTrace]",{stage:"academy-search-cache-miss",queryLength:term.length});
 
   const request=(async()=>{
     const startedAt=Date.now();
@@ -190,11 +197,13 @@ export function searchStudiosByName(query:string, options?:{limit?:number;center
       if(fallback.error)throw fallback.error;
       data=fallback.data||[];
     }
+    const mappingStartedAt=Date.now();
     const rows=await attachStudioLogoPaths((data||[]).filter((row:any)=>studioMatchesSearchText(term,row)&&!isExcludedStudioSearchResult(row.name))
       .map((row:any)=>({...row,class_durations:[]})) as StudioRecord[]);
+    console.info("[BalletmateSearchTrace]",{stage:"academy-search-local-filter-complete",sourceRows:data?.length??0,matchedRows:rows.length,elapsedMs:Date.now()-mappingStartedAt});
     if(studioNameSearchCache.size>=100)studioNameSearchCache.delete(studioNameSearchCache.keys().next().value!);
     studioNameSearchCache.set(cacheKey,{savedAt:Date.now(),rows});
-    console.info("[BalletmatePerf]", {stage:"academy-query-complete",rows:rows.length,elapsedMs:Date.now()-startedAt});
+    console.info("[BalletmateSearchTrace]", {stage:"academy-search-complete",rows:rows.length,totalElapsedMs:Date.now()-startedAt});
     return rows;
   })().finally(()=>{
     if(studioNameSearchInFlight.get(cacheKey)===request)studioNameSearchInFlight.delete(cacheKey);
