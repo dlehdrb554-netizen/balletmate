@@ -107,7 +107,12 @@ const SearchOverlayField=React.memo(function SearchOverlayField({
 }:SearchOverlayFieldProps){
   const [query,setQuery]=useState(initialValue);
   useEffect(()=>{setQuery(initialValue);},[initialValue]);
-  const suggestions=useMemo(()=>findSearchIndexMatches(query,searchIndex,10,false),[query,searchIndex]);
+  const suggestions=useMemo(()=>{
+    const startedAt=Date.now();
+    const matches=findSearchIndexMatches(query,searchIndex,10,false);
+    console.info("[BalletmateSearchTrace]",{stage:"autocomplete-match-complete",queryLength:query.length,indexRows:searchIndex.length,suggestions:matches.length,elapsedMs:Date.now()-startedAt,at:Date.now()});
+    return matches;
+  },[query,searchIndex]);
   const changeQuery=(value:string)=>{
     const startedAt=Date.now();
     setQuery(value);
@@ -1919,6 +1924,10 @@ export default function Home() {
   // Use the full in-memory directory and filter map bounds on-device.
   const searchArea=async()=>{
     if(areaSearchLoadingRef.current)return;
+    const searchStartedAt=Date.now();
+    const requestLabel=areaSearchRequestId.current+1;
+    const logAreaSearch=(stage:string,detail:Record<string,unknown>={})=>console.info("[BalletmateSearchTrace]",{requestId:requestLabel,stage,elapsedMs:Date.now()-searchStartedAt,at:Date.now(),...detail});
+    logAreaSearch("viewport-search-start",{queryLength:committedSearch.trim().length,directoryReady:directoryLoadedRef.current});
     // Viewport search supersedes text/class searches already running.
     searchSubmitRequestId.current++;
     setSearchSubmitting(false);
@@ -1937,14 +1946,18 @@ export default function Home() {
     try{
       let localPool:Studio[];
       if(directoryLoadedRef.current){
+        const poolStartedAt=Date.now();
         localPool=[...new Map([...directoryStudios,...studios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()];
+        logAreaSearch("viewport-local-pool-ready",{rows:localPool.length,elapsedMs:Date.now()-poolStartedAt,source:"memory"});
       }else{
         // Fetch the full academy directory without sending the current map viewport
         // (which may have originated from GPS) to Supabase. Search the viewport locally.
         setBackendState("loading");
         try{
+          const directoryStartedAt=Date.now();
           localPool=await loadAcademyDirectory();
-          if(requestId!==areaSearchRequestId.current)return;
+          logAreaSearch("viewport-directory-ready",{rows:localPool.length,elapsedMs:Date.now()-directoryStartedAt});
+          if(requestId!==areaSearchRequestId.current){logAreaSearch("viewport-search-stale");return;}
           if(!directoryLoadedRef.current)throw new Error("학원 전체 목록을 불러오지 못했습니다.");
         }catch(error){
           if(requestId===areaSearchRequestId.current){
@@ -1956,10 +1969,13 @@ export default function Home() {
         }
       }
       setClassSearchIds([]);
+      const classStartedAt=Date.now();
       const viewportClassIds=await classIdsPromise;
-      if(requestId!==areaSearchRequestId.current)return;
+      logAreaSearch("viewport-class-title-ready",{studios:viewportClassIds.length,elapsedMs:Date.now()-classStartedAt});
+      if(requestId!==areaSearchRequestId.current){logAreaSearch("viewport-search-stale");return;}
       setClassSearchIds(viewportClassIds);
       const viewportClassSet=new Set(viewportClassIds);
+      const filterStartedAt=Date.now();
       const matches=localPool.filter(studio=>{
         const withinViewport=Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)
           &&Math.abs(studio.lat-target.latitude)<=target.latitudeDelta/2
@@ -1968,6 +1984,7 @@ export default function Home() {
         if(!normalizedTerm)return true;
         return studioMatchesSearchText(queryAtStart,studio)||viewportClassSet.has(studio.id);
       }).filter(studio=>!isExcludedStudioSearchResult(studio.name));
+      logAreaSearch("viewport-filter-complete",{sourceRows:localPool.length,resultRows:matches.length,elapsedMs:Date.now()-filterStartedAt});
       setHasMapSearchRequested(true);
       setSearchedRegion(target);
       setCommittedSearch(queryAtStart);
@@ -1980,9 +1997,13 @@ export default function Home() {
       // Show the results right away: close a detail shown in the map sheet and raise the list to the middle.
       if(detailStudio)clearSelectedStudio();
       if(matches.length)requestAnimationFrame(()=>listSheetRef.current?.raise());
+      logAreaSearch("viewport-search-complete",{resultRows:matches.length,totalElapsedMs:Date.now()-searchStartedAt});
       if(!matches.length){
         Alert.alert("검색 결과 없음","현재 지도 범위에서 검색어와 일치하는 등록 학원을 찾지 못했습니다. 지도를 이동하거나 검색어를 바꿔 주세요.");
       }
+    }catch(error){
+      logAreaSearch("viewport-search-error",{message:String(error)});
+      throw error;
     }finally{
       if(requestId===areaSearchRequestId.current){
         areaSearchLoadingRef.current=false;
