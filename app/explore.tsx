@@ -1388,202 +1388,84 @@ export default function Home() {
       }
     }
 
-    let remoteRows:any[]=[];
-    let kakaoSearchFailure:any|null=null;
-    let classSearchPromise:Promise<string[]>=Promise.resolve([]);
     if(supabase&&query.length>=2){
-      // Start both sources together, but do not make a fast database result wait for Kakao.
-      traceSearch("remote-requests-start",{database:true,kakao:true,classTitle:true});
-      const dbPromise=searchStudiosByName(query,{limit:10}).then(rows=>{
-        logSearchTiming("database-complete",{count:rows.length});
-        return {rows,error:null as any};
-      }).catch(error=>{
-        logSearchTiming("database-failed");
+      // Search only Balletmate-owned academy and class data. Never call Kakao Local API.
+      traceSearch("owned-data-search-start",{academyDatabase:true,classTitle:true});
+      const dbPromise=searchStudiosByName(query,{limit:10}).catch(error=>{
         console.warn("Database studio search failed:",error);
-        return {rows:[] as any[],error};
+        return [] as StudioRecord[];
       });
-      const kakaoPromise=searchStudiosByKakao(query).then(rows=>{
-        logSearchTiming("kakao-complete",{count:rows.length});
-        return {rows,error:null as any};
-      }).catch(error=>{
-        logSearchTiming("kakao-failed");
-        console.warn("Kakao studio search failed:",error);
-        return {rows:[] as any[],error};
-      });
-      classSearchPromise=searchStudioIdsByClassName(query).then(ids=>{
-        logSearchTiming("class-title-complete",{count:ids.length});
-        return ids;
-      }).catch(error=>{
-        logSearchTiming("class-title-failed");
+      const classPromise=searchStudioIdsByClassName(query).catch(error=>{
         console.warn("Class title search failed:",error);
         return [] as string[];
       });
-      const localCandidates=localMatches.map(item=>({
-        id:item.id,name:item.name,latitude:item.lat,longitude:item.lng,
-        district:item.area,address:item.address||null,phone:item.phone||null,
-        tags:item.tags,coupon_available:item.coupon,adult_classes:item.adult,kids_classes:item.kids,
-        levels:item.level,days:item.days,time_slots:item.time.split(" · ").filter(Boolean),
-        duration_minutes:item.duration,rating:item.rating,description:item.description,
-        website_url:item.websiteUrl||null,source_url:item.sourceUrl||null,source_name:item.sourceName||null,
-        is_kakao_live_search:!!item.isKakaoLiveSearch,verified_at:item.verifiedAt||null,
-      }));
-
-      // Let a fast Kakao response publish list-only suggestions immediately,
-      // instead of waiting for the independent database RPC to finish first.
-      // If the database later returns canonical rows, those replace this preview.
-      let databaseResultReady=false;
-
-      // Class-title search is independent of academy-name search. Let it publish
-      // a useful result while the database RPC is still in flight.
-      void classSearchPromise.then(async ids=>{
-        if(requestId!==searchSubmitRequestId.current||databaseResultReady||!ids.length)return;
-        setClassSearchIds(ids);
-        const known=[...studios,...directoryStudios,...localMatches];
-        const knownIds=new Set(known.map(studio=>studio.id));
-        const missing=ids.filter(id=>!knownIds.has(id)).slice(0,10);
-        const fetched=missing.length?(await fetchStudiosByIds(missing).catch(()=>[])).map(mapStudioRecord):[];
-        if(requestId!==searchSubmitRequestId.current||databaseResultReady)return;
-        const classOnly=[...known,...fetched].filter(studio=>
-          ids.includes(studio.id)&&!studioMatchesSearchText(query,studio)&&
-          !isExcludedStudioSearchResult(studio.name));
-        if(!classOnly.length)return;
-        logSearchTiming("class-title-early-results-ready",{count:classOnly.length});
-        applyMapSearchResults(classOnly.slice(0,10));
-        setSearchSubmitting(false);
-      }).catch(error=>console.warn("Early class-title search publish failed:",error));
-
-      void kakaoPromise.then(kakaoResult=>{
-        if(requestId!==searchSubmitRequestId.current||databaseResultReady||kakaoResult.error||!kakaoResult.rows.length){traceSearch("kakao-early-publish-skipped",{currentRequest:requestId===searchSubmitRequestId.current,databaseResultReady,error:!!kakaoResult.error,rowCount:kakaoResult.rows.length});return;}
-        const earlyRows=rankStudioSearchResults(query,
-          mergeKakaoSearchResults(kakaoResult.rows,localCandidates).map(mapStudioRecord)
-            .filter(studio=>!isExcludedStudioSearchResult(studio.name)));
-        if(!earlyRows.length)return;
-        logSearchTiming("kakao-early-results-ready",{count:earlyRows.length});
-        applyMapSearchResults(earlyRows.slice(0,10));
-        setSearchSubmitting(false);
-      }).catch(error=>console.warn("Early Kakao search publish failed:",error));
-
-      const dbResult=await dbPromise;
-      databaseResultReady=true;
-      logSearchTiming("database-result-consumed",{count:dbResult.rows.length});
+      const dbRows=await dbPromise;
       if(requestId!==searchSubmitRequestId.current)return;
-
-      // Show matching database results immediately. Kakao and class-title lookups
-      // are supplemental and must never delay the primary academy search result.
-      const immediateDatabaseMatches=rankStudioSearchResults(query,[...new Map([
+      const databaseMatches=rankStudioSearchResults(query,[...new Map([
         ...localMatches,
-        ...dbResult.rows.map(mapStudioRecord),
+        ...dbRows.map(mapStudioRecord),
       ].filter(studio=>studioMatchesSearchText(query,studio)&&!isExcludedStudioSearchResult(studio.name))
-        .map(studio=>[studio.id,studio])).values()]);
-      if(immediateDatabaseMatches.length){
-        applyMapSearchResults(immediateDatabaseMatches.slice(0,10));
+        .map(studio=>[studio.id,studio])).values()]).slice(0,10);
+      traceSearch("owned-academy-results-ready",{count:databaseMatches.length});
+      if(databaseMatches.length){
+        applyMapSearchResults(databaseMatches);
         setSearchSubmitting(false);
-        void (async()=>{
-          const [kakaoResult,matchingClassIds]=await Promise.all([kakaoPromise,classSearchPromise]);
+        // Class-name lookup enriches the visible results but never delays the first batch.
+        void classPromise.then(async ids=>{
+          if(requestId!==searchSubmitRequestId.current||!ids.length)return;
+          setClassSearchIds(ids);
+          const known=[...studios,...directoryStudios,...databaseMatches];
+          const knownIds=new Set(known.map(studio=>studio.id));
+          const missing=ids.filter(id=>!knownIds.has(id)).slice(0,10);
+          const fetched=missing.length?(await fetchStudiosByIds(missing).catch(()=>[])).map(mapStudioRecord):[];
           if(requestId!==searchSubmitRequestId.current)return;
-          setClassSearchIds(matchingClassIds);
-          const mergedRows=mergeKakaoSearchResults(kakaoResult.rows,[...dbResult.rows,...localCandidates]);
-          const kakaoMapped=mergedRows.map(mapStudioRecord);
-          const knownIds=new Set([...studios,...directoryStudios,...immediateDatabaseMatches,...kakaoMapped].map(studio=>studio.id));
-          const missingClassIds=matchingClassIds.filter(id=>!knownIds.has(id)).slice(0,10);
-          const classRows=missingClassIds.length?(await fetchStudiosByIds(missingClassIds).catch(()=>[])).map(mapStudioRecord):[];
-          if(requestId!==searchSubmitRequestId.current)return;
-          const additions=[...kakaoMapped,...classRows].filter(studio=>
-            !isExcludedStudioSearchResult(studio.name)&&
-            (studio.isKakaoLiveSearch||matchingClassIds.includes(studio.id))&&
-            !immediateDatabaseMatches.some(existing=>existing.id===studio.id)
-          );
+          const additions=[...known,...fetched].filter(studio=>
+            ids.includes(studio.id)&&!studioMatchesSearchText(query,studio)&&
+            !isExcludedStudioSearchResult(studio.name));
           if(!additions.length)return;
           setSearchMatches(current=>[...new Map([...current,...additions].map(studio=>[studio.id,studio])).values()].slice(0,10));
           setGlobalSearchStudios(current=>[...new Map([...current,...additions].map(studio=>[studio.id,studio])).values()].slice(0,10));
-        })().catch(error=>console.warn("Supplemental academy search failed:",error));
+        }).catch(error=>console.warn("Supplemental class title search failed:",error));
         return;
       }
 
-      if(!directoryLoadedRef.current&&dbResult.rows.length){
-        const earlyById=new Map<string,any>();
-        dbResult.rows.forEach(row=>{if(row?.id)earlyById.set(String(row.id),row);});
-        const earlyMapped=[...earlyById.values()].map(mapStudioRecord);
-        const earlyMatching=rankStudioSearchResults(query,[...new Map([...earlyMapped,...studios,...directoryStudios]
-          .filter(studio=>studioMatchesSearchText(query,studio))
-          .filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()]);
-        if(earlyMatching.length){
-          applyMapSearchResults(rankStudioSearchResults(query,earlyMatching).slice(0,10));
-          setSearchSubmitting(false);
-        }
-      }
-      // If the database has no academy-name match, do not make the first
-      // visible result wait for Kakao. Resolve Kakao and class-title fallback
-      // independently; whichever finishes first can publish results.
-      if(regionKey){
-        const point=REGIONAL_SEARCH[regionKey];
-        const next={latitude:point.latitude,longitude:point.longitude,latitudeDelta:0.035,longitudeDelta:0.035};
-        setHasMapSearchRequested(true);
-        setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);
-        setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);enterMap();
-        setSearchSubmitting(false);if(!searchOverlayOpenRef.current)setSearchFocused(false);searchOverlayCardBackRef.current=false;
-        searchSubmitRequestId.current++;
-        return;
-      }
-      let fallbackFound=false;
-      let pendingFallbacks=2;
-      const publishFallback=(items:Studio[])=>{
-        if(requestId!==searchSubmitRequestId.current||!items.length)return;
-        const unique=[...new Map(items.map(item=>[item.id,item])).values()];
-        if(!fallbackFound){
-          fallbackFound=true;
-          applyMapSearchResults(unique.slice(0,10));
-        }else{
-          setSearchMatches(current=>[...new Map([...current,...unique].map(item=>[item.id,item])).values()].slice(0,10));
-          setGlobalSearchStudios(current=>[...new Map([...current,...unique].map(item=>[item.id,item])).values()].slice(0,10));
-        }
-        setSearchSubmitting(false);
-      };
-      const finishFallback=()=>{
-        if(requestId!==searchSubmitRequestId.current)return;
-        pendingFallbacks-=1;
-        if(pendingFallbacks!==0||fallbackFound)return;
-        setSearchSubmitting(false);
-        if(!searchOverlayOpenRef.current)setSearchFocused(false);
-        searchOverlayCardBackRef.current=false;
-        if(kakaoSearchFailure){
-          const userMessage=getKakaoSearchErrorMessage(kakaoSearchFailure);
-          Alert.alert(userMessage.title,userMessage.message);
-        }else{
-          Alert.alert("검색 결과 없음","학원명이나 지원하는 지역명을 입력해 주세요.");
-        }
-      };
-      void kakaoPromise.then(kakaoResult=>{
-        if(requestId!==searchSubmitRequestId.current)return;
-        logSearchTiming("kakao-result-consumed",{count:kakaoResult.rows.length});
-        kakaoSearchFailure=kakaoResult.error;
-        if(kakaoResult.error)return;
-        const merged=mergeKakaoSearchResults(kakaoResult.rows,[...dbResult.rows,...localCandidates]);
-        const rows=rankStudioSearchResults(query,merged.map(mapStudioRecord)
-          .filter(studio=>!isExcludedStudioSearchResult(studio.name)));
-        publishFallback(rows.slice(0,10));
-      }).catch(error=>{
-        kakaoSearchFailure=error;
-        console.warn("Kakao studio search failed:",error);
-      }).finally(finishFallback);
-      void classSearchPromise.then(async ids=>{
-        if(requestId!==searchSubmitRequestId.current)return;
-        setClassSearchIds(ids);
-        if(!ids.length)return;
+      const classIds=await classPromise;
+      if(requestId!==searchSubmitRequestId.current)return;
+      setClassSearchIds(classIds);
+      if(classIds.length){
         const known=[...studios,...directoryStudios];
         const knownIds=new Set(known.map(studio=>studio.id));
-        const missing=ids.filter(id=>!knownIds.has(id)).slice(0,10);
+        const missing=classIds.filter(id=>!knownIds.has(id)).slice(0,10);
         const fetched=missing.length?(await fetchStudiosByIds(missing).catch(()=>[])).map(mapStudioRecord):[];
         if(requestId!==searchSubmitRequestId.current)return;
-        const classOnly=[...known,...fetched].filter(studio=>
-          ids.includes(studio.id)&&!studioMatchesSearchText(query,studio)&&
-          !isExcludedStudioSearchResult(studio.name));
-        publishFallback(classOnly.slice(0,10));
-      }).catch(error=>{
-        console.warn("Supplemental class title search failed:",error);
-      }).finally(finishFallback);
+        const classMatches=[...known,...fetched].filter(studio=>
+          classIds.includes(studio.id)&&!isExcludedStudioSearchResult(studio.name));
+        if(classMatches.length){
+          applyMapSearchResults(classMatches.slice(0,10));
+          setSearchSubmitting(false);
+          return;
+        }
+      }
+    }
+
+    if(regionKey){
+      const point=REGIONAL_SEARCH[regionKey];
+      const next={latitude:point.latitude,longitude:point.longitude,latitudeDelta:0.035,longitudeDelta:0.035};
+      setHasMapSearchRequested(true);
+      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);
+      setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);enterMap();
+      setSearchSubmitting(false);if(!searchOverlayOpenRef.current)setSearchFocused(false);searchOverlayCardBackRef.current=false;
+      searchSubmitRequestId.current++;
       return;
     }
+
+    if(requestId!==searchSubmitRequestId.current)return;
+    traceSearch("owned-data-no-results");
+    setSearchSubmitting(false);
+    if(!searchOverlayOpenRef.current)setSearchFocused(false);
+    searchOverlayCardBackRef.current=false;
+    Alert.alert("검색 결과 없음","등록된 학원이나 수업 정보가 없습니다. 찾는 학원이 없다면 학원 정보 제보를 이용해 주세요.");
+    return;
     const mapped:Studio[]=remoteRows.map(mapStudioRecord);
 
     // Academy-name matches must be shown without waiting for optional class-title lookup.
