@@ -155,6 +155,12 @@ assert.ok(applyResultsBlock.indexOf("enterMap();")>=0 && applyResultsBlock.index
 assert.ok(applyResultsBlock.includes("if(requestId===searchSubmitRequestId.current)listSheetRef.current?.expand();"), "Deferred sheet expansion must be guarded against stale searches.");
 assert.ok(submitSearchBlock.includes("requestAnimationFrame(()=>setTimeout(resolve,0))"), "Search work must yield one UI frame after dismissing the modal keyboard.");
 assert.ok(submitSearchBlock.includes("requestId!==searchSubmitRequestId.current"), "Stale search requests must not overwrite a newer query.");
+assert.ok(submitSearchBlock.includes("let mapTransitionCommitted=false"), "A search request may commit the map transition only once.");
+assert.ok(submitSearchBlock.includes("if(mapTransitionCommitted)"), "Late result batches must enrich results without repeating map navigation.");
+assert.ok(submitSearchBlock.includes("results-arrived-while-overlay-open"), "Late results must not dismiss or navigate away from a reopened search overlay.");
+assert.ok(exploreSource.includes('if(view==="map"){traceSearch("map-route-noop-already-map")'), "Entering the map while already on the map must not rewrite route params.");
+assert.ok(exploreSource.includes('[BalletmateSearchTrace]'), "Search lifecycle must emit structured diagnostic logs.");
+assert.ok(exploreSource.includes('traceSearch("map-camera-animation-start"'), "Map camera animation must be timestamped.");
 assert.ok(submitSearchBlock.includes("void kakaoPromise.then("), "Kakao fallback must resolve asynchronously without blocking the first result.");
 const earlyKakaoPublishIndex=submitSearchBlock.indexOf("Kakao response publish list-only suggestions immediately");
 const databaseAwaitIndex=submitSearchBlock.indexOf("const dbResult=await dbPromise;");
