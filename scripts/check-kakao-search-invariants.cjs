@@ -164,6 +164,10 @@ assert.ok(submitSearchBlock.includes("results-arrived-while-overlay-open"), "Lat
 assert.ok(exploreSource.includes('if(view==="map"){traceSearch("map-route-noop-already-map")'), "Entering the map while already on the map must not rewrite route params.");
 assert.ok(exploreSource.includes('[BalletmateSearchTrace]'), "Search lifecycle must emit structured diagnostic logs.");
 assert.ok(exploreSource.includes('traceSearch("map-camera-animation-start"'), "Map camera animation must be timestamped.");
+assert.ok(submitSearchBlock.includes("void classSearchPromise.then(async ids=>"), "Class-title results must be eligible to publish independently while the academy-name database request is pending.");
+const earlyClassStart=submitSearchBlock.indexOf("Class-title search is independent of academy-name search.");
+const databaseAwaitForEarlyClass=submitSearchBlock.indexOf("const dbResult=await dbPromise;");
+assert.ok(earlyClassStart>=0&&earlyClassStart<databaseAwaitForEarlyClass, "Early class-title publishing must be wired before awaiting the database response.");
 assert.ok(submitSearchBlock.includes("void kakaoPromise.then("), "Kakao fallback must resolve asynchronously without blocking the first result.");
 const earlyKakaoPublishIndex=submitSearchBlock.indexOf("Kakao response publish list-only suggestions immediately");
 const databaseAwaitIndex=submitSearchBlock.indexOf("const dbResult=await dbPromise;");
