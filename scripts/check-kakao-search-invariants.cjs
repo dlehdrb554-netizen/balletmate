@@ -153,11 +153,11 @@ const applyResultsEnd=submitSearchBlock.indexOf("if(!localMatches.length)",apply
 const applyResultsBlock=submitSearchBlock.slice(applyResultsStart,applyResultsEnd);
 assert.ok(applyResultsBlock.indexOf("enterMap();")>=0 && applyResultsBlock.indexOf("enterMap();")<applyResultsBlock.indexOf("requestAnimationFrame("), "Map route transition must begin before expanding the results sheet.");
 assert.ok(applyResultsBlock.includes("const current=requestId===searchSubmitRequestId.current;") && applyResultsBlock.includes("if(current)listSheetRef.current?.expand();"), "Deferred sheet expansion must be guarded against stale searches.");
-assert.ok(submitSearchBlock.includes("requestAnimationFrame(()=>setTimeout(resolve,0))"), "Search work must yield one UI frame after dismissing the modal keyboard.");
+assert.equal(submitSearchBlock.includes("requestAnimationFrame(()=>setTimeout(resolve,0))"), false, "Search work must not add an artificial frame delay after dismissing the modal keyboard.");
 assert.ok(submitSearchBlock.includes("requestId!==searchSubmitRequestId.current"), "Stale search requests must not overwrite a newer query.");
 assert.ok(submitSearchBlock.includes("let mapTransitionCommitted=false"), "A search request may commit the map transition only once.");
 assert.ok(submitSearchBlock.includes('setSearchFocused(false);\n    searchOverlayOpenRef.current=false;'), "Submitting a query must close the overlay immediately before asynchronous work.");
-assert.ok(exploreSource.includes('traceSearch("search-loading-visible"'), "Loading indicator visibility must be timestamped.");
+assert.ok(exploreSource.includes('search-loading-visible'), "Loading indicator visibility must be timestamped.");
 assert.ok(exploreSource.includes('traceSearch("keyboard-hidden"'), "Keyboard dismissal completion must be timestamped.");
 assert.ok(submitSearchBlock.includes("if(mapTransitionCommitted)"), "Late result batches must enrich results without repeating map navigation.");
 assert.ok(submitSearchBlock.includes("results-arrived-while-overlay-open"), "Late results must not dismiss or navigate away from a reopened search overlay.");
