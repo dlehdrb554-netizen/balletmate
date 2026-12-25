@@ -1186,29 +1186,32 @@ export default function Home() {
     searchOverlayTransitionStartedAtRef.current=Date.now();
     traceSearch("overlay-close",{activeRequest:searchSubmitRequestId.current});
     searchOverlayOpenRef.current=false;
-    // Cancel pending full searches before dismissing the overlay so late
-    // network responses cannot compete with the back-navigation transition.
-    searchSubmitRequestId.current++;
-    setSearchSubmitting(false);
-    setClassSearchLoading(false);
-    Keyboard.dismiss();
+    // Invalidate pending work immediately, but let the native Modal disappear
+    // before clearing map/result state. Clearing all map arrays in the same
+    // React commit can stall the back transition on lower-end devices.
+    const closeRequestId=++searchSubmitRequestId.current;
     areaSearchRequestId.current++;
     areaSearchLoadingRef.current=false;
-    setAreaSearchSubmitting(false);
     searchOverlayCardBackRef.current=false;
-    setSearch("");
-    searchInputValueRef.current="";
-    setSearchHasText(false);
-    setCommittedSearch("");
-    setSearchMatches([]);
-    setClassSearchIds([]);
-    setGlobalSearchStudios([]);
-    setHasMapSearchRequested(false);
-    setAreaLocked(false);
-    setMapMoved(false);
-    setMapGesturePending(false);
-    
     setSearchFocused(false);
+    Keyboard.dismiss();
+    requestAnimationFrame(()=>{
+      if(searchOverlayOpenRef.current||searchSubmitRequestId.current!==closeRequestId)return;
+      setSearchSubmitting(false);
+      setClassSearchLoading(false);
+      setAreaSearchSubmitting(false);
+      setSearch("");
+      searchInputValueRef.current="";
+      setSearchHasText(false);
+      setCommittedSearch("");
+      setSearchMatches([]);
+      setClassSearchIds([]);
+      setGlobalSearchStudios([]);
+      setHasMapSearchRequested(false);
+      setAreaLocked(false);
+      setMapMoved(false);
+      setMapGesturePending(false);
+    });
   },[]);
   const restoreSearchOverlay=()=>{
     if(!searchOverlayCardBackRef.current)return;
@@ -1277,7 +1280,11 @@ export default function Home() {
     // Resolve region names only from academy addresses/coordinates already stored on-device.
     // This intentionally avoids geocoding and any map remount or SDK reinitialization.
     const regionQuery=(query.trim().split(/\s+/).pop()||query).toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-    const shouldSearchRegion=!!regionKey||/(구|군|동|읍|면|리)$/.test(regionQuery);
+    // Known named areas already have a direct coordinate target below.
+    // Only scan academy addresses for an administrative suffix when no academy
+    // name/location matched; otherwise brand names ending in "리" trigger a
+    // pointless full-directory scan (e.g. "발레블리").
+    const shouldSearchRegion=!regionKey&&!localMatches.length&&/(구|군|동|읍|면|리)$/.test(regionQuery);
     const regionSource=shouldSearchRegion?[...new Map([...studios,...directoryStudios,...globalSearchStudios]
       .filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&Math.abs(item.lat)<=90&&Math.abs(item.lng)<=180)
       .map(item=>[item.id,item])).values()]:[];
