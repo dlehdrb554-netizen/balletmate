@@ -951,6 +951,7 @@ export default function Home() {
   },[results,searchMatches,areaLocked,selected,hasMapSearchRequested,hasActiveMapFilters,favoriteIds,eventStudioIds]);
   const searchedStudioIds=useMemo(()=>hasActiveMapFilters?[]:searchMatches.map(item=>item.id),[searchMatches,hasActiveMapFilters]);
   const handleMapRegionChange=useCallback((next:Region,source:"programmatic"|"user"="user")=>{
+    traceSearch(source==="programmatic"?"map-region-change-complete":"map-user-region-change-complete",{latitude:next.latitude,longitude:next.longitude,source});
     setRegion(next);
     if(source==="programmatic")return;
     setMapGesturePending(false);
