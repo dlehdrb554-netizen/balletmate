@@ -720,8 +720,8 @@ export default function Home() {
       if(compareResultOpen){setCompareResultOpen(false);return true;}
       if(regionPickerOpen){if(expandedCity){setExpandedCity(null);return true;}if(expandedProvince){setExpandedProvince(null);return true;}setRegionPickerOpen(false);return true;}
       if(filterOpen){setFilterOpen(false);return true;}
-      if(searchFocused){closeSearchOverlay();return true;}
-      if(searchOverlayCardBackRef.current){
+      if(searchFocused){traceSearch("hardware-back-close-overlay");closeSearchOverlay();return true;}
+      if(searchOverlayCardBackRef.current){traceSearch("hardware-back-restore-overlay");
         if(detailStudio){detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);}
         setSelected(null);
         // submitSearch already dismissed the keyboard before showing results.
@@ -731,7 +731,7 @@ export default function Home() {
       }
       if(detailStudio){detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);return true;}
       if(selected){setSelected(null);return true;}
-      if(view!=="map"){enterMap();return true;}
+      if(view!=="map"){traceSearch("hardware-back-enter-map",{fromView:view});enterMap();return true;}
       if(Platform.OS==="android"){
         const now=Date.now();
         if(now-lastMapBackPress.current<2000){BackHandler.exitApp();return true;}
@@ -939,7 +939,9 @@ export default function Home() {
   const mapSearchFilter=committedSearch.trim().toLowerCase();
   const classSearchIdSet=useMemo(()=>new Set(classSearchIds),[classSearchIds]);
   const classFilterIdSet=useMemo(()=>new Set(classFilterIds),[classFilterIds]);
-  const results=useMemo(()=>mergedStudios.filter(s=>{
+  const results=useMemo(()=>{
+    const startedAt=Date.now();
+    const filtered=mergedStudios.filter(s=>{
     if(mapSearchFilter && !studioMatchesSearchText(mapSearchFilter,s) && !classSearchIdSet.has(s.id)) return false;
     if((adult||kids)&&!((adult&&s.adult)||(kids&&s.kids)))return false;
     if(coupon&&!s.coupon)return false;
@@ -956,10 +958,14 @@ export default function Home() {
       if(Math.abs(s.lat-searchedRegion.latitude)>latSpan||Math.abs(s.lng-searchedRegion.longitude)>lngSpan)return false;
     }
     return true;
-  }),[mergedStudios,mapSearchFilter,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,level,dayFilters,timeFilter,durationFilter,hasClassLevelFilters,classFilterIdSet,maxDistance,areaLocked,searchedRegion,region]);
+    });
+    console.info("[BalletmateSearchTrace]",{stage:"result-list-filter-complete",sourceRows:mergedStudios.length,resultRows:filtered.length,elapsedMs:Date.now()-startedAt,areaLocked,hasClassLevelFilters});
+    return filtered;
+  },[mergedStudios,mapSearchFilter,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,level,dayFilters,timeFilter,durationFilter,hasClassLevelFilters,classFilterIdSet,maxDistance,areaLocked,searchedRegion,region]);
 
   const hasActiveMapFilters=!!(adult||kids||coupon||eventOnly||level||dayFilters.length>0||timeFilter||durationFilter!==null||classTypeFilter||maxDistance!==null);
   const mapMarkers=useMemo(()=>{
+    const startedAt=Date.now();
     // Active filters take precedence over previously committed search pins.
     const markerSource=hasActiveMapFilters?results:(!areaLocked&&searchMatches.length?searchMatches:results);
     const visible=new Map((hasMapSearchRequested?markerSource:[]).map(studio=>[studio.id,studio]));
@@ -967,8 +973,10 @@ export default function Home() {
     // Keep the complete result set in the list, but bound WebView marker updates.
     // Large viewport searches can contain hundreds of records; serializing every pin
     // on each map update blocks gestures and makes the next overlay search feel frozen.
-    return [...visible.values()].filter(studio=>!studio.isKakaoLiveSearch&&Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)&&Math.abs(studio.lat)<=90&&Math.abs(studio.lng)<=180).slice(0,120)
+    const markers=[...visible.values()].filter(studio=>!studio.isKakaoLiveSearch&&Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)&&Math.abs(studio.lat)<=90&&Math.abs(studio.lng)<=180).slice(0,120)
       .map(studio=>({id:studio.id,name:studio.name,area:studio.area,latitude:studio.lat,longitude:studio.lng,saved:favoriteIds.includes(studio.id),promotion:studio.coupon||eventStudioIds.has(studio.id)}));
+    console.info("[BalletmateSearchTrace]",{stage:"map-marker-build-complete",sourceRows:visible.size,markerCount:markers.length,elapsedMs:Date.now()-startedAt});
+    return markers;
   },[results,searchMatches,areaLocked,selected,hasMapSearchRequested,hasActiveMapFilters,favoriteIds,eventStudioIds]);
   const searchedStudioIds=useMemo(()=>hasActiveMapFilters?[]:searchMatches.map(item=>item.id),[searchMatches,hasActiveMapFilters]);
   const handleMapRegionChange=useCallback((next:Region,source:"programmatic"|"user"="user")=>{
