@@ -1235,6 +1235,7 @@ export default function Home() {
       setCommittedSearch("");
       setSearchMatches([]);
       setClassSearchIds([]);
+      setGlobalSearchStudios([]);
       setHasMapSearchRequested(false);
       setAreaLocked(false);
       setMapMoved(false);
