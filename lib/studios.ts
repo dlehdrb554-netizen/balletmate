@@ -57,7 +57,9 @@ async function fetchStudiosInternal(): Promise<StudioRecord[]> {
   const client = supabase;
   const key = "all";
   const cached = studioCache.get(key);
-  if (cached) return cached;
+  if (cached) { console.info("[BalletmatePerf]", {stage:"directory-cache-hit",rows:cached.length}); return cached; }
+  const startedAt=Date.now();
+  console.info("[BalletmatePerf]", {stage:"directory-fetch-start"});
   if (networkSearchQuota.count >= MAX_NETWORK_SEARCHES_PER_APP_SESSION) throw new Error("이번 앱 실행 중 지도 검색 한도(40회)에 도달했습니다. 잠시 후 앱을 다시 실행해 주세요.");
   networkSearchQuota.count += 1;
 
@@ -70,7 +72,9 @@ async function fetchStudiosInternal(): Promise<StudioRecord[]> {
   const readPages = async (createQuery: () => any) => {
     const collected: any[] = [];
     const readPage = async (offset: number) => {
+      const pageStartedAt=Date.now();
       const page = await createQuery().range(offset, offset + PAGE_SIZE - 1);
+      console.info("[BalletmatePerf]", {stage:"directory-page",offset,rows:page.data?.length??0,elapsedMs:Date.now()-pageStartedAt,error:!!page.error});
       return { offset, data: page.data || [], error: page.error };
     };
 
@@ -124,6 +128,7 @@ async function fetchStudiosInternal(): Promise<StudioRecord[]> {
   rows=await attachStudioLogoPaths(rows);
   // Keep the complete academy directory in memory for the lifetime of this app process.
   studioCache.set(key, rows);
+  console.info("[BalletmatePerf]", {stage:"directory-fetch-complete",rows:rows.length,elapsedMs:Date.now()-startedAt});
   return rows;
 }
 
@@ -158,16 +163,20 @@ export function searchStudiosByName(query:string, options?:{limit?:number;center
   if(pending)return pending;
 
   const request=(async()=>{
+    const startedAt=Date.now();
+    console.info("[BalletmatePerf]", {stage:"academy-query-start",queryLength:term.length,limit:resultLimit});
     const columns="id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at";
     const compact=(value:string)=>value.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
     const variants=[...new Set([term,compact(term),...term.split(/\s+/).filter(token=>token.length>=2)])];
     const patterns=variants.flatMap(value=>[`name.ilike.%${value}%`,`district.ilike.%${value}%`,`address.ilike.%${value}%`]);
     let data:any[]|null=null;
+    const rpcStartedAt=Date.now();
     const rpcResult=await supabase!.rpc("search_studios",{
       p_query:term,p_lat:center?.latitude??null,p_lng:center?.longitude??null,
       p_north:bounds?.north??null,p_south:bounds?.south??null,
       p_east:bounds?.east??null,p_west:bounds?.west??null,p_limit:resultLimit
     });
+    console.info("[BalletmatePerf]", {stage:"academy-rpc-complete",elapsedMs:Date.now()-rpcStartedAt,rows:rpcResult.data?.length??0,error:!!rpcResult.error});
     if(!rpcResult.error){
       data=Array.isArray(rpcResult.data)?rpcResult.data:[];
     }else{
@@ -185,6 +194,7 @@ export function searchStudiosByName(query:string, options?:{limit?:number;center
       .map((row:any)=>({...row,class_durations:[]})) as StudioRecord[]);
     if(studioNameSearchCache.size>=100)studioNameSearchCache.delete(studioNameSearchCache.keys().next().value!);
     studioNameSearchCache.set(cacheKey,{savedAt:Date.now(),rows});
+    console.info("[BalletmatePerf]", {stage:"academy-query-complete",rows:rows.length,elapsedMs:Date.now()-startedAt});
     return rows;
   })().finally(()=>{
     if(studioNameSearchInFlight.get(cacheKey)===request)studioNameSearchInFlight.delete(cacheKey);
