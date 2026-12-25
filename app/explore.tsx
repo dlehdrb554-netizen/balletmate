@@ -301,7 +301,6 @@ export default function Home() {
   const [regionSearchCandidates,setRegionSearchCandidates]=useState<{key:string;label:string;studios:Studio[];center:Region}[]>([]);
   const [regionSearchOpen,setRegionSearchOpen]=useState(false);
   const [searchSubmitting,setSearchSubmitting]=useState(false);
-  const [searchKeyboardVisible,setSearchKeyboardVisible]=useState(false);
   const areaSearchRequestId=useRef(0);
   const searchSubmitRequestId=useRef(0);
   const searchTraceRef=useRef({requestId:0,startedAt:0});
@@ -323,8 +322,8 @@ export default function Home() {
   // While the list sheet is raised it covers the floating tab bar (Figma ②·③); tell the root layout to hide it.
   const mapListSheetCovering=view==="map"&&mapListSheetRaised;
   useEffect(()=>{
-    const show=Keyboard.addListener("keyboardDidShow",()=>{traceSearch("keyboard-shown");setSearchKeyboardVisible(true);});
-    const hide=Keyboard.addListener("keyboardDidHide",()=>{traceSearch("keyboard-hidden");setSearchKeyboardVisible(false);});
+    const show=Keyboard.addListener("keyboardDidShow",()=>{traceSearch("keyboard-shown");});
+    const hide=Keyboard.addListener("keyboardDidHide",()=>{traceSearch("keyboard-hidden");});
     return()=>{show.remove();hide.remove();};
   },[]);
   useEffect(()=>{traceSearch(searchSubmitting?"search-loading-visible":"search-loading-hidden",{overlayOpen:searchOverlayOpenRef.current});},[searchSubmitting]);
