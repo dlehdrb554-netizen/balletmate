@@ -904,11 +904,12 @@ export default function Home() {
 
   const deferredSearch=useDeferredValue(search);
   const mergedStudios=useMemo(()=>[...new Map([...studios,...directoryStudios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()],[studios,directoryStudios,globalSearchStudios]);
-  const searchableStudioIndex=useMemo(()=>mergedStudios.map(studio=>({
+  const searchableStudios=useMemo(()=>[...new Map([...studios,...directoryStudios].map(studio=>[studio.id,studio])).values()],[studios,directoryStudios]);
+  const searchableStudioIndex=useMemo(()=>searchableStudios.map(studio=>({
     studio,
     normalizedName:normalizeStudioSearchText(studio.name),
     normalizedLocation:normalizeStudioSearchText([studio.address,studio.area].filter(Boolean).join(" "))
-  })),[mergedStudios]);
+  })),[searchableStudios]);
   const normalizedSearch=deferredSearch.trim().toLowerCase();
   const mapSearchFilter=committedSearch.trim().toLowerCase();
   const classSearchIdSet=useMemo(()=>new Set(classSearchIds),[classSearchIds]);
