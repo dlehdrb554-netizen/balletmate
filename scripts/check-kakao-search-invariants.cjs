@@ -110,7 +110,8 @@ assert.ok(exploreSource.includes("setSearchFocused(true);"), "Search must open a
 const openSearchStart = exploreSource.indexOf("const openSearchOverlay=()=>");
 const openSearchEnd = exploreSource.indexOf("const closeSearchOverlay",openSearchStart);
 const openSearchBlock = exploreSource.slice(openSearchStart,openSearchEnd);
-assert.ok(openSearchBlock.includes("setSearchFocused(true)") && openSearchBlock.includes("requestAnimationFrame(()=>searchInputRef.current?.focus())"), "Opening search must focus the input in the same modal.");
+assert.ok(openSearchBlock.includes("setSearchFocused(true)") && exploreSource.includes('onShow={()=>searchInputRef.current?.focus()}'), "Opening search must focus only after the native modal is presented.");
+assert.equal(openSearchBlock.includes("requestAnimationFrame(()=>searchInputRef.current?.focus())"),false,"Search focus must not race native modal presentation.");
 assert.ok(exploreSource.includes("<SearchOverlayField initialValue={search}"), "Search input must be isolated from the large Explore render tree.");
 assert.equal(exploreSource.includes("onChangeText={setSearch}"), false, "Typing must not update the root Explore search state on every keystroke.");
 const autocompleteStart=exploreSource.indexOf("const SearchOverlayField=React.memo");
