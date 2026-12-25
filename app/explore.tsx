@@ -1202,59 +1202,48 @@ export default function Home() {
     const openedFromSearchOverlay=searchFocused||searchOverlayCardBackRef.current;
     if(openedFromSearchOverlay)searchOverlayCardBackRef.current=true;
     const requestId=++searchSubmitRequestId.current;
-    // A new text search supersedes any in-flight viewport scan. They must never
-    // compete to update the same result arrays or keep each other in a loading state.
-    areaSearchRequestId.current++;
-    if(areaSearchLoadingRef.current){areaSearchLoadingRef.current=false;setAreaSearchSubmitting(false);}
-    const searchStartedAt=Date.now();
-    searchTraceRef.current={requestId,startedAt:searchStartedAt};
-    const logSearchTiming=(stage:string,detail?:Record<string,number>)=>traceSearch(stage,detail);
-    traceSearch("submit-start",{queryLength:(queryOverride??searchInputValueRef.current??search).length,openedFromSearchOverlay,view,overlayOpen:searchOverlayOpenRef.current});
     setSearchSubmitting(true);
     Keyboard.dismiss();
-    traceSearch("keyboard-dismiss-requested");
-    // Remove the previous query's visible result sheet immediately. A new query
-    // must never leave stale map results visible while its remote lookup runs.
-    listSheetRef.current?.collapse();
-    traceSearch("previous-result-sheet-collapse-requested",{hasSheetRef:!!listSheetRef.current});
     // Close the input sheet before async search work; results use their own modal.
     setSearchFocused(false);
-    searchOverlayOpenRef.current=false;
-    traceSearch("overlay-dismissed-for-submit");
-    const query=(queryOverride??searchInputValueRef.current??search).trim();
+    const query=(queryOverride??search).trim();
     setCommittedSearch(query);
-    searchInputValueRef.current=query;
-    setSearch(query);
-    setSearchHasText(!!query);
+    if(queryOverride!==undefined)setSearch(query);
     // A new query must never inherit the previous query's selected academy/results.
     setSelected(null);
     setGlobalSearchStudios([]);
     setSearchMatches([]);
     setClassSearchIds([]);
     setHasMapSearchRequested(false);
-    if(!query){traceSearch("submit-empty");setAreaLocked(false);setSearchSubmitting(false);if(!searchOverlayOpenRef.current)setSearchFocused(false);return;}
-    traceSearch("query-committed",{queryLength:query.length});
+    if(!query){setAreaLocked(false);setSearchSubmitting(false);setSearchFocused(false);return;}
     void trackEvent("academy_search_submit",{query_length:Math.min(query.length,100)});
     void saveRecentSearch(query).catch(error=>console.warn("Recent search save failed:",error));
 
-    // Let navigation, keyboard dismissal and the persistent map finish their
-    // interactions before scanning the local directory or starting remote work.
-    // This keeps the search overlay transition responsive on mid-range Android.
-    traceSearch("ui-yield-start");
-    await new Promise<void>(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
-    traceSearch("ui-yield-complete");
-    if(requestId!==searchSubmitRequestId.current){traceSearch("aborted-after-ui-yield",{currentRequestId:searchSubmitRequestId.current});return;}
+    if(requestId!==searchSubmitRequestId.current)return;
     const q=query.toLowerCase();
     const regionKey=Object.keys(REGIONAL_SEARCH).sort((a,b)=>b.length-a.length).find(key=>q.includes(key));
     let searchIndex=searchableStudioIndex;
-    // Text search is independent from the full-directory viewport scan.
-    // Never start or await another full fetch here: use the ready local index
-    // when available and otherwise query the compact server search immediately.
-    traceSearch("local-index-start",{indexCount:searchIndex.length});
+    // On a cold launch, reuse the in-flight full-directory request instead of
+    // issuing competing name/Kakao queries while the local index is still loading.
+    if(!searchIndex.length&&backendState==="loading"){
+      try{
+        const rows=await fetchStudios();
+        if(requestId!==searchSubmitRequestId.current)return;
+        const mapped=rows.map(mapStudioRecord);
+        searchIndex=mapped.map(studio=>({
+          studio,
+          normalizedName:normalizeStudioSearchText(studio.name),
+          normalizedLocation:normalizeStudioSearchText([studio.address,studio.area].filter(Boolean).join(" "))
+        }));
+        setDirectoryStudios(mapped);
+      }catch(error){
+        if(requestId!==searchSubmitRequestId.current)return;
+        console.warn("Initial directory wait failed; falling back to remote search:",error);
+      }
+    }
     const localMatches=rankStudioSearchResults(query,searchIndex
       .filter(entry=>studioMatchesSearchIndex(query,entry)&&!isExcludedStudioSearchResult(entry.studio.name))
       .map(entry=>entry.studio)).slice(0,10);
-    traceSearch("local-index-complete",{count:localMatches.length,indexCount:searchIndex.length});
     // Resolve region names only from academy addresses/coordinates already stored on-device.
     // This intentionally avoids geocoding and any map remount or SDK reinitialization.
     const regionQuery=(query.trim().split(/\s+/).pop()||query).toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
@@ -1264,7 +1253,6 @@ export default function Home() {
       .map(item=>[item.id,item])).values()]:[];
     const regionGroups=new Map<string,{label:string;studios:Studio[]}>();
     if(shouldSearchRegion&&regionQuery.length>=2){
-      traceSearch("region-scan-start",{sourceCount:regionSource.length,regionQuery});
       for(const item of regionSource){
         const address=String(item.address||item.area||"").replace(/,/g," ").split(/\s+/).filter(Boolean);
         const matchedIndex=address.findIndex(token=>token.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"").includes(regionQuery));
@@ -1283,7 +1271,6 @@ export default function Home() {
         group.studios.push(item);
         regionGroups.set(key,group);
       }
-      traceSearch("region-scan-complete",{groupCount:regionGroups.size,sourceCount:regionSource.length});
     }
     const candidates=[...regionGroups.entries()].map(([key,group])=>{
       const latitudes=group.studios.map(item=>item.lat),longitudes=group.studios.map(item=>item.lng);
@@ -1291,57 +1278,35 @@ export default function Home() {
       return {key,label:group.label,studios:group.studios,center:{latitude:(minLat+maxLat)/2,longitude:(minLng+maxLng)/2,latitudeDelta:Math.max(0.009,Math.min(0.12,(maxLat-minLat)*1.6+0.012)),longitudeDelta:Math.max(0.009,Math.min(0.12,(maxLng-minLng)*1.6+0.012))}};
     }).sort((a,b)=>Number(!a.label.startsWith("서울"))-Number(!b.label.startsWith("서울"))||a.label.localeCompare(b.label,"ko"));
     if(candidates.length>1){
-      setRegionSearchCandidates(candidates);setRegionSearchOpen(true);setSearchSubmitting(false);if(!searchOverlayOpenRef.current)setSearchFocused(false);
+      setRegionSearchCandidates(candidates);setRegionSearchOpen(true);setSearchSubmitting(false);setSearchFocused(false);
       return;
     }
     if(candidates.length===1){
       selectRegionCandidate(candidates[0]);
       return;
     }
-    // Only the first result batch may navigate/animate the map. Later DB/Kakao/class responses enrich the list only.
-    let mapTransitionCommitted=false;
+    // Commit the query to the map immediately: show cached matches before waiting for network search.
     const applyMapSearchResults=(items:Studio[])=>{
-      traceSearch("result-batch-received",{count:items.length,mapTransitionCommitted,overlayOpen:searchOverlayOpenRef.current});
-      if(mapTransitionCommitted){
-        setSearchMatches(current=>[...new Map([...current,...items].map(item=>[item.id,item])).values()].slice(0,10));
-        setGlobalSearchStudios(current=>[...new Map([...current,...items].map(item=>[item.id,item])).values()].slice(0,10));
-        traceSearch("late-result-batch-merged",{count:items.length});
-        return;
-      }
-      mapTransitionCommitted=true;
-      traceSearch("first-map-transition-commit",{count:items.length});
       setHasMapSearchRequested(true);
       const limitedItems=items.slice(0,10);
       const valid=limitedItems.filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&Math.abs(item.lat)<=90&&Math.abs(item.lng)<=180);
       const firstTarget=valid.find(item=>!item.isKakaoLiveSearch);
       setSearchMatches(limitedItems);
       setGlobalSearchStudios(limitedItems);
-      if(searchOverlayOpenRef.current){
-        traceSearch("results-arrived-while-overlay-open",{count:limitedItems.length,skipNavigation:true});
-        return;
-      }
-      // Enter the map first, then expand the existing sheet after the route/layout
-      // commit. Expanding before the transition can be overwritten by sheet effects.
-      if(!searchOverlayOpenRef.current)setSearchFocused(false);
+      // Use the existing map list sheet as the only search-results surface.
+      listSheetRef.current?.expand();
+      setSearchFocused(false);
       setSelected(null);
       setAreaLocked(false);
       setMapMoved(false);
-      traceSearch("map-route-transition-requested");
       enterMap();
-      requestAnimationFrame(()=>{
-        const current=requestId===searchSubmitRequestId.current;
-        traceSearch("result-sheet-expand-frame",{currentRequest:current,hasSheetRef:!!listSheetRef.current});
-        if(current)listSheetRef.current?.expand();
-      });
       if(firstTarget){
-        traceSearch("map-target-selected",{studioId:firstTarget.id,hasValidCoordinates:true});
         const next:Region={latitude:firstTarget.lat,longitude:firstTarget.lng,latitudeDelta:0.018,longitudeDelta:0.018};
         setSearchedRegion(next);
         setRegion(next);
         setPendingMapTarget(next);
       }
       if(limitedItems.length===1&&valid.length===1){
-        traceSearch("single-result-detail-selected",{studioId:limitedItems[0].id});
         const target=limitedItems[0];
         const next={latitude:target.lat,longitude:target.lng,latitudeDelta:0.009,longitudeDelta:0.009};
         setSelected(target);
@@ -1352,11 +1317,10 @@ export default function Home() {
       }
     };
     if(!localMatches.length){
-      traceSearch("no-local-match-remote-path");
       setSearchMatches([]);
       setGlobalSearchStudios([]);
       
-      if(!searchOverlayOpenRef.current)setSearchFocused(false);
+      setSearchFocused(false);
       setSelected(null);
       setAreaLocked(false);
       enterMap();
@@ -1367,7 +1331,6 @@ export default function Home() {
     // the remaining exact matches so the first cached row cannot hide other results.
     if(localMatches.length){
       applyMapSearchResults(localMatches);
-      setSearchSubmitting(false);
       if(directoryLoadedRef.current){
         setSearchSubmitting(false);
         void searchStudioIdsByClassName(query).then(async ids=>{
@@ -1392,31 +1355,20 @@ export default function Home() {
     let classSearchPromise:Promise<string[]>=Promise.resolve([]);
     if(supabase&&query.length>=2){
       // Start both sources together, but do not make a fast database result wait for Kakao.
-      traceSearch("remote-requests-start",{database:true,kakao:true,classTitle:true});
-      const dbPromise=searchStudiosByName(query,{limit:10}).then(rows=>{
-        logSearchTiming("database-complete",{count:rows.length});
-        return {rows,error:null as any};
-      }).catch(error=>{
-        logSearchTiming("database-failed");
+      const dbPromise=searchStudiosByName(query,{limit:10,center:{latitude:region.latitude,longitude:region.longitude},bounds:{north:region.latitude+region.latitudeDelta/2,south:region.latitude-region.latitudeDelta/2,east:region.longitude+region.longitudeDelta/2,west:region.longitude-region.longitudeDelta/2}}).then(rows=>({rows,error:null as any})).catch(error=>{
         console.warn("Database studio search failed:",error);
         return {rows:[] as any[],error};
       });
-      const kakaoPromise=searchStudiosByKakao(query).then(rows=>{
-        logSearchTiming("kakao-complete",{count:rows.length});
-        return {rows,error:null as any};
-      }).catch(error=>{
-        logSearchTiming("kakao-failed");
+      const kakaoPromise=searchStudiosByKakao(query).then(rows=>({rows,error:null as any})).catch(error=>{
         console.warn("Kakao studio search failed:",error);
         return {rows:[] as any[],error};
       });
-      classSearchPromise=searchStudioIdsByClassName(query).then(ids=>{
-        logSearchTiming("class-title-complete",{count:ids.length});
-        return ids;
-      }).catch(error=>{
-        logSearchTiming("class-title-failed");
+      classSearchPromise=searchStudioIdsByClassName(query).catch(error=>{
         console.warn("Class title search failed:",error);
         return [] as string[];
       });
+      const dbResult=await dbPromise;
+      if(requestId!==searchSubmitRequestId.current)return;
       const localCandidates=localMatches.map(item=>({
         id:item.id,name:item.name,latitude:item.lat,longitude:item.lng,
         district:item.area,address:item.address||null,phone:item.phone||null,
@@ -1426,79 +1378,6 @@ export default function Home() {
         website_url:item.websiteUrl||null,source_url:item.sourceUrl||null,source_name:item.sourceName||null,
         is_kakao_live_search:!!item.isKakaoLiveSearch,verified_at:item.verifiedAt||null,
       }));
-
-      // Let a fast Kakao response publish list-only suggestions immediately,
-      // instead of waiting for the independent database RPC to finish first.
-      // If the database later returns canonical rows, those replace this preview.
-      let databaseResultReady=false;
-
-      // Class-title search is independent of academy-name search. Let it publish
-      // a useful result while the database RPC is still in flight.
-      void classSearchPromise.then(async ids=>{
-        if(requestId!==searchSubmitRequestId.current||databaseResultReady||!ids.length)return;
-        setClassSearchIds(ids);
-        const known=[...studios,...directoryStudios,...localMatches];
-        const knownIds=new Set(known.map(studio=>studio.id));
-        const missing=ids.filter(id=>!knownIds.has(id)).slice(0,10);
-        const fetched=missing.length?(await fetchStudiosByIds(missing).catch(()=>[])).map(mapStudioRecord):[];
-        if(requestId!==searchSubmitRequestId.current||databaseResultReady)return;
-        const classOnly=[...known,...fetched].filter(studio=>
-          ids.includes(studio.id)&&!studioMatchesSearchText(query,studio)&&
-          !isExcludedStudioSearchResult(studio.name));
-        if(!classOnly.length)return;
-        logSearchTiming("class-title-early-results-ready",{count:classOnly.length});
-        applyMapSearchResults(classOnly.slice(0,10));
-        setSearchSubmitting(false);
-      }).catch(error=>console.warn("Early class-title search publish failed:",error));
-
-      void kakaoPromise.then(kakaoResult=>{
-        if(requestId!==searchSubmitRequestId.current||databaseResultReady||kakaoResult.error||!kakaoResult.rows.length){traceSearch("kakao-early-publish-skipped",{currentRequest:requestId===searchSubmitRequestId.current,databaseResultReady,error:!!kakaoResult.error,rowCount:kakaoResult.rows.length});return;}
-        const earlyRows=rankStudioSearchResults(query,
-          mergeKakaoSearchResults(kakaoResult.rows,localCandidates).map(mapStudioRecord)
-            .filter(studio=>!isExcludedStudioSearchResult(studio.name)));
-        if(!earlyRows.length)return;
-        logSearchTiming("kakao-early-results-ready",{count:earlyRows.length});
-        applyMapSearchResults(earlyRows.slice(0,10));
-        setSearchSubmitting(false);
-      }).catch(error=>console.warn("Early Kakao search publish failed:",error));
-
-      const dbResult=await dbPromise;
-      databaseResultReady=true;
-      logSearchTiming("database-result-consumed",{count:dbResult.rows.length});
-      if(requestId!==searchSubmitRequestId.current)return;
-
-      // Show matching database results immediately. Kakao and class-title lookups
-      // are supplemental and must never delay the primary academy search result.
-      const immediateDatabaseMatches=rankStudioSearchResults(query,[...new Map([
-        ...localMatches,
-        ...dbResult.rows.map(mapStudioRecord),
-      ].filter(studio=>studioMatchesSearchText(query,studio)&&!isExcludedStudioSearchResult(studio.name))
-        .map(studio=>[studio.id,studio])).values()]);
-      if(immediateDatabaseMatches.length){
-        applyMapSearchResults(immediateDatabaseMatches.slice(0,10));
-        setSearchSubmitting(false);
-        void (async()=>{
-          const [kakaoResult,matchingClassIds]=await Promise.all([kakaoPromise,classSearchPromise]);
-          if(requestId!==searchSubmitRequestId.current)return;
-          setClassSearchIds(matchingClassIds);
-          const mergedRows=mergeKakaoSearchResults(kakaoResult.rows,[...dbResult.rows,...localCandidates]);
-          const kakaoMapped=mergedRows.map(mapStudioRecord);
-          const knownIds=new Set([...studios,...directoryStudios,...immediateDatabaseMatches,...kakaoMapped].map(studio=>studio.id));
-          const missingClassIds=matchingClassIds.filter(id=>!knownIds.has(id)).slice(0,10);
-          const classRows=missingClassIds.length?(await fetchStudiosByIds(missingClassIds).catch(()=>[])).map(mapStudioRecord):[];
-          if(requestId!==searchSubmitRequestId.current)return;
-          const additions=[...kakaoMapped,...classRows].filter(studio=>
-            !isExcludedStudioSearchResult(studio.name)&&
-            (studio.isKakaoLiveSearch||matchingClassIds.includes(studio.id))&&
-            !immediateDatabaseMatches.some(existing=>existing.id===studio.id)
-          );
-          if(!additions.length)return;
-          setSearchMatches(current=>[...new Map([...current,...additions].map(studio=>[studio.id,studio])).values()].slice(0,10));
-          setGlobalSearchStudios(current=>[...new Map([...current,...additions].map(studio=>[studio.id,studio])).values()].slice(0,10));
-        })().catch(error=>console.warn("Supplemental academy search failed:",error));
-        return;
-      }
-
       if(!directoryLoadedRef.current&&dbResult.rows.length){
         const earlyById=new Map<string,any>();
         dbResult.rows.forEach(row=>{if(row?.id)earlyById.set(String(row.id),row);});
@@ -1511,104 +1390,16 @@ export default function Home() {
           setSearchSubmitting(false);
         }
       }
-      // If the database has no academy-name match, do not make the first
-      // visible result wait for Kakao. Resolve Kakao and class-title fallback
-      // independently; whichever finishes first can publish results.
-      if(regionKey){
-        const point=REGIONAL_SEARCH[regionKey];
-        const next={latitude:point.latitude,longitude:point.longitude,latitudeDelta:0.035,longitudeDelta:0.035};
-        setHasMapSearchRequested(true);
-        setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);
-        setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);enterMap();
-        setSearchSubmitting(false);if(!searchOverlayOpenRef.current)setSearchFocused(false);searchOverlayCardBackRef.current=false;
-        searchSubmitRequestId.current++;
-        return;
-      }
-      let fallbackFound=false;
-      let pendingFallbacks=2;
-      const publishFallback=(items:Studio[])=>{
-        if(requestId!==searchSubmitRequestId.current||!items.length)return;
-        const unique=[...new Map(items.map(item=>[item.id,item])).values()];
-        if(!fallbackFound){
-          fallbackFound=true;
-          applyMapSearchResults(unique.slice(0,10));
-        }else{
-          setSearchMatches(current=>[...new Map([...current,...unique].map(item=>[item.id,item])).values()].slice(0,10));
-          setGlobalSearchStudios(current=>[...new Map([...current,...unique].map(item=>[item.id,item])).values()].slice(0,10));
-        }
-        setSearchSubmitting(false);
-      };
-      const finishFallback=()=>{
-        if(requestId!==searchSubmitRequestId.current)return;
-        pendingFallbacks-=1;
-        if(pendingFallbacks!==0||fallbackFound)return;
-        setSearchSubmitting(false);
-        if(!searchOverlayOpenRef.current)setSearchFocused(false);
-        searchOverlayCardBackRef.current=false;
-        if(kakaoSearchFailure){
-          const userMessage=getKakaoSearchErrorMessage(kakaoSearchFailure);
-          Alert.alert(userMessage.title,userMessage.message);
-        }else{
-          Alert.alert("검색 결과 없음","학원명이나 지원하는 지역명을 입력해 주세요.");
-        }
-      };
-      void kakaoPromise.then(kakaoResult=>{
-        if(requestId!==searchSubmitRequestId.current)return;
-        logSearchTiming("kakao-result-consumed",{count:kakaoResult.rows.length});
-        kakaoSearchFailure=kakaoResult.error;
-        if(kakaoResult.error)return;
-        const merged=mergeKakaoSearchResults(kakaoResult.rows,[...dbResult.rows,...localCandidates]);
-        const rows=rankStudioSearchResults(query,merged.map(mapStudioRecord)
-          .filter(studio=>!isExcludedStudioSearchResult(studio.name)));
-        publishFallback(rows.slice(0,10));
-      }).catch(error=>{
-        kakaoSearchFailure=error;
-        console.warn("Kakao studio search failed:",error);
-      }).finally(finishFallback);
-      void classSearchPromise.then(async ids=>{
-        if(requestId!==searchSubmitRequestId.current)return;
-        setClassSearchIds(ids);
-        if(!ids.length)return;
-        const known=[...studios,...directoryStudios];
-        const knownIds=new Set(known.map(studio=>studio.id));
-        const missing=ids.filter(id=>!knownIds.has(id)).slice(0,10);
-        const fetched=missing.length?(await fetchStudiosByIds(missing).catch(()=>[])).map(mapStudioRecord):[];
-        if(requestId!==searchSubmitRequestId.current)return;
-        const classOnly=[...known,...fetched].filter(studio=>
-          ids.includes(studio.id)&&!studioMatchesSearchText(query,studio)&&
-          !isExcludedStudioSearchResult(studio.name));
-        publishFallback(classOnly.slice(0,10));
-      }).catch(error=>{
-        console.warn("Supplemental class title search failed:",error);
-      }).finally(finishFallback);
-      return;
+      const kakaoResult=await kakaoPromise;
+      if(requestId!==searchSubmitRequestId.current)return;
+      kakaoSearchFailure=kakaoResult.error;
+      const mergedRows=mergeKakaoSearchResults(kakaoResult.rows,[...dbResult.rows,...localCandidates]);
+      const byId=new Map<string,any>();
+      [...dbResult.rows,...mergedRows].forEach(row=>{if(row?.id)byId.set(String(row.id),row);});
+      remoteRows=[...byId.values()];
+      if(requestId!==searchSubmitRequestId.current)return;
     }
     const mapped:Studio[]=remoteRows.map(mapStudioRecord);
-
-    // Academy-name matches must be shown without waiting for optional class-title lookup.
-    // Class-title matches are merged afterward so they cannot delay the first result.
-    const immediateAcademyMatches=rankStudioSearchResults(query,[...new Map([
-      ...localMatches,...mapped,
-    ].filter(studio=>studioMatchesSearchText(query,studio)&&!isExcludedStudioSearchResult(studio.name))
-      .map(studio=>[studio.id,studio])).values()]);
-    if(immediateAcademyMatches.length){
-      applyMapSearchResults(immediateAcademyMatches.slice(0,10));
-      setSearchSubmitting(false);
-      void (async()=>{
-        const matchingClassIds=await classSearchPromise;
-        if(requestId!==searchSubmitRequestId.current)return;
-        setClassSearchIds(matchingClassIds);
-        const knownIds=new Set([...studios,...directoryStudios,...immediateAcademyMatches].map(studio=>studio.id));
-        const missingClassIds=matchingClassIds.filter(id=>!knownIds.has(id)).slice(0,10);
-        const classRows=missingClassIds.length?(await fetchStudiosByIds(missingClassIds).catch(()=>[])).map(mapStudioRecord):[];
-        if(requestId!==searchSubmitRequestId.current)return;
-        const classOnly=classRows.filter(studio=>matchingClassIds.includes(studio.id)&&!studioMatchesSearchText(query,studio));
-        if(!classOnly.length)return;
-        setSearchMatches(current=>[...new Map([...current,...classOnly].map(studio=>[studio.id,studio])).values()].slice(0,10));
-        setGlobalSearchStudios(current=>[...new Map([...current,...classOnly].map(studio=>[studio.id,studio])).values()].slice(0,10));
-      })().catch(error=>console.warn("Supplemental class title search failed:",error));
-      return;
-    }
     let matchingClassIds:string[]=[];
     let classStudios:Studio[]=[];
     if(supabase&&query.length>=2){
@@ -1628,11 +1419,10 @@ export default function Home() {
       const userMessage=getKakaoSearchErrorMessage(kakaoSearchFailure);
       Alert.alert(userMessage.title,userMessage.message);
       setSearchSubmitting(false);
-      if(!searchOverlayOpenRef.current)setSearchFocused(false);
+      setSearchFocused(false);
       return;
     }
     if(matching.length){
-      logSearchTiming("results-ready",{count:matching.length});
       setAreaLocked(false);
       const textOrdered=rankStudioSearchResults(query,matching);
       const classOnly=matching.filter(studio=>matchingClassIds.includes(studio.id)&&!studioMatchesSearchText(query,studio));
@@ -1653,17 +1443,17 @@ export default function Home() {
       setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(false);setMapMoved(false);searchOverlayCardBackRef.current=openedFromSearchOverlay;setSelected(target);enterMap();
       setSearchMatches([target]);setGlobalSearchStudios([target]);
       setSearchSubmitting(false);
-      if(!searchOverlayOpenRef.current)setSearchFocused(false);
+      setSearchFocused(false);
       return;
     }
     if(regionKey){
       const point=REGIONAL_SEARCH[regionKey];
       const next={latitude:point.latitude,longitude:point.longitude,latitudeDelta:0.035,longitudeDelta:0.035};
       setHasMapSearchRequested(true);
-      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);enterMap();setSearchSubmitting(false);if(!searchOverlayOpenRef.current)setSearchFocused(false);
+      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);enterMap();setSearchSubmitting(false);setSearchFocused(false);
       return;
     }
-    if(!searchOverlayOpenRef.current)setSearchFocused(false);
+    setSearchFocused(false);
     setSearchSubmitting(false);
     Alert.alert("검색 결과 없음","학원명이나 지원하는 지역명을 입력해 주세요.");
   };
