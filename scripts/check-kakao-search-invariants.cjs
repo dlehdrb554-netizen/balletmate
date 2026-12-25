@@ -164,27 +164,21 @@ assert.ok(submitSearchBlock.includes("results-arrived-while-overlay-open"), "Lat
 assert.ok(exploreSource.includes('if(view==="map"){traceSearch("map-route-noop-already-map")'), "Entering the map while already on the map must not rewrite route params.");
 assert.ok(exploreSource.includes('[BalletmateSearchTrace]'), "Search lifecycle must emit structured diagnostic logs.");
 assert.ok(exploreSource.includes('traceSearch("map-camera-animation-start"'), "Map camera animation must be timestamped.");
-assert.ok(submitSearchBlock.includes("void classSearchPromise.then(async ids=>"), "Class-title results must be eligible to publish independently while the academy-name database request is pending.");
-const earlyClassStart=submitSearchBlock.indexOf("Class-title search is independent of academy-name search.");
-const databaseAwaitForEarlyClass=submitSearchBlock.indexOf("const dbResult=await dbPromise;");
-assert.ok(earlyClassStart>=0&&earlyClassStart<databaseAwaitForEarlyClass, "Early class-title publishing must be wired before awaiting the database response.");
-assert.ok(submitSearchBlock.includes("void kakaoPromise.then("), "Kakao fallback must resolve asynchronously without blocking the first result.");
-const earlyKakaoPublishIndex=submitSearchBlock.indexOf("Kakao response publish list-only suggestions immediately");
-const databaseAwaitIndex=submitSearchBlock.indexOf("const dbResult=await dbPromise;");
-assert.ok(earlyKakaoPublishIndex>=0&&earlyKakaoPublishIndex<databaseAwaitIndex, "A fast Kakao response must be able to publish before the database RPC completes.");
-assert.ok(submitSearchBlock.includes("void classSearchPromise.then("), "Class-title fallback must resolve independently.");
-assert.equal(submitSearchBlock.includes("const kakaoResult=await kakaoPromise"), false, "Primary search must not await Kakao before publishing results.");
-assert.ok(source.includes("KAKAO_STUDIO_SEARCH_CACHE_MS = 5 * 60_000"), "Repeated identical Kakao searches must use the short-lived memory cache.");
+assert.ok(submitSearchBlock.includes("void classPromise.then(async ids=>"), "Class-title results must be eligible to publish independently while the academy-name database request is pending.");
+const earlyClassStart=submitSearchBlock.indexOf("Class-title matches can publish immediately");
+const databaseAwaitForEarlyClass=submitSearchBlock.indexOf("const dbRows=await dbPromise;");
+assert.ok(earlyClassStart>=0&&earlyClassStart<databaseAwaitForEarlyClass, "Early own-data class-title publishing must be wired before awaiting the academy database response.");
+assert.ok(submitSearchBlock.includes("searchStudiosByName(query"), "Academy search must use Balletmate's own database.");
+assert.ok(submitSearchBlock.includes("searchStudioIdsByClassName(query"), "Class search must use Balletmate's own class data.");
+assert.equal(submitSearchBlock.includes("searchStudiosByKakao("), false, "Academy search must not invoke Kakao Local API.");
+assert.equal(submitSearchBlock.includes("mergeKakaoSearchResults("), false, "Search results must not be merged with external Kakao places.");
+assert.equal(exploreSource.includes("searchStudiosByKakao("), false, "Explore must not call the Kakao search function.");
 assert.ok(exploreSource.includes('bottom:Math.max(4,insets.bottom),height:100'), "Search banner must be anchored at the bottom safe area.");
 assert.ok(exploreSource.includes("searchHasText&&!searchKeyboardVisible&&<View"), "Search banner must not mount while the keyboard is open.");
 assert.ok(exploreSource.includes('paddingBottom:searchHasText&&!searchKeyboardVisible?Math.max(116,insets.bottom+116)'), "Search content must reserve space above the bottom banner.");
 
 assert.ok(exploreSource.includes("if(searchOverlayCardBackRef.current){") && exploreSource.includes("restoreSearchOverlay();"), "Back from search results must restore the same in-place search modal.");
 assert.ok(exploreSource.includes('view==="map"&&searchSubmitting&&<View pointerEvents="none"'), "Remote search must show visible progress on the map.");
-
-const edgeSource = fs.readFileSync(path.join(__dirname, "..", "supabase", "functions", "search-studios-kakao", "index.ts"), "utf8");
-assert.ok(edgeSource.includes("const kakaoTasks = [{ term: queries[0], page: 1 }]"), "All query lengths, including short academy names, must use only the first Kakao page.");
-assert.equal(edgeSource.includes("page: 2"), false, "Kakao search must not wait for a second page before returning first results.");
 
 const communitySource = fs.readFileSync(path.join(__dirname, "..", "app", "community.tsx"), "utf8");
 assert.ok(communitySource.includes("style={[s.fab,{bottom:bannerHeight+12}]}"), "Community write button must sit directly above the measured adaptive banner.");
