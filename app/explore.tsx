@@ -31,7 +31,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomPadding } from "../hooks/useBottomPadding";
 type Region = {latitude:number;longitude:number;latitudeDelta:number;longitudeDelta:number};
-import { fetchStudios, fetchStudioById, fetchStudiosByIds, searchStudiosByName, searchStudiosByKakao, mergeKakaoSearchResults, isExcludedStudioSearchResult, studioMatchesSearchText, rankStudioSearchResults, StudioRecord } from "../lib/studios";
+import { fetchStudios, fetchStudioById, fetchStudiosByIds, searchStudiosByName, isExcludedStudioSearchResult, studioMatchesSearchText, rankStudioSearchResults, StudioRecord } from "../lib/studios";
 import { fetchClassesForStudio, StudioClass } from "../lib/classes";
 import { searchStudiosByClassFilters, searchStudioIdsByClassName } from "../lib/class-search";
 // Prevent duplicate review prompts across Explore remounts.
@@ -63,11 +63,6 @@ const clearLegacyAcademySearchCache=()=>{
   return legacySearchCacheCleanup;
 };
 const cleanPublicText=(value:string|null|undefined)=>String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").split(" ").filter(Boolean).join(" ");
-const getKakaoSearchErrorMessage=(error:any)=>{
-  const status=Number(error?.context?.status??error?.status);
-  if(status===429)return {title:"검색 요청이 많아요",message:"짧은 시간에 검색 요청이 많았어요. 잠시 후 다시 검색해 주세요."};
-  return {title:"검색할 수 없어요",message:"일시적으로 학원 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."};
-};
 const getStudioLoadErrorMessage=(error:any)=>{
   const status=Number(error?.context?.status??error?.status);
   if(status===429)return "요청이 잠시 지연되고 있어요. 잠시 후 다시 시도해 주세요.";
@@ -130,7 +125,7 @@ const SearchOverlayField=React.memo(function SearchOverlayField({
         <Text numberOfLines={1} style={{fontSize:14,fontWeight:"700",color:isDark?"#F3EFFA":COLORS.ink}}>{item.studio.name}</Text>
         <Text numberOfLines={1} style={{fontSize:11,marginTop:3,color:isDark?"#B9B1C5":COLORS.muted}}>{item.studio.address||item.studio.area||"지역 정보 없음"}</Text>
       </Pressable>}
-      ListEmptyComponent={<View style={{paddingHorizontal:4,paddingVertical:18}}><Text style={{fontSize:12,color:isDark?"#B9B1C5":COLORS.muted}}>로컬 데이터에서 일치하는 학원을 찾지 못했어요. 전체 검색을 이용해 주세요.</Text></View>}
+      ListEmptyComponent={<View style={{paddingHorizontal:4,paddingVertical:18}}><Text style={{fontSize:12,color:isDark?"#B9B1C5":COLORS.muted}}>등록된 학원이 없습니다. 아래에서 학원 정보 제보를 이용해 주세요.</Text></View>}
     />}
   </>;
 });
@@ -2869,7 +2864,7 @@ export default function Home() {
             </>:<>
               <Pressable onPress={()=>{const query=searchInputValueRef.current.trim();closeSearchOverlay();router.push({pathname:"/studio-report",params:{academyName:query}});}} style={{alignSelf:"center",paddingVertical:9,paddingHorizontal:12}}><Text style={{fontSize:11,fontWeight:"700",color:isDark?palette.brandOnDark:COLORS.purple}}>찾는 학원이 없나요? 신규 학원 제보</Text></Pressable>
               <Pressable disabled={searchSubmitting||!searchHasText} style={[styles.searchSheetSubmit,{backgroundColor:isDark?"#49336B":COLORS.purple,opacity:searchSubmitting||!searchHasText?0.75:1}]} onPress={()=>{void submitSearch(searchInputValueRef.current.trim());}}>
-                {searchSubmitting?<ActivityIndicator size="small" color="#FFFFFF"/>:<Ionicons name="search" size={17} color="#FFFFFF"/>}<Text style={styles.searchSheetSubmitText}>{searchSubmitting?"검색 중입니다…":"전체 학원 검색"}</Text>
+                {searchSubmitting?<ActivityIndicator size="small" color="#FFFFFF"/>:<Ionicons name="search" size={17} color="#FFFFFF"/>}<Text style={styles.searchSheetSubmitText}>{searchSubmitting?"검색 중입니다…":"등록 학원 검색"}</Text>
               </Pressable>
             </>}
             {searchHasText&&!searchKeyboardVisible&&<View pointerEvents="box-none" style={{position:"absolute",left:0,right:0,bottom:Math.max(4,insets.bottom),height:100,alignItems:"center",justifyContent:"center"}}>
