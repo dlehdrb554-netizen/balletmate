@@ -393,7 +393,7 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
 </script></body></html>`;
 }
 
-const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
+const KakaoMap = React.memo(forwardRef<KakaoMapHandle, Props>(function KakaoMap(
   { initialRegion, markers, selectedId, searchedIds, compareIds, currentLocation, onRegionChangeComplete, onMarkerPress, onUserGesture, darkMode = false },
   ref
 ) {
@@ -499,7 +499,17 @@ const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
       />
     </View>
   );
-});
+}), (previous, next) =>
+  previous.markers === next.markers &&
+  previous.selectedId === next.selectedId &&
+  previous.searchedIds === next.searchedIds &&
+  previous.compareIds === next.compareIds &&
+  previous.currentLocation === next.currentLocation &&
+  previous.onRegionChangeComplete === next.onRegionChangeComplete &&
+  previous.onMarkerPress === next.onMarkerPress &&
+  previous.onUserGesture === next.onUserGesture &&
+  previous.darkMode === next.darkMode
+);
 export default KakaoMap;
 const styles = StyleSheet.create({
   container: { flex: 1, overflow: "hidden" },
