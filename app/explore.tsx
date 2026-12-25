@@ -1395,7 +1395,26 @@ export default function Home() {
         console.warn("Class title search failed:",error);
         return [] as string[];
       });
+      let databaseResultReady=false;
+      // Class-title matches can publish immediately if their own-data query wins the race.
+      void classPromise.then(async ids=>{
+        if(requestId!==searchSubmitRequestId.current||databaseResultReady||!ids.length)return;
+        setClassSearchIds(ids);
+        const known=[...studios,...directoryStudios];
+        const knownIds=new Set(known.map(studio=>studio.id));
+        const missing=ids.filter(id=>!knownIds.has(id)).slice(0,10);
+        const fetched=missing.length?(await fetchStudiosByIds(missing).catch(()=>[])).map(mapStudioRecord):[];
+        if(requestId!==searchSubmitRequestId.current||databaseResultReady)return;
+        const classOnly=[...known,...fetched].filter(studio=>
+          ids.includes(studio.id)&&!studioMatchesSearchText(query,studio)&&
+          !isExcludedStudioSearchResult(studio.name));
+        if(!classOnly.length)return;
+        traceSearch("early-class-results-ready",{count:classOnly.length});
+        applyMapSearchResults(classOnly.slice(0,10));
+        setSearchSubmitting(false);
+      }).catch(error=>console.warn("Early class-title search publish failed:",error));
       const dbRows=await dbPromise;
+      databaseResultReady=true;
       if(requestId!==searchSubmitRequestId.current)return;
       const databaseMatches=rankStudioSearchResults(query,[...new Map([
         ...localMatches,
