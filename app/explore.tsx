@@ -944,8 +944,17 @@ export default function Home() {
   const mapSearchFilter=committedSearch.trim().toLowerCase();
   const classSearchIdSet=useMemo(()=>new Set(classSearchIds),[classSearchIds]);
   const classFilterIdSet=useMemo(()=>new Set(classFilterIds),[classFilterIds]);
+  const hasActiveMapFilters=!!(adult||kids||coupon||eventOnly||level||dayFilters.length>0||timeFilter||durationFilter!==null||classTypeFilter||maxDistance!==null);
+  // A submitted text search already owns its exact, capped result set. Re-filtering
+  // the entire 1,946-row directory here delayed the first visible result by ~2.1s.
+  const useCommittedSearchResults=!!mapSearchFilter&&hasMapSearchRequested&&!hasActiveMapFilters
+    &&!hasClassLevelFilters&&!areaLocked&&maxDistance===null;
   const results=useMemo(()=>{
     const startedAt=Date.now();
+    if(useCommittedSearchResults){
+      console.info("[BalletmateSearchTrace]",{stage:"result-list-filter-complete",sourceRows:searchMatches.length,resultRows:searchMatches.length,elapsedMs:Date.now()-startedAt,fastPath:true});
+      return searchMatches;
+    }
     const filtered=mergedStudios.filter(s=>{
     if(mapSearchFilter && !studioMatchesSearchText(mapSearchFilter,s) && !classSearchIdSet.has(s.id)) return false;
     if((adult||kids)&&!((adult&&s.adult)||(kids&&s.kids)))return false;
@@ -966,9 +975,7 @@ export default function Home() {
     });
     console.info("[BalletmateSearchTrace]",{stage:"result-list-filter-complete",sourceRows:mergedStudios.length,resultRows:filtered.length,elapsedMs:Date.now()-startedAt,areaLocked,hasClassLevelFilters});
     return filtered;
-  },[mergedStudios,mapSearchFilter,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,level,dayFilters,timeFilter,durationFilter,hasClassLevelFilters,classFilterIdSet,maxDistance,areaLocked,searchedRegion,region]);
-
-  const hasActiveMapFilters=!!(adult||kids||coupon||eventOnly||level||dayFilters.length>0||timeFilter||durationFilter!==null||classTypeFilter||maxDistance!==null);
+  },[mergedStudios,mapSearchFilter,classSearchIdSet,searchMatches,hasMapSearchRequested,useCommittedSearchResults,adult,kids,coupon,eventOnly,eventStudioIds,level,dayFilters,timeFilter,durationFilter,hasClassLevelFilters,classFilterIdSet,maxDistance,areaLocked,searchedRegion,region]);
   const mapMarkers=useMemo(()=>{
     const startedAt=Date.now();
     // Active filters take precedence over previously committed search pins.
