@@ -1011,8 +1011,13 @@ export default function Home() {
   },[]);
   // Search uses the server result set first; full directory data is loaded on demand.
   useEffect(()=>()=>{directoryLoadRequestId.current+=1;},[]);
+  // Warm the complete local academy index while the map is first shown.
+  // Search/autocomplete must not wait for the user to visit the list screen.
+  // The directory loader coalesces through the shared studios cache and runs only once.
   useEffect(()=>{
-    if(view==="list"&&!directoryLoadedRef.current&&backendState!=="loading"&&backendState!=="error")void loadAcademyDirectory();
+    if((view==="map"||view==="list")&&!directoryLoadedRef.current&&backendState!=="loading"&&backendState!=="error"){
+      void loadAcademyDirectory();
+    }
   },[view,backendState,loadAcademyDirectory]);
   const listDistricts=useMemo(()=>allListAreas.filter(area=>{const parsed=parseArea(area);return PROVINCES.includes(parsed.province)&&(regionProvince==="전체"||parsed.province===regionProvince)&&(regionCity==="전체"||parsed.city===regionCity);}),[allListAreas,regionProvince,regionCity]);
   const regionGroups=useMemo(()=>{
