@@ -1195,8 +1195,13 @@ export default function Home() {
     searchOverlayCardBackRef.current=false;
     setSearchFocused(false);
     Keyboard.dismiss();
-    requestAnimationFrame(()=>{
+    // Let the native modal finish its dismissal before committing the map reset.
+    // Keep the supplemental directory rows cached: clearing them forces the large
+    // merged directory and list selectors to recompute on the back-navigation frame.
+    setTimeout(()=>{
       if(searchOverlayOpenRef.current||searchSubmitRequestId.current!==closeRequestId)return;
+      const cleanupStartedAt=Date.now();
+      traceSearch("overlay-close-cleanup-start");
       setSearchSubmitting(false);
       setClassSearchLoading(false);
       setAreaSearchSubmitting(false);
@@ -1206,12 +1211,12 @@ export default function Home() {
       setCommittedSearch("");
       setSearchMatches([]);
       setClassSearchIds([]);
-      setGlobalSearchStudios([]);
       setHasMapSearchRequested(false);
       setAreaLocked(false);
       setMapMoved(false);
       setMapGesturePending(false);
-    });
+      requestAnimationFrame(()=>traceSearch("overlay-close-cleanup-committed",{cleanupMs:Date.now()-cleanupStartedAt}));
+    },180);
   },[]);
   const restoreSearchOverlay=()=>{
     if(!searchOverlayCardBackRef.current)return;
@@ -1359,22 +1364,27 @@ export default function Home() {
         traceSearch("result-sheet-expand-frame",{currentRequest:current,hasSheetRef:!!listSheetRef.current});
         if(current)listSheetRef.current?.expand();
       });
-      if(firstTarget){
-        traceSearch("map-target-selected",{studioId:firstTarget.id,hasValidCoordinates:true});
-        const next:Region={latitude:firstTarget.lat,longitude:firstTarget.lng,latitudeDelta:0.018,longitudeDelta:0.018};
-        setSearchedRegion(next);
-        setRegion(next);
-        setPendingMapTarget(next);
-      }
-      if(limitedItems.length===1&&valid.length===1){
-        traceSearch("single-result-detail-selected",{studioId:limitedItems[0].id});
-        const target=limitedItems[0];
-        const next={latitude:target.lat,longitude:target.lng,latitudeDelta:0.009,longitudeDelta:0.009};
-        setSelected(target);
-        setSearchedRegion(next);
-        setRegion(next);
-        setPendingMapTarget(next);
+      const singleResultTarget=limitedItems.length===1&&valid.length===1?limitedItems[0]:null;
+      if(singleResultTarget){
+        traceSearch("single-result-detail-selected",{studioId:singleResultTarget.id});
+        setSelected(singleResultTarget);
         searchOverlayCardBackRef.current=openedFromSearchOverlay;
+      }
+      // Commit exactly one camera target. Previously a single result first set a
+      // broad target and immediately replaced it with a detail target, scheduling
+      // two map effects and redundant region callbacks in the same search.
+      const cameraTarget=singleResultTarget||firstTarget;
+      if(cameraTarget){
+        const next:Region={
+          latitude:cameraTarget.lat,
+          longitude:cameraTarget.lng,
+          latitudeDelta:singleResultTarget?0.009:0.018,
+          longitudeDelta:singleResultTarget?0.009:0.018
+        };
+        traceSearch("map-target-selected",{studioId:cameraTarget.id,singleResult:!!singleResultTarget,hasValidCoordinates:true});
+        setSearchedRegion(next);
+        setRegion(next);
+        setPendingMapTarget(next);
       }
     };
     if(!localMatches.length){
