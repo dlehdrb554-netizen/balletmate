@@ -108,7 +108,12 @@ const SearchOverlayField=React.memo(function SearchOverlayField({
   const [query,setQuery]=useState(initialValue);
   useEffect(()=>{setQuery(initialValue);},[initialValue]);
   const suggestions=useMemo(()=>findSearchIndexMatches(query,searchIndex,10,false),[query,searchIndex]);
-  const changeQuery=(value:string)=>{setQuery(value);onValueChange(value);};
+  const changeQuery=(value:string)=>{
+    const startedAt=Date.now();
+    setQuery(value);
+    onValueChange(value);
+    console.info("[BalletmateSearchTrace]",{stage:"autocomplete-input-change",queryLength:value.length,elapsedMs:Date.now()-startedAt,at:Date.now()});
+  };
   const chooseSuggestion=(studio:Studio)=>{changeQuery(studio.name);onSubmit(studio.name);};
   return <>
     <View style={styles.searchSheetHeader}>
@@ -927,7 +932,7 @@ export default function Home() {
       normalizedName:normalizeStudioSearchText(studio.name),
       normalizedLocation:normalizeStudioSearchText([studio.address,studio.area].filter(Boolean).join(" "))
     }));
-    console.info("[BalletmatePerf]",{stage:"search-index-build",rows:index.length,elapsedMs:Date.now()-startedAt});
+    console.info("[BalletmateSearchTrace]",{stage:"search-index-build",rows:index.length,elapsedMs:Date.now()-startedAt,at:Date.now()});
     return index;
   },[searchableStudios]);
   const normalizedSearch=deferredSearch.trim().toLowerCase();
@@ -1005,11 +1010,17 @@ export default function Home() {
   const directoryLoadedRef=useRef(false);
   const loadAcademyDirectory=useCallback(async():Promise<Studio[]>=>{
     const requestId=++directoryLoadRequestId.current;
+    const loadStartedAt=Date.now();
+    console.info("[BalletmateSearchTrace]",{stage:"directory-load-start",requestId,at:loadStartedAt});
     setBackendState("loading");
     try{
+      const fetchStartedAt=Date.now();
       const rows=await fetchStudios();
-      if(requestId!==directoryLoadRequestId.current)return [];
+      console.info("[BalletmateSearchTrace]",{stage:"directory-fetch-consumed",requestId,rows:rows.length,elapsedMs:Date.now()-fetchStartedAt});
+      if(requestId!==directoryLoadRequestId.current){console.info("[BalletmateSearchTrace]",{stage:"directory-load-stale",requestId});return [];}
+      const mapStartedAt=Date.now();
       const mapped=rows.map(mapStudioRecord);
+      console.info("[BalletmateSearchTrace]",{stage:"directory-record-mapping-complete",requestId,rows:mapped.length,elapsedMs:Date.now()-mapStartedAt,totalElapsedMs:Date.now()-loadStartedAt});
       directoryLoadedRef.current=true;
       setDirectoryAreas([...new Set(rows.map(row=>row.district||"").filter(Boolean))]);
       setDirectoryStudios(mapped);
@@ -1240,19 +1251,19 @@ export default function Home() {
     if(areaSearchLoadingRef.current){areaSearchLoadingRef.current=false;setAreaSearchSubmitting(false);}
     const searchStartedAt=Date.now();
     searchTraceRef.current={requestId,startedAt:searchStartedAt};
-    const logSearchTiming=(stage:string,detail?:Record<string,number>)=>traceSearch(stage,detail);
-    traceSearch("submit-start",{queryLength:(queryOverride??searchInputValueRef.current??search).length,openedFromSearchOverlay,view,overlayOpen:searchOverlayOpenRef.current});
+    const logSearchTiming=(stage:string,detail:Record<string,unknown>={})=>console.info("[BalletmateSearchTrace]",{requestId,stage,elapsedMs:Date.now()-searchStartedAt,at:Date.now(),...detail});
+    logSearchTiming("submit-start",{queryLength:(queryOverride??searchInputValueRef.current??search).length,openedFromSearchOverlay,view,overlayOpen:searchOverlayOpenRef.current});
     setSearchSubmitting(true);
     Keyboard.dismiss();
-    traceSearch("keyboard-dismiss-requested");
+    logSearchTiming("keyboard-dismiss-requested");
     // Remove the previous query's visible result sheet immediately. A new query
     // must never leave stale map results visible while its remote lookup runs.
     listSheetRef.current?.collapse();
-    traceSearch("previous-result-sheet-collapse-requested",{hasSheetRef:!!listSheetRef.current});
+    logSearchTiming("previous-result-sheet-collapse-requested",{hasSheetRef:!!listSheetRef.current});
     // Close the input sheet before async search work; results use their own modal.
     setSearchFocused(false);
     searchOverlayOpenRef.current=false;
-    traceSearch("overlay-dismissed-for-submit");
+    logSearchTiming("overlay-dismissed-for-submit");
     const query=(queryOverride??searchInputValueRef.current??search).trim();
     setCommittedSearch(query);
     searchInputValueRef.current=query;
@@ -1264,8 +1275,8 @@ export default function Home() {
     setSearchMatches([]);
     setClassSearchIds([]);
     setHasMapSearchRequested(false);
-    if(!query){traceSearch("submit-empty");setAreaLocked(false);setSearchSubmitting(false);if(!searchOverlayOpenRef.current)setSearchFocused(false);return;}
-    traceSearch("query-committed",{queryLength:query.length});
+    if(!query){logSearchTiming("submit-empty");setAreaLocked(false);setSearchSubmitting(false);if(!searchOverlayOpenRef.current)setSearchFocused(false);return;}
+    logSearchTiming("query-committed",{queryLength:query.length});
     void trackEvent("academy_search_submit",{query_length:Math.min(query.length,100)});
     void saveRecentSearch(query).catch(error=>console.warn("Recent search save failed:",error));
 
@@ -1279,9 +1290,9 @@ export default function Home() {
     // Never start or await another full fetch here: use the ready local index
     // when available and otherwise query the compact server search immediately.
     const localSearchStartedAt=Date.now();
-    traceSearch("local-index-start",{indexCount:searchIndex.length});
+    logSearchTiming("local-index-start",{indexCount:searchIndex.length});
     const localMatches=findSearchIndexMatches(query,searchIndex,10,true).map(entry=>entry.studio);
-    traceSearch("local-index-complete",{count:localMatches.length,indexCount:searchIndex.length,elapsedMs:Date.now()-localSearchStartedAt});
+    logSearchTiming("local-index-complete",{count:localMatches.length,indexCount:searchIndex.length,elapsedMs:Date.now()-localSearchStartedAt});
     // Resolve region names only from academy addresses/coordinates already stored on-device.
     // This intentionally avoids geocoding and any map remount or SDK reinitialization.
     const regionQuery=(query.trim().split(/\s+/).pop()||query).toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
@@ -1295,7 +1306,7 @@ export default function Home() {
       .map(item=>[item.id,item])).values()]:[];
     const regionGroups=new Map<string,{label:string;studios:Studio[]}>();
     if(shouldSearchRegion&&regionQuery.length>=2){
-      traceSearch("region-scan-start",{sourceCount:regionSource.length,regionQuery});
+      logSearchTiming("region-scan-start",{sourceCount:regionSource.length,regionQuery});
       for(const item of regionSource){
         const address=String(item.address||item.area||"").replace(/,/g," ").split(/\s+/).filter(Boolean);
         const matchedIndex=address.findIndex(token=>token.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"").includes(regionQuery));
@@ -1314,7 +1325,7 @@ export default function Home() {
         group.studios.push(item);
         regionGroups.set(key,group);
       }
-      traceSearch("region-scan-complete",{groupCount:regionGroups.size,sourceCount:regionSource.length});
+      logSearchTiming("region-scan-complete",{groupCount:regionGroups.size,sourceCount:regionSource.length});
     }
     const candidates=[...regionGroups.entries()].map(([key,group])=>{
       const latitudes=group.studios.map(item=>item.lat),longitudes=group.studios.map(item=>item.lng);
@@ -1332,15 +1343,15 @@ export default function Home() {
     // Only the first result batch may navigate/animate the map. Later database/class responses enrich the list only.
     let mapTransitionCommitted=false;
     const applyMapSearchResults=(items:Studio[])=>{
-      traceSearch("result-batch-received",{count:items.length,mapTransitionCommitted,overlayOpen:searchOverlayOpenRef.current});
+      logSearchTiming("result-batch-received",{count:items.length,mapTransitionCommitted,overlayOpen:searchOverlayOpenRef.current});
       if(mapTransitionCommitted){
         setSearchMatches(current=>[...new Map([...current,...items].map(item=>[item.id,item])).values()].slice(0,10));
         setGlobalSearchStudios(current=>[...new Map([...current,...items].map(item=>[item.id,item])).values()].slice(0,10));
-        traceSearch("late-result-batch-merged",{count:items.length});
+        logSearchTiming("late-result-batch-merged",{count:items.length});
         return;
       }
       mapTransitionCommitted=true;
-      traceSearch("first-map-transition-commit",{count:items.length});
+      logSearchTiming("first-map-transition-commit",{count:items.length});
       setHasMapSearchRequested(true);
       const limitedItems=items.slice(0,10);
       const valid=limitedItems.filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&Math.abs(item.lat)<=90&&Math.abs(item.lng)<=180);
@@ -1348,7 +1359,7 @@ export default function Home() {
       setSearchMatches(limitedItems);
       setGlobalSearchStudios(limitedItems);
       if(searchOverlayOpenRef.current){
-        traceSearch("results-arrived-while-overlay-open",{count:limitedItems.length,skipNavigation:true});
+        logSearchTiming("results-arrived-while-overlay-open",{count:limitedItems.length,skipNavigation:true});
         return;
       }
       // Enter the map first, then expand the existing sheet after the route/layout
@@ -1357,16 +1368,16 @@ export default function Home() {
       setSelected(null);
       setAreaLocked(false);
       setMapMoved(false);
-      traceSearch("map-route-transition-requested");
+      logSearchTiming("map-route-transition-requested");
       enterMap();
       requestAnimationFrame(()=>{
         const current=requestId===searchSubmitRequestId.current;
-        traceSearch("result-sheet-expand-frame",{currentRequest:current,hasSheetRef:!!listSheetRef.current});
+        logSearchTiming("result-sheet-expand-frame",{currentRequest:current,hasSheetRef:!!listSheetRef.current});
         if(current)listSheetRef.current?.expand();
       });
       const singleResultTarget=limitedItems.length===1&&valid.length===1?limitedItems[0]:null;
       if(singleResultTarget){
-        traceSearch("single-result-detail-selected",{studioId:singleResultTarget.id});
+        logSearchTiming("single-result-detail-selected",{studioId:singleResultTarget.id});
         setSelected(singleResultTarget);
         searchOverlayCardBackRef.current=openedFromSearchOverlay;
       }
@@ -1381,14 +1392,14 @@ export default function Home() {
           latitudeDelta:singleResultTarget?0.009:0.018,
           longitudeDelta:singleResultTarget?0.009:0.018
         };
-        traceSearch("map-target-selected",{studioId:cameraTarget.id,singleResult:!!singleResultTarget,hasValidCoordinates:true});
+        logSearchTiming("map-target-selected",{studioId:cameraTarget.id,singleResult:!!singleResultTarget,hasValidCoordinates:true});
         setSearchedRegion(next);
         setRegion(next);
         setPendingMapTarget(next);
       }
     };
     if(!localMatches.length){
-      traceSearch("no-local-match-remote-path");
+      logSearchTiming("no-local-match-remote-path");
       setSearchMatches([]);
       setGlobalSearchStudios([]);
       
@@ -1425,12 +1436,14 @@ export default function Home() {
 
     if(supabase&&query.length>=2){
       // Search only Balletmate-owned academy and class data. Never call Kakao Local API.
-      traceSearch("owned-data-search-start",{academyDatabase:true,classTitle:true});
-      const dbPromise=searchStudiosByName(query,{limit:10}).catch(error=>{
+      logSearchTiming("owned-data-search-start",{academyDatabase:true,classTitle:true});
+      const dbStartedAt=Date.now();
+      const dbPromise=searchStudiosByName(query,{limit:10}).then(rows=>{logSearchTiming("academy-query-consumed",{rows:rows.length,elapsedMs:Date.now()-dbStartedAt});return rows;}).catch(error=>{
         console.warn("Database studio search failed:",error);
         return [] as StudioRecord[];
       });
-      const classPromise=searchStudioIdsByClassName(query).catch(error=>{
+      const classStartedAt=Date.now();
+      const classPromise=searchStudioIdsByClassName(query).then(ids=>{logSearchTiming("class-title-query-consumed",{studios:ids.length,elapsedMs:Date.now()-classStartedAt});return ids;}).catch(error=>{
         console.warn("Class title search failed:",error);
         return [] as string[];
       });
@@ -1448,7 +1461,7 @@ export default function Home() {
           ids.includes(studio.id)&&!studioMatchesSearchText(query,studio)&&
           !isExcludedStudioSearchResult(studio.name));
         if(!classOnly.length)return;
-        traceSearch("early-class-results-ready",{count:classOnly.length});
+        logSearchTiming("early-class-results-ready",{count:classOnly.length});
         applyMapSearchResults(classOnly.slice(0,10));
         setSearchSubmitting(false);
       }).catch(error=>console.warn("Early class-title search publish failed:",error));
@@ -1460,7 +1473,7 @@ export default function Home() {
         ...dbRows.map(mapStudioRecord),
       ].filter(studio=>studioMatchesSearchText(query,studio)&&!isExcludedStudioSearchResult(studio.name))
         .map(studio=>[studio.id,studio])).values()]).slice(0,10);
-      traceSearch("owned-academy-results-ready",{count:databaseMatches.length});
+      logSearchTiming("owned-academy-results-ready",{count:databaseMatches.length});
       if(databaseMatches.length){
         applyMapSearchResults(databaseMatches);
         setSearchSubmitting(false);
@@ -1514,7 +1527,7 @@ export default function Home() {
     }
 
     if(requestId!==searchSubmitRequestId.current)return;
-    traceSearch("owned-data-no-results");
+    logSearchTiming("owned-data-no-results");
     setSearchSubmitting(false);
     if(!searchOverlayOpenRef.current)setSearchFocused(false);
     searchOverlayCardBackRef.current=false;
