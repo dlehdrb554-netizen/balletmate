@@ -1167,7 +1167,6 @@ export default function Home() {
     searchInputValueRef.current=search;
     setSearchHasText(!!search.trim());
     setSearchFocused(true);
-    requestAnimationFrame(()=>searchInputRef.current?.focus());
   };
   const closeSearchOverlay=useCallback(()=>{
     traceSearch("overlay-close",{activeRequest:searchSubmitRequestId.current});
@@ -2863,7 +2862,7 @@ export default function Home() {
         </View>
       </View>
     </Modal>
-    <Modal visible={searchFocused} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={closeSearchOverlay}>
+    <Modal visible={searchFocused} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onShow={()=>searchInputRef.current?.focus()} onRequestClose={closeSearchOverlay}>
       <View style={styles.searchSheetShade}>
         <Pressable style={StyleSheet.absoluteFill} onPress={closeSearchOverlay}/>
         <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={styles.searchSheetKeyboard}>
