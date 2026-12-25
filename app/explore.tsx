@@ -305,6 +305,7 @@ export default function Home() {
   const searchSubmitRequestId=useRef(0);
   const searchTraceRef=useRef({requestId:0,startedAt:0});
   const searchOverlayOpenRef=useRef(false);
+  const searchOverlayTransitionStartedAtRef=useRef(0);
   const traceSearch=(stage:string,detail:Record<string,unknown>={})=>{
     const trace=searchTraceRef.current;
     console.info("[BalletmateSearchTrace]",{requestId:trace.requestId,stage,elapsedMs:trace.startedAt?Date.now()-trace.startedAt:0,at:Date.now(),...detail});
@@ -327,7 +328,14 @@ export default function Home() {
     return()=>{show.remove();hide.remove();};
   },[]);
   useEffect(()=>{traceSearch(searchSubmitting?"search-loading-visible":"search-loading-hidden",{overlayOpen:searchOverlayOpenRef.current});},[searchSubmitting]);
-  useEffect(()=>{traceSearch(searchFocused?"search-overlay-visible":"search-overlay-hidden",{overlayOpen:searchOverlayOpenRef.current});},[searchFocused]);
+  useEffect(()=>{
+    const startedAt=searchOverlayTransitionStartedAtRef.current;
+    traceSearch(searchFocused?"search-overlay-visible":"search-overlay-hidden",{
+      overlayOpen:searchOverlayOpenRef.current,
+      transitionElapsedMs:startedAt?Date.now()-startedAt:0
+    });
+    searchOverlayTransitionStartedAtRef.current=0;
+  },[searchFocused]);
 
   useFocusEffect(useCallback(()=>{
     DeviceEventEmitter.emit("balletmate:map-sheet-raised",mapListSheetCovering);
@@ -912,11 +920,16 @@ export default function Home() {
   const deferredSearch=useDeferredValue(search);
   const mergedStudios=useMemo(()=>[...new Map([...studios,...directoryStudios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()],[studios,directoryStudios,globalSearchStudios]);
   const searchableStudios=useMemo(()=>[...new Map([...studios,...directoryStudios].map(studio=>[studio.id,studio])).values()],[studios,directoryStudios]);
-  const searchableStudioIndex=useMemo(()=>searchableStudios.map(studio=>({
-    studio,
-    normalizedName:normalizeStudioSearchText(studio.name),
-    normalizedLocation:normalizeStudioSearchText([studio.address,studio.area].filter(Boolean).join(" "))
-  })),[searchableStudios]);
+  const searchableStudioIndex=useMemo(()=>{
+    const startedAt=Date.now();
+    const index=searchableStudios.map(studio=>({
+      studio,
+      normalizedName:normalizeStudioSearchText(studio.name),
+      normalizedLocation:normalizeStudioSearchText([studio.address,studio.area].filter(Boolean).join(" "))
+    }));
+    console.info("[BalletmatePerf]",{stage:"search-index-build",rows:index.length,elapsedMs:Date.now()-startedAt});
+    return index;
+  },[searchableStudios]);
   const normalizedSearch=deferredSearch.trim().toLowerCase();
   const mapSearchFilter=committedSearch.trim().toLowerCase();
   const classSearchIdSet=useMemo(()=>new Set(classSearchIds),[classSearchIds]);
@@ -1162,6 +1175,7 @@ export default function Home() {
     ]);
   };
   const openSearchOverlay=()=>{
+    searchOverlayTransitionStartedAtRef.current=Date.now();
     searchOverlayOpenRef.current=true;
     traceSearch("overlay-open",{view,searchHasText:!!search.trim(),activeRequest:searchSubmitRequestId.current});
     searchInputValueRef.current=search;
@@ -1169,6 +1183,7 @@ export default function Home() {
     setSearchFocused(true);
   };
   const closeSearchOverlay=useCallback(()=>{
+    searchOverlayTransitionStartedAtRef.current=Date.now();
     traceSearch("overlay-close",{activeRequest:searchSubmitRequestId.current});
     searchOverlayOpenRef.current=false;
     // Cancel pending full searches before dismissing the overlay so late
@@ -1197,6 +1212,7 @@ export default function Home() {
   },[]);
   const restoreSearchOverlay=()=>{
     if(!searchOverlayCardBackRef.current)return;
+    searchOverlayTransitionStartedAtRef.current=Date.now();
     searchOverlayCardBackRef.current=false;
     // Restore the same mounted search modal and query without focusing the input.
     // The next Android back press therefore closes the modal, not just the keyboard.
