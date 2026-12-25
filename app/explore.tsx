@@ -333,8 +333,10 @@ export default function Home() {
     router.setParams({view:next,openCompare:undefined});
   },[router]);
   const enterMap=useCallback(()=>{
+    if(view==="map"){traceSearch("map-route-noop-already-map");return;}
+    traceSearch("map-route-change-requested",{from:view,to:"map"});
     setView("map");
-  },[setView]);
+  },[setView,view]);
   const selectRegionCandidate=(candidate:(typeof regionSearchCandidates)[number])=>{
     const firstTarget=candidate.studios.find(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng));
     setRegionSearchOpen(false);setRegionSearchCandidates([]);
@@ -1213,7 +1215,7 @@ export default function Home() {
     listSheetRef.current?.collapse();
     traceSearch("previous-result-sheet-collapse-requested",{hasSheetRef:!!listSheetRef.current});
     // Close the input sheet before async search work; results use their own modal.
-    setSearchFocused(false);
+    if(!searchOverlayOpenRef.current)setSearchFocused(false);
     searchOverlayOpenRef.current=false;
     const query=(queryOverride??searchInputValueRef.current??search).trim();
     setCommittedSearch(query);
@@ -1226,7 +1228,7 @@ export default function Home() {
     setSearchMatches([]);
     setClassSearchIds([]);
     setHasMapSearchRequested(false);
-    if(!query){traceSearch("submit-empty");setAreaLocked(false);setSearchSubmitting(false);setSearchFocused(false);return;}
+    if(!query){traceSearch("submit-empty");setAreaLocked(false);setSearchSubmitting(false);if(!searchOverlayOpenRef.current)setSearchFocused(false);return;}
     traceSearch("query-committed",{queryLength:query.length});
     void trackEvent("academy_search_submit",{query_length:Math.min(query.length,100)});
     void saveRecentSearch(query).catch(error=>console.warn("Recent search save failed:",error));
@@ -1285,7 +1287,7 @@ export default function Home() {
       return {key,label:group.label,studios:group.studios,center:{latitude:(minLat+maxLat)/2,longitude:(minLng+maxLng)/2,latitudeDelta:Math.max(0.009,Math.min(0.12,(maxLat-minLat)*1.6+0.012)),longitudeDelta:Math.max(0.009,Math.min(0.12,(maxLng-minLng)*1.6+0.012))}};
     }).sort((a,b)=>Number(!a.label.startsWith("서울"))-Number(!b.label.startsWith("서울"))||a.label.localeCompare(b.label,"ko"));
     if(candidates.length>1){
-      setRegionSearchCandidates(candidates);setRegionSearchOpen(true);setSearchSubmitting(false);setSearchFocused(false);
+      setRegionSearchCandidates(candidates);setRegionSearchOpen(true);setSearchSubmitting(false);if(!searchOverlayOpenRef.current)setSearchFocused(false);
       return;
     }
     if(candidates.length===1){
@@ -1310,9 +1312,13 @@ export default function Home() {
       const firstTarget=valid.find(item=>!item.isKakaoLiveSearch);
       setSearchMatches(limitedItems);
       setGlobalSearchStudios(limitedItems);
+      if(searchOverlayOpenRef.current){
+        traceSearch("results-arrived-while-overlay-open",{count:limitedItems.length,skipNavigation:true});
+        return;
+      }
       // Enter the map first, then expand the existing sheet after the route/layout
       // commit. Expanding before the transition can be overwritten by sheet effects.
-      setSearchFocused(false);
+      if(!searchOverlayOpenRef.current)setSearchFocused(false);
       setSelected(null);
       setAreaLocked(false);
       setMapMoved(false);
@@ -1346,7 +1352,7 @@ export default function Home() {
       setSearchMatches([]);
       setGlobalSearchStudios([]);
       
-      setSearchFocused(false);
+      if(!searchOverlayOpenRef.current)setSearchFocused(false);
       setSelected(null);
       setAreaLocked(false);
       enterMap();
@@ -1490,7 +1496,7 @@ export default function Home() {
         setHasMapSearchRequested(true);
         setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);
         setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);enterMap();
-        setSearchSubmitting(false);setSearchFocused(false);searchOverlayCardBackRef.current=false;
+        setSearchSubmitting(false);if(!searchOverlayOpenRef.current)setSearchFocused(false);searchOverlayCardBackRef.current=false;
         searchSubmitRequestId.current++;
         return;
       }
@@ -1513,7 +1519,7 @@ export default function Home() {
         pendingFallbacks-=1;
         if(pendingFallbacks!==0||fallbackFound)return;
         setSearchSubmitting(false);
-        setSearchFocused(false);
+        if(!searchOverlayOpenRef.current)setSearchFocused(false);
         searchOverlayCardBackRef.current=false;
         if(kakaoSearchFailure){
           const userMessage=getKakaoSearchErrorMessage(kakaoSearchFailure);
@@ -1598,7 +1604,7 @@ export default function Home() {
       const userMessage=getKakaoSearchErrorMessage(kakaoSearchFailure);
       Alert.alert(userMessage.title,userMessage.message);
       setSearchSubmitting(false);
-      setSearchFocused(false);
+      if(!searchOverlayOpenRef.current)setSearchFocused(false);
       return;
     }
     if(matching.length){
@@ -1623,17 +1629,17 @@ export default function Home() {
       setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(false);setMapMoved(false);searchOverlayCardBackRef.current=openedFromSearchOverlay;setSelected(target);enterMap();
       setSearchMatches([target]);setGlobalSearchStudios([target]);
       setSearchSubmitting(false);
-      setSearchFocused(false);
+      if(!searchOverlayOpenRef.current)setSearchFocused(false);
       return;
     }
     if(regionKey){
       const point=REGIONAL_SEARCH[regionKey];
       const next={latitude:point.latitude,longitude:point.longitude,latitudeDelta:0.035,longitudeDelta:0.035};
       setHasMapSearchRequested(true);
-      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);enterMap();setSearchSubmitting(false);setSearchFocused(false);
+      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);enterMap();setSearchSubmitting(false);if(!searchOverlayOpenRef.current)setSearchFocused(false);
       return;
     }
-    setSearchFocused(false);
+    if(!searchOverlayOpenRef.current)setSearchFocused(false);
     setSearchSubmitting(false);
     Alert.alert("검색 결과 없음","학원명이나 지원하는 지역명을 입력해 주세요.");
   };
