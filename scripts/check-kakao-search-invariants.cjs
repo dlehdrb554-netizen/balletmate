@@ -156,6 +156,9 @@ assert.ok(applyResultsBlock.includes("if(requestId===searchSubmitRequestId.curre
 assert.ok(submitSearchBlock.includes("requestAnimationFrame(()=>setTimeout(resolve,0))"), "Search work must yield one UI frame after dismissing the modal keyboard.");
 assert.ok(submitSearchBlock.includes("requestId!==searchSubmitRequestId.current"), "Stale search requests must not overwrite a newer query.");
 assert.ok(submitSearchBlock.includes("let mapTransitionCommitted=false"), "A search request may commit the map transition only once.");
+assert.ok(submitSearchBlock.includes('setSearchFocused(false);\n    searchOverlayOpenRef.current=false;'), "Submitting a query must close the overlay immediately before asynchronous work.");
+assert.ok(exploreSource.includes('traceSearch("search-loading-visible"'), "Loading indicator visibility must be timestamped.");
+assert.ok(exploreSource.includes('traceSearch("keyboard-hidden"'), "Keyboard dismissal completion must be timestamped.");
 assert.ok(submitSearchBlock.includes("if(mapTransitionCommitted)"), "Late result batches must enrich results without repeating map navigation.");
 assert.ok(submitSearchBlock.includes("results-arrived-while-overlay-open"), "Late results must not dismiss or navigate away from a reopened search overlay.");
 assert.ok(exploreSource.includes('if(view==="map"){traceSearch("map-route-noop-already-map")'), "Entering the map while already on the map must not rewrite route params.");
