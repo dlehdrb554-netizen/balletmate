@@ -7,7 +7,6 @@ import ReanimatedAnimated, {runOnJS,useSharedValue,useAnimatedStyle,withSpring} 
 import {themeStyles } from "../lib/theme";
 import { floatingNavClearance } from "../lib/layout";
 import StudioListSheet, { StudioRow, rowColors, distanceKm as rowDistanceKm, type StudioListSheetHandle } from "../components/StudioListSheet";
-import { AdMobBanner } from "../components/AdMobBanner";
 
 const UI_ICONS={
   wordmark:require("../assets/ui/wordmark.png"),
@@ -69,18 +68,35 @@ const getStudioLoadErrorMessage=(error:any)=>{
   return getUserErrorMessage(error,"학원 정보를 불러오지 못했어요. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.");
 };
 const normalizeStudioSearchText=(value:unknown)=>String(value??"").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"");
-const studioMatchesNormalizedSearchIndex=(needle:string,tokens:string[],entry:{normalizedName:string;normalizedLocation:string})=>{
-  if(!needle)return false;
-  if(entry.normalizedName.includes(needle)||entry.normalizedLocation.includes(needle))return true;
-  return tokens.length>1&&tokens.every(token=>entry.normalizedLocation.includes(token));
-};
-const studioMatchesSearchIndex=(query:string,entry:{normalizedName:string;normalizedLocation:string})=>{
-  const needle=normalizeStudioSearchText(query);
-  const tokens=query.trim().split(/\s+/).map(normalizeStudioSearchText).filter(Boolean);
-  return studioMatchesNormalizedSearchIndex(needle,tokens,entry);
-};
-
 type SearchIndexEntry={studio:Studio;normalizedName:string;normalizedLocation:string};
+
+// One pass over the local index, retaining only the best 10 candidates.
+// This avoids normalizing every row repeatedly and sorting the full match set on each keystroke.
+const findSearchIndexMatches=(query:string,index:SearchIndexEntry[],limit=10,ranked=false):SearchIndexEntry[]=>{
+  const needle=normalizeStudioSearchText(query);
+  if(!needle||limit<=0)return [];
+  const tokens=query.trim().split(/\s+/).map(normalizeStudioSearchText).filter(Boolean);
+  const top:Array<{entry:SearchIndexEntry;score:number}>=[];
+  for(const entry of index){
+    if(isExcludedStudioSearchResult(entry.studio.name))continue;
+    const name=entry.normalizedName,location=entry.normalizedLocation;
+    const nameContains=name.includes(needle),locationContains=location.includes(needle);
+    const allInName=tokens.length>1&&tokens.every(token=>name.includes(token));
+    const regionThenName=tokens.length>1&&location.includes(tokens[0])&&tokens.slice(1).every(token=>name.includes(token));
+    const allInLocation=tokens.length>1&&tokens.every(token=>location.includes(token));
+    if(ranked?!(nameContains||locationContains||allInName||regionThenName||allInLocation):!(nameContains||locationContains||(tokens.length>1&&allInLocation)))continue;
+    let score=ranked
+      ?nameContains?(name===needle?1000:name.startsWith(needle)?850:700)
+        :locationContains?500:allInName?650:regionThenName?550:450
+      :name.startsWith(needle)?1:0;
+    let position=top.length;
+    while(position>0&&top[position-1].score<score)position--;
+    if(position>=limit)continue;
+    top.splice(position,0,{entry,score});
+    if(top.length>limit)top.pop();
+  }
+  return top.map(item=>item.entry);
+};
 type SearchOverlayFieldProps={
   initialValue:string; searchIndex:SearchIndexEntry[]; isDark:boolean;
   inputRef:React.RefObject<TextInputInstance|null>; styles:any;
@@ -91,15 +107,7 @@ const SearchOverlayField=React.memo(function SearchOverlayField({
 }:SearchOverlayFieldProps){
   const [query,setQuery]=useState(initialValue);
   useEffect(()=>{setQuery(initialValue);},[initialValue]);
-  const suggestions=useMemo(()=>{
-    const needle=normalizeStudioSearchText(query);
-    if(!needle)return [];
-    const tokens=query.trim().split(/\s+/).map(normalizeStudioSearchText).filter(Boolean);
-    return searchIndex
-      .filter(entry=>studioMatchesNormalizedSearchIndex(needle,tokens,entry)&&!isExcludedStudioSearchResult(entry.studio.name))
-      .sort((a,b)=>Number(b.normalizedName.startsWith(needle))-Number(a.normalizedName.startsWith(needle)))
-      .slice(0,10);
-  },[query,searchIndex]);
+  const suggestions=useMemo(()=>findSearchIndexMatches(query,searchIndex,10,false),[query,searchIndex]);
   const changeQuery=(value:string)=>{setQuery(value);onValueChange(value);};
   const chooseSuggestion=(studio:Studio)=>{changeQuery(studio.name);onSubmit(studio.name);};
   return <>
@@ -1122,6 +1130,8 @@ export default function Home() {
       }
     }catch{setRecentSearches([]);}
   },[]);
+  // Load history before the first tap so opening the search overlay does no disk I/O.
+  useEffect(()=>{void loadRecentSearches();},[loadRecentSearches]);
   const saveRecentSearch=useCallback(async(keyword:string)=>{
     const normalized=keyword.trim().replace(/\s+/g," ").normalize("NFC");
     if(!normalized)return;
@@ -1158,7 +1168,6 @@ export default function Home() {
     searchInputValueRef.current=search;
     setSearchHasText(!!search.trim());
     setSearchFocused(true);
-    void loadRecentSearches();
     requestAnimationFrame(()=>searchInputRef.current?.focus());
   };
   const closeSearchOverlay=useCallback(()=>{
@@ -1248,9 +1257,7 @@ export default function Home() {
     // Never start or await another full fetch here: use the ready local index
     // when available and otherwise query the compact server search immediately.
     traceSearch("local-index-start",{indexCount:searchIndex.length});
-    const localMatches=rankStudioSearchResults(query,searchIndex
-      .filter(entry=>studioMatchesSearchIndex(query,entry)&&!isExcludedStudioSearchResult(entry.studio.name))
-      .map(entry=>entry.studio)).slice(0,10);
+    const localMatches=findSearchIndexMatches(query,searchIndex,10,true).map(entry=>entry.studio);
     traceSearch("local-index-complete",{count:localMatches.length,indexCount:searchIndex.length});
     // Resolve region names only from academy addresses/coordinates already stored on-device.
     // This intentionally avoids geocoding and any map remount or SDK reinitialization.
@@ -2861,7 +2868,7 @@ export default function Home() {
       <View style={styles.searchSheetShade}>
         <Pressable style={StyleSheet.absoluteFill} onPress={closeSearchOverlay}/>
         <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={styles.searchSheetKeyboard}>
-          <View style={[styles.searchSheet,{backgroundColor:isDark?"#17151D":"#FFFFFF",paddingTop:insets.top+10,paddingBottom:searchHasText&&!searchKeyboardVisible?Math.max(116,insets.bottom+116):Math.max(16,insets.bottom+12)}]}>
+          <View style={[styles.searchSheet,{backgroundColor:isDark?"#17151D":"#FFFFFF",paddingTop:insets.top+10,paddingBottom:Math.max(16,insets.bottom+12)}]}>
             <View style={styles.searchSheetHandle}/>
             <SearchOverlayField initialValue={search} searchIndex={searchableStudioIndex}
               isDark={isDark} inputRef={searchInputRef} styles={styles}
@@ -2887,9 +2894,6 @@ export default function Home() {
                 {searchSubmitting?<ActivityIndicator size="small" color="#FFFFFF"/>:<Ionicons name="search" size={17} color="#FFFFFF"/>}<Text style={styles.searchSheetSubmitText}>{searchSubmitting?"검색 중입니다…":"등록 학원 검색"}</Text>
               </Pressable>
             </>}
-            {searchHasText&&!searchKeyboardVisible&&<View pointerEvents="box-none" style={{position:"absolute",left:0,right:0,bottom:Math.max(4,insets.bottom),height:100,alignItems:"center",justifyContent:"center"}}>
-              <AdMobBanner/>
-            </View>}
           </View>
         </KeyboardAvoidingView>
       </View>
