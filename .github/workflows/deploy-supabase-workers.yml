@@ -60,12 +60,6 @@ jobs:
       - name: Deploy studio discovery worker
         run: supabase functions deploy studio-discovery-worker --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
 
-      - name: Deploy NEIS ballet academy discovery
-        run: supabase functions deploy neis-ballet-discovery --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
-
-      - name: Deploy NEIS Kakao verification
-        run: supabase functions deploy neis-ballet-kakao-verification --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
-
       - name: Deploy Kakao studio search
         run: supabase functions deploy search-studios-kakao --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
 
@@ -78,9 +72,6 @@ jobs:
 
       - name: Deploy username login endpoint
         run: supabase functions deploy username-login --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
-
-      - name: Deploy push notification dispatcher
-        run: supabase functions deploy send-push --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
 
       - name: Deploy push notification dispatcher
         run: supabase functions deploy send-push --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
