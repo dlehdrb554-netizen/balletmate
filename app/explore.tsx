@@ -1396,24 +1396,37 @@ export default function Home() {
         logSearchTiming("results-arrived-while-overlay-open",{count:limitedItems.length,skipNavigation:true});
         return;
       }
-      // Enter the map first, then expand the existing sheet after the route/layout
-      // commit. Expanding before the transition can be overwritten by sheet effects.
+      // A single owned academy result should open its detail directly; do not
+      // expand the intermediate result-list sheet. Multiple results keep the
+      // existing list flow.
+      const singleResultTarget=limitedItems.length===1&&!limitedItems[0].isKakaoLiveSearch
+        ?limitedItems[0]:null;
       if(!searchOverlayOpenRef.current)setSearchFocused(false);
       setSelected(null);
       setAreaLocked(false);
       setMapMoved(false);
-      logSearchTiming("map-route-transition-requested");
+      logSearchTiming("map-route-transition-requested",{singleResult:!!singleResultTarget});
       enterMap();
-      requestAnimationFrame(()=>{
-        const current=requestId===searchSubmitRequestId.current;
-        logSearchTiming("result-sheet-expand-frame",{currentRequest:current,hasSheetRef:!!listSheetRef.current});
-        if(current)listSheetRef.current?.expand();
-      });
-      const singleResultTarget=limitedItems.length===1&&valid.length===1?limitedItems[0]:null;
       if(singleResultTarget){
-        logSearchTiming("single-result-detail-selected",{studioId:singleResultTarget.id});
         setSelected(singleResultTarget);
         searchOverlayCardBackRef.current=openedFromSearchOverlay;
+        logSearchTiming("single-result-detail-open-scheduled",{studioId:singleResultTarget.id});
+        // Allow the map route to commit first so the existing map-sheet detail
+        // surface is selected instead of briefly mounting the standalone modal.
+        requestAnimationFrame(()=>{
+          requestAnimationFrame(()=>{
+            const current=requestId===searchSubmitRequestId.current;
+            if(!current)return;
+            logSearchTiming("single-result-detail-open",{studioId:singleResultTarget.id});
+            openDetailRef.current?.(singleResultTarget);
+          });
+        });
+      }else{
+        requestAnimationFrame(()=>{
+          const current=requestId===searchSubmitRequestId.current;
+          logSearchTiming("result-sheet-expand-frame",{currentRequest:current,hasSheetRef:!!listSheetRef.current});
+          if(current)listSheetRef.current?.expand();
+        });
       }
       // Commit exactly one camera target. Previously a single result first set a
       // broad target and immediately replaced it with a detail target, scheduling
