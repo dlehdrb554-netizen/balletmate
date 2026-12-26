@@ -1431,15 +1431,16 @@ export default function Home() {
       // Commit exactly one camera target. Previously a single result first set a
       // broad target and immediately replaced it with a detail target, scheduling
       // two map effects and redundant region callbacks in the same search.
-      const cameraTarget=singleResultTarget||firstTarget;
+      const singleResultHasCoordinates=!!singleResultTarget&&valid.some(item=>item.id===singleResultTarget.id);
+      const cameraTarget=singleResultHasCoordinates?singleResultTarget:firstTarget;
       if(cameraTarget){
         const next:Region={
           latitude:cameraTarget.lat,
           longitude:cameraTarget.lng,
-          latitudeDelta:singleResultTarget?0.009:0.018,
-          longitudeDelta:singleResultTarget?0.009:0.018
+          latitudeDelta:singleResultHasCoordinates?0.009:0.018,
+          longitudeDelta:singleResultHasCoordinates?0.009:0.018
         };
-        logSearchTiming("map-target-selected",{studioId:cameraTarget.id,singleResult:!!singleResultTarget,hasValidCoordinates:true});
+        logSearchTiming("map-target-selected",{studioId:cameraTarget.id,singleResult:singleResultHasCoordinates,hasValidCoordinates:true});
         setSearchedRegion(next);
         setRegion(next);
         setPendingMapTarget(next);
