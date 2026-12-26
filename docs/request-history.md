@@ -833,3 +833,29 @@
 
 ### 롤백 방법
 - 코드: `main`에서 병합 커밋 `a13b347`을 `git revert -m 1`. Edge Function은 되돌린 코드로 다시 배포.
+
+## 2026-12-26 — 커뮤니티 광고를 실제 광고 단위로 교체
+
+### 사용자 요청
+- 커뮤니티의 테스트 광고를 광고 단위 `ca-app-pub-3260761655971004/7800824030`으로 교체.
+
+### 확인한 내용
+- 배너는 Android 커뮤니티 화면에만 표시됨. 기존 코드는 `EXPO_PUBLIC_ADMOB_TEST_MODE=false`가 없으면 스토어용 빌드에서도 Google 테스트 광고를 사용했고, 저장소에는 이 값을 지정한 곳이 없었음.
+- 새 광고 단위의 게시자 번호(`3260761655971004`)가 앱에 설정된 AdMob App ID(`ca-app-pub-4000598976361530~3008750095`)의 게시자 번호와 다름. App ID는 임의로 바꾸지 않고 사용자에게 확인 요청.
+
+### 변경 내용
+- `components/AdMobBanner.tsx`: 실제 배너 광고 단위 ID 교체.
+- `eas.json`: production 프로필에 `EXPO_PUBLIC_ADMOB_TEST_MODE=false` 지정. 개발·미리보기 빌드와 GitHub APK는 이 변경의 영향을 받지 않음.
+- UMP 동의 확인, 광고 위치, 글쓰기 버튼 간격 로직은 변경하지 않음.
+
+### 검사 결과
+- 로컬에서 TypeScript, JSX raw-text, `check-kakao-search-invariants.cjs`, Expo 설정 읽기 통과.
+- APK/AAB 빌드, 실제 광고 노출, 실기기 테스트는 수행하지 않음.
+
+### 롤백 방법
+- 이 변경의 커밋을 `git revert`. DB 변경 없음.
+
+### 후속 필수 확인
+- [ ] 새 광고 단위와 같은 계정의 Android App ID(`~` 형식)를 받아 `app.json`과 `android-debug-apk.yml`의 검사 값을 함께 교체
+- [ ] 새 광고 단위가 Android용 배너 형식인지 AdMob에서 확인
+- [ ] 테스트 기기로 등록한 실기기에서 실제 광고 단위 로드 확인

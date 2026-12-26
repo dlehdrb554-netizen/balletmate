@@ -77,12 +77,13 @@ export function AdMobBanner({onHeightChange}:{onHeightChange?:(height:number)=>v
   if (!ready || Platform.OS !== "android") return null;
 
   // Keep all development/preview builds on Google's demo inventory by default.
-  // Set EXPO_PUBLIC_ADMOB_TEST_MODE=false only after registering test devices.
+  // The production profile in eas.json sets EXPO_PUBLIC_ADMOB_TEST_MODE=false to
+  // serve the real unit. Elsewhere, set it only after registering test devices.
   const useTestAds =
     __DEV__ || process.env.EXPO_PUBLIC_ADMOB_TEST_MODE !== "false";
   const unitId = useTestAds
     ? TestIds.ADAPTIVE_BANNER
-    : "ca-app-pub-4000598976361530/9322877006";
+    : "ca-app-pub-3260761655971004/7800824030";
 
   return (
     <View pointerEvents="box-none" onLayout={event=>onHeightChange?.(Math.ceil(event.nativeEvent.layout.height))} style={{position:"absolute",left:0,right:0,bottom:4,alignItems:"center",justifyContent:"center"}}>
