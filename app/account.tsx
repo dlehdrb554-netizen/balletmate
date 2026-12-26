@@ -8,6 +8,7 @@ import { useLocalSearchParams, useRouter, usePathname } from "expo-router";
 import * as Linking from "expo-linking";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../lib/supabase";
+import { removePushTokenBeforeLogout } from "../lib/push-token";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { palette } from "../lib/tokens";
 import ScreenHeader from "../components/ScreenHeader";
@@ -146,6 +147,7 @@ export default function Account(){
 
  const logout=async()=>{
   if(!supabase)return;
+  await removePushTokenBeforeLogout();
   const {error}=await supabase.auth.signOut();
   if(error)Alert.alert("로그아웃 실패",getUserErrorMessage(error));
  };

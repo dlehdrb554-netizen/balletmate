@@ -9,6 +9,7 @@ import { View, Text, Pressable, StyleSheet, Appearance, Image, useColorScheme, D
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "../lib/supabase";
+import { registerPushToken } from "../lib/push-token";
 import * as Notifications from "expo-notifications";
 import { trackEvent, trackScreenView } from "../lib/analytics";
 import { FLOATING_NAV_SIDE, FLOATING_NAV_HEIGHT, floatingNavBottom } from "../lib/layout";
@@ -180,6 +181,19 @@ export default function RootLayout() {
     void Notifications.getLastNotificationResponseAsync().then(response=>{if(response)void openNotification(response);}).catch(()=>{});
     return()=>{active=false;subscription.remove();};
   },[router]);
+  useEffect(()=>{
+    // 로그아웃할 때 토큰을 지우므로, 다시 로그인하면 마이페이지를 열지 않아도 이 기기를 등록한다.
+    if(!supabase)return;
+    let registeredUserId:string|null=null;
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
+      const userId=session?.user?.id||null;
+      if(userId===registeredUserId)return;
+      registeredUserId=userId;
+      // 인증 콜백 안에서 Supabase를 바로 호출하면 잠길 수 있어 다음 순서로 미룬다.
+      if(userId)setTimeout(()=>{void registerPushToken(userId);},0);
+    });
+    return()=>subscription.unsubscribe();
+  },[]);
   useEffect(()=>{
     const channel=supabase?.channel("root-user-notifications").on("postgres_changes",{event:"*",schema:"public",table:"user_notifications"},()=>{
       DeviceEventEmitter.emit("balletmate:user-notifications-changed");

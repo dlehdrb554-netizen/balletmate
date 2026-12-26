@@ -11,6 +11,7 @@ import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as FileSystem from "expo-file-system/legacy";
 import {supabase} from "../lib/supabase";
+import {registerPushToken,removePushTokenBeforeLogout} from "../lib/push-token";
 import {themeStyles} from "../lib/theme";
 import * as Notifications from "expo-notifications";
 import { palette } from "../lib/tokens";
@@ -119,16 +120,8 @@ export default function MyPage(){
   client.from("studio_reviews").select("id",{count:"exact",head:true}).eq("user_id",user.id),
  ]).then(([a,b,c])=>{if(active)setCounts({posts:a.error?null:(a.count??0),comments:b.error?null:(b.count??0),reviews:c.error?null:(c.count??0)});}).catch(()=>{});return()=>{active=false;};},[user]);
  const changeProfilePhoto=async()=>{if(!user||!supabase||avatarUploading)return;try{if(Platform.OS==="ios"){const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();if(!permission.granted){Alert.alert("사진 접근 권한","프로필 사진을 선택하려면 사진 접근 권한이 필요합니다.");return;}}const picked=await ImagePicker.launchImageLibraryAsync({mediaTypes:["images"],allowsEditing:true,aspect:[1,1],quality:1});if(picked.canceled||!picked.assets?.[0])return;setAvatarUploading(true);const resized=await ImageManipulator.manipulateAsync(picked.assets[0].uri,[{resize:{width:512,height:512}}],{compress:0.82,format:ImageManipulator.SaveFormat.JPEG});const base64=await FileSystem.readAsStringAsync(resized.uri,{encoding:FileSystem.EncodingType.Base64});const imageBytes=decodeBase64(base64);if(!imageBytes.length)throw new Error("선택한 사진 파일을 읽지 못했습니다.");const path=user.id+"/profile.jpg";const {error:uploadError}=await supabase.storage.from("user-avatars").upload(path,imageBytes,{contentType:"image/jpeg",upsert:true,cacheControl:"3600"});if(uploadError)throw uploadError;const {data:publicData}=supabase.storage.from("user-avatars").getPublicUrl(path);const nextUrl=publicData.publicUrl+"?v="+Date.now();const {error:updateError}=await supabase.from("user_profiles").update({avatar_url:nextUrl,updated_at:new Date().toISOString()}).eq("user_id",user.id);if(updateError)throw updateError;setAvatarUrl(nextUrl);DeviceEventEmitter.emit("balletmate:profile-avatar-changed",nextUrl);}catch(error:any){Alert.alert("프로필 사진 변경 실패",getUserErrorMessage(error,"사진을 저장하지 못했습니다."));}finally{setAvatarUploading(false);}};
- const registerPushToken=async()=>{if(!user||!supabase||notificationPermission!=="granted")return;try{
-  const projectId=Constants.easConfig?.projectId||Constants.expoConfig?.extra?.eas?.projectId;
-  if(!projectId)return;
-  if(Platform.OS==="android")await Notifications.setNotificationChannelAsync("default",{name:"기본 알림",importance:Notifications.AndroidImportance.DEFAULT});
-  const token=(await Notifications.getExpoPushTokenAsync({projectId})).data;
-  const {error}=await supabase.from("user_push_tokens").upsert({user_id:user.id,expo_push_token:token,platform:Platform.OS,updated_at:new Date().toISOString()},{onConflict:"user_id,expo_push_token"});
-  if(error)console.warn("Push token registration failed:",error.message);
- }catch(error){console.warn("Push registration unavailable:",error);}};
- useEffect(()=>{if(user&&notificationPermission==="granted")void registerPushToken();},[user,notificationPermission]);
- const configureNotificationPermission=async()=>{try{let result=await Notifications.getPermissionsAsync();if(result.status!=="granted"&&!result.canAskAgain){await Linking.openSettings();return;}if(result.status!=="granted")result=await Notifications.requestPermissionsAsync();setNotificationPermission(result.status as any);if(result.status==="granted")await registerPushToken();else if(!result.canAskAgain)await Linking.openSettings();}catch{Alert.alert("알림 권한","기기 설정에서 알림 권한을 확인해 주세요.");}};
+ useEffect(()=>{if(user&&notificationPermission==="granted")void registerPushToken(user.id);},[user,notificationPermission]);
+ const configureNotificationPermission=async()=>{try{let result=await Notifications.getPermissionsAsync();if(result.status!=="granted"&&!result.canAskAgain){await Linking.openSettings();return;}if(result.status!=="granted")result=await Notifications.requestPermissionsAsync();setNotificationPermission(result.status as any);if(result.status==="granted"){if(user)await registerPushToken(user.id);}else if(!result.canAskAgain)await Linking.openSettings();}catch{Alert.alert("알림 권한","기기 설정에서 알림 권한을 확인해 주세요.");}};
  useFocusEffect(React.useCallback(()=>{
   const subscription=BackHandler.addEventListener("hardwareBackPress",()=>{
    if(profileOpen){setProfileOpen(false);return true;}
@@ -211,7 +204,7 @@ export default function MyPage(){
   {band}
   {group("보안",row("앱을 열 때마다 다시 로그인",undefined,{desc:"켜면 지금 로그아웃되고, 다음부터 앱을 열 때마다 로그인해야 해요",right:toggle(locked,()=>toggleLock(),"앱을 열 때마다 다시 로그인")}))}
   {band}
-  {group(null,<>{row("로그아웃",()=>Alert.alert("로그아웃","이 폰에서 로그아웃할까요?",[{text:"취소",style:"cancel"},{text:"로그아웃",style:"destructive",onPress:async()=>{if(supabase){const {error}=await supabase.auth.signOut({scope:"local"});if(error)Alert.alert("로그아웃 실패",getUserErrorMessage(error));else router.replace("/account");}}}]),{chevron:false})}{row("회원 탈퇴",()=>router.push("/account"),{danger:true})}</>)}
+  {group(null,<>{row("로그아웃",()=>Alert.alert("로그아웃","이 폰에서 로그아웃할까요?",[{text:"취소",style:"cancel"},{text:"로그아웃",style:"destructive",onPress:async()=>{if(supabase){await removePushTokenBeforeLogout();const {error}=await supabase.auth.signOut({scope:"local"});if(error)Alert.alert("로그아웃 실패",getUserErrorMessage(error));else router.replace("/account");}}}]),{chevron:false})}{row("회원 탈퇴",()=>router.push("/account"),{danger:true})}</>)}
  </ScrollView>
  :menu==="notices"?<ScrollView contentContainerStyle={s.scroll}><View style={s.list}>{!items.length?<View style={s.empty}><Text style={s.emptyText}>등록된 공지사항이 없어요.</Text></View>:items.map((x,i)=>listItem(String(x.id||i),()=>Alert.alert(x.title,x.body),<Text style={s.itemTitle} numberOfLines={1}>{x.title}</Text>,x.body,fmtDate(x.created_at)))}</View></ScrollView>
  :menu==="noticeDetail"?<ScrollView contentContainerStyle={s.scroll}><View style={s.list}>{items[0]?<View style={{paddingVertical:24,gap:12}}><Text style={[s.itemTitle,{fontSize:19}]}>{items[0].title}</Text><Text style={s.itemDate}>{fmtDate(items[0].created_at)}</Text><Text style={[s.itemBody,{fontSize:15,lineHeight:24}]}>{items[0].body}</Text></View>:<View style={s.empty}><Text style={s.emptyText}>해당 공지사항을 찾을 수 없어요.</Text></View>}</View></ScrollView>
