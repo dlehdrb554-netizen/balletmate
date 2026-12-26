@@ -812,3 +812,24 @@
 - [ ] Android standalone APK 빌드 성공
 - [ ] 실기기 로그에서 `detail-first-frame`, `overlay-close-cleanup-committed` 시간을 이전 값과 비교
 - [ ] 실기기에서 단일/여러 결과 검색, 두 단계 뒤로가기, 최근 검색, 필터, 현 지도에서 검색 회귀 확인
+
+## 2026-12-26 — 검색 개선 main 병합 및 서버·정책 페이지 배포
+
+### 사용자 요청
+- 검색 문제가 모두 고쳐졌음을 확인하고 메인 코드에 병합 요청.
+- 병합이 정상이면 예전 Edge Function 7개를 삭제해도 된다고 승인하고 배포 시작 요청.
+
+### 수행 내용
+- PR #41(PR #43 포함)을 `main`에 병합(`a13b347`). 병합된 코드는 타입 검사와 APK 빌드를 통과한 `14efd0f`와 동일. 요청 범위 밖이던 자동 배포는 `[skip ci]`로 분리한 뒤, 승인 후 수동 실행.
+- 삭제 대상 7개(`hyper-responder`, `classify-studio-photo`, `crawl-studio`, `crawl-studio-worker`, `crawl-studio-blogs`, `search-studio-blogs`, `neis-only-geocoding`)는 Supabase에 이미 없어 실제로 삭제된 함수는 없음.
+- `deploy-supabase-workers.yml`: 소스가 저장소에서 제거된 `neis-ballet-discovery`, `neis-ballet-kakao-verification` 배포 단계 때문에 2026-12-02부터 중간에 실패하고 있어 두 단계를 제거. 중복된 `send-push` 단계도 하나로 정리. 서버에 두 함수가 남아 있는지는 확인하지 않았고 삭제하지도 않음.
+- Supabase 함수 6개(`studio-discovery-worker`, `search-studios-kakao`, `delete-account`, `username-login`, `send-push`, `privacy-policy`) 배포 성공.
+- GitHub Pages 정책 페이지 배포 성공.
+
+### 확인하지 못한 항목
+- [ ] 앱에서 아이디 로그인, 푸시 알림, 계정 삭제 동작
+- [ ] 정책 페이지와 오픈소스 라이선스 목록의 실제 표시
+- [ ] APK 워크플로의 에뮬레이터 실행 테스트(에뮬레이터 부팅 시간 초과)
+
+### 롤백 방법
+- 코드: `main`에서 병합 커밋 `a13b347`을 `git revert -m 1`. Edge Function은 되돌린 코드로 다시 배포.
