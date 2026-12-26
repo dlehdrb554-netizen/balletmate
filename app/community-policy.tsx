@@ -32,7 +32,7 @@ export default function CommunityPolicy(){
     </Pressable>
     {expanded===index&&<Text style={s.body}>{item.body}</Text>}
    </View>)}
-   <Text style={s.footer}>운영정책 버전: 2026.11.27</Text>
+   <Text style={s.footer}>운영정책 버전: 2026.12.26</Text>
   </ScrollView>
  </SafeAreaView>;
 }
