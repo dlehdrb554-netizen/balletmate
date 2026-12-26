@@ -217,12 +217,29 @@ export function searchStudiosByName(query:string, options?:{limit?:number;center
  * The Kakao REST key stays in the Edge Function; returned coordinates are discarded.
  */
 
+// ASCII, Hangul (jamo, compatibility jamo, syllables), kana, CJK and the middle dot:
+// within this set only A-Z has a lowercase form.
+const HAS_OTHER_CASED_SCRIPT = /[^\x00-\x7F\u00B7\u1100-\u11FF\u3000-\u318F\u4E00-\u9FFF\uAC00-\uD7A3]/;
+
+/**
+ * Same result as toLocaleLowerCase("ko-KR"), without the locale lookup.
+ * On Android that call took ~0.2ms per string (916ms for the 1,946-row index),
+ * so running it over the whole directory froze the JS thread.
+ */
+export function toSearchLowerCase(value: string): string {
+  if (HAS_OTHER_CASED_SCRIPT.test(value)) return value.toLowerCase();
+  return value.replace(/[A-Z]/g, letter => String.fromCharCode(letter.charCodeAt(0) + 32));
+}
+
+export function normalizeStudioSearchText(value: unknown): string {
+  return toSearchLowerCase(String(value ?? "")).replace(/[\s·ㆍ()_./-]/g, "");
+}
+
 /** Strict substring match across academy name and location fields. */
 export function studioMatchesSearchText(query: string, row: {
   name?: string | null; address?: string | null; district?: string | null; area?: string | null;
 }): boolean {
-  const normalize = (value: unknown) =>
-    String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g, "");
+  const normalize = normalizeStudioSearchText;
   const needle = normalize(query);
   if (!needle) return false;
   const name = normalize(row.name);
@@ -242,8 +259,7 @@ export function rankStudioSearchResults<T extends {
   name: string; address?: string | null; district?: string | null;
   area?: string | null; tags?: string[] | null;
 }>(query: string, rows: T[]): T[] {
-  const normalize = (value: unknown) =>
-    String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g, "");
+  const normalize = normalizeStudioSearchText;
   const needle = normalize(query);
   if (!needle) return [];
   const tokens = query.trim().split(/\s+/).map(normalize).filter(Boolean);

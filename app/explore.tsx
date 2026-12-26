@@ -30,7 +30,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomPadding } from "../hooks/useBottomPadding";
 type Region = {latitude:number;longitude:number;latitudeDelta:number;longitudeDelta:number};
-import { fetchStudios, fetchStudioById, fetchStudiosByIds, searchStudiosByName, isExcludedStudioSearchResult, studioMatchesSearchText, rankStudioSearchResults, StudioRecord } from "../lib/studios";
+import { fetchStudios, fetchStudioById, fetchStudiosByIds, searchStudiosByName, isExcludedStudioSearchResult, normalizeStudioSearchText, studioMatchesSearchText, rankStudioSearchResults, StudioRecord } from "../lib/studios";
 import { fetchClassesForStudio, StudioClass } from "../lib/classes";
 import { searchStudiosByClassFilters, searchStudioIdsByClassName } from "../lib/class-search";
 // Prevent duplicate review prompts across Explore remounts.
@@ -67,7 +67,6 @@ const getStudioLoadErrorMessage=(error:any)=>{
   if(status===429)return "요청이 잠시 지연되고 있어요. 잠시 후 다시 시도해 주세요.";
   return getUserErrorMessage(error,"학원 정보를 불러오지 못했어요. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.");
 };
-const normalizeStudioSearchText=(value:unknown)=>String(value??"").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"");
 type SearchIndexEntry={studio:Studio;normalizedName:string;normalizedLocation:string};
 
 // One pass over the local index, retaining only the best 10 candidates.
@@ -1106,7 +1105,9 @@ export default function Home() {
     if(expandedProvince){setExpandedProvince(null);setRegionProvince("전체");setRegionCity("전체");return;}
     setRegionPickerOpen(false);
   };
-  const directoryResults=useMemo(()=>[...new Map([...directoryStudios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()].filter(s=>{
+  // Only the list screen shows these rows. Filtering all 1,946 rows while the map is showing
+  // froze the JS thread ~1.8s before a search result's detail opened and again when search closed.
+  const directoryResults=useMemo(()=>view!=="list"?[]:[...new Map([...directoryStudios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()].filter(s=>{
     if(normalizedSearch&&!studioMatchesSearchText(normalizedSearch,s)&&!classSearchIdSet.has(s.id))return false;
     if((adult||kids)&&!((adult&&s.adult)||(kids&&s.kids)))return false;
     if(coupon&&!s.coupon)return false;
@@ -1116,7 +1117,7 @@ export default function Home() {
     if(durationFilter!==null&&!(s.classDurations?.length?s.classDurations.includes(durationFilter):s.duration===durationFilter))return false;
     if(maxDistance!==null&&distanceKm(region.latitude,region.longitude,s.lat,s.lng)>maxDistance)return false;
     return true;
-  }),[directoryStudios,globalSearchStudios,normalizedSearch,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,hasClassLevelFilters,classFilterIdSet,level,dayFilters,timeFilter,durationFilter,maxDistance,region]);
+  }),[view,directoryStudios,globalSearchStudios,normalizedSearch,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,hasClassLevelFilters,classFilterIdSet,level,dayFilters,timeFilter,durationFilter,maxDistance,region]);
   const listRows=useMemo(()=>{
     const rows=view==="favorites"?favoriteStudios:directoryResults.filter(studio=>selectedListRegion!=="전체"?canonicalArea(studio.area)===selectedListRegion:(regionProvince==="전체"||parseArea(studio.area).province===regionProvince)&&(regionCity==="전체"||parseArea(studio.area).city===regionCity));
     return [...rows].sort((a,b)=>distanceKm(region.latitude,region.longitude,a.lat,a.lng)-distanceKm(region.latitude,region.longitude,b.lat,b.lng));
@@ -1238,20 +1239,21 @@ export default function Home() {
     areaSearchLoadingRef.current=false;
     searchOverlayCardBackRef.current=false;
     setSearchFocused(false);
+    // Clear the query in the same commit that hides the modal, so the map never shows the old text.
+    setSearch("");
+    searchInputValueRef.current="";
+    setSearchHasText(false);
     Keyboard.dismiss();
-    // Let the native modal finish its dismissal before committing the map reset.
+    // Reset the heavier map/result state on the next frame, after the modal is gone.
     // Keep the supplemental directory rows cached: clearing them forces the large
     // merged directory and list selectors to recompute on the back-navigation frame.
-    setTimeout(()=>{
+    requestAnimationFrame(()=>{
       if(searchOverlayOpenRef.current||searchSubmitRequestId.current!==closeRequestId)return;
       const cleanupStartedAt=Date.now();
       traceSearch("overlay-close-cleanup-start");
       setSearchSubmitting(false);
       setClassSearchLoading(false);
       setAreaSearchSubmitting(false);
-      setSearch("");
-      searchInputValueRef.current="";
-      setSearchHasText(false);
       setCommittedSearch("");
       setSearchMatches([]);
       setClassSearchIds([]);
@@ -1261,7 +1263,7 @@ export default function Home() {
       setMapMoved(false);
       setMapGesturePending(false);
       requestAnimationFrame(()=>traceSearch("overlay-close-cleanup-committed",{cleanupMs:Date.now()-cleanupStartedAt}));
-    },180);
+    });
   },[]);
   const restoreSearchOverlay=()=>{
     if(!searchOverlayCardBackRef.current)return;
@@ -1411,16 +1413,16 @@ export default function Home() {
         setSelected(singleResultTarget);
         searchOverlayCardBackRef.current=openedFromSearchOverlay;
         logSearchTiming("single-result-detail-open-scheduled",{studioId:singleResultTarget.id});
-        // Allow the map route to commit first so the existing map-sheet detail
-        // surface is selected instead of briefly mounting the standalone modal.
-        requestAnimationFrame(()=>{
-          requestAnimationFrame(()=>{
-            const current=requestId===searchSubmitRequestId.current;
-            if(!current)return;
-            logSearchTiming("single-result-detail-open",{studioId:singleResultTarget.id});
-            openDetailRef.current?.(singleResultTarget);
-          });
-        });
+        const openSingleResult=()=>{
+          if(requestId!==searchSubmitRequestId.current)return;
+          logSearchTiming("single-result-detail-open",{studioId:singleResultTarget.id});
+          openDetailRef.current?.(singleResultTarget);
+        };
+        // Already on the map: open in this same commit. Otherwise allow the map route to
+        // commit first so the existing map-sheet detail surface is selected instead of
+        // briefly mounting the standalone modal.
+        if(view==="map")openSingleResult();
+        else requestAnimationFrame(()=>requestAnimationFrame(openSingleResult));
       }else{
         requestAnimationFrame(()=>{
           const current=requestId===searchSubmitRequestId.current;
@@ -1466,7 +1468,8 @@ export default function Home() {
       if(directoryLoadedRef.current){
         setSearchSubmitting(false);
         void searchStudioIdsByClassName(query).then(async ids=>{
-          if(requestId!==searchSubmitRequestId.current)return;
+          // submitSearch already cleared the ids; an empty result must not re-render the screen.
+          if(requestId!==searchSubmitRequestId.current||!ids.length)return;
           setClassSearchIds(ids);
           const knownIds=new Set([...studios,...directoryStudios].map(studio=>studio.id));
           const missingIds=ids.filter(id=>!knownIds.has(id)).slice(0,10);

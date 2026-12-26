@@ -23,7 +23,7 @@ new Function("require", "module", "exports", compiled)(
   isolatedModule.exports,
 );
 
-const { mergeKakaoSearchResults, rankStudioSearchResults, studioMatchesSearchText } = isolatedModule.exports;
+const { mergeKakaoSearchResults, normalizeStudioSearchText, rankStudioSearchResults, studioMatchesSearchText, toSearchLowerCase } = isolatedModule.exports;
 assert.equal(typeof mergeKakaoSearchResults, "function");
 
 const kakao = (overrides = {}) => ({
@@ -103,6 +103,15 @@ assert.equal(studioMatchesSearchText("서울 강서구", { name: "발레학원",
 
 console.log("Strict search invariants passed: exact academy name, region substring and multi-token region.");
 
+// The fast path must stay equivalent to the locale call it replaces, for every BMP character.
+for (let code = 0; code <= 0xffff; code++) {
+  const text = "A" + String.fromCharCode(code) + "가Z";
+  assert.equal(toSearchLowerCase(text), text.toLocaleLowerCase("ko-KR"), "Lowercase mismatch at U+" + code.toString(16));
+}
+assert.equal(normalizeStudioSearchText("YURI 발레·스튜디오 (강서_점)"), "yuri발레스튜디오강서점");
+assert.equal(normalizeStudioSearchText(null), "");
+console.log("Search normalization invariants passed: locale-free lowercase matches ko-KR for all BMP characters.");
+
 const exploreSource = fs.readFileSync(path.join(__dirname, "..", "app", "explore.tsx"), "utf8");
 const mapSource = fs.readFileSync(path.join(__dirname, "..", "components", "KakaoMap.tsx"), "utf8");
 
@@ -143,6 +152,10 @@ const closeSearchStart = exploreSource.indexOf("const closeSearchOverlay=useCall
 const closeSearchEnd = exploreSource.indexOf("const restoreSearchOverlay",closeSearchStart);
 const closeSearchBlock = exploreSource.slice(closeSearchStart,closeSearchEnd);
 assert.ok(closeSearchBlock.includes('setSearch("");') && closeSearchBlock.includes('setCommittedSearch("");'), "Closing the search modal must clear both input and committed query.");
+assert.ok(closeSearchBlock.indexOf('setSearch("");') < closeSearchBlock.indexOf("requestAnimationFrame("), "The visible query must clear in the same commit that hides the modal.");
+assert.equal(closeSearchBlock.includes("setTimeout("), false, "Closing search must not wait on a fixed delay.");
+assert.ok(exploreSource.includes('const directoryResults=useMemo(()=>view!=="list"?[]:'), "Full-directory filtering must not run while the map is showing.");
+assert.equal(source.slice(source.indexOf("export function studioMatchesSearchText"), source.indexOf("const kakaoStudioSearchInFlight")).includes("toLocaleLowerCase"), false, "Per-row search matching must not use the slow locale lowercase call.");
 assert.ok(closeSearchBlock.includes("setSearchMatches([])") && closeSearchBlock.includes("setGlobalSearchStudios([])"), "Closing the search modal must clear stale results.");
 const restoreSearchStart = exploreSource.indexOf("const restoreSearchOverlay=()=>");
 const restoreSearchEnd = exploreSource.indexOf("const closeRegionSearch",restoreSearchStart);
@@ -158,6 +171,7 @@ const applyResultsEnd=submitSearchBlock.indexOf("if(!localMatches.length)",apply
 const applyResultsBlock=submitSearchBlock.slice(applyResultsStart,applyResultsEnd);
 assert.ok(applyResultsBlock.indexOf("enterMap();")>=0 && applyResultsBlock.indexOf("enterMap();")<applyResultsBlock.indexOf("requestAnimationFrame("), "Map route transition must begin before expanding the results sheet.");
 assert.ok(applyResultsBlock.includes("const current=requestId===searchSubmitRequestId.current;") && applyResultsBlock.includes("if(current)listSheetRef.current?.expand();"), "Deferred sheet expansion must be guarded against stale searches.");
+assert.ok(applyResultsBlock.includes('if(view==="map")openSingleResult();'), "A single result must open its detail without extra frames when the map is already showing.");
 assert.equal(submitSearchBlock.includes("requestAnimationFrame(()=>setTimeout(resolve,0))"), false, "Search work must not add an artificial frame delay after dismissing the modal keyboard.");
 assert.ok(submitSearchBlock.includes("requestId!==searchSubmitRequestId.current"), "Stale search requests must not overwrite a newer query.");
 assert.ok(submitSearchBlock.includes("let mapTransitionCommitted=false"), "A search request may commit the map transition only once.");
