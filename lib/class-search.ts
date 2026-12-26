@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { toSearchLowerCase } from "./studios";
 
 export type ClassSearchFilters = {
   audiences?: Array<"adult" | "kids">;
@@ -20,29 +21,43 @@ const nameInFlight = new Map<string, Promise<string[]>>();
 
 export async function searchStudioIdsByClassName(query: string): Promise<string[]> {
   if (!supabase) return [];
-  const normalized = query.trim().toLocaleLowerCase("ko-KR");
+  const normalized = toSearchLowerCase(query.trim());
   if (normalized.length < 2) return [];
   const cached = nameCache.get(normalized);
-  if (cached && Date.now() - cached.savedAt < CACHE_MS) return cached.studioIds;
+  if (cached && Date.now() - cached.savedAt < CACHE_MS) {
+    console.info("[BalletmateSearchTrace]",{stage:"class-title-cache-hit",studios:cached.studioIds.length,queryLength:normalized.length});
+    return cached.studioIds;
+  }
   const existing = nameInFlight.get(normalized);
-  if (existing) return existing;
+  if (existing) {
+    console.info("[BalletmateSearchTrace]",{stage:"class-title-inflight-join",queryLength:normalized.length});
+    return existing;
+  }
+  console.info("[BalletmateSearchTrace]",{stage:"class-title-cache-miss",queryLength:normalized.length});
   if (requestCount >= MAX_REQUESTS_PER_SESSION) {
     throw new Error("수업명 검색 한도에 도달했습니다. 잠시 후 다시 이용해 주세요.");
   }
   requestCount += 1;
   const request = (async () => {
+    const startedAt=Date.now();
+    console.info("[BalletmatePerf]",{stage:"class-title-query-start",queryLength:query.trim().length});
     const { data, error } = await supabase
       .from("classes")
       .select("studio_id,title")
       .eq("is_active", true)
       .ilike("title", "%" + query.trim() + "%")
       .limit(100);
-    if (error) throw error;
+    if (error) {
+      console.warn("[BalletmateSearchTrace]",{stage:"class-title-query-error",elapsedMs:Date.now()-startedAt,code:error.code??null});
+      throw error;
+    }
+    const filterStartedAt=Date.now();
     const studioIds = [...new Set<string>((data || [])
-      .filter((row: any) => String(row.title || "").toLocaleLowerCase("ko-KR").includes(normalized))
+      .filter((row: any) => toSearchLowerCase(String(row.title || "")).includes(normalized))
       .map((row: any) => row.studio_id)
       .filter((id: any): id is string => typeof id === "string"))];
     nameCache.set(normalized, { savedAt: Date.now(), studioIds });
+    console.info("[BalletmateSearchTrace]",{stage:"class-title-query-complete",rows:data?.length??0,studios:studioIds.length,queryElapsedMs:Date.now()-startedAt,filterElapsedMs:Date.now()-filterStartedAt});
     return studioIds;
   })().catch((error) => {
     requestCount = Math.max(0, requestCount - 1);

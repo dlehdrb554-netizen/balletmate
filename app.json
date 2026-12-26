@@ -6,15 +6,18 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "newArchEnabled": false,
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/icon-android-foreground.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#6B4EE6"
-    },
     "plugins": [
       "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon-android-foreground.png",
+          "backgroundColor": "#6B4EE6",
+          "imageWidth": 200,
+          "resizeMode": "contain"
+        }
+      ],
       "@react-native-firebase/app",
       [
         "expo-location",
@@ -39,7 +42,23 @@
             "photo"
           ]
         }
-      ]
+      ],
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-4000598976361530~3008750095",
+          "delayAppMeasurementInit": true
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "-keep class com.google.android.gms.internal.consent_sdk.** { *; }\n-keep class * extends androidx.room.RoomDatabase { <init>(); }"
+          }
+        }
+      ],
+      "./plugins/withAndroidXWorkManager.js"
     ],
     "android": {
       "package": "com.dlehdrb554.balletmate",

@@ -393,13 +393,14 @@ function buildHtml(initialRegion: MapRegion, initialDarkMode: boolean) {
 </script></body></html>`;
 }
 
-const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
+const KakaoMap = React.memo(forwardRef<KakaoMapHandle, Props>(function KakaoMap(
   { initialRegion, markers, selectedId, searchedIds, compareIds, currentLocation, onRegionChangeComplete, onMarkerPress, onUserGesture, darkMode = false },
   ref
 ) {
-  const webRef = useRef<WebView>(null);
+  const webRef = useRef<WebView<{}>>(null);
   const mapReady = useRef(false);
   const hasBeenReady = useRef(false);
+  const webViewLoadStartedAt = useRef(0);
   const pendingMessages = useRef<string[]>([]);
   const lastRegionRef = useRef<MapRegion>(initialRegion);
   // Build the WebView document once; theme changes are applied through postMessage
@@ -407,14 +408,19 @@ const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
   const html = useMemo(() => buildHtml(lastRegionRef.current, darkMode), []);
   const webViewSource = useMemo(() => ({ html, baseUrl: "https://localhost" }), [html]);
   const sendToMap = useCallback((message: unknown) => {
+    const serializeStartedAt=Date.now();
     const serialized = JSON.stringify(message);
+    const type=(message as any)?.type;
+    if(type==="markers")console.info("[BalletmateSearchTrace]",{stage:"map-marker-payload-created",markerCount:(message as any)?.markers?.length??0,bytes:serialized.length,serializeElapsedMs:Date.now()-serializeStartedAt,mapReady:mapReady.current});
     if (!mapReady.current) {
-      const type=(message as any)?.type;
       if(type==="markers"||type==="animate"||type==="pan"||type==="setTheme") pendingMessages.current=pendingMessages.current.filter(item=>JSON.parse(item).type!==type);
       pendingMessages.current.push(serialized);
+      if(type==="markers")console.info("[BalletmateSearchTrace]",{stage:"map-marker-payload-queued",queueLength:pendingMessages.current.length});
       return;
     }
+    const postStartedAt=Date.now();
     webRef.current?.postMessage(serialized);
+    if(type==="markers")console.info("[BalletmateSearchTrace]",{stage:"map-marker-payload-posted",postCallElapsedMs:Date.now()-postStartedAt});
   }, []);
   useImperativeHandle(ref, () => ({
     animateToRegion: (region, duration = 400) => {
@@ -444,6 +450,7 @@ const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
       if (message.type === "ready") {
         const isWebViewReload = hasBeenReady.current;
         mapReady.current = true;
+        console.info("[BalletmateSearchTrace]",{stage:"map-webview-ready",loadElapsedMs:webViewLoadStartedAt.current?Date.now()-webViewLoadStartedAt.current:null,reload:isWebViewReload,queuedMessages:pendingMessages.current.length});
         hasBeenReady.current = true;
         const queued = pendingMessages.current;
         pendingMessages.current = [];
@@ -469,6 +476,7 @@ const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
         webRef.current?.postMessage(JSON.stringify({type:"setTheme",isDark:darkMode}));
       }
       if (message.type === "region" && message.region) {
+        console.info("[BalletmateSearchTrace]",{stage:"map-webview-region-message",source:message.source==="programmatic"?"programmatic":"user",latitude:message.region.latitude,longitude:message.region.longitude,at:Date.now()});
         lastRegionRef.current = message.region;
         onRegionChangeComplete?.(message.region, message.source === "programmatic" ? "programmatic" : "user");
       }
@@ -482,7 +490,7 @@ const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
   };
   return (
     <View style={styles.container}>
-      <WebView
+      <WebView<{}>
         ref={webRef}
         source={webViewSource}
         originWhitelist={["*"]}
@@ -490,7 +498,7 @@ const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
         domStorageEnabled
         setSupportMultipleWindows={false}
         onMessage={handleMessage}
-        onLoadStart={() => { mapReady.current = false; }}
+        onLoadStart={() => { webViewLoadStartedAt.current=Date.now(); mapReady.current = false; console.info("[BalletmateSearchTrace]",{stage:"map-webview-load-start",at:webViewLoadStartedAt.current}); }}
         onLoadEnd={() => {
           // The page may have loaded while the Kakao SDK is still initializing.
           // The explicit {type:"ready"} message flushes all queued commands.
@@ -499,7 +507,17 @@ const KakaoMap = forwardRef<KakaoMapHandle, Props>(function KakaoMap(
       />
     </View>
   );
-});
+}), (previous, next) =>
+  previous.markers === next.markers &&
+  previous.selectedId === next.selectedId &&
+  previous.searchedIds === next.searchedIds &&
+  previous.compareIds === next.compareIds &&
+  previous.currentLocation === next.currentLocation &&
+  previous.onRegionChangeComplete === next.onRegionChangeComplete &&
+  previous.onMarkerPress === next.onMarkerPress &&
+  previous.onUserGesture === next.onUserGesture &&
+  previous.darkMode === next.darkMode
+);
 export default KakaoMap;
 const styles = StyleSheet.create({
   container: { flex: 1, overflow: "hidden" },

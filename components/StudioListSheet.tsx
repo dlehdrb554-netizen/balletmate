@@ -229,15 +229,17 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
   // List → studio: the studio card rests at the middle (from collapsed it rises, from full it lowers so the map shows).
   // Studio → list: the sheet stays where it is and the list comes back at the scroll position it had.
   const indexRef = useRef(0);
+  const sheetTraceStartedAt=useRef(0);
   // Starts as "list" so a sheet that mounts with a studio already picked still rises to show it.
   const previousMode = useRef<"list" | "studio">("list");
   useEffect(() => {
     const modeChanged = previousMode.current !== mode;
+    if(mode==="studio"&&selected){sheetTraceStartedAt.current=Date.now();console.info("[BalletmateDetailTrace]",{stage:"map-sheet-detail-commit",studioId:selected.id,hasStudioContent:!!studioContent,at:sheetTraceStartedAt.current});}
     previousMode.current = mode;
     if (mode === "studio") {
       // Raise for every newly selected studio, not only list → studio.
       // A previously selected detail may have been collapsed by the user.
-      const frame = requestAnimationFrame(() => sheetRef.current?.snapToIndex(1));
+      const frame = requestAnimationFrame(() => {console.info("[BalletmateDetailTrace]",{stage:"map-sheet-snap-request",studioId:selected?.id??null,elapsedMs:sheetTraceStartedAt.current?Date.now()-sheetTraceStartedAt.current:null,at:Date.now()});sheetRef.current?.snapToIndex(1);});
       return () => cancelAnimationFrame(frame);
     }
     if (modeChanged) {
@@ -247,11 +249,12 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
   }, [mode, selected?.id]);
 
   const handleChange = useCallback((next: number) => {
+    console.info("[BalletmateDetailTrace]",{stage:"map-sheet-index-change",studioId:selected?.id??null,index:next,elapsedMs:sheetTraceStartedAt.current?Date.now()-sheetTraceStartedAt.current:null,at:Date.now()});
     setIndex(next);
     indexRef.current = next;
     onRaisedChange?.(next > 0);
     // Collapsing the sheet only hides it; keep the selected studio so it can be reopened.
-  }, [onRaisedChange]);
+  }, [onRaisedChange, selected?.id]);
 
   // Popularity sorts need per-studio counts from Supabase.
   const studioIdsKey = useMemo(() => studios.map(s => s.id).join(","), [studios]);
@@ -319,6 +322,7 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
         enableHandlePanningGesture={true}
         enableContentPanningGesture={true}
         onChange={handleChange}
+        onAnimate={(fromIndex,toIndex,fromPosition,toPosition)=>console.info("[BalletmateDetailTrace]",{stage:"map-sheet-animate",studioId:selected?.id??null,fromIndex,toIndex,fromPosition,toPosition,elapsedMs:sheetTraceStartedAt.current?Date.now()-sheetTraceStartedAt.current:null,at:Date.now()})}
         animatedIndex={animatedIndex}
         handleComponent={handleProps => <FadingHandle {...handleProps} color={colors.handle} />}
         backgroundComponent={backgroundProps => <SheetBackground {...backgroundProps} color={mode === "studio" && studioContent ? (studioBackground ?? colors.bg) : colors.bg} />}
@@ -477,7 +481,7 @@ const styles = StyleSheet.create({
   },
   mapButtonIcon: { width: 16, height: 16, tintColor: "#FFFFFF" },
   mapButtonText: { color: "#FFFFFF", fontSize: 13, fontWeight: "700" },
-  sortDim: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(20,15,31,0.45)" },
+  sortDim: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(20,15,31,0.45)" },
   sortSheet: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 20 },
   sortTitle: { fontSize: 17, fontWeight: "700", paddingHorizontal: 20, paddingBottom: 8 },
   sortOption: { height: 52, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

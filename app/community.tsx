@@ -1,3 +1,4 @@
+import { AdMobBanner } from "../components/AdMobBanner";
 import React, {useCallback, useEffect, useRef, useState, useMemo} from "react";
 import * as Clipboard from "expo-clipboard";
 import { getUserErrorMessage } from "../lib/error-utils";
@@ -5,7 +6,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {Image as ExpoImage} from "expo-image";
 import {themeStyles } from "../lib/theme";
 import { Ionicons } from "@expo/vector-icons";
-import { ActivityIndicator, Alert, BackHandler, FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, Keyboard, Linking, useColorScheme, useWindowDimensions, DeviceEventEmitter} from "react-native";
+import { ActivityIndicator, Alert, BackHandler, FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View, Keyboard, Linking, useColorScheme, useWindowDimensions, DeviceEventEmitter} from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as MediaLibrary from "expo-media-library";
 import * as FileSystem from "expo-file-system/legacy";
@@ -92,6 +93,8 @@ function ZoomablePhoto({uri,onDismiss,onSwipeLeft,onSwipeRight}:{uri:string;onDi
 
 export default function Community(){
  const isDark=useColorScheme()==="dark";
+ const [bannerHeight,setBannerHeight]=useState(0);
+ const handleBannerHeightChange=useCallback((height:number)=>setBannerHeight(current=>current===height?current:height),[]);
   const insets=useSafeAreaInsets();
  const {width:windowWidth}=useWindowDimensions();
  const s=useMemo(()=>createS(isDark),[isDark]);
@@ -119,7 +122,7 @@ export default function Community(){
  const [editCommentText,setEditCommentText]=useState("");
  const [editCommentPhoto,setEditCommentPhoto]=useState<ImagePicker.ImagePickerAsset|null>(null);
  const [editCommentPhotoUri,setEditCommentPhotoUri]=useState<string|null>(null);
- const commentDetailScrollRef=useRef<ScrollView|null>(null);
+ const commentDetailScrollRef=useRef<ScrollViewInstance|null>(null);
  const [loading,setLoading]=useState(true);
  const [loadError,setLoadError]=useState(false);
  const [refreshing,setRefreshing]=useState(false);
@@ -772,13 +775,14 @@ export default function Community(){
       {!!item.image_urls?.length&&<ExpoImage source={{uri:item.image_urls[0]}} cachePolicy="memory-disk" contentFit="cover" style={s.rowThumb}/>}
      </Pressable>} ListEmptyComponent={loadError?<View><Text style={s.empty}>게시글을 불러오지 못했습니다.</Text><Pressable onPress={()=>{setLoading(true);loadPosts();}}><Text style={s.openLabel}>다시 시도</Text></Pressable></View>:<Text style={s.empty}>아직 게시글이 없습니다. 첫 추천을 남겨보세요!</Text>}/>
     }
-    <Pressable onPress={openComposer} style={[s.fab,{bottom:4}]} accessibilityRole="button" accessibilityLabel="글쓰기"><Ionicons name="pencil-outline" size={18} color="#FFFFFF"/><Text style={s.fabText}>글쓰기</Text></Pressable>
+    <Pressable onPress={openComposer} style={[s.fab,{bottom:bannerHeight+12}]} accessibilityRole="button" accessibilityLabel="글쓰기"><Ionicons name="pencil-outline" size={16} color="#FFFFFF"/><Text style={s.fabText}>글쓰기</Text></Pressable>
+    {!selected&&<AdMobBanner onHeightChange={handleBannerHeightChange}/> }
    </>
   }
 
   <Modal visible={!!actionTarget} transparent animationType="fade" statusBarTranslucent onRequestClose={()=>setActionTarget(null)} onDismiss={flushAfterSheetClose}>
    <View style={{flex:1,justifyContent:"flex-end"}}>
-    <Pressable style={StyleSheet.absoluteFillObject} onPress={()=>setActionTarget(null)} accessibilityRole="button" accessibilityLabel="닫기"/>
+    <Pressable style={StyleSheet.absoluteFill} onPress={()=>setActionTarget(null)} accessibilityRole="button" accessibilityLabel="닫기"/>
    <View style={[s.sheet,{paddingBottom:Math.max(24,insets.bottom+16)}]}>
     <View style={s.grabber}/>
     {actionTarget&&(()=>{const t=actionTarget;const mine=t.item.author_id===userId;const canManage=mine||isAdmin;const close=()=>setActionTarget(null);
@@ -930,8 +934,8 @@ const createSRedesign = (dark:boolean) => StyleSheet.create(themeStyles({
  preview:{fontSize:13,lineHeight:20,color:palette.muted},
  rowMeta:{fontSize:12,color:palette.sub},
  rowThumb:{width:64,height:64,borderRadius:8,backgroundColor:palette.brandPale},
- fab:{position:"absolute",right:16,height:48,paddingLeft:16,paddingRight:18,borderRadius:24,flexDirection:"row",alignItems:"center",gap:6,backgroundColor:palette.brand,shadowColor:palette.brand,shadowOpacity:0.3,shadowRadius:12,shadowOffset:{width:0,height:4},elevation:6},
- fabText:{fontSize:15,fontWeight:"700",color:"#FFFFFF"},
+ fab:{position:"absolute",right:16,height:40,paddingLeft:13,paddingRight:15,borderRadius:20,flexDirection:"row",alignItems:"center",gap:5,backgroundColor:palette.brand,shadowColor:palette.brand,shadowOpacity:0.24,shadowRadius:9,shadowOffset:{width:0,height:3},elevation:5},
+ fabText:{fontSize:14,fontWeight:"700",color:"#FFFFFF"},
  detailContent:{paddingBottom:24},
  postDetail:{paddingHorizontal:16,paddingTop:20,paddingBottom:20,gap:16},
  postTitle:{fontSize:19,fontWeight:"700",color:palette.ink,lineHeight:26},

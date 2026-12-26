@@ -172,7 +172,7 @@ export default function MyPage(){
  </Pressable>;
  if(!authChecked||!user)return <SafeAreaView style={s.safe}><View style={{flex:1,alignItems:"center",justifyContent:"center",gap:8}}><ActivityIndicator color={C.purple}/><Text style={s.rowDesc}>로그인 확인 중…</Text></View></SafeAreaView>;
  return <SafeAreaView style={s.safe}><ScreenHeader title={menu?title:"마이페이지"} onBack={goBack}/>
- {!menu?<ScrollView contentContainerStyle={s.scroll}>
+  {!menu?<ScrollView contentContainerStyle={s.scroll}>
   <View style={s.profile}>
    <View style={{flexDirection:"row",alignItems:"center",gap:14}}>
     <Pressable onPress={changeProfilePhoto} disabled={avatarUploading} accessibilityRole="button" accessibilityLabel="프로필 사진 바꾸기">

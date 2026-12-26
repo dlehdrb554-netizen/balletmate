@@ -26,11 +26,11 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect, useLocalSearchParams, useRootNavigationState, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-  ActivityIndicator, Animated, AppState, BackHandler, FlatList, Keyboard, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Platform, Alert, Image, ToastAndroid, useColorScheme, useWindowDimensions, PanResponder, DeviceEventEmitter, PermissionsAndroid} from "react-native";
+  ActivityIndicator, Animated, AppState, BackHandler, FlatList, Keyboard, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, type ScrollViewInstance, type TextInputInstance, StyleSheet, Text, TextInput, View, Platform, Alert, Image, ToastAndroid, useColorScheme, useWindowDimensions, PanResponder, DeviceEventEmitter, PermissionsAndroid} from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomPadding } from "../hooks/useBottomPadding";
 type Region = {latitude:number;longitude:number;latitudeDelta:number;longitudeDelta:number};
-import { fetchStudios, fetchStudioById, fetchStudiosByIds, searchStudiosByName, searchStudiosByKakao, mergeKakaoSearchResults, isExcludedStudioSearchResult, studioMatchesSearchText, rankStudioSearchResults, StudioRecord } from "../lib/studios";
+import { fetchStudios, fetchStudioById, fetchStudiosByIds, searchStudiosByName, isExcludedStudioSearchResult, normalizeStudioSearchText, studioMatchesSearchText, rankStudioSearchResults, StudioRecord } from "../lib/studios";
 import { fetchClassesForStudio, StudioClass } from "../lib/classes";
 import { searchStudiosByClassFilters, searchStudioIdsByClassName } from "../lib/class-search";
 // Prevent duplicate review prompts across Explore remounts.
@@ -62,24 +62,91 @@ const clearLegacyAcademySearchCache=()=>{
   return legacySearchCacheCleanup;
 };
 const cleanPublicText=(value:string|null|undefined)=>String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").split(" ").filter(Boolean).join(" ");
-const getKakaoSearchErrorMessage=(error:any)=>{
-  const status=Number(error?.context?.status??error?.status);
-  if(status===429)return {title:"검색 요청이 많아요",message:"짧은 시간에 검색 요청이 많았어요. 잠시 후 다시 검색해 주세요."};
-  return {title:"검색할 수 없어요",message:"일시적으로 학원 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."};
-};
 const getStudioLoadErrorMessage=(error:any)=>{
   const status=Number(error?.context?.status??error?.status);
   if(status===429)return "요청이 잠시 지연되고 있어요. 잠시 후 다시 시도해 주세요.";
   return getUserErrorMessage(error,"학원 정보를 불러오지 못했어요. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.");
 };
-const normalizeStudioSearchText=(value:unknown)=>String(value??"").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g,"");
-const studioMatchesSearchIndex=(query:string,entry:{normalizedName:string;normalizedLocation:string})=>{
+type SearchIndexEntry={studio:Studio;normalizedName:string;normalizedLocation:string};
+
+// One pass over the local index, retaining only the best 10 candidates.
+// This avoids normalizing every row repeatedly and sorting the full match set on each keystroke.
+const findSearchIndexMatches=(query:string,index:SearchIndexEntry[],limit=10,ranked=false):SearchIndexEntry[]=>{
   const needle=normalizeStudioSearchText(query);
-  if(!needle)return false;
-  if(entry.normalizedName.includes(needle)||entry.normalizedLocation.includes(needle))return true;
+  if(!needle||limit<=0)return [];
   const tokens=query.trim().split(/\s+/).map(normalizeStudioSearchText).filter(Boolean);
-  return tokens.length>1&&tokens.every(token=>entry.normalizedLocation.includes(token));
+  const top:Array<{entry:SearchIndexEntry;score:number}>=[];
+  for(const entry of index){
+    if(isExcludedStudioSearchResult(entry.studio.name))continue;
+    const name=entry.normalizedName,location=entry.normalizedLocation;
+    const nameContains=name.includes(needle),locationContains=location.includes(needle);
+    const allInName=tokens.length>1&&tokens.every(token=>name.includes(token));
+    const regionThenName=tokens.length>1&&location.includes(tokens[0])&&tokens.slice(1).every(token=>name.includes(token));
+    const allInLocation=tokens.length>1&&tokens.every(token=>location.includes(token));
+    if(ranked?!(nameContains||locationContains||allInName||regionThenName||allInLocation):!(nameContains||locationContains||(tokens.length>1&&allInLocation)))continue;
+    let score=ranked
+      ?nameContains?(name===needle?1000:name.startsWith(needle)?850:700)
+        :locationContains?500:allInName?650:regionThenName?550:450
+      :name.startsWith(needle)?1:0;
+    let position=top.length;
+    while(position>0&&top[position-1].score<score)position--;
+    if(position>=limit)continue;
+    top.splice(position,0,{entry,score});
+    if(top.length>limit)top.pop();
+  }
+  return top.map(item=>item.entry);
 };
+type SearchOverlayFieldProps={
+  initialValue:string; searchIndex:SearchIndexEntry[]; isDark:boolean;
+  inputRef:React.RefObject<TextInputInstance|null>; styles:any;
+  onValueChange:(value:string)=>void; onSubmit:(query:string)=>void; onCancel:()=>void;
+};
+const SearchOverlayField=React.memo(function SearchOverlayField({
+  initialValue,searchIndex,isDark,inputRef,styles,onValueChange,onSubmit,onCancel
+}:SearchOverlayFieldProps){
+  const [query,setQuery]=useState(initialValue);
+  useEffect(()=>{setQuery(initialValue);},[initialValue]);
+  const suggestions=useMemo(()=>{
+    const startedAt=Date.now();
+    const matches=findSearchIndexMatches(query,searchIndex,10,false);
+    console.info("[BalletmateSearchTrace]",{stage:"autocomplete-match-complete",queryLength:query.length,indexRows:searchIndex.length,suggestions:matches.length,elapsedMs:Date.now()-startedAt,at:Date.now()});
+    return matches;
+  },[query,searchIndex]);
+  const changeQuery=(value:string)=>{
+    const startedAt=Date.now();
+    setQuery(value);
+    onValueChange(value);
+    console.info("[BalletmateSearchTrace]",{stage:"autocomplete-input-change",queryLength:value.length,elapsedMs:Date.now()-startedAt,at:Date.now()});
+  };
+  const chooseSuggestion=(studio:Studio)=>{changeQuery(studio.name);onSubmit(studio.name);};
+  return <>
+    <View style={styles.searchSheetHeader}>
+      <View style={[styles.searchOverlayInputBox,{backgroundColor:isDark?"#24212C":"#FFFFFF",borderColor:isDark?"#514568":"#E1DFEA"}]}>
+        <Image source={UI_ICONS.search} style={{width:24,height:24}}/>
+        <TextInput ref={inputRef} value={query} onChangeText={changeQuery}
+          onSubmitEditing={()=>{const value=query.trim();if(value)onSubmit(value);}}
+          returnKeyType="search" placeholder="학원명, 지역, 수업명을 검색해보세요"
+          placeholderTextColor={isDark?"#AAA3B5":"#706E7B"}
+          style={[styles.searchOverlayInput,{color:isDark?"#FFFFFF":palette.ink,backgroundColor:"transparent"}]}
+          autoCorrect={false} autoCapitalize="none"/>
+        {!!query&&<Pressable onPress={()=>changeQuery("")} hitSlop={9}><Ionicons name="close-circle" size={19} color={isDark?"#B9B1C5":COLORS.muted}/></Pressable>}
+      </View>
+      <Pressable onPress={onCancel} hitSlop={8} style={styles.searchSheetCancel}><Text style={{fontSize:14,fontWeight:"700",color:isDark?"#D2C5EA":COLORS.purple}}>취소</Text></Pressable>
+    </View>
+    {!!query.trim()&&<FlatList data={suggestions} keyExtractor={item=>item.studio.id}
+      keyboardShouldPersistTaps="always" style={{maxHeight:320,flexGrow:0}}
+      contentContainerStyle={{paddingHorizontal:18,paddingBottom:8}}
+      ItemSeparatorComponent={()=><View style={{height:1,backgroundColor:isDark?"#393342":COLORS.line}}/>}
+      renderItem={({item})=><Pressable onPress={()=>chooseSuggestion(item.studio)}
+        style={{minHeight:52,justifyContent:"center",paddingVertical:8,paddingHorizontal:2}}>
+        <Text numberOfLines={1} style={{fontSize:14,fontWeight:"700",color:isDark?"#F3EFFA":COLORS.ink}}>{item.studio.name}</Text>
+        <Text numberOfLines={1} style={{fontSize:11,marginTop:3,color:isDark?"#B9B1C5":COLORS.muted}}>{item.studio.address||item.studio.area||"지역 정보 없음"}</Text>
+      </Pressable>}
+      ListEmptyComponent={<View style={{paddingHorizontal:4,paddingVertical:18}}><Text style={{fontSize:12,color:isDark?"#B9B1C5":COLORS.muted}}>등록된 학원이 없습니다. 아래에서 학원 정보 제보를 이용해 주세요.</Text></View>}
+    />}
+  </>;
+});
+
 const mapStudioRecord = (r: StudioRecord): Studio => {
   const hasPublicAddressCoordinates=String(r.source_name||"").includes("주소기반산업지원서비스");
   return {
@@ -224,23 +291,34 @@ export default function Home() {
   const [areaSearchSubmitting,setAreaSearchSubmitting]=useState(false);
   const areaSearchLoadingRef=useRef(false);
   const [search,setSearch]=useState("");
- const [debouncedLiveSearch,setDebouncedLiveSearch]=useState("");
+  const searchInputValueRef=useRef("");
+  const [searchHasText,setSearchHasText]=useState(false);
+  const handleSearchInputChange=useCallback((value:string)=>{
+    searchInputValueRef.current=value;
+    const hasText=!!value.trim();
+    setSearchHasText(current=>current===hasText?current:hasText);
+  },[]);
  const [searchFocused,setSearchFocused]=useState(false);
  const [committedSearch,setCommittedSearch]=useState("");
  const [recentSearches,setRecentSearches]=useState<string[]>([]);
- const searchInputRef=useRef<TextInput|null>(null);
+ const searchInputRef=useRef<TextInputInstance|null>(null);
  const MAX_RECENT=10;
  const RECENT_SEARCH_KEY="recent_searches_v1";
   const [classSearchIds,setClassSearchIds]=useState<string[]>([]);
   const [globalSearchStudios,setGlobalSearchStudios]=useState<Studio[]>([]);
   const [searchMatches,setSearchMatches]=useState<Studio[]>([]);
-   const [liveRemoteStudios,setLiveRemoteStudios]=useState<Studio[]>([]);
-   const [liveSearchLoading,setLiveSearchLoading]=useState(false);
   const [regionSearchCandidates,setRegionSearchCandidates]=useState<{key:string;label:string;studios:Studio[];center:Region}[]>([]);
   const [regionSearchOpen,setRegionSearchOpen]=useState(false);
   const [searchSubmitting,setSearchSubmitting]=useState(false);
   const areaSearchRequestId=useRef(0);
   const searchSubmitRequestId=useRef(0);
+  const searchTraceRef=useRef({requestId:0,startedAt:0});
+  const searchOverlayOpenRef=useRef(false);
+  const searchOverlayTransitionStartedAtRef=useRef(0);
+  const traceSearch=(stage:string,detail:Record<string,unknown>={})=>{
+    const trace=searchTraceRef.current;
+    console.info("[BalletmateSearchTrace]",{requestId:trace.requestId,stage,elapsedMs:trace.startedAt?Date.now()-trace.startedAt:0,at:Date.now(),...detail});
+  };
   const [pendingMapTarget,setPendingMapTarget]=useState<Region|null>(null);
   const [classSearchLoading,setClassSearchLoading]=useState(false);
   const [selected,setSelected]=useState<Studio|null>(null);
@@ -250,8 +328,24 @@ export default function Home() {
   // The route parameter is the single source of truth for map/list/favorites.
   // Do not mirror it in useState: mirrored state can leave the tab highlight and content out of sync.
   const view: "map"|"list"|"favorites" = routeParams.view==="favorites" ? "favorites" : routeParams.view==="list" ? "list" : "map";
+  useEffect(()=>{traceSearch("route-view-committed",{view,overlayOpen:searchOverlayOpenRef.current,activeRequest:searchSubmitRequestId.current});},[view]);
   // While the list sheet is raised it covers the floating tab bar (Figma ②·③); tell the root layout to hide it.
   const mapListSheetCovering=view==="map"&&mapListSheetRaised;
+  useEffect(()=>{
+    const show=Keyboard.addListener("keyboardDidShow",()=>{traceSearch("keyboard-shown");});
+    const hide=Keyboard.addListener("keyboardDidHide",()=>{traceSearch("keyboard-hidden");});
+    return()=>{show.remove();hide.remove();};
+  },[]);
+  useEffect(()=>{traceSearch(searchSubmitting?"search-loading-visible":"search-loading-hidden",{overlayOpen:searchOverlayOpenRef.current});},[searchSubmitting]);
+  useEffect(()=>{
+    const startedAt=searchOverlayTransitionStartedAtRef.current;
+    traceSearch(searchFocused?"search-overlay-visible":"search-overlay-hidden",{
+      overlayOpen:searchOverlayOpenRef.current,
+      transitionElapsedMs:startedAt?Date.now()-startedAt:0
+    });
+    searchOverlayTransitionStartedAtRef.current=0;
+  },[searchFocused]);
+
   useFocusEffect(useCallback(()=>{
     DeviceEventEmitter.emit("balletmate:map-sheet-raised",mapListSheetCovering);
     return()=>{DeviceEventEmitter.emit("balletmate:map-sheet-raised",false);};
@@ -260,8 +354,10 @@ export default function Home() {
     router.setParams({view:next,openCompare:undefined});
   },[router]);
   const enterMap=useCallback(()=>{
+    if(view==="map"){traceSearch("map-route-noop-already-map");return;}
+    traceSearch("map-route-change-requested",{from:view,to:"map"});
     setView("map");
-  },[setView]);
+  },[setView,view]);
   const selectRegionCandidate=(candidate:(typeof regionSearchCandidates)[number])=>{
     const firstTarget=candidate.studios.find(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng));
     setRegionSearchOpen(false);setRegionSearchCandidates([]);
@@ -310,9 +406,9 @@ export default function Home() {
   const [filterOpen,setFilterOpen]=useState(false);
   const [filterFocus,setFilterFocus]=useState<FilterSectionKey|null>(null);
   const [filterCurrent,setFilterCurrent]=useState<FilterSectionKey>("age");
-  const filterScrollRef=useRef<ScrollView|null>(null);
+  const filterScrollRef=useRef<ScrollViewInstance|null>(null);
   const filterSectionY=useRef<Partial<Record<FilterSectionKey,number>>>({});
-  const filterTabsRef=useRef<ScrollView|null>(null);
+  const filterTabsRef=useRef<ScrollViewInstance|null>(null);
   const filterTabX=useRef<Partial<Record<FilterSectionKey,number>>>({});
   const openFilters=(focus:FilterSectionKey|null)=>{setFilterFocus(focus);setFilterCurrent(focus||"age");setFilterOpen(true);};
   const scrollFilterTo=(key:FilterSectionKey,animated=true)=>{
@@ -337,6 +433,7 @@ export default function Home() {
   const studioOwnerNoticesOffset=useRef(0);
   const studioOwnerNoticesLoadingRef=useRef(false);
   const detailRequestId=useRef(0);
+  const detailTrace=useRef<{requestId:number;studioId:string;startedAt:number;surface:string;layoutLogged:boolean}|null>(null);
   const [detailExpanded,setDetailExpanded]=useState(false);
   const [detailContentError,setDetailContentError]=useState<string|null>(null);
   const [detailTab,setDetailTab]=useState<"home"|"price"|"schedule"|"reviews"|"photos"|"notices">("home");
@@ -369,7 +466,7 @@ export default function Home() {
   // 사진 크게 보기 (Figma 149:2677 ③④): 학원 사진은 전체를 넘겨 보고, 가격표·시간표 이미지는 그 묶음만 보여 준다.
   const [photoViewerLabel,setPhotoViewerLabel]=useState<string|null>(null);
   const [photoViewerHint,setPhotoViewerHint]=useState(false);
-  const photoViewerStripRef=useRef<ScrollView|null>(null);
+  const photoViewerStripRef=useRef<ScrollViewInstance|null>(null);
   const showPhotoViewerIndex=useCallback((next:number)=>{
     const images=photoViewerImagesRef.current;
     if(next<0||next>=images.length||next===photoViewerIndexRef.current)return;
@@ -416,6 +513,18 @@ export default function Home() {
     .onEnd(event=>{if(event.translationY < -45)runOnJS(openSelectedStudioFromCard)();}),[openSelectedStudioFromCard]);
   const detailSheetRef=useRef<BottomSheet|null>(null);
   useEffect(()=>{if(detailStudio)detailSheetRef.current?.snapToIndex(0);},[detailStudio?.id]);
+  useEffect(()=>{
+    if(!detailStudio)return;
+    const trace=detailTrace.current;
+    if(!trace||trace.studioId!==detailStudio.id)return;
+    console.info("[BalletmateDetailTrace]",{stage:"detail-state-committed",requestId:trace.requestId,studioId:trace.studioId,surface:trace.surface,elapsedMs:Date.now()-trace.startedAt,at:Date.now()});
+    let secondFrame=0;
+    const firstFrame=requestAnimationFrame(()=>{
+      console.info("[BalletmateDetailTrace]",{stage:"detail-first-frame",requestId:trace.requestId,studioId:trace.studioId,surface:trace.surface,elapsedMs:Date.now()-trace.startedAt,at:Date.now()});
+      secondFrame=requestAnimationFrame(()=>console.info("[BalletmateDetailTrace]",{stage:"detail-second-frame",requestId:trace.requestId,studioId:trace.studioId,surface:trace.surface,elapsedMs:Date.now()-trace.startedAt,at:Date.now()}));
+    });
+    return()=>{cancelAnimationFrame(firstFrame);if(secondFrame)cancelAnimationFrame(secondFrame);};
+  },[detailStudio?.id]);
    useEffect(()=>{if(!reviewComposerOpen)return;if(view==="map"&&!compareResultOpen)listSheetRef.current?.expand();else detailSheetRef.current?.snapToIndex(1);},[reviewComposerOpen]);
   useEffect(()=>{setDetailShowTop(false);detailScrollRef.current?.scrollTo({y:0,animated:false});},[detailTab,detailStudio?.id]);
   useEffect(()=>{detailScrollRef.current?.scrollTo({y:0,animated:false});},[reviewComposerOpen]);
@@ -628,17 +737,18 @@ export default function Home() {
       if(compareResultOpen){setCompareResultOpen(false);return true;}
       if(regionPickerOpen){if(expandedCity){setExpandedCity(null);return true;}if(expandedProvince){setExpandedProvince(null);return true;}setRegionPickerOpen(false);return true;}
       if(filterOpen){setFilterOpen(false);return true;}
-      if(searchFocused){closeSearchOverlay();return true;}
-      if(searchOverlayCardBackRef.current&&(detailStudio||selected)){
+      if(searchFocused){traceSearch("hardware-back-close-overlay");closeSearchOverlay();return true;}
+      if(searchOverlayCardBackRef.current){traceSearch("hardware-back-restore-overlay");
         if(detailStudio){detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);}
         setSelected(null);
-        Keyboard.dismiss();
-        setSearchFocused(true);
+        // submitSearch already dismissed the keyboard before showing results.
+        listSheetRef.current?.collapse();
+        restoreSearchOverlay();
         return true;
       }
       if(detailStudio){detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);return true;}
       if(selected){setSelected(null);return true;}
-      if(view!=="map"){enterMap();return true;}
+      if(view!=="map"){traceSearch("hardware-back-enter-map",{fromView:view});enterMap();return true;}
       if(Platform.OS==="android"){
         const now=Date.now();
         if(now-lastMapBackPress.current<2000){BackHandler.exitApp();return true;}
@@ -830,32 +940,34 @@ export default function Home() {
   // Typing must stay local so each keystroke cannot trigger a database request.
 
   const deferredSearch=useDeferredValue(search);
-  const normalizedLiveQuery=search.trim().toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-  const liveSearchRequestId=useRef(0);
   const mergedStudios=useMemo(()=>[...new Map([...studios,...directoryStudios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()],[studios,directoryStudios,globalSearchStudios]);
-  const searchableStudioIndex=useMemo(()=>mergedStudios.map(studio=>({
-    studio,
-    normalizedName:normalizeStudioSearchText(studio.name),
-    normalizedLocation:normalizeStudioSearchText([studio.address,studio.area].filter(Boolean).join(" "))
-  })),[mergedStudios]);
-  const liveClassSearchRequestId=useRef(0);
-  const [liveClassSearchIds,setLiveClassSearchIds]=useState<string[]>([]);
-  const liveSearchMatches=useMemo(()=>{
-    if(!normalizedLiveQuery)return [];
-    const localMatches=searchableStudioIndex.filter(entry=>studioMatchesSearchIndex(search,entry)).map(entry=>entry.studio);
-    const classIds=new Set(liveClassSearchIds);
-    const classMatches=classIds.size?mergedStudios.filter(studio=>classIds.has(studio.id)):[];
-    const merged=[...new Map([...localMatches,...liveRemoteStudios,...classMatches].map(studio=>[studio.id,studio])).values()]
-      .filter(studio=>!isExcludedStudioSearchResult(studio.name));
-    const textMatches=rankStudioSearchResults(search,merged);
-    const classOnly=merged.filter(studio=>classIds.has(studio.id)&&!studioMatchesSearchText(debouncedLiveSearch,studio));
-    return [...textMatches,...classOnly.filter(studio=>!textMatches.some(item=>item.id===studio.id))].slice(0,10);
-  },[normalizedLiveQuery,search,searchableStudioIndex,mergedStudios,liveRemoteStudios,liveClassSearchIds]);
+  const searchableStudios=useMemo(()=>[...new Map([...studios,...directoryStudios].map(studio=>[studio.id,studio])).values()],[studios,directoryStudios]);
+  const searchableStudioIndex=useMemo(()=>{
+    const startedAt=Date.now();
+    const index=searchableStudios.map(studio=>({
+      studio,
+      normalizedName:normalizeStudioSearchText(studio.name),
+      normalizedLocation:normalizeStudioSearchText([studio.address,studio.area].filter(Boolean).join(" "))
+    }));
+    console.info("[BalletmateSearchTrace]",{stage:"search-index-build",rows:index.length,elapsedMs:Date.now()-startedAt,at:Date.now()});
+    return index;
+  },[searchableStudios]);
   const normalizedSearch=deferredSearch.trim().toLowerCase();
   const mapSearchFilter=committedSearch.trim().toLowerCase();
   const classSearchIdSet=useMemo(()=>new Set(classSearchIds),[classSearchIds]);
   const classFilterIdSet=useMemo(()=>new Set(classFilterIds),[classFilterIds]);
-  const results=useMemo(()=>mergedStudios.filter(s=>{
+  const hasActiveMapFilters=!!(adult||kids||coupon||eventOnly||level||dayFilters.length>0||timeFilter||durationFilter!==null||classTypeFilter||maxDistance!==null);
+  // A submitted text search already owns its exact, capped result set. Re-filtering
+  // the entire 1,946-row directory here delayed the first visible result by ~2.1s.
+  const useCommittedSearchResults=!!mapSearchFilter&&hasMapSearchRequested&&!hasActiveMapFilters
+    &&!hasClassLevelFilters&&!areaLocked&&maxDistance===null;
+  const results=useMemo(()=>{
+    const startedAt=Date.now();
+    if(useCommittedSearchResults){
+      console.info("[BalletmateSearchTrace]",{stage:"result-list-filter-complete",sourceRows:searchMatches.length,resultRows:searchMatches.length,elapsedMs:Date.now()-startedAt,fastPath:true});
+      return searchMatches;
+    }
+    const filtered=mergedStudios.filter(s=>{
     if(mapSearchFilter && !studioMatchesSearchText(mapSearchFilter,s) && !classSearchIdSet.has(s.id)) return false;
     if((adult||kids)&&!((adult&&s.adult)||(kids&&s.kids)))return false;
     if(coupon&&!s.coupon)return false;
@@ -872,19 +984,27 @@ export default function Home() {
       if(Math.abs(s.lat-searchedRegion.latitude)>latSpan||Math.abs(s.lng-searchedRegion.longitude)>lngSpan)return false;
     }
     return true;
-  }),[mergedStudios,mapSearchFilter,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,level,dayFilters,timeFilter,durationFilter,hasClassLevelFilters,classFilterIdSet,maxDistance,areaLocked,searchedRegion,region]);
-
-  const hasActiveMapFilters=!!(adult||kids||coupon||eventOnly||level||dayFilters.length>0||timeFilter||durationFilter!==null||classTypeFilter||maxDistance!==null);
+    });
+    console.info("[BalletmateSearchTrace]",{stage:"result-list-filter-complete",sourceRows:mergedStudios.length,resultRows:filtered.length,elapsedMs:Date.now()-startedAt,areaLocked,hasClassLevelFilters});
+    return filtered;
+  },[mergedStudios,mapSearchFilter,classSearchIdSet,searchMatches,hasMapSearchRequested,useCommittedSearchResults,adult,kids,coupon,eventOnly,eventStudioIds,level,dayFilters,timeFilter,durationFilter,hasClassLevelFilters,classFilterIdSet,maxDistance,areaLocked,searchedRegion,region]);
   const mapMarkers=useMemo(()=>{
+    const startedAt=Date.now();
     // Active filters take precedence over previously committed search pins.
     const markerSource=hasActiveMapFilters?results:(!areaLocked&&searchMatches.length?searchMatches:results);
     const visible=new Map((hasMapSearchRequested?markerSource:[]).map(studio=>[studio.id,studio]));
     if(selected&&(!hasActiveMapFilters||results.some(studio=>studio.id===selected.id)))visible.set(selected.id,selected);
-    return [...visible.values()].filter(studio=>!studio.isKakaoLiveSearch&&Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)&&Math.abs(studio.lat)<=90&&Math.abs(studio.lng)<=180)
+    // Keep the complete result set in the list, but bound WebView marker updates.
+    // Large viewport searches can contain hundreds of records; serializing every pin
+    // on each map update blocks gestures and makes the next overlay search feel frozen.
+    const markers=[...visible.values()].filter(studio=>!studio.isKakaoLiveSearch&&Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)&&Math.abs(studio.lat)<=90&&Math.abs(studio.lng)<=180).slice(0,120)
       .map(studio=>({id:studio.id,name:studio.name,area:studio.area,latitude:studio.lat,longitude:studio.lng,saved:favoriteIds.includes(studio.id),promotion:studio.coupon||eventStudioIds.has(studio.id)}));
+    console.info("[BalletmateSearchTrace]",{stage:"map-marker-build-complete",sourceRows:visible.size,markerCount:markers.length,elapsedMs:Date.now()-startedAt});
+    return markers;
   },[results,searchMatches,areaLocked,selected,hasMapSearchRequested,hasActiveMapFilters,favoriteIds,eventStudioIds]);
   const searchedStudioIds=useMemo(()=>hasActiveMapFilters?[]:searchMatches.map(item=>item.id),[searchMatches,hasActiveMapFilters]);
   const handleMapRegionChange=useCallback((next:Region,source:"programmatic"|"user"="user")=>{
+    traceSearch(source==="programmatic"?"map-region-change-complete":"map-user-region-change-complete",{latitude:next.latitude,longitude:next.longitude,source});
     setRegion(next);
     if(source==="programmatic")return;
     setMapGesturePending(false);
@@ -922,11 +1042,17 @@ export default function Home() {
   const directoryLoadedRef=useRef(false);
   const loadAcademyDirectory=useCallback(async():Promise<Studio[]>=>{
     const requestId=++directoryLoadRequestId.current;
+    const loadStartedAt=Date.now();
+    console.info("[BalletmateSearchTrace]",{stage:"directory-load-start",requestId,at:loadStartedAt});
     setBackendState("loading");
     try{
+      const fetchStartedAt=Date.now();
       const rows=await fetchStudios();
-      if(requestId!==directoryLoadRequestId.current)return [];
+      console.info("[BalletmateSearchTrace]",{stage:"directory-fetch-consumed",requestId,rows:rows.length,elapsedMs:Date.now()-fetchStartedAt});
+      if(requestId!==directoryLoadRequestId.current){console.info("[BalletmateSearchTrace]",{stage:"directory-load-stale",requestId});return [];}
+      const mapStartedAt=Date.now();
       const mapped=rows.map(mapStudioRecord);
+      console.info("[BalletmateSearchTrace]",{stage:"directory-record-mapping-complete",requestId,rows:mapped.length,elapsedMs:Date.now()-mapStartedAt,totalElapsedMs:Date.now()-loadStartedAt});
       directoryLoadedRef.current=true;
       setDirectoryAreas([...new Set(rows.map(row=>row.district||"").filter(Boolean))]);
       setDirectoryStudios(mapped);
@@ -944,8 +1070,13 @@ export default function Home() {
   },[]);
   // Search uses the server result set first; full directory data is loaded on demand.
   useEffect(()=>()=>{directoryLoadRequestId.current+=1;},[]);
+  // Warm the complete local academy index while the map is first shown.
+  // Search/autocomplete must not wait for the user to visit the list screen.
+  // The directory loader coalesces through the shared studios cache and runs only once.
   useEffect(()=>{
-    if(view==="list"&&!directoryLoadedRef.current&&backendState!=="loading"&&backendState!=="error")void loadAcademyDirectory();
+    if((view==="map"||view==="list")&&!directoryLoadedRef.current&&backendState!=="loading"&&backendState!=="error"){
+      void loadAcademyDirectory();
+    }
   },[view,backendState,loadAcademyDirectory]);
   const listDistricts=useMemo(()=>allListAreas.filter(area=>{const parsed=parseArea(area);return PROVINCES.includes(parsed.province)&&(regionProvince==="전체"||parsed.province===regionProvince)&&(regionCity==="전체"||parsed.city===regionCity);}),[allListAreas,regionProvince,regionCity]);
   const regionGroups=useMemo(()=>{
@@ -974,7 +1105,9 @@ export default function Home() {
     if(expandedProvince){setExpandedProvince(null);setRegionProvince("전체");setRegionCity("전체");return;}
     setRegionPickerOpen(false);
   };
-  const directoryResults=useMemo(()=>[...new Map([...directoryStudios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()].filter(s=>{
+  // Only the list screen shows these rows. Filtering all 1,946 rows while the map is showing
+  // froze the JS thread ~1.8s before a search result's detail opened and again when search closed.
+  const directoryResults=useMemo(()=>view!=="list"?[]:[...new Map([...directoryStudios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()].filter(s=>{
     if(normalizedSearch&&!studioMatchesSearchText(normalizedSearch,s)&&!classSearchIdSet.has(s.id))return false;
     if((adult||kids)&&!((adult&&s.adult)||(kids&&s.kids)))return false;
     if(coupon&&!s.coupon)return false;
@@ -984,7 +1117,7 @@ export default function Home() {
     if(durationFilter!==null&&!(s.classDurations?.length?s.classDurations.includes(durationFilter):s.duration===durationFilter))return false;
     if(maxDistance!==null&&distanceKm(region.latitude,region.longitude,s.lat,s.lng)>maxDistance)return false;
     return true;
-  }),[directoryStudios,globalSearchStudios,normalizedSearch,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,hasClassLevelFilters,classFilterIdSet,level,dayFilters,timeFilter,durationFilter,maxDistance,region]);
+  }),[view,directoryStudios,globalSearchStudios,normalizedSearch,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,hasClassLevelFilters,classFilterIdSet,level,dayFilters,timeFilter,durationFilter,maxDistance,region]);
   const listRows=useMemo(()=>{
     const rows=view==="favorites"?favoriteStudios:directoryResults.filter(studio=>selectedListRegion!=="전체"?canonicalArea(studio.area)===selectedListRegion:(regionProvince==="전체"||parseArea(studio.area).province===regionProvince)&&(regionCity==="전체"||parseArea(studio.area).city===regionCity));
     return [...rows].sort((a,b)=>distanceKm(region.latitude,region.longitude,a.lat,a.lng)-distanceKm(region.latitude,region.longitude,b.lat,b.lng));
@@ -1054,6 +1187,8 @@ export default function Home() {
       }
     }catch{setRecentSearches([]);}
   },[]);
+  // Load history before the first tap so opening the search overlay does no disk I/O.
+  useEffect(()=>{void loadRecentSearches();},[loadRecentSearches]);
   const saveRecentSearch=useCallback(async(keyword:string)=>{
     const normalized=keyword.trim().replace(/\s+/g," ").normalize("NFC");
     if(!normalized)return;
@@ -1085,154 +1220,129 @@ export default function Home() {
     ]);
   };
   const openSearchOverlay=()=>{
-    router.push({pathname:"/search",params:{initialQuery:committedSearch||search||undefined}});
+    searchOverlayTransitionStartedAtRef.current=Date.now();
+    searchOverlayOpenRef.current=true;
+    traceSearch("overlay-open",{view,searchHasText:!!search.trim(),activeRequest:searchSubmitRequestId.current});
+    searchInputValueRef.current=search;
+    setSearchHasText(!!search.trim());
+    setSearchFocused(true);
   };
-  const closeSearchOverlay=()=>{
-    // Cancel pending full/live searches before dismissing the overlay so late
-    // network responses cannot compete with the back-navigation transition.
-    searchSubmitRequestId.current++;
-    liveClassSearchRequestId.current++;
-    setSearchSubmitting(false);
-    setLiveSearchLoading(false);
-    setClassSearchLoading(false);
-    Keyboard.dismiss();
+  const closeSearchOverlay=useCallback(()=>{
+    searchOverlayTransitionStartedAtRef.current=Date.now();
+    traceSearch("overlay-close",{activeRequest:searchSubmitRequestId.current});
+    searchOverlayOpenRef.current=false;
+    // Invalidate pending work immediately, but let the native Modal disappear
+    // before clearing map/result state. Clearing all map arrays in the same
+    // React commit can stall the back transition on lower-end devices.
+    const closeRequestId=++searchSubmitRequestId.current;
     areaSearchRequestId.current++;
     areaSearchLoadingRef.current=false;
-    setAreaSearchSubmitting(false);
     searchOverlayCardBackRef.current=false;
-    setSearch("");
-    setCommittedSearch("");
-    setSearchMatches([]);
-    setClassSearchIds([]);
-    setGlobalSearchStudios([]);
-    setHasMapSearchRequested(false);
-    setAreaLocked(false);
-    setMapMoved(false);
-    setMapGesturePending(false);
-    
     setSearchFocused(false);
-  };
+    // Clear the query in the same commit that hides the modal, so the map never shows the old text.
+    setSearch("");
+    searchInputValueRef.current="";
+    setSearchHasText(false);
+    Keyboard.dismiss();
+    // Reset the heavier map/result state on the next frame, after the modal is gone.
+    // Keep the supplemental directory rows cached: clearing them forces the large
+    // merged directory and list selectors to recompute on the back-navigation frame.
+    requestAnimationFrame(()=>{
+      if(searchOverlayOpenRef.current||searchSubmitRequestId.current!==closeRequestId)return;
+      const cleanupStartedAt=Date.now();
+      traceSearch("overlay-close-cleanup-start");
+      setSearchSubmitting(false);
+      setClassSearchLoading(false);
+      setAreaSearchSubmitting(false);
+      setCommittedSearch("");
+      setSearchMatches([]);
+      setClassSearchIds([]);
+      setGlobalSearchStudios([]);
+      setHasMapSearchRequested(false);
+      setAreaLocked(false);
+      setMapMoved(false);
+      setMapGesturePending(false);
+      requestAnimationFrame(()=>traceSearch("overlay-close-cleanup-committed",{cleanupMs:Date.now()-cleanupStartedAt}));
+    });
+  },[]);
   const restoreSearchOverlay=()=>{
     if(!searchOverlayCardBackRef.current)return;
+    searchOverlayTransitionStartedAtRef.current=Date.now();
     searchOverlayCardBackRef.current=false;
-    router.push({pathname:"/search",params:{initialQuery:committedSearch||search||undefined}});
+    // Restore the same mounted search modal and query without focusing the input.
+    // The next Android back press therefore closes the modal, not just the keyboard.
+    setSearchFocused(true);
   };
   const closeRegionSearch=()=>{
     setRegionSearchOpen(false);
     restoreSearchOverlay();
   };
-  // 짧은 디바운스로 입력 요청을 묶고 로컬 결과는 즉시 표시합니다.
-  useEffect(()=>{
-    const timer=setTimeout(()=>setDebouncedLiveSearch(search),180);
-    return()=>clearTimeout(timer);
-  },[search]);
-  // 입력 중 로컬 인덱스와 서버 학원 검색을 병행하고, 학원 결과가 없을 때 수업명까지 조회합니다.
-  useEffect(()=>{
-    const requestId=++liveClassSearchRequestId.current;
-    const query=debouncedLiveSearch.trim();
-    const normalized=query.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-    setLiveRemoteStudios([]);
-    setLiveClassSearchIds([]);
-    if(!searchFocused||!supabase||query.length<2||backendState==="loading"){
-      setLiveSearchLoading(false);
-      setClassSearchLoading(false);
-      return;
-    }
-    let active=true;
-    const isCurrent=()=>active&&requestId===liveClassSearchRequestId.current;
-    const hasLocalMatches=searchableStudioIndex.some(entry=>studioMatchesSearchText(query,entry.studio));
-    if(hasLocalMatches&&directoryLoadedRef.current){
-      setLiveSearchLoading(false);
-      setClassSearchLoading(false);
-      return()=>{active=false;};
-    }
-    setLiveSearchLoading(true);
-    setClassSearchLoading(false);
-    void (async()=>{
-      try{
-        const rows=await searchStudiosByName(query,{limit:10,center:{latitude:region.latitude,longitude:region.longitude},bounds:{north:region.latitude+region.latitudeDelta/2,south:region.latitude-region.latitudeDelta/2,east:region.longitude+region.longitudeDelta/2,west:region.longitude-region.longitudeDelta/2}});
-        if(!isCurrent())return;
-        const remote=rows.filter(row=>!isExcludedStudioSearchResult(row.name)).map(mapStudioRecord);
-        setLiveRemoteStudios(remote);
-        const hasLocalOrRemote=searchableStudioIndex.some(entry=>studioMatchesSearchText(query,entry.studio))||remote.length>0;
-        if(!hasLocalOrRemote){
-          setClassSearchLoading(true);
-          const ids=await searchStudioIdsByClassName(query);
-          if(!isCurrent())return;
-          setLiveClassSearchIds(ids);
-          if(ids.length){
-            const classRows=await fetchStudiosByIds(ids.slice(0,10));
-            if(!isCurrent())return;
-            const classStudios=classRows.map(mapStudioRecord);
-            setLiveRemoteStudios(current=>[...new Map([...current,...classStudios].map(studio=>[studio.id,studio])).values()].slice(0,10));
-          }
-        }
-      }catch(error){
-        if(isCurrent())console.warn("Live academy search failed:",error);
-      }finally{
-        if(isCurrent()){
-          setLiveSearchLoading(false);
-          setClassSearchLoading(false);
-        }
-      }
-    })();
-    return()=>{active=false;};
-  },[debouncedLiveSearch,searchFocused,searchableStudioIndex,backendState]);
   const submitSearch=async(queryOverride?:string)=>{
     const openedFromSearchOverlay=searchFocused||searchOverlayCardBackRef.current;
     if(openedFromSearchOverlay)searchOverlayCardBackRef.current=true;
     const requestId=++searchSubmitRequestId.current;
+    // A new text search supersedes any in-flight viewport scan. They must never
+    // compete to update the same result arrays or keep each other in a loading state.
+    areaSearchRequestId.current++;
+    if(areaSearchLoadingRef.current){areaSearchLoadingRef.current=false;setAreaSearchSubmitting(false);}
+    const searchStartedAt=Date.now();
+    searchTraceRef.current={requestId,startedAt:searchStartedAt};
+    const logSearchTiming=(stage:string,detail:Record<string,unknown>={})=>console.info("[BalletmateSearchTrace]",{requestId,stage,elapsedMs:Date.now()-searchStartedAt,at:Date.now(),...detail});
+    logSearchTiming("submit-start",{queryLength:(queryOverride??searchInputValueRef.current??search).length,openedFromSearchOverlay,view,overlayOpen:searchOverlayOpenRef.current});
     setSearchSubmitting(true);
     Keyboard.dismiss();
+    logSearchTiming("keyboard-dismiss-requested");
+    // Remove the previous query's visible result sheet immediately. A new query
+    // must never leave stale map results visible while its remote lookup runs.
+    listSheetRef.current?.collapse();
+    logSearchTiming("previous-result-sheet-collapse-requested",{hasSheetRef:!!listSheetRef.current});
     // Close the input sheet before async search work; results use their own modal.
     setSearchFocused(false);
-    const query=(queryOverride??search).trim();
+    searchOverlayOpenRef.current=false;
+    logSearchTiming("overlay-dismissed-for-submit");
+    const query=(queryOverride??searchInputValueRef.current??search).trim();
     setCommittedSearch(query);
-    if(queryOverride!==undefined)setSearch(query);
+    searchInputValueRef.current=query;
+    setSearch(query);
+    setSearchHasText(!!query);
     // A new query must never inherit the previous query's selected academy/results.
     setSelected(null);
     setGlobalSearchStudios([]);
     setSearchMatches([]);
     setClassSearchIds([]);
     setHasMapSearchRequested(false);
-    if(!query){setAreaLocked(false);setSearchSubmitting(false);setSearchFocused(false);return;}
+    if(!query){logSearchTiming("submit-empty");setAreaLocked(false);setSearchSubmitting(false);if(!searchOverlayOpenRef.current)setSearchFocused(false);return;}
+    logSearchTiming("query-committed",{queryLength:query.length});
     void trackEvent("academy_search_submit",{query_length:Math.min(query.length,100)});
     void saveRecentSearch(query).catch(error=>console.warn("Recent search save failed:",error));
 
+    // Start local matching and owned-data lookups in the same turn; keyboard
+    // dismissal and the map transition must not add an artificial frame delay.
     if(requestId!==searchSubmitRequestId.current)return;
     const q=query.toLowerCase();
     const regionKey=Object.keys(REGIONAL_SEARCH).sort((a,b)=>b.length-a.length).find(key=>q.includes(key));
     let searchIndex=searchableStudioIndex;
-    // On a cold launch, reuse the in-flight full-directory request instead of
-    // issuing competing name/Kakao queries while the local index is still loading.
-    if(!searchIndex.length&&backendState==="loading"){
-      try{
-        const rows=await fetchStudios();
-        if(requestId!==searchSubmitRequestId.current)return;
-        const mapped=rows.map(mapStudioRecord);
-        searchIndex=mapped.map(studio=>({
-          studio,
-          normalizedName:normalizeStudioSearchText(studio.name),
-          normalizedLocation:normalizeStudioSearchText([studio.address,studio.area].filter(Boolean).join(" "))
-        }));
-        setDirectoryStudios(mapped);
-      }catch(error){
-        if(requestId!==searchSubmitRequestId.current)return;
-        console.warn("Initial directory wait failed; falling back to remote search:",error);
-      }
-    }
-    const localMatches=rankStudioSearchResults(query,searchIndex
-      .filter(entry=>studioMatchesSearchIndex(query,entry)&&!isExcludedStudioSearchResult(entry.studio.name))
-      .map(entry=>entry.studio)).slice(0,10);
+    // Text search is independent from the full-directory viewport scan.
+    // Never start or await another full fetch here: use the ready local index
+    // when available and otherwise query the compact server search immediately.
+    const localSearchStartedAt=Date.now();
+    logSearchTiming("local-index-start",{indexCount:searchIndex.length});
+    const localMatches=findSearchIndexMatches(query,searchIndex,10,true).map(entry=>entry.studio);
+    logSearchTiming("local-index-complete",{count:localMatches.length,indexCount:searchIndex.length,elapsedMs:Date.now()-localSearchStartedAt});
     // Resolve region names only from academy addresses/coordinates already stored on-device.
     // This intentionally avoids geocoding and any map remount or SDK reinitialization.
     const regionQuery=(query.trim().split(/\s+/).pop()||query).toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
-    const shouldSearchRegion=!!regionKey||/(구|군|동|읍|면|리)$/.test(regionQuery);
+    // Known named areas already have a direct coordinate target below.
+    // Only scan academy addresses for an administrative suffix when no academy
+    // name/location matched; otherwise brand names ending in "리" trigger a
+    // pointless full-directory scan (e.g. "발레블리").
+    const shouldSearchRegion=!regionKey&&!localMatches.length&&/(구|군|동|읍|면|리)$/.test(regionQuery);
     const regionSource=shouldSearchRegion?[...new Map([...studios,...directoryStudios,...globalSearchStudios]
       .filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&Math.abs(item.lat)<=90&&Math.abs(item.lng)<=180)
       .map(item=>[item.id,item])).values()]:[];
     const regionGroups=new Map<string,{label:string;studios:Studio[]}>();
     if(shouldSearchRegion&&regionQuery.length>=2){
+      logSearchTiming("region-scan-start",{sourceCount:regionSource.length,regionQuery});
       for(const item of regionSource){
         const address=String(item.address||item.area||"").replace(/,/g," ").split(/\s+/).filter(Boolean);
         const matchedIndex=address.findIndex(token=>token.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"").includes(regionQuery));
@@ -1251,6 +1361,7 @@ export default function Home() {
         group.studios.push(item);
         regionGroups.set(key,group);
       }
+      logSearchTiming("region-scan-complete",{groupCount:regionGroups.size,sourceCount:regionSource.length});
     }
     const candidates=[...regionGroups.entries()].map(([key,group])=>{
       const latitudes=group.studios.map(item=>item.lat),longitudes=group.studios.map(item=>item.lng);
@@ -1258,49 +1369,91 @@ export default function Home() {
       return {key,label:group.label,studios:group.studios,center:{latitude:(minLat+maxLat)/2,longitude:(minLng+maxLng)/2,latitudeDelta:Math.max(0.009,Math.min(0.12,(maxLat-minLat)*1.6+0.012)),longitudeDelta:Math.max(0.009,Math.min(0.12,(maxLng-minLng)*1.6+0.012))}};
     }).sort((a,b)=>Number(!a.label.startsWith("서울"))-Number(!b.label.startsWith("서울"))||a.label.localeCompare(b.label,"ko"));
     if(candidates.length>1){
-      setRegionSearchCandidates(candidates);setRegionSearchOpen(true);setSearchSubmitting(false);setSearchFocused(false);
+      setRegionSearchCandidates(candidates);setRegionSearchOpen(true);setSearchSubmitting(false);if(!searchOverlayOpenRef.current)setSearchFocused(false);
       return;
     }
     if(candidates.length===1){
       selectRegionCandidate(candidates[0]);
       return;
     }
-    // Commit the query to the map immediately: show cached matches before waiting for network search.
+    // Only the first result batch may navigate/animate the map. Later database/class responses enrich the list only.
+    let mapTransitionCommitted=false;
     const applyMapSearchResults=(items:Studio[])=>{
+      logSearchTiming("result-batch-received",{count:items.length,mapTransitionCommitted,overlayOpen:searchOverlayOpenRef.current});
+      if(mapTransitionCommitted){
+        setSearchMatches(current=>[...new Map([...current,...items].map(item=>[item.id,item])).values()].slice(0,10));
+        setGlobalSearchStudios(current=>[...new Map([...current,...items].map(item=>[item.id,item])).values()].slice(0,10));
+        logSearchTiming("late-result-batch-merged",{count:items.length});
+        return;
+      }
+      mapTransitionCommitted=true;
+      logSearchTiming("first-map-transition-commit",{count:items.length});
       setHasMapSearchRequested(true);
       const limitedItems=items.slice(0,10);
       const valid=limitedItems.filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&Math.abs(item.lat)<=90&&Math.abs(item.lng)<=180);
       const firstTarget=valid.find(item=>!item.isKakaoLiveSearch);
       setSearchMatches(limitedItems);
       setGlobalSearchStudios(limitedItems);
-      // Use the existing map list sheet as the only search-results surface.
-      listSheetRef.current?.expand();
-      setSearchFocused(false);
+      if(searchOverlayOpenRef.current){
+        logSearchTiming("results-arrived-while-overlay-open",{count:limitedItems.length,skipNavigation:true});
+        return;
+      }
+      // A single owned academy result should open its detail directly; do not
+      // expand the intermediate result-list sheet. Multiple results keep the
+      // existing list flow.
+      const singleResultTarget=limitedItems.length===1&&!limitedItems[0].isKakaoLiveSearch
+        ?limitedItems[0]:null;
+      if(!searchOverlayOpenRef.current)setSearchFocused(false);
       setSelected(null);
       setAreaLocked(false);
       setMapMoved(false);
+      logSearchTiming("map-route-transition-requested",{singleResult:!!singleResultTarget});
       enterMap();
-      if(firstTarget){
-        const next:Region={latitude:firstTarget.lat,longitude:firstTarget.lng,latitudeDelta:0.018,longitudeDelta:0.018};
-        setSearchedRegion(next);
-        setRegion(next);
-        setPendingMapTarget(next);
-      }
-      if(limitedItems.length===1&&valid.length===1){
-        const target=limitedItems[0];
-        const next={latitude:target.lat,longitude:target.lng,latitudeDelta:0.009,longitudeDelta:0.009};
-        setSelected(target);
-        setSearchedRegion(next);
-        setRegion(next);
-        setPendingMapTarget(next);
+      if(singleResultTarget){
+        setSelected(singleResultTarget);
         searchOverlayCardBackRef.current=openedFromSearchOverlay;
+        logSearchTiming("single-result-detail-open-scheduled",{studioId:singleResultTarget.id});
+        const openSingleResult=()=>{
+          if(requestId!==searchSubmitRequestId.current)return;
+          logSearchTiming("single-result-detail-open",{studioId:singleResultTarget.id});
+          openDetailRef.current?.(singleResultTarget);
+        };
+        // Already on the map: open in this same commit. Otherwise allow the map route to
+        // commit first so the existing map-sheet detail surface is selected instead of
+        // briefly mounting the standalone modal.
+        if(view==="map")openSingleResult();
+        else requestAnimationFrame(()=>requestAnimationFrame(openSingleResult));
+      }else{
+        requestAnimationFrame(()=>{
+          const current=requestId===searchSubmitRequestId.current;
+          logSearchTiming("result-sheet-expand-frame",{currentRequest:current,hasSheetRef:!!listSheetRef.current});
+          if(current)listSheetRef.current?.expand();
+        });
+      }
+      // Commit exactly one camera target. Previously a single result first set a
+      // broad target and immediately replaced it with a detail target, scheduling
+      // two map effects and redundant region callbacks in the same search.
+      const singleResultHasCoordinates=!!singleResultTarget&&valid.some(item=>item.id===singleResultTarget.id);
+      const cameraTarget=singleResultHasCoordinates?singleResultTarget:firstTarget;
+      if(cameraTarget){
+        const next:Region={
+          latitude:cameraTarget.lat,
+          longitude:cameraTarget.lng,
+          latitudeDelta:singleResultHasCoordinates?0.009:0.018,
+          longitudeDelta:singleResultHasCoordinates?0.009:0.018
+        };
+        logSearchTiming("map-target-selected",{studioId:cameraTarget.id,singleResult:singleResultHasCoordinates,hasValidCoordinates:true});
+        setSearchedRegion(next);
+        setRegion(next);
+        setPendingMapTarget(next);
       }
     };
     if(!localMatches.length){
+      logSearchTiming("no-local-match-remote-path");
       setSearchMatches([]);
       setGlobalSearchStudios([]);
       
-      setSearchFocused(false);
+      if(!searchOverlayOpenRef.current)setSearchFocused(false);
       setSelected(null);
       setAreaLocked(false);
       enterMap();
@@ -1311,10 +1464,12 @@ export default function Home() {
     // the remaining exact matches so the first cached row cannot hide other results.
     if(localMatches.length){
       applyMapSearchResults(localMatches);
+      setSearchSubmitting(false);
       if(directoryLoadedRef.current){
         setSearchSubmitting(false);
         void searchStudioIdsByClassName(query).then(async ids=>{
-          if(requestId!==searchSubmitRequestId.current)return;
+          // submitSearch already cleared the ids; an empty result must not re-render the screen.
+          if(requestId!==searchSubmitRequestId.current||!ids.length)return;
           setClassSearchIds(ids);
           const knownIds=new Set([...studios,...directoryStudios].map(studio=>studio.id));
           const missingIds=ids.filter(id=>!knownIds.has(id)).slice(0,10);
@@ -1330,130 +1485,108 @@ export default function Home() {
       }
     }
 
-    let remoteRows:any[]=[];
-    let kakaoSearchFailure:any|null=null;
-    let classSearchPromise:Promise<string[]>=Promise.resolve([]);
     if(supabase&&query.length>=2){
-      // Start both sources together, but do not make a fast database result wait for Kakao.
-      const dbPromise=searchStudiosByName(query,{limit:10,center:{latitude:region.latitude,longitude:region.longitude},bounds:{north:region.latitude+region.latitudeDelta/2,south:region.latitude-region.latitudeDelta/2,east:region.longitude+region.longitudeDelta/2,west:region.longitude-region.longitudeDelta/2}}).then(rows=>({rows,error:null as any})).catch(error=>{
+      // Search only Balletmate-owned academy and class data. Never call Kakao Local API.
+      logSearchTiming("owned-data-search-start",{academyDatabase:true,classTitle:true});
+      const dbStartedAt=Date.now();
+      const dbPromise=searchStudiosByName(query,{limit:10}).then(rows=>{logSearchTiming("academy-query-consumed",{rows:rows.length,elapsedMs:Date.now()-dbStartedAt});return rows;}).catch(error=>{
         console.warn("Database studio search failed:",error);
-        return {rows:[] as any[],error};
+        return [] as StudioRecord[];
       });
-      const kakaoPromise=searchStudiosByKakao(query).then(rows=>({rows,error:null as any})).catch(error=>{
-        console.warn("Kakao studio search failed:",error);
-        return {rows:[] as any[],error};
-      });
-      classSearchPromise=searchStudioIdsByClassName(query).catch(error=>{
+      const classStartedAt=Date.now();
+      const classPromise=searchStudioIdsByClassName(query).then(ids=>{logSearchTiming("class-title-query-consumed",{studios:ids.length,elapsedMs:Date.now()-classStartedAt});return ids;}).catch(error=>{
         console.warn("Class title search failed:",error);
         return [] as string[];
       });
-      const dbResult=await dbPromise;
+      let databaseResultReady=false;
+      // Class-title matches can publish immediately if their own-data query wins the race.
+      void classPromise.then(async ids=>{
+        if(requestId!==searchSubmitRequestId.current||databaseResultReady||!ids.length)return;
+        setClassSearchIds(ids);
+        const known=[...studios,...directoryStudios];
+        const knownIds=new Set(known.map(studio=>studio.id));
+        const missing=ids.filter(id=>!knownIds.has(id)).slice(0,10);
+        const fetched=missing.length?(await fetchStudiosByIds(missing).catch(()=>[])).map(mapStudioRecord):[];
+        if(requestId!==searchSubmitRequestId.current||databaseResultReady)return;
+        const classOnly=[...known,...fetched].filter(studio=>
+          ids.includes(studio.id)&&!studioMatchesSearchText(query,studio)&&
+          !isExcludedStudioSearchResult(studio.name));
+        if(!classOnly.length)return;
+        logSearchTiming("early-class-results-ready",{count:classOnly.length});
+        applyMapSearchResults(classOnly.slice(0,10));
+        setSearchSubmitting(false);
+      }).catch(error=>console.warn("Early class-title search publish failed:",error));
+      const dbRows=await dbPromise;
+      databaseResultReady=true;
       if(requestId!==searchSubmitRequestId.current)return;
-      const localCandidates=localMatches.map(item=>({
-        id:item.id,name:item.name,latitude:item.lat,longitude:item.lng,
-        district:item.area,address:item.address||null,phone:item.phone||null,
-        tags:item.tags,coupon_available:item.coupon,adult_classes:item.adult,kids_classes:item.kids,
-        levels:item.level,days:item.days,time_slots:item.time.split(" · ").filter(Boolean),
-        duration_minutes:item.duration,rating:item.rating,description:item.description,
-        website_url:item.websiteUrl||null,source_url:item.sourceUrl||null,source_name:item.sourceName||null,
-        is_kakao_live_search:!!item.isKakaoLiveSearch,verified_at:item.verifiedAt||null,
-      }));
-      if(!directoryLoadedRef.current&&dbResult.rows.length){
-        const earlyById=new Map<string,any>();
-        dbResult.rows.forEach(row=>{if(row?.id)earlyById.set(String(row.id),row);});
-        const earlyMapped=[...earlyById.values()].map(mapStudioRecord);
-        const earlyMatching=rankStudioSearchResults(query,[...new Map([...earlyMapped,...studios,...directoryStudios]
-          .filter(studio=>studioMatchesSearchText(query,studio))
-          .filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()]);
-        if(earlyMatching.length){
-          applyMapSearchResults(rankStudioSearchResults(query,earlyMatching).slice(0,10));
+      const databaseMatches=rankStudioSearchResults(query,[...new Map([
+        ...localMatches,
+        ...dbRows.map(mapStudioRecord),
+      ].filter(studio=>studioMatchesSearchText(query,studio)&&!isExcludedStudioSearchResult(studio.name))
+        .map(studio=>[studio.id,studio])).values()]).slice(0,10);
+      logSearchTiming("owned-academy-results-ready",{count:databaseMatches.length});
+      if(databaseMatches.length){
+        applyMapSearchResults(databaseMatches);
+        setSearchSubmitting(false);
+        // Class-name lookup enriches the visible results but never delays the first batch.
+        void classPromise.then(async ids=>{
+          if(requestId!==searchSubmitRequestId.current||!ids.length)return;
+          setClassSearchIds(ids);
+          const known=[...studios,...directoryStudios,...databaseMatches];
+          const knownIds=new Set(known.map(studio=>studio.id));
+          const missing=ids.filter(id=>!knownIds.has(id)).slice(0,10);
+          const fetched=missing.length?(await fetchStudiosByIds(missing).catch(()=>[])).map(mapStudioRecord):[];
+          if(requestId!==searchSubmitRequestId.current)return;
+          const additions=[...known,...fetched].filter(studio=>
+            ids.includes(studio.id)&&!studioMatchesSearchText(query,studio)&&
+            !isExcludedStudioSearchResult(studio.name));
+          if(!additions.length)return;
+          setSearchMatches(current=>[...new Map([...current,...additions].map(studio=>[studio.id,studio])).values()].slice(0,10));
+          setGlobalSearchStudios(current=>[...new Map([...current,...additions].map(studio=>[studio.id,studio])).values()].slice(0,10));
+        }).catch(error=>console.warn("Supplemental class title search failed:",error));
+        return;
+      }
+
+      const classIds=await classPromise;
+      if(requestId!==searchSubmitRequestId.current)return;
+      setClassSearchIds(classIds);
+      if(classIds.length){
+        const known=[...studios,...directoryStudios];
+        const knownIds=new Set(known.map(studio=>studio.id));
+        const missing=classIds.filter(id=>!knownIds.has(id)).slice(0,10);
+        const fetched=missing.length?(await fetchStudiosByIds(missing).catch(()=>[])).map(mapStudioRecord):[];
+        if(requestId!==searchSubmitRequestId.current)return;
+        const classMatches=[...known,...fetched].filter(studio=>
+          classIds.includes(studio.id)&&!isExcludedStudioSearchResult(studio.name));
+        if(classMatches.length){
+          applyMapSearchResults(classMatches.slice(0,10));
           setSearchSubmitting(false);
+          return;
         }
       }
-      const kakaoResult=await kakaoPromise;
-      if(requestId!==searchSubmitRequestId.current)return;
-      kakaoSearchFailure=kakaoResult.error;
-      const mergedRows=mergeKakaoSearchResults(kakaoResult.rows,[...dbResult.rows,...localCandidates]);
-      const byId=new Map<string,any>();
-      [...dbResult.rows,...mergedRows].forEach(row=>{if(row?.id)byId.set(String(row.id),row);});
-      remoteRows=[...byId.values()];
-      if(requestId!==searchSubmitRequestId.current)return;
     }
-    const mapped:Studio[]=remoteRows.map(mapStudioRecord);
-    let matchingClassIds:string[]=[];
-    let classStudios:Studio[]=[];
-    if(supabase&&query.length>=2){
-      matchingClassIds=await classSearchPromise;
-      if(requestId!==searchSubmitRequestId.current)return;
-      setClassSearchIds(matchingClassIds);
-      const knownIds=new Set([...studios,...directoryStudios,...mapped].map(studio=>studio.id));
-      const missingClassIds=matchingClassIds.filter(id=>!knownIds.has(id)).slice(0,10);
-      if(missingClassIds.length){
-        try{classStudios=(await fetchStudiosByIds(missingClassIds)).map(mapStudioRecord);}
-        catch(error){console.warn("Class result academy lookup failed:",error);}
-      }
-    }
-    if(requestId!==searchSubmitRequestId.current)return;
-    const matching=[...new Map([...localMatches,...mapped,...classStudios,...studios.filter(studio=>matchingClassIds.includes(studio.id)),...directoryStudios.filter(studio=>matchingClassIds.includes(studio.id))].filter(studio=>!isExcludedStudioSearchResult(studio.name)).map(studio=>[studio.id,studio])).values()];
-    if(!matching.length&&kakaoSearchFailure&&!regionKey){
-      const userMessage=getKakaoSearchErrorMessage(kakaoSearchFailure);
-      Alert.alert(userMessage.title,userMessage.message);
-      setSearchSubmitting(false);
-      setSearchFocused(false);
-      return;
-    }
-    if(matching.length){
-      setAreaLocked(false);
-      const textOrdered=rankStudioSearchResults(query,matching);
-      const classOnly=matching.filter(studio=>matchingClassIds.includes(studio.id)&&!studioMatchesSearchText(query,studio));
-      const ordered=[...textOrdered,...classOnly.filter(studio=>!textOrdered.some(item=>item.id===studio.id))].slice(0,10);
-      if(ordered.length>1){
-        applyMapSearchResults(ordered);
-        setSearchSubmitting(false);
-        return;
-      }
-      const target=ordered[0];
-      if(target.isKakaoLiveSearch||!Number.isFinite(target.lat)||!Number.isFinite(target.lng)){
-        applyMapSearchResults([target]);
-        setSearchSubmitting(false);
-        return;
-      }
-      const next={latitude:target.lat,longitude:target.lng,latitudeDelta:0.018,longitudeDelta:0.018};
-      setHasMapSearchRequested(true);
-      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(false);setMapMoved(false);searchOverlayCardBackRef.current=openedFromSearchOverlay;setSelected(target);enterMap();
-      setSearchMatches([target]);setGlobalSearchStudios([target]);
-      setSearchSubmitting(false);
-      setSearchFocused(false);
-      return;
-    }
+
     if(regionKey){
       const point=REGIONAL_SEARCH[regionKey];
       const next={latitude:point.latitude,longitude:point.longitude,latitudeDelta:0.035,longitudeDelta:0.035};
       setHasMapSearchRequested(true);
-      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);enterMap();setSearchSubmitting(false);setSearchFocused(false);
+      setPendingMapTarget(next);setRegion(next);setSearchedRegion(next);setAreaLocked(true);setMapMoved(false);
+      setSelected(null);setGlobalSearchStudios([]);setSearchMatches([]);enterMap();
+      setSearchSubmitting(false);if(!searchOverlayOpenRef.current)setSearchFocused(false);searchOverlayCardBackRef.current=false;
+      searchSubmitRequestId.current++;
       return;
     }
-    setSearchFocused(false);
+
+    if(requestId!==searchSubmitRequestId.current)return;
+    logSearchTiming("owned-data-no-results");
     setSearchSubmitting(false);
-    Alert.alert("검색 결과 없음","학원명이나 지원하는 지역명을 입력해 주세요.");
+    if(!searchOverlayOpenRef.current)setSearchFocused(false);
+    searchOverlayCardBackRef.current=false;
+    Alert.alert("검색 결과 없음","등록된 학원이나 수업 정보가 없습니다. 찾는 학원이 없다면 학원 정보 제보를 이용해 주세요.");
+    return;
+
   };
   const submitSearchRef=useRef(submitSearch);submitSearchRef.current=submitSearch;
-  useFocusEffect(useCallback(()=>{
-    let active=true;
-    void AsyncStorage.getItem("balletmate.pending_search_query").then(async keyword=>{
-      if(!active||!keyword?.trim())return;
-      await AsyncStorage.removeItem("balletmate.pending_search_query");
-      if(!active){
-        await AsyncStorage.setItem("balletmate.pending_search_query",keyword);
-        return;
-      }
-      searchOverlayCardBackRef.current=true;
-      setSearch(keyword.trim());
-      setSearchSubmitting(false);
-      void submitSearchRef.current(keyword.trim());
-    }).catch(()=>{});
-    return()=>{active=false;};
-  },[]));
   const readLocationPermission=async()=>{
     // Android's PackageManager runtime state is authoritative after process restart.
     let foreground:Location.LocationPermissionResponse|null=null;
@@ -1598,15 +1731,12 @@ export default function Home() {
         setAreaSearchSubmitting(false);
         setBackendState(current=>current==="loading"?"empty":current);
       }
-      liveClassSearchRequestId.current++;
       Keyboard.dismiss();
       setSearch("");
       setCommittedSearch("");
       setClassSearchIds([]);
       setGlobalSearchStudios([]);
       setSearchMatches([]);
-      setLiveRemoteStudios([]);
-      setLiveSearchLoading(false);
       setClassSearchLoading(false);
       setSearchSubmitting(false);
       
@@ -1831,23 +1961,41 @@ export default function Home() {
 
   // Use the full in-memory directory and filter map bounds on-device.
   const searchArea=async()=>{
+    if(areaSearchLoadingRef.current)return;
+    const searchStartedAt=Date.now();
+    const requestLabel=areaSearchRequestId.current+1;
+    const logAreaSearch=(stage:string,detail:Record<string,unknown>={})=>console.info("[BalletmateSearchTrace]",{requestId:requestLabel,stage,elapsedMs:Date.now()-searchStartedAt,at:Date.now(),...detail});
+    logAreaSearch("viewport-search-start",{queryLength:committedSearch.trim().length,directoryReady:directoryLoadedRef.current});
+    // Viewport search supersedes text/class searches already running.
+    searchSubmitRequestId.current++;
+    setSearchSubmitting(false);
+    setClassSearchLoading(false);
     const requestId=++areaSearchRequestId.current;
     const target=region;
     const queryAtStart=committedSearch.trim();
     const normalizedTerm=queryAtStart.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
+    // Run optional class-title matching while the local directory is being loaded.
+    const classIdsPromise:Promise<string[]>=queryAtStart.length>=2
+      ?searchStudioIdsByClassName(queryAtStart).catch(()=>[])
+      :Promise.resolve([]);
+
     areaSearchLoadingRef.current=true;
     setAreaSearchSubmitting(true);
     try{
       let localPool:Studio[];
       if(directoryLoadedRef.current){
+        const poolStartedAt=Date.now();
         localPool=[...new Map([...directoryStudios,...studios,...globalSearchStudios].map(studio=>[studio.id,studio])).values()];
+        logAreaSearch("viewport-local-pool-ready",{rows:localPool.length,elapsedMs:Date.now()-poolStartedAt,source:"memory"});
       }else{
         // Fetch the full academy directory without sending the current map viewport
         // (which may have originated from GPS) to Supabase. Search the viewport locally.
         setBackendState("loading");
         try{
+          const directoryStartedAt=Date.now();
           localPool=await loadAcademyDirectory();
-          if(requestId!==areaSearchRequestId.current)return;
+          logAreaSearch("viewport-directory-ready",{rows:localPool.length,elapsedMs:Date.now()-directoryStartedAt});
+          if(requestId!==areaSearchRequestId.current){logAreaSearch("viewport-search-stale");return;}
           if(!directoryLoadedRef.current)throw new Error("학원 전체 목록을 불러오지 못했습니다.");
         }catch(error){
           if(requestId===areaSearchRequestId.current){
@@ -1858,12 +2006,14 @@ export default function Home() {
           return;
         }
       }
-      let viewportClassIds:string[]=[];
       setClassSearchIds([]);
-      if(queryAtStart.length>=2){try{viewportClassIds=await searchStudioIdsByClassName(queryAtStart);}catch{viewportClassIds=[];}}
-      if(requestId!==areaSearchRequestId.current)return;
+      const classStartedAt=Date.now();
+      const viewportClassIds=await classIdsPromise;
+      logAreaSearch("viewport-class-title-ready",{studios:viewportClassIds.length,elapsedMs:Date.now()-classStartedAt});
+      if(requestId!==areaSearchRequestId.current){logAreaSearch("viewport-search-stale");return;}
       setClassSearchIds(viewportClassIds);
       const viewportClassSet=new Set(viewportClassIds);
+      const filterStartedAt=Date.now();
       const matches=localPool.filter(studio=>{
         const withinViewport=Number.isFinite(studio.lat)&&Number.isFinite(studio.lng)
           &&Math.abs(studio.lat-target.latitude)<=target.latitudeDelta/2
@@ -1872,6 +2022,7 @@ export default function Home() {
         if(!normalizedTerm)return true;
         return studioMatchesSearchText(queryAtStart,studio)||viewportClassSet.has(studio.id);
       }).filter(studio=>!isExcludedStudioSearchResult(studio.name));
+      logAreaSearch("viewport-filter-complete",{sourceRows:localPool.length,resultRows:matches.length,elapsedMs:Date.now()-filterStartedAt});
       setHasMapSearchRequested(true);
       setSearchedRegion(target);
       setCommittedSearch(queryAtStart);
@@ -1884,9 +2035,12 @@ export default function Home() {
       // Show the results right away: close a detail shown in the map sheet and raise the list to the middle.
       if(detailStudio)clearSelectedStudio();
       if(matches.length)requestAnimationFrame(()=>listSheetRef.current?.raise());
+      logAreaSearch("viewport-search-complete",{resultRows:matches.length,totalElapsedMs:Date.now()-searchStartedAt});
       if(!matches.length){
         Alert.alert("검색 결과 없음","현재 지도 범위에서 검색어와 일치하는 등록 학원을 찾지 못했습니다. 지도를 이동하거나 검색어를 바꿔 주세요.");
       }
+    }catch(error){
+      logAreaSearch("viewport-search-error",{message:String(error)});
     }finally{
       if(requestId===areaSearchRequestId.current){
         areaSearchLoadingRef.current=false;
@@ -1897,19 +2051,21 @@ export default function Home() {
   };
   useEffect(()=>{
     if(view!=="map"||!pendingMapTarget)return;
+    traceSearch("map-target-effect-start",{latitude:pendingMapTarget.latitude,longitude:pendingMapTarget.longitude,hasMapRef:!!map.current});
     let cancelled=false;
     let attempts=0;
     let timer:ReturnType<typeof setTimeout>;
     const moveMap=()=>{
       if(cancelled)return;
-      if(map.current){map.current.animateToRegion(pendingMapTarget,450);setPendingMapTarget(null);return;}
+      if(map.current){traceSearch("map-camera-animation-start",{attempts,durationMs:450});map.current.animateToRegion(pendingMapTarget,450);setPendingMapTarget(null);return;}
       attempts+=1;
+      traceSearch("map-ref-not-ready",{attempts});
       if(attempts<6)timer=setTimeout(moveMap,100);
       else setPendingMapTarget(null);
     };
     // The map ref is already committed when this effect runs; avoid an extra 220ms wait.
     moveMap();
-    return()=>{cancelled=true;clearTimeout(timer);};
+    return()=>{cancelled=true;clearTimeout(timer);traceSearch("map-target-effect-cleanup",{attempts});};
   },[view,pendingMapTarget]);
   const activeFilters=(adult?1:0)+(kids?1:0)+(coupon?1:0)+(eventOnly?1:0)+(level?1:0)+(dayFilters.length?1:0)+(timeFilter?1:0)+(durationFilter!==null?1:0)+(classTypeFilter?1:0)+(maxDistance!==null?1:0);
   const removeCompareStudio=useCallback((studioId:string)=>{
@@ -2093,9 +2249,12 @@ export default function Home() {
     }
   };
   const openDetail=async(s:Studio)=>{
+    const detailStartedAt=Date.now();
+    const requestId=++detailRequestId.current;
+    detailTrace.current={requestId,studioId:s.id,startedAt:detailStartedAt,surface:view==="map"&&!compareResultOpen?"map-list-sheet":"detail-modal",layoutLogged:false};
+    console.info("[BalletmateDetailTrace]",{stage:"detail-open-request",requestId,studioId:s.id,surface:detailTrace.current.surface,at:detailStartedAt});
     void trackEvent("academy_detail_view");
     if(supabase)supabase.rpc("record_studio_detail_view",{p_studio_id:s.id}).then(({error})=>{if(error)console.warn("Studio view metric unavailable:",error.message);});
-    const requestId=++detailRequestId.current;
     setDetailTab("home");
     setDetailExpanded(false);
     setDetailStudio(s);
@@ -2221,11 +2380,11 @@ export default function Home() {
     requestAnimationFrame(()=>listSheetRef.current?.raise());
   },[filterOpen]);
   // Dragging or pinching the map lowers the list so the map is easy to see. A detail being read stays open.
-  const handleMapUserGesture=()=>{
+  const handleMapUserGesture=useCallback(()=>{
     // Keep the sheet still while the map owns the active touch gesture.
     setMapMoved(true);
     setMapGesturePending(true);
-  };
+  },[]);
   useEffect(()=>{
     if(detailStudio||!detailWasOpenOnMap.current)return;
     detailWasOpenOnMap.current=false;
@@ -2312,7 +2471,7 @@ export default function Home() {
   };
   const detailFooterComponent=(props:any)=><BottomSheetFooter {...props}>{renderDetailFooter(0)}</BottomSheetFooter>;
   const detailBody=detailStudio?(
- <BottomSheetScrollView ref={detailScrollRef} removeClippedSubviews={false} onScroll={event=>{if(!reviewComposerOpen){handleDetailScroll(event);if(detailTab==="notices"){const {layoutMeasurement,contentOffset,contentSize}=event.nativeEvent;if(contentSize.height-layoutMeasurement.height-contentOffset.y<220)void loadMoreStudioOwnerNotices();}}}} nestedScrollEnabled={Platform.OS==="android"} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{flex:1,minHeight:0}} contentContainerStyle={{paddingHorizontal:0,paddingTop:0,paddingBottom:reviewComposerOpen?Math.max(140,insets.bottom+140):Math.max(10,insets.bottom)+10+48+16}}>{reviewComposerOpen ? <>
+ <BottomSheetScrollView ref={detailScrollRef} removeClippedSubviews={false} onLayout={event=>{const trace=detailTrace.current;if(trace&&trace.studioId===detailStudio?.id&&!trace.layoutLogged){trace.layoutLogged=true;console.info("[BalletmateDetailTrace]",{stage:"detail-content-layout",requestId:trace.requestId,studioId:trace.studioId,surface:trace.surface,elapsedMs:Date.now()-trace.startedAt,width:event.nativeEvent.layout.width,height:event.nativeEvent.layout.height,at:Date.now()});}}} onScroll={event=>{if(!reviewComposerOpen){handleDetailScroll(event);if(detailTab==="notices"){const {layoutMeasurement,contentOffset,contentSize}=event.nativeEvent;if(contentSize.height-layoutMeasurement.height-contentOffset.y<220)void loadMoreStudioOwnerNotices();}}}} nestedScrollEnabled={Platform.OS==="android"} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{flex:1,minHeight:0}} contentContainerStyle={{paddingHorizontal:0,paddingTop:0,paddingBottom:reviewComposerOpen?Math.max(140,insets.bottom+140):Math.max(10,insets.bottom)+10+48+16}}>{reviewComposerOpen ? <>
   <StudioReviewComposer isDark={isDark} studioName={detailStudio?.name||"학원"} editing={!!editingReviewId} verified={reviewVerified} rating={reviewRating} setRating={setReviewRating} ageGroup={reviewAgeGroup} setAgeGroup={setReviewAgeGroup} level={reviewLevel} setLevel={setReviewLevel} weekdays={reviewWeekdays} toggleWeekday={day=>setReviewWeekdays(current=>current.includes(day)?current.filter(value=>value!==day):[...current,day])} timeBand={reviewTimeBand} setTimeBand={value=>setReviewTimeBand(value as any)} duration={reviewDuration} setDuration={setReviewDuration} handsOn={reviewHandsOn} setHandsOn={value=>setReviewHandsOn(value as any)} pros={reviewPros} setPros={setReviewPros} cons={reviewCons} setCons={setReviewCons} onBack={()=>setReviewComposerOpen(false)} onOpenCode={()=>setAttendanceCodeOpen(true)}/>
  </> : <>
 
@@ -2506,6 +2665,11 @@ export default function Home() {
     <View style={styles.content}>
       <View style={styles.mapWrap} onLayout={event=>{const height=Math.round(event.nativeEvent.layout.height);setMapWrapHeight(current=>current===height?current:height);}}>
         <KakaoMap ref={map} initialRegion={region} markers={mapMarkers} selectedId={selected?.id??null} searchedIds={searchedStudioIds} compareIds={compareIds} currentLocation={locationGranted?currentLocation:null} onRegionChangeComplete={handleMapRegionChange} onMarkerPress={handleMapMarkerPress} onUserGesture={handleMapUserGesture} darkMode={isDark} />
+        {view==="map"&&searchSubmitting&&<View pointerEvents="none" style={{position:"absolute",top:64,alignSelf:"center",zIndex:6,elevation:6,flexDirection:"row",alignItems:"center",gap:8,paddingHorizontal:14,paddingVertical:9,borderRadius:20,backgroundColor:isDark?"#292333":"#FFFFFF",borderWidth:1,borderColor:isDark?"#51485E":"#E8E3EE"}}>
+          <ActivityIndicator size="small" color={isDark?"#D8C6FF":COLORS.purple}/>
+          <Text style={{fontSize:12,fontWeight:"700",color:isDark?"#F3EFFA":COLORS.ink}}>검색 중…</Text>
+        </View>}
+
         {view==="map"&&<>
         {(!hasMapSearchRequested||mapMoved)&&<Pressable style={styles.areaSearch} disabled={areaSearchSubmitting||mapGesturePending} onPress={searchArea} accessibilityRole="button"><Image source={UI_ICONS.refresh} style={[{width:16,height:16},isDark&&{tintColor:"#E4E4E7"}]}/><Text style={styles.areaSearchText}>{areaSearchSubmitting?"검색 중…":mapGesturePending?"지도 이동 중…":"현 지도에서 검색"}</Text></Pressable>}
         {backendState==="error"&&<View style={{position:"absolute",top:12,left:16,right:16,zIndex:5,alignItems:"center",padding:12,borderRadius:12,backgroundColor:isDark?"#302323":"#FFF1F0",borderWidth:1,borderColor:isDark?"#68403D":"#F0C8C4"}}><Text style={{fontSize:12,color:isDark?"#FFDAD6":"#9B302A",textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:8,borderRadius:9,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"700",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></View>}
@@ -2535,7 +2699,7 @@ export default function Home() {
         />
         </>}
       </View>
-      {view==="favorites"&&<View style={[StyleSheet.absoluteFillObject,{backgroundColor:isDark?"#17151D":"#FFFFFF",zIndex:2,elevation:2}]}>
+      {view==="favorites"&&<View style={[StyleSheet.absoluteFill,{backgroundColor:isDark?"#17151D":"#FFFFFF",zIndex:2,elevation:2}]}>
         {/* 저장 (Figma "저장 · 비교 · 메뉴" ①, node 157:2766) — 지도 목록 시트와 같은 학원 행 */}
         <View style={{height:54,paddingHorizontal:16,flexDirection:"row",alignItems:"center",gap:6,borderBottomWidth:1,borderBottomColor:isDark?"#2E2B36":palette.line}}>
           <Text style={{fontSize:17,fontWeight:"700",color:isDark?"#F3EFFA":palette.ink}}>저장</Text>
@@ -2554,7 +2718,7 @@ export default function Home() {
           <Pressable onPress={enterMap} accessibilityRole="button" style={{width:200,height:48,borderRadius:12,alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:palette.stroke}}><Text style={{fontSize:15,fontWeight:"700",color:isDark?"#F3EFFA":palette.ink}}>지도에서 찾기</Text></Pressable>
         </View>}
       </View>}
-      {view==="list"&&<View style={[StyleSheet.absoluteFillObject,{backgroundColor:isDark?"#17151D":COLORS.bg,zIndex:2,elevation:2}]}><View style={styles.listSortRow}><Text style={styles.listSortLabel}>학원 목록 · {listRows.length}곳</Text><Text style={styles.listSortChipText}>거리순</Text></View>{view==="list"&&<View style={{paddingHorizontal:12,paddingBottom:9}}>
+      {view==="list"&&<View style={[StyleSheet.absoluteFill,{backgroundColor:isDark?"#17151D":COLORS.bg,zIndex:2,elevation:2}]}><View style={styles.listSortRow}><Text style={styles.listSortLabel}>학원 목록 · {listRows.length}곳</Text><Text style={styles.listSortChipText}>거리순</Text></View>{view==="list"&&<View style={{paddingHorizontal:12,paddingBottom:9}}>
   <Text style={{fontSize:11,fontWeight:"700",color:COLORS.muted,marginBottom:6}}>지역 선택</Text>
   <View style={{flexDirection:"row",alignItems:"center",gap:7}}><Pressable onPress={()=>{setExpandedProvince(regionProvince==="전체"?null:regionProvince);setExpandedCity(regionCity!=="전체"?regionCity:(METRO_PROVINCES.includes(regionProvince)?"__districts__":null));setRegionPickerOpen(true);}} style={{flex:1,paddingHorizontal:12,paddingVertical:11,borderRadius:10,borderWidth:1,borderColor:COLORS.purple,backgroundColor:isDark?"#24202D":COLORS.white,flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}><Text numberOfLines={1} style={{flex:1,fontSize:13,fontWeight:"700",color:isDark?"#F3EFFA":COLORS.ink}}>{selectedListRegion!=="전체"?selectedListRegion:[regionProvince,regionCity].filter(x=>x!=="전체").join(" · ")||"전체 지역"}</Text><Text style={{color:isDark?"#D8C6FF":COLORS.purple,fontWeight:"700",fontSize:12}}>변경 ⌄</Text></Pressable>{(selectedListRegion!=="전체"||regionCity!=="전체"||regionProvince!=="전체")&&<Pressable onPress={()=>{setSelectedListRegion("전체");setRegionCity("전체");setRegionProvince("전체");}} style={{paddingHorizontal:10,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#292929":"#F2F0F6"}}><Text style={{fontSize:11,fontWeight:"700",color:isDark?"#FFFFFF":COLORS.ink}}>전체</Text></Pressable>}</View>
   <View style={{flexDirection:"row",gap:7,marginTop:10}}>
@@ -2574,7 +2738,7 @@ export default function Home() {
       <View style={{flexDirection:"row",alignItems:"center",justifyContent:"flex-end",marginTop:7}}><Text style={{fontSize:11,fontWeight:"700",color:COLORS.purple}}>지도에서 위치 확인  ›</Text></View>
     </Pressable>}
   </View>
-</View>}<FlatList data={visibleListRows} keyExtractor={i=>i.id} renderItem={renderStudioListItem} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled" initialNumToRender={25} maxToRenderPerBatch={25} windowSize={7} onEndReached={loadMoreListRows} onEndReachedThreshold={0.45} ListFooterComponent={listRows.length>visibleListRows.length?<Pressable onPress={loadMoreListRows} style={{padding:16,alignItems:"center"}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>학원 더 불러오기 · {visibleListRows.length}/{listRows.length}</Text></Pressable>:listRows.length>0?<Text style={{padding:16,textAlign:"center",fontSize:11,color:COLORS.muted}}>모든 학원을 확인했습니다.</Text>:null} ListEmptyComponent={<View style={{alignItems:"center",paddingHorizontal:24,paddingVertical:30,gap:9}}><Ionicons name="search-outline" size={28} color={COLORS.muted}/><Text style={styles.empty}>{backendState==="error"?"학원 정보를 불러올 수 없습니다.":"조건에 맞는 학원이 없어요."}</Text>{view==="list"&&<>{backendState==="error"?<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"700",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></>:<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>지역이나 수업 필터 때문에 결과가 없을 수 있어요.</Text><Pressable onPress={resetListFilters} style={{marginTop:4,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.pale}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>지역·검색·필터 초기화</Text></Pressable></>}</>}</View>}/></View>}
+</View>}<FlatList data={visibleListRows} keyExtractor={i=>i.id} renderItem={renderStudioListItem} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled" initialNumToRender={25} maxToRenderPerBatch={25} windowSize={7} onEndReached={loadMoreListRows} onEndReachedThreshold={0.45} ListFooterComponent={listRows.length>visibleListRows.length?<Pressable onPress={loadMoreListRows} style={{padding:16,alignItems:"center"}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>학원 더 불러오기 · {visibleListRows.length}/{listRows.length}</Text></Pressable>:listRows.length>0?<Text style={{padding:16,textAlign:"center",fontSize:11,color:COLORS.muted}}>모든 학원을 확인했습니다.</Text>:undefined} ListEmptyComponent={<View style={{alignItems:"center",paddingHorizontal:24,paddingVertical:30,gap:9}}><Ionicons name="search-outline" size={28} color={COLORS.muted}/><Text style={styles.empty}>{backendState==="error"?"학원 정보를 불러올 수 없습니다.":"조건에 맞는 학원이 없어요."}</Text>{view==="list"&&<>{backendState==="error"?<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"700",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></>:<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>지역이나 수업 필터 때문에 결과가 없을 수 있어요.</Text><Pressable onPress={resetListFilters} style={{marginTop:4,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.pale}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>지역·검색·필터 초기화</Text></Pressable></>}</>}</View>}/></View>}
     </View>
     
     <Modal visible={locationDisclosureOpen} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setLocationDisclosureOpen(false)}>
@@ -2764,7 +2928,7 @@ export default function Home() {
 <Modal visible={!!detailStudio&&!detailInSheet} animationType="none" transparent statusBarTranslucent onRequestClose={()=>{if(reviewComposerOpen){setReviewComposerOpen(false);return;}detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);}}>
 <GestureHandlerRootView style={{flex:1}}><View style={{flex:1}}>
 <View style={styles.modalShade}>
-<Pressable style={StyleSheet.absoluteFillObject} onPress={()=>{detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);}} accessibilityRole="button" accessibilityLabel="학원 상세정보 닫기"/>
+<Pressable style={StyleSheet.absoluteFill} onPress={()=>{detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);}} accessibilityRole="button" accessibilityLabel="학원 상세정보 닫기"/>
 <BottomSheet
   key={detailStudio ? detailStudio.id+"-"+detailRequestId.current : "detail-sheet-closed"}
   ref={detailSheetRef}
@@ -2780,9 +2944,10 @@ export default function Home() {
   bottomInset={insets.bottom}
   topInset={Math.max(8,insets.top)}
   footerComponent={detailFooterComponent}
+  onAnimate={(fromIndex,toIndex,fromPosition,toPosition)=>{const trace=detailTrace.current;if(trace)console.info("[BalletmateDetailTrace]",{stage:"detail-modal-animate",requestId:trace.requestId,studioId:trace.studioId,fromIndex,toIndex,fromPosition,toPosition,elapsedMs:Date.now()-trace.startedAt,at:Date.now()});}}
   backgroundStyle={{backgroundColor:isDark?"#1D1D22":"#FFFFFF",borderTopLeftRadius:24,borderTopRightRadius:24}}
   handleIndicatorStyle={{width:64,height:7,backgroundColor:isDark?"#77717F":"#A8A3B0"}}
-  onChange={index=>{if(index<0){if(reviewComposerOpen){setReviewComposerOpen(false);setDetailExpanded(false);detailSheetRef.current?.snapToIndex(0);return;}detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);return;}setDetailExpanded(index===1);}}
+  onChange={index=>{const trace=detailTrace.current;if(trace)console.info("[BalletmateDetailTrace]",{stage:"detail-modal-index-change",requestId:trace.requestId,studioId:trace.studioId,index,elapsedMs:Date.now()-trace.startedAt,at:Date.now()});if(index<0){if(reviewComposerOpen){setReviewComposerOpen(false);setDetailExpanded(false);detailSheetRef.current?.snapToIndex(0);return;}detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);return;}setDetailExpanded(index===1);}}
   keyboardBehavior="interactive"
   android_keyboardInputMode="adjustResize"
 >
@@ -2814,21 +2979,18 @@ export default function Home() {
         </View>
       </View>
     </Modal>
-    <Modal visible={searchFocused} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={closeSearchOverlay}>
+    <Modal visible={searchFocused} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onShow={()=>searchInputRef.current?.focus()} onRequestClose={closeSearchOverlay}>
       <View style={styles.searchSheetShade}>
         <Pressable style={StyleSheet.absoluteFill} onPress={closeSearchOverlay}/>
         <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={styles.searchSheetKeyboard}>
           <View style={[styles.searchSheet,{backgroundColor:isDark?"#17151D":"#FFFFFF",paddingTop:insets.top+10,paddingBottom:Math.max(16,insets.bottom+12)}]}>
             <View style={styles.searchSheetHandle}/>
-            <View style={styles.searchSheetHeader}>
-              <View style={[styles.searchOverlayInputBox,{backgroundColor:isDark?"#24212C":"#FFFFFF",borderColor:isDark?"#514568":"#E1DFEA"}]}>
-                <Image source={UI_ICONS.search} style={{width:24,height:24}}/>
-                <TextInput ref={searchInputRef} autoFocus value={search} onChangeText={setSearch} onSubmitEditing={()=>{const q=search.trim();if(q){Keyboard.dismiss();void submitSearch(q);}}} returnKeyType="search" placeholder="학원명, 지역, 수업명을 검색해보세요" placeholderTextColor={isDark?"#AAA3B5":"#706E7B"} style={[styles.searchOverlayInput,{color:isDark?"#FFFFFF":palette.ink,backgroundColor:"transparent"}]} autoCorrect={false} autoCapitalize="none"/>
-                {!!search&&<Pressable onPress={()=>setSearch("")} hitSlop={9}><Ionicons name="close-circle" size={19} color={isDark?"#B9B1C5":COLORS.muted}/></Pressable>}
-              </View>
-              <Pressable onPress={closeSearchOverlay} hitSlop={8} style={styles.searchSheetCancel}><Text style={{fontSize:14,fontWeight:"700",color:isDark?"#D2C5EA":COLORS.purple}}>취소</Text></Pressable>
-            </View>
-            {!search.trim()?<>
+            <SearchOverlayField initialValue={search} searchIndex={searchableStudioIndex}
+              isDark={isDark} inputRef={searchInputRef} styles={styles}
+              onValueChange={handleSearchInputChange}
+              onSubmit={query=>{Keyboard.dismiss();void submitSearch(query);}}
+              onCancel={closeSearchOverlay}/>
+            {!searchHasText?<>
               <View style={styles.recentSearchHeader}>
                 <Text style={[styles.recentSearchTitle,{color:isDark?"#F3EFFA":COLORS.ink}]}>최근 검색어</Text>
                 {recentSearches.length>0&&<Pressable onPress={clearAllRecent}><Text style={{fontSize:12,fontWeight:"700",color:isDark?palette.brandOnDark:COLORS.purple}}>전체 삭제</Text></Pressable>}
@@ -2842,31 +3004,16 @@ export default function Home() {
                 <Pressable onPress={()=>void deleteRecentSearch(item)} hitSlop={10} style={styles.recentSearchDelete}><Ionicons name="close" size={17} color={isDark?"#B9B1C5":COLORS.muted}/></Pressable>
               </View>} ListEmptyComponent={<View style={{alignItems:"center",paddingTop:28}}><Ionicons name="time-outline" size={28} color={COLORS.muted}/><Text style={{fontSize:13,color:isDark?"#B9B1C5":COLORS.muted,marginTop:10}}>최근 검색어가 없습니다.</Text></View>}/>
             </>:<>
-              <View style={styles.liveSearchHeading}>
-                <Text style={{fontSize:13,fontWeight:"700",color:isDark?"#F3EFFA":COLORS.ink}}>{searchSubmitting?"검색 중…":<>검색 결과 <Text style={{color:palette.brand}}>{liveSearchMatches.length}</Text></>}</Text>
-                {(classSearchLoading||liveSearchLoading)&&<ActivityIndicator size="small" color={COLORS.purple}/>}
-              </View>
-              <FlatList data={liveSearchMatches} keyExtractor={item=>item.id} keyboardShouldPersistTaps="handled" style={{flexGrow:0,flexShrink:1,maxHeight:Math.min(windowHeight*0.52,440)}} contentContainerStyle={{paddingHorizontal:16,paddingBottom:0}} ItemSeparatorComponent={()=><View style={{height:1,backgroundColor:isDark?"#393342":COLORS.line}}/>} ListEmptyComponent={<View style={{paddingHorizontal:20,paddingVertical:18}}><Text style={{fontSize:12,lineHeight:19,color:isDark?"#B9B1C5":COLORS.muted}}>{searchSubmitting||liveSearchLoading?"학원 정보를 검색하고 있어요.":"일치하는 학원이 없습니다. 학원 이름과 지역을 확인하거나 새 학원을 제보해 주세요."}</Text>{!searchSubmitting&&!liveSearchLoading&&<Pressable onPress={()=>{closeSearchOverlay();router.push("/studio-report");}} style={{marginTop:13,minHeight:44,borderRadius:11,backgroundColor:isDark?"#49336B":COLORS.pale,alignItems:"center",justifyContent:"center"}}><Text style={{fontSize:13,fontWeight:"700",color:isDark?"#E0D4FF":COLORS.purple}}>검색되지 않는 학원 등록 제보</Text></Pressable>}</View>} renderItem={({item})=><Pressable style={styles.liveSearchRow} onPress={()=>{
-                const next={latitude:item.lat,longitude:item.lng,latitudeDelta:0.009,longitudeDelta:0.009};
-                setGlobalSearchStudios(liveSearchMatches);setSearchMatches(liveSearchMatches);searchOverlayCardBackRef.current=true;setSearchFocused(false);Keyboard.dismiss();setSelected(item);setAreaLocked(false);setMapMoved(false);setSearchedRegion(next);setRegion(next);setPendingMapTarget(next);enterMap();
-              }}>
-                <View style={styles.liveSearchIcon}><Ionicons name="location-outline" size={18} color={COLORS.purple}/></View>
-                <View style={{flex:1,minWidth:0}}>
-                  <Text numberOfLines={1} style={[styles.searchResultName,{color:isDark?"#F5F1FA":COLORS.ink}]}>{item.name}</Text>
-                  <Text numberOfLines={1} style={[styles.searchResultAddress,{color:isDark?"#B9B1C5":COLORS.muted}]}>{item.address||item.area||"지역 정보 없음"}</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={17} color={isDark?"#A9A2B5":COLORS.muted}/>
-              </Pressable>}/>
-              <Pressable onPress={()=>{closeSearchOverlay();router.push({pathname:"/studio-report",params:{academyName:search.trim()}});}} style={{alignSelf:"center",paddingVertical:9,paddingHorizontal:12}}><Text style={{fontSize:11,fontWeight:"700",color:isDark?palette.brandOnDark:COLORS.purple}}>찾는 학원이 없나요? 신규 학원 제보</Text></Pressable>
-              <Pressable disabled={searchSubmitting} style={[styles.searchSheetSubmit,{backgroundColor:isDark?"#49336B":COLORS.purple,opacity:searchSubmitting?0.75:1}]} onPress={()=>{const q=search.trim();void submitSearch(q);}}>
-                {searchSubmitting?<ActivityIndicator size="small" color="#FFFFFF"/>:<Ionicons name="search" size={17} color="#FFFFFF"/>}<Text style={styles.searchSheetSubmitText}>{searchSubmitting?"검색 중입니다…":`‘${search.trim()}’ 전체 검색`}</Text>
+              <Pressable onPress={()=>{const query=searchInputValueRef.current.trim();closeSearchOverlay();router.push({pathname:"/studio-report",params:{academyName:query}});}} style={{alignSelf:"center",paddingVertical:9,paddingHorizontal:12}}><Text style={{fontSize:11,fontWeight:"700",color:isDark?palette.brandOnDark:COLORS.purple}}>찾는 학원이 없나요? 신규 학원 제보</Text></Pressable>
+              <Pressable disabled={searchSubmitting||!searchHasText} style={[styles.searchSheetSubmit,{backgroundColor:isDark?"#49336B":COLORS.purple,opacity:searchSubmitting||!searchHasText?0.75:1}]} onPress={()=>{void submitSearch(searchInputValueRef.current.trim());}}>
+                {searchSubmitting?<ActivityIndicator size="small" color="#FFFFFF"/>:<Ionicons name="search" size={17} color="#FFFFFF"/>}<Text style={styles.searchSheetSubmitText}>{searchSubmitting?"검색 중입니다…":"등록 학원 검색"}</Text>
               </Pressable>
             </>}
           </View>
         </KeyboardAvoidingView>
       </View>
     </Modal>
-    <Modal visible={!!photoViewerUrl} transparent={false} animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closePhotoViewer} onShow={()=>setTimeout(()=>setPhotoViewerHint(false),3000)}>
+    <Modal visible={!!photoViewerUrl} transparent={false} animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closePhotoViewer} onShow={()=>{setTimeout(()=>setPhotoViewerHint(false),3000);}}>
       <GestureHandlerRootView style={{flex:1,backgroundColor:"#000000"}}>
         <View style={{flex:1}}>
           <View style={{paddingTop:insets.top+8,height:insets.top+64,flexDirection:"row",alignItems:"center",paddingHorizontal:8}}>

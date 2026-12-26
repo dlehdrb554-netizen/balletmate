@@ -1,0 +1,65 @@
+name: Android AdMob visual smoke test
+
+on:
+  workflow_run:
+    workflows: ["Android standalone APK"]
+    types: [completed]
+    branches:
+      - chore/expo-sdk58-admob-android
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  visual-smoke:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download APK from the completed build
+        uses: actions/download-artifact@v4
+        with:
+          name: balletmate-android-standalone
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts
+
+      - name: Install and inspect on Android 16 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            set -Eeuo pipefail
+            adb wait-for-device
+            for attempt in $(seq 1 120); do
+              booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+              [ "$booted" = "1" ] && break
+              [ "$attempt" -eq 120 ] && { adb logcat -d -b all -v threadtime | tail -n 300 || true; exit 1; }
+              sleep 5
+            done
+            adb install --no-streaming -r artifacts/app-release.apk
+            adb shell monkey -p com.dlehdrb554.balletmate 1
+            sleep 35
+            adb shell pidof com.dlehdrb554.balletmate >/dev/null
+            adb shell screencap -p /sdcard/balletmate.png
+            adb pull /sdcard/balletmate.png artifacts/balletmate.png
+            adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/window.xml artifacts/window.xml >/dev/null 2>&1 || true
+            adb logcat -d -b all -v threadtime > artifacts/android-logcat.txt
+            rm -f artifacts/app-release.apk
+            if grep -q "FATAL EXCEPTION" artifacts/android-logcat.txt; then
+              grep -n -A 100 -B 15 "FATAL EXCEPTION" artifacts/android-logcat.txt || true
+              exit 1
+            fi
+
+      - name: Upload screenshot and UI hierarchy for visual verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: balletmate-admob-visual-smoke
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 7

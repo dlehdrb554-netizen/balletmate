@@ -84,8 +84,10 @@ Deno.serve(async (req) => {
   const queries = [query];
   const errors: string[] = [];
 
-  // Kakao lookups are independent; fetch the first page of two useful variants concurrently.
-  const kakaoTasks = [{ term: queries[0], page: 1 }, { term: queries[0], page: 2 }];
+  // Always return the first page immediately, regardless of query length.
+  // Short queries such as "발레블리" can still be highly specific, and the app
+  // displays at most 10 suggestions. Waiting for page 2 only delays first paint.
+  const kakaoTasks = [{ term: queries[0], page: 1 }];
   const kakaoResults = await Promise.all(kakaoTasks.map(async ({ term, page }) => {
     const endpoint = new URL("https://dapi.kakao.com/v2/local/search/keyword.json");
     endpoint.searchParams.set("query", term);

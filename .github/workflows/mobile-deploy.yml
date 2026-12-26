@@ -31,13 +31,13 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.13.0
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: TypeScript and JSX checks
         run: npm run typecheck
       - name: Expo dependency health check
-        run: npx expo-doctor@1.20.5
+        run: npx expo-doctor@latest
       - name: Set up Deno
         uses: denoland/setup-deno@v2
         with:

@@ -57,20 +57,24 @@ async function fetchStudiosInternal(): Promise<StudioRecord[]> {
   const client = supabase;
   const key = "all";
   const cached = studioCache.get(key);
-  if (cached) return cached;
+  if (cached) { console.info("[BalletmatePerf]", {stage:"directory-cache-hit",rows:cached.length}); return cached; }
+  const startedAt=Date.now();
+  console.info("[BalletmatePerf]", {stage:"directory-fetch-start"});
   if (networkSearchQuota.count >= MAX_NETWORK_SEARCHES_PER_APP_SESSION) throw new Error("이번 앱 실행 중 지도 검색 한도(40회)에 도달했습니다. 잠시 후 앱을 다시 실행해 주세요.");
   networkSearchQuota.count += 1;
 
   const selectColumns = "id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at";
   const searchColumns = "search_days,search_time_slots,search_levels,search_class_durations,search_adult,search_kids";
-  const PAGE_SIZE = 300;
+  const PAGE_SIZE = 500;
   const PAGE_CONCURRENCY = 3;
   // Build a fresh Supabase query for every page: range() mutates its builder.
   // Stable secondary ordering prevents equal academy names crossing page boundaries.
   const readPages = async (createQuery: () => any) => {
     const collected: any[] = [];
     const readPage = async (offset: number) => {
+      const pageStartedAt=Date.now();
       const page = await createQuery().range(offset, offset + PAGE_SIZE - 1);
+      console.info("[BalletmatePerf]", {stage:"directory-page",offset,rows:page.data?.length??0,elapsedMs:Date.now()-pageStartedAt,error:!!page.error});
       return { offset, data: page.data || [], error: page.error };
     };
 
@@ -124,6 +128,7 @@ async function fetchStudiosInternal(): Promise<StudioRecord[]> {
   rows=await attachStudioLogoPaths(rows);
   // Keep the complete academy directory in memory for the lifetime of this app process.
   studioCache.set(key, rows);
+  console.info("[BalletmatePerf]", {stage:"directory-fetch-complete",rows:rows.length,elapsedMs:Date.now()-startedAt});
   return rows;
 }
 
@@ -144,7 +149,7 @@ export function invalidateStudioDirectoryCache(): void {
 
 export function searchStudiosByName(query:string, options?:{limit?:number;center?:{latitude:number;longitude:number};bounds?:{north:number;south:number;east:number;west:number}}):Promise<StudioRecord[]> {
   if(!supabase)return Promise.resolve([]);
-  const term=query.trim().replace(/[%_,()]/g," ").replace(/\\s+/g," ").trim();
+  const term=query.trim().replace(/[%_,()]/g," ").replace(/\s+/g," ").trim();
   if(term.length<2)return Promise.resolve([]);
   const resultLimit=Math.max(1,Math.min(10,Math.floor(options?.limit??10)));
   const center=options?.center;
@@ -153,21 +158,32 @@ export function searchStudiosByName(query:string, options?:{limit?:number;center
     .map(value=>Number.isFinite(value)?Number(value).toFixed(5):"").join(",");
   const cacheKey=term.toLocaleLowerCase("ko-KR")+":"+resultLimit+":"+spatial;
   const cached=studioNameSearchCache.get(cacheKey);
-  if(cached&&Date.now()-cached.savedAt<STUDIO_NAME_SEARCH_CACHE_MS)return Promise.resolve(cached.rows);
+  if(cached&&Date.now()-cached.savedAt<STUDIO_NAME_SEARCH_CACHE_MS){
+    console.info("[BalletmateSearchTrace]",{stage:"academy-search-cache-hit",rows:cached.rows.length,queryLength:term.length});
+    return Promise.resolve(cached.rows);
+  }
   const pending=studioNameSearchInFlight.get(cacheKey);
-  if(pending)return pending;
+  if(pending){
+    console.info("[BalletmateSearchTrace]",{stage:"academy-search-inflight-join",queryLength:term.length});
+    return pending;
+  }
+  console.info("[BalletmateSearchTrace]",{stage:"academy-search-cache-miss",queryLength:term.length});
 
   const request=(async()=>{
+    const startedAt=Date.now();
+    console.info("[BalletmatePerf]", {stage:"academy-query-start",queryLength:term.length,limit:resultLimit});
     const columns="id,name,latitude,longitude,district,address,tags,coupon_available,adult_classes,kids_classes,levels,days,time_slots,duration_minutes,rating,description,phone,website_url,source_url,source_name,verified_at";
-    const compact=(value:string)=>value.toLocaleLowerCase("ko-KR").replace(/[\\s·ㆍ()_/-]/g,"");
-    const variants=[...new Set([term,compact(term),...term.split(/\\s+/).filter(token=>token.length>=2)])];
+    const compact=(value:string)=>value.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
+    const variants=[...new Set([term,compact(term),...term.split(/\s+/).filter(token=>token.length>=2)])];
     const patterns=variants.flatMap(value=>[`name.ilike.%${value}%`,`district.ilike.%${value}%`,`address.ilike.%${value}%`]);
     let data:any[]|null=null;
+    const rpcStartedAt=Date.now();
     const rpcResult=await supabase!.rpc("search_studios",{
       p_query:term,p_lat:center?.latitude??null,p_lng:center?.longitude??null,
       p_north:bounds?.north??null,p_south:bounds?.south??null,
       p_east:bounds?.east??null,p_west:bounds?.west??null,p_limit:resultLimit
     });
+    console.info("[BalletmatePerf]", {stage:"academy-rpc-complete",elapsedMs:Date.now()-rpcStartedAt,rows:rpcResult.data?.length??0,error:!!rpcResult.error});
     if(!rpcResult.error){
       data=Array.isArray(rpcResult.data)?rpcResult.data:[];
     }else{
@@ -181,10 +197,13 @@ export function searchStudiosByName(query:string, options?:{limit?:number;center
       if(fallback.error)throw fallback.error;
       data=fallback.data||[];
     }
+    const mappingStartedAt=Date.now();
     const rows=await attachStudioLogoPaths((data||[]).filter((row:any)=>studioMatchesSearchText(term,row)&&!isExcludedStudioSearchResult(row.name))
       .map((row:any)=>({...row,class_durations:[]})) as StudioRecord[]);
+    console.info("[BalletmateSearchTrace]",{stage:"academy-search-local-filter-complete",sourceRows:data?.length??0,matchedRows:rows.length,elapsedMs:Date.now()-mappingStartedAt});
     if(studioNameSearchCache.size>=100)studioNameSearchCache.delete(studioNameSearchCache.keys().next().value!);
     studioNameSearchCache.set(cacheKey,{savedAt:Date.now(),rows});
+    console.info("[BalletmateSearchTrace]", {stage:"academy-search-complete",rows:rows.length,totalElapsedMs:Date.now()-startedAt});
     return rows;
   })().finally(()=>{
     if(studioNameSearchInFlight.get(cacheKey)===request)studioNameSearchInFlight.delete(cacheKey);
@@ -198,12 +217,29 @@ export function searchStudiosByName(query:string, options?:{limit?:number;center
  * The Kakao REST key stays in the Edge Function; returned coordinates are discarded.
  */
 
+// ASCII, Hangul (jamo, compatibility jamo, syllables), kana, CJK and the middle dot:
+// within this set only A-Z has a lowercase form.
+const HAS_OTHER_CASED_SCRIPT = /[^\x00-\x7F\u00B7\u1100-\u11FF\u3000-\u318F\u4E00-\u9FFF\uAC00-\uD7A3]/;
+
+/**
+ * Same result as toLocaleLowerCase("ko-KR"), without the locale lookup.
+ * On Android that call took ~0.2ms per string (916ms for the 1,946-row index),
+ * so running it over the whole directory froze the JS thread.
+ */
+export function toSearchLowerCase(value: string): string {
+  if (HAS_OTHER_CASED_SCRIPT.test(value)) return value.toLowerCase();
+  return value.replace(/[A-Z]/g, letter => String.fromCharCode(letter.charCodeAt(0) + 32));
+}
+
+export function normalizeStudioSearchText(value: unknown): string {
+  return toSearchLowerCase(String(value ?? "")).replace(/[\s·ㆍ()_./-]/g, "");
+}
+
 /** Strict substring match across academy name and location fields. */
 export function studioMatchesSearchText(query: string, row: {
   name?: string | null; address?: string | null; district?: string | null; area?: string | null;
 }): boolean {
-  const normalize = (value: unknown) =>
-    String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g, "");
+  const normalize = normalizeStudioSearchText;
   const needle = normalize(query);
   if (!needle) return false;
   const name = normalize(row.name);
@@ -223,8 +259,7 @@ export function rankStudioSearchResults<T extends {
   name: string; address?: string | null; district?: string | null;
   area?: string | null; tags?: string[] | null;
 }>(query: string, rows: T[]): T[] {
-  const normalize = (value: unknown) =>
-    String(value ?? "").toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g, "");
+  const normalize = normalizeStudioSearchText;
   const needle = normalize(query);
   if (!needle) return [];
   const tokens = query.trim().split(/\s+/).map(normalize).filter(Boolean);
@@ -250,15 +285,19 @@ export function rankStudioSearchResults<T extends {
     .map(item => item.row);
 }
 
-// Coalesce only simultaneous identical requests. Kakao Local response data is
-// never cached for later searches; it is retained only by the active UI session.
+// Coalesce identical requests and cache live suggestions briefly. Kakao data
+// remains list-only and is never written to the Balletmate database.
 const kakaoStudioSearchInFlight = new Map<string, Promise<StudioRecord[]>>();
+const kakaoStudioSearchCache = new Map<string, { savedAt:number; rows:StudioRecord[] }>();
+const KAKAO_STUDIO_SEARCH_CACHE_MS = 5 * 60_000;
 
 export async function searchStudiosByKakao(query: string): Promise<StudioRecord[]> {
   if (!supabase) return [];
   const term = query.trim().replace(/\s+/g, " ");
   if (term.length < 2) return [];
   const key = term.toLocaleLowerCase("ko-KR");
+  const cached = kakaoStudioSearchCache.get(key);
+  if (cached && Date.now()-cached.savedAt < KAKAO_STUDIO_SEARCH_CACHE_MS) return cached.rows;
   const pending = kakaoStudioSearchInFlight.get(key);
   if (pending) return pending;
   const request = (async () => {
@@ -266,13 +305,16 @@ export async function searchStudiosByKakao(query: string): Promise<StudioRecord[
     if (error) throw error;
     const rows = Array.isArray(data?.studios) ? data.studios : [];
     if (!rows.length && Array.isArray(data?.errors) && data.errors.length) throw new Error(data.errors.join(" · ").slice(0, 240));
-    return rows.filter((row: any) => !isExcludedStudioSearchResult(row?.name)).slice(0, 30).map((row: any) => ({
+    const mapped = rows.filter((row: any) => !isExcludedStudioSearchResult(row?.name)).slice(0, 30).map((row: any) => ({
       ...row,
       // Discard any coordinates returned by an older deployed Edge Function as well.
       latitude: Number.NaN,
       longitude: Number.NaN,
       is_kakao_live_search: true,
     })) as StudioRecord[];
+    if(kakaoStudioSearchCache.size>=100)kakaoStudioSearchCache.delete(kakaoStudioSearchCache.keys().next().value!);
+    kakaoStudioSearchCache.set(key,{savedAt:Date.now(),rows:mapped});
+    return mapped;
   })();
   kakaoStudioSearchInFlight.set(key, request);
   try { return await request; }

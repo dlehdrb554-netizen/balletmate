@@ -460,3 +460,355 @@
 - Google Mobile Ads SDK의 IP 주소, 상호작용, 진단 정보, 기기/계정 식별자 수집 가능성을 Play Console Data safety와 개인정보처리방침 점검 항목에 추가.
 - Play Console의 광고 포함 여부 선언, UMP 동의 흐름, 테스트 광고 검증, 광고 배치 위치 결정을 출시 체크리스트에 추가.
 - AdMob 계정 및 실제 앱/광고 단위 ID가 아직 없어 광고 SDK·화면 코드·권한은 변경하지 않음.
+
+
+### 2026-12-22 — Android Expo SDK 58 / React Native 0.88 업그레이드 착수
+- 사용자가 기존 SDK 호환 시험 단계를 생략하고 신규 안정 버전으로 직접 업그레이드한 뒤 기존 기능을 점검하고, 그 다음 새 버전에서 배너 광고를 테스트하도록 요청.
+- 기준 브랜치 `main`은 Expo SDK 54 / React Native 0.81.5 / React 19.1.0 / Legacy Architecture였음.
+- 최신 안정 Expo SDK는 58이며 RN 0.88 / React 19.3.0을 사용한다. SDK 59는 2026-12-16 공개된 베타이므로 채택하지 않음.
+- 별도 브랜치 `chore/expo-sdk58-admob-android`에서 업그레이드 작업 시작. main은 변경하지 않음.
+- React Native Google Mobile Ads 17.6.1은 RN 0.86 이상 및 New Architecture를 요구하므로 SDK58과 함께 설치 대상으로 지정.
+- Reanimated 4.7.1 + Worklets 0.13.1, Gesture Handler 3.5.1, Bottom Sheet 5.2.14, React Native Firebase 27.2.0으로 의존성 업데이트를 시작함. Firebase 27은 New Architecture 요구사항과 RN 0.88 / Expo 58 지원을 명시함.
+- AdMob Android App ID는 사용자가 제공한 `ca-app-pub-4000598976361530~3008750095`로 설정. iOS App ID가 없고 iOS는 이번 작업 범위가 아니므로 Android 전용 설정만 추가.
+- EAS 빌드 Node 버전을 SDK58 최소 요구사항에 맞춰 22.13.0으로 조정.
+
+- 의존성 교차 확인 결과 Expo SDK 58의 기본 Kotlin은 2.2.10인 반면 React Native Firebase 27.x의 Firebase Android BoM 35는 Kotlin 2.4 메타데이터를 요구해 기본 SDK58 빌드와 충돌할 수 있음을 확인. 지원되지 않는 Kotlin 우회 플래그나 Firebase BoM 강제 override는 피하기 위해 RNFirebase를 Kotlin 2.2 계열과 호환되는 26.4.2 (Android BoM 34.18.0)로 조정. v26부터 New Architecture가 필수이므로 이번 아키텍처와 일치함.
+- 이 단계는 업그레이드 착수이며, 패키지 설치·Expo Doctor·Android Gradle 빌드·에뮬레이터 스모크 테스트는 아직 실행 전. 배너 UI 및 UMP 동의 흐름도 아직 추가하지 않음.
+- 핵심 위험: Gesture Handler 3는 2.x와 일부 API 차이가 있으므로 앱의 직접 API 사용과 Gorhom Bottom Sheet 제스처/스크롤 동작을 확인해야 함. Reanimated 4 + Bottom Sheet의 실제 Android 상호작용은 빌드 통과만으로 완료 처리하지 않고 기기에서 별도 확인.
+
+
+### 2026-12-22 — Expo SDK 58 마이그레이션 중간 검증
+- SDK58의 실제 설정 스키마에 맞춰 `newArchEnabled` 설정을 제거했다. SDK58에서는 New Architecture가 기본/필수이므로 별도 설정 키가 허용되지 않는다.
+- 기존 `splash` 설정은 SDK58에서 app config schema 오류를 발생시켜 `expo-splash-screen` 플러그인으로 이전했다. 기존 브랜드 배경색 `#6B4EE6`와 `icon-android-foreground.png`를 유지.
+- React Native 0.88의 `ScrollViewInstance` / `TextInputInstance` 참조 타입, `StyleSheet.absoluteFill`, FlatList 빈 footer 처리, Modal 콜백 반환값을 수정.
+- Gesture Handler 3에서 제거된 루트 `Swipeable` import를 `ReanimatedSwipeable` 경로로 전환.
+- React Native WebView 14의 제네릭 타입을 명시하고 RNFirebase Analytics를 `getAnalytics()` API로 갱신.
+- TypeScript 6에서 deprecated된 `baseUrl`을 제거하고 `paths` alias 설정은 유지.
+- Expo Doctor에서 확인한 SDK58 권장 패키지 버전(RN 0.88.2, Worklets 0.13.3, SVG 15.16.0, TypeScript 6.0.3)을 적용. Gesture Handler 3.5.1은 RN0.88 지원을 위해 SDK58 권장 기본값 3.3.0 대신 사용하고 Expo 의존성 검사에서만 제외.
+- CI 통과 확인(2026-12-22): `npm install`, `tsc --noEmit`, Kakao 검색 불변식, JSX raw-text 검사, Expo Doctor 20/20, Supabase Edge Function Deno 검사 모두 성공.
+- 기존 Android APK 빌드 워크플로에서 `gradle.properties` 마지막 줄 개행이 없어 JVM 옵션이 기존 autolinking 설정과 합쳐지는 문제를 발견해 `printf '\\n'` 개행 처리를 추가.
+- 현재 SDK58 / RN0.88.2 / New Architecture / RNFirebase 26.4.2 / AdMob 17.6.1 조합의 Android release APK 빌드 및 에뮬레이터 스모크 테스트 진행 중. 이 작업이 완료되기 전에는 네이티브 업그레이드 완료로 보지 않음.
+- 후속 필수 검증: Android 에뮬레이터 첫 실행, 지도 WebView 유지, 지도 검색/뒤로가기, Bottom Sheet 드래그·스냅·목록 스크롤, Firebase Analytics, 위치, 사진 선택/저장, 알림 권한/수신, 학원 관리자 기능. CI 스모크 테스트는 앱 프로세스 시작과 크래시 로그를 확인할 뿐 각 기능의 실사용 검증을 대체하지 않음.
+
+
+### 2026-12-22 — AdMob 배너 및 UMP 구현
+- Google Mobile Ads SDK v17.6.1을 Android에 추가하고 사용자 발급 App ID `ca-app-pub-4000598976361530~3008750095`를 Expo config plugin에 연결.
+- 실제 배너 광고 단위 ID `ca-app-pub-4000598976361530/9322877006`를 코드에 등록하되 기본값은 Google 공식 `TestIds.ADAPTIVE_BANNER`로 유지. `EXPO_PUBLIC_ADMOB_TEST_MODE=false`가 명시된 경우에만 사용자 실광고 단위로 전환.
+- `EXPO_PUBLIC_ADMOB_TEST_DEVICE_ID`가 지정되면 Mobile Ads 초기화 전에 테스트 기기 목록을 설정하도록 구현.
+- 앱 시작 스플래시가 종료된 뒤 UMP `AdsConsent.gatherConsent()` 실행, `canRequestAds` 확인 후 Android Mobile Ads SDK를 초기화. 동의가 허용되지 않으면 광고를 요청하지 않음.
+- `delayAppMeasurementInit=true`를 설정해 동의 전 앱 측정 시작을 지연.
+- `expo-build-properties`로 UMP Consent SDK ProGuard keep 규칙 추가.
+- 배너는 지도 화면에서만 표시하고, 지도 바텀시트보다 낮은 z/elevation으로 배치해 시트가 확장되면 시트 뒤에 가려지도록 구성. 시트 확장/축소 때 광고 컴포넌트를 반복 언마운트하지 않아 재요청을 줄임.
+- 배너는 절대 위치 오버레이이며 가로 폭을 화면 너비에서 80dp 제외해 우측 현재 위치 버튼을 피한다. 지도 WebView의 레이아웃 크기·마운트 상태·카메라 상태는 변경하지 않음. 즐겨찾기 등 다른 화면에서는 배너를 표시하지 않음.
+- 광고 요청 옵션에 GPS 좌표, 현재 위치, 지도 viewport 또는 학원 검색 좌표를 전달하지 않음.
+- CI 확인: TypeScript, Kakao 검색 불변식, JSX 검사, Expo Doctor, Supabase Deno 검사 성공. Android prebuild 후 Manifest의 AdMob App ID 및 측정 지연 메타데이터, UMP ProGuard 규칙 검사 성공.
+- Android release APK 빌드는 Reanimated 4 CMake 단계에서 진행 중. Reanimated 공식 문서가 Ninja 1.12.0 이상을 요구하는데 Android SDK 기본 Ninja가 1.10.2인 점을 확인해 Android SDK CMake 3.22.1을 설치하고 Ninja 1.12.1로 교체하도록 CI를 수정. 실제 APK 빌드와 에뮬레이터 실행 검증은 아직 완료 전.
+- iOS는 사용자 요청에 따라 이번 마이그레이션/광고 설정 범위에서 제외.
+
+## 2026-12-24 — 검색 속도·첫 검색 누락·지도 마운트 유지
+
+### 사용자 요청
+- 검색 자동완성은 더 이상 필요하지 않으므로 완전히 제거.
+- 검색 버튼을 누르면 첫 입력부터 즉시 검색되어야 하며, 첫 실행은 결과가 없고 두 번째 버튼을 눌러야 검색되는 현상을 해결.
+- 검색 응답을 빠르고 정확하게 개선.
+- 검색 화면 전환 중 지도/Kakao WebView의 불필요한 mount/unmount 및 재생성이 발생하지 않도록 기존 생명주기를 유지.
+- 진행 중인 모든 변경·요청·검사 결과를 요청 이력 문서에 지속 기록.
+
+### 원인 분석
+- 검색 화면(`app/search.tsx`)에서 AsyncStorage에 pending query를 저장한 뒤 뒤로 이동하고, 지도 화면(`app/explore.tsx`)의 focus 시점에 값을 읽어 검색하는 간접 전달 구조였다. 저장/화면 포커스 타이밍에 의존하므로 첫 검색 누락 가능성이 있었다.
+- 지도 화면의 레거시 실시간 검색/자동완성 상태 및 요청 로직이 별도로 남아 있어 검색 버튼 검색과 경쟁하거나 불필요한 네트워크 요청을 만들 수 있었다.
+- KakaoMap은 지도 화면 컴포넌트 바깥 조건부 UI에 배치되어 있으며, 이를 검색 오버레이 상태에 따라 조건부 렌더링하지 않는 것이 지도 재마운트 방지의 핵심이다.
+- Supabase 검색 RPC 자체의 과거 평균 지연은 약 175ms로 확인됐고, Kakao 보조 검색 및 수업명/학원 디렉터리 조회가 전체 응답을 늦출 수 있음을 기존 로그에서 확인했다.
+
+### 변경 내용
+- `app/search.tsx`: AsyncStorage pending-query handoff 제거. 검색 버튼에서 `DeviceEventEmitter` 이벤트를 즉시 발행하고 화면을 닫도록 변경. 최근 검색 저장은 검색 시작을 막지 않도록 비동기 처리.
+- `app/explore.tsx`: 항상 마운트된 Explore 화면이 이벤트를 구독해 즉시 `submitSearch`를 호출하도록 변경. focus 기반 pending-query 읽기 제거.
+- `app/explore.tsx`: 입력 중 실시간 자동완성/검색 상태·요청 로직과 자동완성 UI 제거. 사용자가 검색 버튼을 눌렀을 때 전체 검색 실행.
+- `app/explore.tsx`: 텍스트 검색의 Supabase 요청에서 지도 중심/영역 좌표 인자를 제거. 기존 위치정보 최소화 결정을 유지.
+- `components/KakaoMap.tsx`: 지도 WebView의 문서 생성/렌더링 생명주기는 변경하지 않음. 지도 컴포넌트가 검색 UI의 조건부 렌더링에 포함되지 않는 구조를 회귀 검사에 추가.
+- 기존 검색 결과 처리, 검색 오버레이 복귀, 학원 상세창, 지도 카메라 이동 로직은 보존 대상으로 설정.
+
+### 회귀 검사 및 실패 이력
+- 검색 이벤트 발행/구독, pending-key 제거, 자동완성 잔여 코드 제거, KakaoMap 상시 렌더링 위치, 지도 좌표 미전송, WebView 문서 안정성을 `scripts/check-kakao-search-invariants.cjs`에 추가.
+- 2026-12-24 CI에서 해당 검사 스크립트의 새 정규식 assertion이 TypeScript 파서 오류(`TS1005: ')' expected`, line 119)를 발생시킴. 앱 런타임 코드 오류로 확인된 것은 아니며 테스트 스크립트 문법 오류임.
+- 후속 커밋 `a8f74eea`에서 복잡한 정규식을 단순 문자열 포함 검사로 교체해 문법 오류를 수정. 해당 커밋의 CI 재실행 결과는 아직 확인 전.
+- `b7e2056b`에서 TypeScript validation은 성공했으나 그 이후 추가한 회귀 검사 스크립트의 문법 오류로 `d6881b09` CI가 실패. 따라서 최신 코드 전체의 통과로 기록하지 않음.
+- Android APK workflow는 이전 SHA에서 취소/진행 중이었으며, 최신 커밋의 APK 성공으로 기록하지 않음.
+- 실제 Android 기기에서 검색 첫 실행, 검색 응답 시간, 지도 WebView mount/unmount 횟수는 아직 측정하지 않음.
+
+### 후속 필수 확인
+- [ ] 최신 커밋에서 TypeScript validation 통과
+- [ ] Kakao 검색 불변식/지도 생명주기 회귀 스크립트 통과
+- [ ] JSX raw-text, Expo Doctor, Supabase Edge Function 검사 통과
+- [ ] Android standalone APK 빌드 성공
+- [ ] 실기기에서 검색 버튼 1회 입력 시 즉시 검색되고 중복 실행되지 않는지 확인
+- [ ] 검색 화면 열기/닫기 및 검색 실행 중 Kakao WebView mount/unmount가 발생하지 않는지 실제 계측으로 확인
+- [ ] 기존 지도 이동, 학원 마커/상세창, 검색 결과 목록, 뒤로가기, 최근 검색 기능 회귀 확인
+- [ ] 실제 검색 지연을 단계별로 계측해 DB/Kakao/수업명/디렉터리 요청 중 병목 재확인
+
+
+
+## 2026-12-24 — 검색 첫 반응·이전 결과 잔상·뒤로가기 회귀 수정
+
+### 사용자 추가 요청
+- 검색 화면에서 검색 후 지도로 복귀했는데 첫 클릭에 아무 반응이 없는 듯 보이고, 검색창을 다시 열어 한 번 더 검색해야 결과가 나타나는 문제 점검.
+- 지도에서 먼저 검색한 뒤 새 검색을 하면 이전 검색 결과창이 먼저 올라오고, 재검색 후 뒤로가기가 검색창으로 복귀하지 않거나 앱 종료 안내로 빠지는 문제 점검.
+- 검색 반응성과 실제 검색 대기 시간을 함께 개선하고, 검색 흐름 전반을 확인.
+
+### 코드 점검 결과
+- `app/explore.tsx`의 검색 시작 시 이전 검색 결과 데이터는 초기화했지만, 기존 `StudioListSheet`를 닫지 않아 이전 검색 결과 시트가 화면에 남을 수 있었음.
+- 검색 화면에서 검색 요청을 시작한 뒤 즉시 `router.back()`하므로, 원격 검색 결과가 아직 도착하지 않은 동안 지도 화면에는 진행 상태가 표시되지 않아 첫 클릭이 무반응처럼 보일 수 있었음.
+- 검색 결과에서 Android 뒤로가기를 처리하는 코드가 실제 `/search` 경로로 돌아가지 않고 오래된 내부 `searchFocused` 오버레이 상태를 열도록 되어 있었음. 검색 결과가 여러 개이거나 선택 항목이 없으면 해당 분기를 타지 않고 앱 종료 안내로 넘어갈 수 있었음.
+
+### 변경 내용
+- `app/explore.tsx`: 새 검색을 시작할 때 기존 결과 시트를 즉시 닫도록 변경. 이전 검색 결과가 새 검색 로딩 중에 잔상으로 남는 것을 방지.
+- `app/explore.tsx`: 검색 결과 화면에서 Android 뒤로가기를 누르면 이전 결과/선택 상태를 닫고 실제 검색 화면(`/search`)으로 복귀하도록 변경. 결과가 여러 개이거나 아직 검색 중이어도 검색 화면 복귀 경로가 동작하도록 조건을 확장.
+- `app/explore.tsx`: 원격 검색이 진행되는 동안 지도 위에 `검색 중…` 표시를 노출해 첫 클릭이 무반응처럼 보이지 않도록 개선.
+- `scripts/check-kakao-search-invariants.cjs`: 이전 결과 시트 초기화, 실제 검색 화면으로의 뒤로가기 복귀, 지도 검색 진행 표시를 검사하는 회귀 assertion 추가.
+- KakaoMap/WebView 마운트 구조, 기존 검색 데이터 소스, 지도 좌표 미전송 정책은 변경하지 않음.
+
+### 검증 상태
+- 수정 전 기준 커밋 `f0d70c7e`의 TypeScript validation은 GitHub Actions에서 성공 확인.
+- 이번 수정 커밋: `83ec7e19` (뒤로가기/이전 시트 정리), `0da6b6e3` (검색 진행 표시), `5f04a567` (회귀 검사 추가).
+- 커밋 `83ec7e19`의 TypeScript CI에서 `StudioListSheetHandle`에 없는 `close()` 메서드를 호출한 오류 2건을 확인. 실제 공개 핸들 API는 `collapse()`이므로 커밋 `0929f174`에서 두 호출을 교체하고 회귀 assertion도 같은 API를 확인하도록 수정. 이 수정 이후 CI 재실행은 대기 중.
+- 위 수정 커밋에 대한 최신 CI, 회귀 스크립트 실행, Android APK 빌드 및 실기기 테스트는 아직 결과 확인 전. 성공으로 간주하지 않음.
+- 실기기에서 첫 검색 응답 시간, 검색 반복, 뒤로가기 2단계, 지도 WebView mount/unmount 계측은 여전히 필수.
+
+- 추가 진단: `app/explore.tsx`에 개발 빌드 전용 검색 단계 계측을 추가. DB 검색, Kakao 검색, 수업명 검색의 완료 시간과 결과 수, 최종 결과 준비 시간을 로그로 남기며 검색어 원문은 기록하지 않음. 실제 기기에서 느린 구간을 분리해 측정하기 위한 용도이며 운영 빌드에는 로그가 출력되지 않음.
+- 계측 추가 커밋: `6a3907b4`. 해당 커밋 CI 및 Android 빌드 검증은 대기 중.
+
+### 다음 검증 항목
+- [ ] 최신 커밋 TypeScript 및 전체 CI 성공
+- [ ] Kakao 검색 불변식 스크립트 성공
+- [ ] Android APK 빌드 성공
+- [ ] 첫 검색에서 지도 검색 진행 표시가 즉시 나타나고 결과가 1회 클릭으로 표시되는지 확인
+- [ ] 이전 검색 결과 시트가 새 검색 시작과 동시에 닫히는지 확인
+- [ ] 단일 결과/다중 결과/검색 중 상태에서 뒤로가기가 검색 화면으로 복귀하는지 확인
+- [ ] 검색 화면에서 뒤로가기를 한 번 더 눌렀을 때 지도에 정상 복귀하고 종료 안내가 잘못 뜨지 않는지 확인
+- [ ] 검색 화면 전환 중 Kakao WebView가 재마운트되지 않는지 실기기 계측
+
+
+
+## 2026-12-24 — 커뮤니티 글쓰기 버튼 높이 및 광고 빈 공간 개선
+
+### 사용자 요청 및 화면 확인
+- 커뮤니티 화면에서 글쓰기 버튼 높이가 여전히 과도하다는 피드백과 실제 기기 스크린샷 확인.
+- 광고가 처음에는 빈 공간으로 보이다가 늦게 나타나는 현상 개선 요청.
+
+### 원인
+- 글쓰기 버튼 스타일이 `height:48dp`로 유지되어 있었음. 사용자가 요청한 축소가 반영되지 않은 상태.
+- 커뮤니티 화면의 광고 래퍼가 광고 SDK 준비 전에도 `minHeight:54`와 세로 padding을 예약하고 있었음.
+- AdMob SDK는 UMP 동의 확인 및 SDK 초기화 이후 배너를 렌더링하며, 실제 광고 네트워크 응답도 비동기임. 기존 구조는 광고가 준비되기 전에도 빈 슬롯을 노출함.
+
+### 변경
+- `app/community.tsx`: 글쓰기 버튼 높이 48dp에서 40dp로 축소, 좌우 패딩/아이콘/폰트/그림자도 함께 줄임.
+- `app/community.tsx`: 광고 컴포넌트 외부의 고정 높이 래퍼를 제거.
+- `components/AdMobBanner.tsx`: 광고 준비 전 BannerAd를 absolute/투명 상태로 로드하고, `onAdLoaded` 이후에만 정상 레이아웃으로 표시하도록 변경. 광고 로드 전에는 화면 하단에 빈 슬롯을 예약하지 않음.
+- 광고 동의 수집과 SDK 초기화 순서는 변경하지 않음. 광고 SDK/네트워크 자체의 최초 응답 지연을 제거한 것은 아니며, 사용자가 보는 빈 공간 문제를 줄이는 변경임.
+
+### 검증
+- 코드 변경 직후 TypeScript/Android CI 결과 대기 중.
+- 실기기에서 광고 첫 로드 및 재진입, 광고 실패/재시도, 배너 높이/하단 탭바 겹침 여부는 아직 확인 전.
+
+
+## 2026-12-24 — 검색 요청 전달 재설계 및 커뮤니티 광고 겹침 수정
+
+### 사용자 요청
+- 글쓰기 버튼과 광고가 겹치는 문제.
+- 검색이 여전히 두 번 눌러야 실행되는 문제.
+- 특히 지도 검색 오버레이에서 검색할 때 앱이 멈추는 현상.
+- 기존 기능은 유지하면서 검색 흐름을 재설계하고, 지도/WebView 마운트·언마운트 방지와 검색 속도 최적화를 계속 준수.
+
+### 추가 코드 진단
+- 검색 화면은 `DeviceEventEmitter.emit()`을 호출한 직후 `router.back()`을 실행하고, 지도 화면은 같은 이벤트를 즉시 구독하는 구조. 화면 전환/포커스 생명주기와 요청 전달이 분리되어 있어 요청 시점을 안정적으로 보장하지 못함.
+- 검색 결과 생성 과정은 로컬 인덱스, 지역 후보 계산, Supabase, Kakao, 수업명 검색을 조합. 일부 경로에서 여러 원격 검색을 동시에 시작하고 Kakao 응답까지 기다릴 수 있어 첫 결과가 늦어질 수 있음.
+- 커뮤니티 FAB는 하단 100dp, 적응형 광고는 하단 4dp에 배치. 배너 높이(기기별 adaptive size)를 고려하지 않아 두 영역이 실제로 겹칠 수 있는 좌표 구조였음.
+
+### 이번 변경
+- 신규 `lib/searchRequestQueue.ts`: 화면 전환 중 검색 요청을 메모리에 보관하고 한 번만 소비하는 단일 요청 큐 추가. AsyncStorage/네트워크를 기다리지 않음.
+- `app/search.tsx`: 이벤트를 먼저 발행하고 즉시 뒤로 가던 방식 제거. 검색 요청을 큐에 기록한 뒤 지도 화면으로 복귀.
+- `app/explore.tsx`: 지도 화면이 다시 포커스를 얻었을 때 큐를 한 번만 소비해 검색을 실행하도록 변경. 지도/WebView 컴포넌트 트리는 변경하지 않음.
+- `app/community.tsx`: 글쓰기 버튼 위치를 하단 100dp에서 140dp로 이동해 adaptive banner와 간격 확보. 버튼 크기 40dp는 유지.
+- `scripts/check-kakao-search-invariants.cjs`: 검색 큐의 기록/단일 소비, 기존 이벤트 방식 제거, 지도 마운트 위치, FAB/광고 간격 검사를 추가.
+
+### 검증 상태
+- 코드 변경 및 정적 회귀 검사 조건 추가 완료.
+- GitHub Actions TypeScript 및 Android APK 빌드 결과 확인 전.
+- 실제 Android 기기에서 1회 검색, 오버레이 연속 검색, 지도/WebView mount/unmount, 광고 로드 후 FAB 간격을 아직 검증하지 않음.
+- 검색 지연의 각 단계(DB/Kakao/수업명/로컬 처리) 실제 기기 측정도 아직 필요. 현 단계에서 검색 속도 개선이 완료됐다고 판단하지 않음.
+
+### 다음 작업
+- [ ] TypeScript 및 회귀 스크립트 실제 실행 성공 확인
+- [ ] Android APK 빌드 성공 확인
+- [ ] 검색 실행을 로컬 우선 → DB 결과 즉시 표시 → Kakao/수업명 보완으로 단순화하되 검색 범위와 결과 누락 여부를 검증
+- [ ] 오버레이 검색 중 동기 연산 및 불필요한 상태 갱신 프로파일링
+- [ ] 지도 WebView mount/unmount 및 재로딩 여부 계측
+- [ ] 광고 로드/실패/재진입 후 글쓰기 버튼과 겹치지 않는지 실기기 확인
+
+
+## 2026-12-24 — CI 실패 원인 확인 및 회귀 스크립트 수정
+
+- 최신 TypeScript CI(`45ef9547`, run `51555320430`) 실패 로그 확인.
+- 실패 단계는 `npx tsc --noEmit`; 앱 검색 코드가 아니라 `scripts/check-kakao-search-invariants.cjs:135`에서 잘못 삽입된 문자 리터럴 `\\n\\n` 및 정규식 이스케이프 때문에 TS1127 Invalid character가 발생.
+- 해당 줄을 별도 `communitySource` 변수와 단순 문자열 `includes()` assertion으로 교체해 파서 오류 원인을 제거.
+- 수정 커밋: `655cd7df`.
+- 수정 커밋 CI 재실행 결과는 아직 대기 중. TypeScript/회귀 검사/Android APK 성공으로 간주하지 않음.
+
+
+## 2026-12-24 — 검색 Flow 응답성 개선 작업
+
+### 사용자 요청
+- 검색 Flow와 검색 속도 최적화를 모두 마친 뒤 종합 점검.
+- 검색 1회 실행, 오버레이 과부하 방지, 기존 기능 유지, KakaoMap/WebView 재마운트 방지를 필수 조건으로 유지.
+
+### 구조 재점검
+- 검색 제출 직후 `submitSearch`가 실행되며 로컬 인덱스 필터링, 지역 주소 그룹화, Supabase/Kakao/수업명 요청을 시작함. 이 시점이 검색 화면 pop/키보드 dismiss 및 지도 화면 전환 애니메이션과 겹칠 수 있었음.
+- 특히 지역 검색 분기는 로컬 학원 전체의 주소를 동기 순회·그룹화하므로 화면 전환과 같은 프레임 구간에 실행되면 저사양/중급 Android에서 UI 정체를 유발할 수 있음.
+- 지도/WebView는 계속 mapWrap 안에 상시 렌더링되고 map-only UI 조건문 바깥에 유지됨.
+
+### 이번 구현
+- `app/explore.tsx`: React Native `InteractionManager.runAfterInteractions`를 사용해 화면 전환/키보드 dismiss 상호작용이 끝난 뒤 로컬 검색 인덱스 처리와 원격 요청을 시작하도록 변경. 새 검색 요청이 그 전에 들어오면 requestId 검사로 이전 작업을 중단.
+- `scripts/check-kakao-search-invariants.cjs`: 검색이 interaction 이후 시작되는지, 오래된 요청이 새 요청 결과를 덮어쓰지 않는지 검사 추가.
+- 검색 데이터 소스, 지역 검색, 수업명 검색, Kakao 실시간 보완 검색, 좌표 미전송 정책 및 KakaoMap 마운트 위치는 변경하지 않음.
+
+### 검증 상태
+- 코드 반영 커밋: `c73f0d27` (interaction 이후 검색 작업), `4f4715fa` (회귀 assertion).
+- GitHub Actions TypeScript/회귀 검사/Android APK 빌드 결과 확인 대기 중.
+- 이 변경은 화면 전환 중 동기 작업이 겹치는 것을 줄이는 응답성 개선이며, 실제 검색 API 지연 자체를 단축했다고 간주하지 않음.
+- Android 실기기에서 첫 검색, 반복 검색, 오버레이 연속 검색, 검색별 latency, KakaoMap/WebView mount/unmount는 아직 검증 전.
+
+
+**마지막 갱신:** 2026-12-24
+
+
+## 2026-12-24 CI 실패 수정 — InteractionManager 타입 제거
+- 요청: 사용자가 최신 CI 실패를 확인하고 원인 수정 요청.
+- 원인: `app/explore.tsx`에서 React Native의 `InteractionManager`를 import하고 `runAfterInteractions`를 호출했으나, 현재 프로젝트 React Native 0.88.2 타입 정의에 해당 export가 없어 TypeScript 오류(TS2305) 발생.
+- 수정 파일: `app/explore.tsx`.
+- 변경: `InteractionManager` import/호출 제거. 검색 작업 전 UI 프레임을 양보하도록 `requestAnimationFrame(() => setTimeout(resolve, 0))` 기반 비동기 yield로 대체. 검색 요청 ID 검사는 yield 직후 그대로 유지.
+- 실패한 CI: TypeScript validation run 51558840338, commit cfc0a234a756bd50548c8f3a4dbb3f671a81a55b. 실패 단계는 `npx tsc --noEmit`; 오류는 `app/explore.tsx(30,65)`의 TS2305.
+- 수정 커밋: 392c2a4b9564a6912ec7b23418b4743e188706ce.
+- 검증 상태: 수정 후 CI 재실행 결과 미확인. RN 런타임/실기기에서 프레임 yield 및 검색 응답성 검증도 미완료.
+
+
+## 2026-12-24 전체 변경사항 의존성 점검 — 검색 handoff 및 회귀검사 정합성
+- 요청: 개별 CI 오류를 땜질하지 말고 브랜치 전반을 점검해 구조적 문제를 확인·수정할 것.
+- 점검 범위: main 대비 브랜치 변경 파일(검색/지도/광고/커뮤니티/Expo 설정/CI/의존성), 검색 요청 handoff, WebView 안정성 검사, 광고 배너·FAB 배치, 검색 데이터 소스 합류.
+- 확인된 문제 A: `lib/searchRequestQueue.ts`의 정규식이 `/\\\\s+/g` 형태로 저장되어 공백 문자가 아닌 문자 조합을 검사함. 검색 입력에 연속 공백이 있을 때 정규화가 동작하지 않을 수 있음.
+- 수정 A: 실제 공백 정규식 `/\\s+/g`로 수정. 커밋 `6d5f36c09deba2ed17e2195fbc5072c5333c940a`.
+- 확인된 문제 B: 검색 불변조건 스크립트가 제거된 `InteractionManager.runAfterInteractions`를 여전히 필수로 검사해, TypeScript 수정 후에도 회귀검사가 실패할 예정이었음.
+- 수정 B: UI 프레임 양보 방식(`requestAnimationFrame` + 다음 tick)을 검사하도록 갱신하고 검색 요청 공백 정규화 검사 추가. 커밋 `3864091413045f6d93854ac1be39a3973dc8d313`.
+- 추가 관찰/미해결: 광고 배너는 loaded 전 absolute+opacity 0으로 렌더되어 실제 높이를 레이아웃에 예약하지 않으며, 커뮤니티 FAB는 고정 bottom 140dp. 기기별 adaptive banner 높이·safe-area와 실제 겹침을 보장하지 못하므로 레이아웃 설계를 별도로 수정해야 함.
+- 추가 관찰/미해결: 검색 데이터 소스는 DB 결과 우선 표시와 Kakao/class 보강 구조이나, 지역 검색 후보가 현재 로드된 배열에 의존할 수 있음. 데이터 디렉터리 초기화·검색 요청 경쟁·중복 호출을 더 추적해야 함.
+- 검증 상태: 코드 구조 점검에서 발견한 문제 수정. 해당 변경의 CI, 로컬 타입 검사, 검색 불변조건, Android 빌드/에뮬레이터 및 실제 기기 테스트는 아직 완료되지 않음. 통과로 간주하지 않는다.
+
+
+## 2026-12-24 검색 요청 큐 런타임 회귀검사 강화
+- 전체 점검 중 정적 소스 문자열 비교만으로는 검색 큐의 실제 동작을 충분히 보장하지 못한다고 판단.
+- `scripts/check-kakao-search-invariants.cjs`에서 `lib/searchRequestQueue.ts`를 TypeScript transpile 후 실제 실행하도록 변경.
+- 검증 항목: 연속 공백 정규화, 요청 ID 발급, 요청 1회 소비, 두 번째 소비 시 null, 공백 입력 거부.
+- 수정 커밋: `f22fc808b249cfb60a46764e4458a9a581d56764`.
+- 이전 커밋 `4c1d3996` 기준 CI 전체 성공: TypeScript, Kakao 경계 불변조건, RN raw text, Expo Doctor, Supabase Edge Function Deno check 모두 통과. 단, 이번 런타임 검사 추가 커밋은 새 CI 확인 전.
+
+
+## 2026-12-24 — 검색 다중 탭·뒤로가기 초기화·현 지도 검색 렉·광고 버튼 위치 통합 수정
+- 사용자 재현 증상: 검색 버튼을 2~3회 눌러야 실행, 결과에서 두 번 뒤로가기 후 검색어가 남는 경우, 현 지도 검색 직후 오버레이 검색 시 심한 정체, 글쓰기 버튼이 광고보다 과도하게 위에 위치.
+- 검색 요청 전달: `app/search.tsx`에서 요청 큐 기록 직후 `balletmate:submit-search` 이벤트를 동기 발행. `app/explore.tsx`는 이벤트를 즉시 수신해 큐를 한 번 소비하고 다음 프레임에 검색을 실행. 기존 포커스 복귀 소비는 이벤트 전달 누락 시 fallback으로 유지.
+- 뒤로가기 초기화: Search 화면의 navigation `beforeRemove`에서 사용자가 직접 닫는 경우에만 닫힘 이벤트 발행. 검색 제출로 pop되는 경우는 제외. Explore는 `closeSearchOverlay`를 실행해 검색어/오버레이 결과/요청 상태를 초기화.
+- 현 지도 검색과 텍스트 검색의 경합 차단: 새 텍스트 검색은 진행 중 viewport 검색 ID를 무효화하고, 새 viewport 검색은 진행 중 텍스트/수업명 검색 ID를 무효화. viewport 검색 중복 호출도 조기 차단.
+- WebView 부하 제한: 지도 마커 전달을 최대 120개로 제한하되 검색 결과 리스트의 전체 데이터는 유지. 대량 marker JSON 전달과 Kakao WebView 업데이트로 인한 UI 정체를 줄이기 위한 조치.
+- 광고/FAB: `AdMobBanner`가 실제 렌더된 adaptive banner 높이를 `onLayout`으로 보고. 커뮤니티 글쓰기 버튼의 bottom을 `bannerHeight + 12dp`로 계산해 배너 바로 위 8dp 간격으로 배치. 기존 임의 140dp 고정값 제거.
+- 회귀 검사: 검색 handoff 이벤트, beforeRemove 초기화, 검색/현지도 검색 상호 취소, 지도 마커 상한, 실제 배너 높이 기반 FAB 위치를 정적 검사에 추가.
+- 주의: 코드/정적 검사만으로 실제 기기 탭 응답, 검색 체감 속도, adaptive banner 실제 높이의 화면 배치는 확정하지 않음. CI와 Android 빌드 확인 후 기기 검증이 필요.
+
+- 추가 CI 수정: Expo Router의 `useNavigation` 타입이 현재 루트 navigator 이벤트 맵에서 `beforeRemove`를 노출하지 않아 TS2345 발생. 런타임 이벤트 이름은 유지하고 해당 navigation 객체에 한해 listener 등록부를 좁게 캐스팅해 타입 오류를 제거. 커밋 `2a6b05c9`. 해당 커밋 CI 재검증 대기.
+
+- 추가 회귀 스크립트 보정: 실제 코드의 타입 단언 `(navigation as any).addListener(...)`와 assertion의 검색 문자열이 불일치해 정적 검사만 실패. 런타임 구현 변경 없이 `addListener("beforeRemove"`를 기준으로 검사하도록 수정. CI에서 Kakao/검색 ranking/엄격 검색 테스트는 통과한 뒤 해당 assertion에서 실패한 로그 확인. 커밋 `38951576`.
+
+
+## 2026-12-24 — 검색 화면 전환 경쟁 조건 제거
+- 원인 확인: 검색 제출 직후 Search 화면이 `DeviceEventEmitter`를 동기 발행하고 Explore가 즉시 큐를 소비한 뒤 다음 프레임에 검색을 시작했다. 이 시점은 `router.back()`의 화면 전환 및 Explore 포커스 복귀 완료를 보장하지 않는다. 포커스 기반 큐 소비도 동시에 유지되어 전달 경로가 두 개로 중복되어 있었다.
+- 수정: 검색 화면은 요청 큐에 검색어를 동기 저장한 뒤 `router.back()`만 수행한다. Explore는 기존 `useFocusEffect`에서 포커스가 실제 복귀한 뒤 큐를 한 번 소비하고 검색을 시작한다. 조기 이벤트 경로를 제거해 화면 전환과 검색 실행의 순서를 단일화했다.
+- 추가 수정: Search 화면이 Stack에서 재사용될 때 이전 검색어 및 `submittingRef` 잠금이 남지 않도록 화면 포커스 때 초기화한다. `initialQuery`가 없으면 검색어도 명시적으로 빈 문자열로 초기화한다.
+- Supabase 검색 함수, 좌표 미전송 정책, 검색 RPC 인자, Kakao 보조 검색, 수업명 검색, 지도 WebView 생명주기, 검색 결과 표시 로직은 변경하지 않았다.
+- 회귀 검사: 즉시 이벤트 발행/수신이 존재하지 않고, 검색 큐 기록 후 뒤로 이동하며, Explore 포커스 시점에만 큐를 소비하는지 검사하도록 갱신.
+- 검증 대기: TypeScript/정적 회귀검사/Android 빌드 CI 실행 후 결과 확인. 실제 단말에서 키보드 제출, 검색 버튼, 최근 검색, 뒤로가기 재진입을 포함한 반복 테스트 필요.
+
+
+## 2026-12-24 — 검색 전달·뒤로가기·현 지도 검색 경합 재수정
+- 실사용 회귀 확인: 12/24 인메모리 큐 + Explore 포커스 전달로 바꾼 뒤에도 1회 검색 실행이 보장되지 않았고, native-stack의 `beforeRemove` 이벤트에 의존한 오버레이 초기화도 Android 뒤로가기에서 동작하지 않을 수 있었음.
+- 검색 전달을 기존 정상 동작 이력이 있는 AsyncStorage pending-query handoff로 복원. 검색 화면은 pending query 저장 완료 후 pop, Explore는 focus 복귀 후 80ms 뒤 한 번만 소비·실행. 최근 검색 저장은 검색 전달과 분리해 비동기로 처리.
+- Android 뒤로가기는 Search 화면에서 `BackHandler`로 직접 처리하고, 헤더 뒤로가기도 동일한 닫기 함수 사용. 닫기 시 Explore 초기화 이벤트를 명시적으로 발행. native-stack `beforeRemove`에만 의존하지 않음.
+- 검색 결과에서 오버레이 복귀 시 `autoFocus:false`로 열어 키보드가 다음 뒤로가기 입력을 가로채지 않게 함. 지도에서 처음 오버레이를 열 때만 자동 포커스.
+- 현 지도 검색이 전체 디렉터리를 읽는 중에는 텍스트 검색도 기존 `loadAcademyDirectory` 단일 진행 요청을 재사용하고, 별도 DB/Kakao 검색을 동시에 시작하지 않도록 복원.
+- 좌표 미전송 정책, Supabase RPC 인자, 검색 결과 정합성, Kakao 보조 검색, 지도 WebView 마운트 구조는 유지.
+- 검증 대기: 새 CI TypeScript/검색 회귀/Android APK. Android GitHub-hosted emulator smoke test는 이전 실행에서 에뮬레이터 자체가 부팅되지 않아 실패했으며 앱 크래시 실패로 해석하지 않음.
+
+
+## 2026-12-24 — 검색 흐름 단순화 (중복 전체조회 제거)
+- 원인: 현 지도 검색이 전체 디렉터리를 조회하는 동안 텍스트 검색도 `loadAcademyDirectory()`를 다시 호출했다. 해당 함수는 요청 ID를 매번 증가시키므로 기존 조회를 재사용하지 않고 무효화하며 중복 전체조회까지 시작했다.
+- 수정: 텍스트 검색에서 전체 디렉터리 조회를 시작하거나 기다리는 코드를 제거. 로컬 인덱스가 준비돼 있으면 즉시 활용하고, 아니면 Supabase 이름 검색과 Kakao 보조 검색으로 진행. 현 지도 검색의 전체 데이터 로딩과 독립 실행.
+- 검색 화면 전달은 AsyncStorage 왕복을 제거하고 메모리 큐에 동기 저장한 뒤 즉시 뒤로 이동. Explore 포커스 복귀 후 다음 UI 프레임에 한 번 소비·실행. 최근 검색 저장은 비동기 부가 작업으로 분리.
+- 검색 화면을 새로 열 때 `initialQuery`에 빈 문자열을 명시해 이전 라우트 파라미터가 재사용되는 경우를 차단.
+- 회귀검사: 검색 전달이 디스크 I/O를 기다리지 않는지, 요청 큐가 포커스 복귀 후 한 번 소비되는지, 텍스트 검색 경로에서 전체 디렉터리 로더를 호출하지 않는지, 새 검색 화면 진입 시 빈 초기값을 전달하는지 검사.
+- 기존 Supabase 좌표 미전송, 검색 정확도 필터링, 지도 WebView 마운트 및 현 지도 검색 로컬 필터링은 유지.
+
+
+## 2026-12-24 — 검색을 기존 Explore 모달 단일 흐름으로 복원
+- 구조 원인: Explore 내부에 기존 검색 모달과 전체 검색 UI가 남아 있는 상태에서 진입/복귀만 별도 `/search` 라우트로 전환되어 두 화면 사이의 큐·AsyncStorage·포커스 전달이 추가돼 있었다.
+- 수정: 검색 진입을 기존 Explore 모달로 복원. 검색 버튼/최근 검색/키보드 제출 모두 같은 화면의 `submitSearch`를 직접 호출하므로 라우트 전환이나 저장소 왕복 없이 1회 실행.
+- 결과에서 뒤로가기하면 동일 모달과 검색어를 복원하되 자동 포커스를 끔. 따라서 다음 Android 뒤로가기가 키보드만 닫는 대신 모달을 닫고 검색어/결과를 초기화.
+- 현 지도 검색 중 텍스트 검색은 전체 디렉터리 조회를 호출하거나 기다리지 않음. 지도 검색 요청은 자체 로컬 필터링 흐름을 유지.
+- 중복 구현 제거: Explore의 검색 라우트 handoff 및 메모리 큐 연결 제거. 검색 모달 UI/검색 로직은 Explore 한 곳만 사용.
+- 회귀검사: 라우트 handoff 부재, 직접 모달 진입, 결과 복귀 시 키보드 비노출, 모달 닫기 시 검색어/결과 초기화, 현 지도 디렉터리 조회와 텍스트 검색의 독립성을 검사.
+
+
+## 2026-12-24 — 검색 응답 지연 분석 및 비차단 보완
+- Supabase 운영 로그: `search_studios` RPC 호출은 관측 구간에서 평균 약 34~56ms(최대 210ms인 일반 호출 집계, 별도 집계에 2.53초 이상치 1건), 직접 실행계획 테스트는 약 17~71ms. 활성 학원명/주소/지역 trigram 인덱스 3개가 실제 DB에 존재.
+- Kakao Edge Function 운영 로그는 관측된 실행시간 약 100~753ms. 따라서 Kakao만이 원인이라고 단정할 수 없고, 데이터베이스 기본 검색도 대체로 빠름.
+- 기존 코드에서 DB에 이름 매칭이 없으면 Kakao 응답을 `await`한 뒤에야 클래스명 결과 처리 및 최종 UI 처리가 이어지는 직렬 대기 구간을 확인.
+- 수정: DB에 매칭이 없을 때 Kakao와 클래스명 보조 검색을 독립 비동기로 처리. 먼저 도착한 쪽 결과를 즉시 화면에 반영하고, 다른 결과는 나중에 추가. 지역 검색은 외부 Kakao 요청을 기다리지 않고 즉시 지도 이동.
+- 동일 Kakao 검색어는 앱 메모리에서 5분 캐시, 최대 100개. 좌표 제거 및 Kakao 결과의 리스트 전용 규칙은 유지.
+- 검색 오버레이 광고는 검색창/버튼과 겹치지 않게 하단 safe-area에 고정하고 콘텐츠 하단 여백 확보.
+- 회귀검사: Kakao await 부재, 두 보조 검색의 독립 처리, 동일 검색어 캐시, 하단 광고 위치, 지도 검색·좌표 정책 유지.
+
+
+## 2026-12-26 — 검색 상세창 열림·검색어 초기화 지연 제거
+
+### 사용자 요청
+- 첨부한 실기기 로그를 분석해 검색 동작의 병목을 개선.
+- 검색했을 때 학원 상세창이 바로 뜨지 않고 지연되는 문제 최적화.
+- 뒤로가기를 두 번 눌러 지도로 돌아왔을 때 검색어가 늦게 초기화되는 문제 최적화.
+- 추가 요청: 이 요청사항을 히스토리에 기록하고 로직을 지켜서 작업.
+
+### 원인 분석
+- 로그 기준 검색 제출부터 상세 첫 표시까지 약 3.7초, 검색창 닫기부터 정리 완료까지 약 2.0초. 로컬 검색 자체는 24ms.
+- JS 스레드가 약 1.8초씩 세 번 멈춤: 상세 열기 전 1.80초, 상세 표시 전 1.79초, 검색 닫기 정리 1.83초.
+- 지도에서는 쓰지 않는 목록 화면용 `directoryResults`가 검색 상태가 바뀔 때마다 1,946개 학원을 다시 필터링했고, 행마다 호출한 `toLocaleLowerCase("ko-KR")`가 느렸음(색인 생성 1회 916ms).
+- 함수별 프로파일이 아니라 로그 시점과 코드를 대조한 결론임.
+
+### 변경 내용
+- `app/explore.tsx`: `directoryResults`는 목록 화면에서만 계산.
+- `app/explore.tsx`: 이미 지도에 있을 때 단일 결과는 프레임 대기 없이 상세를 엶. 다른 화면에서 온 경우 기존처럼 지도 전환 후 엶.
+- `app/explore.tsx`: 검색창을 닫는 즉시 검색어를 비우고, 결과·마커 정리는 180ms 대기 대신 다음 프레임에 실행.
+- `app/explore.tsx`: 수업명 검색 결과가 비어 있으면 상태를 다시 쓰지 않음.
+- `lib/studios.ts`, `lib/class-search.ts`: 검색 정규화를 로케일 조회 없는 동일 결과의 함수로 통합.
+
+### 유지한 기존 로직 (코드 대조)
+- 결과에서 첫 뒤로가기는 검색창·검색어 복원, 다음 뒤로가기는 지도 복귀 및 검색어·결과·마커 정리. 최근 검색 기록은 보존.
+- 검색 일치 조건, 결과 순위, 최대 10개 제한, 여러 결과일 때 목록 시트를 여는 흐름.
+- 지난 검색 요청 무효화, Kakao 지도 WebView 상시 마운트, 검색 좌표 미전송.
+- DB·RPC·Edge Function·화면 디자인은 변경하지 않음.
+
+### 검사 결과
+- 로컬에서 `npm run typecheck`(TypeScript, JSX raw-text)와 `scripts/check-kakao-search-invariants.cjs` 통과.
+- 회귀 검사 추가: 정규화 결과 동일성(BMP 전체 문자), 지도 화면에서 전체 필터링 부재, 닫기 시 검색어 즉시 초기화, 지도에서 단일 결과 즉시 열기.
+- APK 빌드와 실기기 테스트는 아직 수행하지 않음.
+
+### 롤백 방법
+- PR #43의 커밋을 `git revert`. DB·설정 변경이 없어 코드만 되돌리면 됨.
+
+### 후속 필수 확인
+- [ ] Android standalone APK 빌드 성공
+- [ ] 실기기 로그에서 `detail-first-frame`, `overlay-close-cleanup-committed` 시간을 이전 값과 비교
+- [ ] 실기기에서 단일/여러 결과 검색, 두 단계 뒤로가기, 최근 검색, 필터, 현 지도에서 검색 회귀 확인

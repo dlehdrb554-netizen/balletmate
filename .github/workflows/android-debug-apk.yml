@@ -5,12 +5,14 @@ on:
   push:
     branches:
       - main
+      - chore/expo-sdk58-admob-android
     paths:
       - ".github/workflows/android-debug-apk.yml"
       - "app/**"
       - "components/**"
       - "lib/**"
       - "scripts/**"
+      - "plugins/**"
       - "assets/**"
       - "app.json"
       - "package.json"
@@ -18,14 +20,14 @@ on:
 
 concurrency:
   group: balletmate-android-apk-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
 
 jobs:
   build-android:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/chore/expo-sdk58-admob-android'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -35,13 +37,30 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.13.0
 
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Install Ninja 1.12.1 for Reanimated 4
+        run: |
+          set -Eeuo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdkmanager"
+          set +o pipefail
+          yes | "$sdkmanager" --licenses >/dev/null
+          set -o pipefail
+          "$sdkmanager" "cmake;3.31.1"
+          ninja_dir="$ANDROID_HOME/cmake/3.31.1/bin"
+          curl -fsSL https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-linux.zip -o /tmp/ninja-linux.zip
+          mkdir -p /tmp/ninja-1.12.1
+          unzip -oq /tmp/ninja-linux.zip -d /tmp/ninja-1.12.1
+          install -m 0755 /tmp/ninja-1.12.1/ninja "$ninja_dir/ninja"
+          test "$("$ninja_dir/ninja" --version)" = "1.12.1"
+          "$ninja_dir/ninja" --version
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
@@ -70,6 +89,38 @@ jobs:
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
         run: npx expo prebuild --platform android --non-interactive
 
+      - name: Diagnose WorkManager and Room dependency resolution
+        working-directory: android
+        run: |
+          set -Eeuo pipefail
+          ./gradlew :app:dependencyInsight --configuration releaseRuntimeClasspath --dependency androidx.work:work-runtime | tee /tmp/workmanager-dependency.txt
+          ./gradlew :app:dependencyInsight --configuration releaseRuntimeClasspath --dependency androidx.room:room-runtime | tee /tmp/room-dependency.txt
+          ./gradlew :app:dependencyInsight --configuration releaseRuntimeClasspath --dependency androidx.startup:startup-runtime
+          grep -q 'androidx.work:work-runtime:2.12.0' /tmp/workmanager-dependency.txt
+          grep -q 'androidx.room:room-runtime:2.7.0' /tmp/room-dependency.txt
+          echo "Verified WorkManager 2.12.0 and Room 2.7.0 are selected."
+
+      - name: Verify AdMob app ID and UMP R8 rule
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const manifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
+          const proguard = fs.readFileSync('android/app/proguard-rules.pro', 'utf8');
+          const checks = [
+            ['AdMob Android App ID', manifest.includes('com.google.android.gms.ads.APPLICATION_ID') && manifest.includes('ca-app-pub-4000598976361530~3008750095')],
+            ['Delayed AdMob measurement', manifest.includes('com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT')],
+            ['UMP R8 keep rule', proguard.includes('-keep class com.google.android.gms.internal.consent_sdk.** { *; }')],
+          ];
+          for (const [label, passed] of checks) {
+            if (!passed) {
+              console.error(`Missing native config: ${label}`);
+              process.exitCode = 1;
+            } else {
+              console.log(`Verified: ${label}`);
+            }
+          }
+          NODE
+
       - name: Verify Kakao key is embedded without printing it
         run: |
           npx expo config --type public --json > expo-config.json
@@ -79,10 +130,13 @@ jobs:
         working-directory: android
         run: |
           sed -i '/^org.gradle.jvmargs=/d' gradle.properties
+          printf '\n' >> gradle.properties
           cat >> gradle.properties <<'EOF'
           org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8
           org.gradle.workers.max=2
           org.gradle.parallel=false
+          # CI smoke APK only: 64-bit phone and x86_64 emulator targets.
+          reactNativeArchitectures=arm64-v8a,x86_64
           EOF
 
       - name: Build standalone release APK
@@ -90,13 +144,16 @@ jobs:
         env:
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          CMAKE_VERSION: "3.31.1"
         run: ./gradlew assembleRelease --no-daemon --stacktrace --info
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: balletmate-android-standalone
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error
           retention-days: 30
 
