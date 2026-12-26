@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { toSearchLowerCase } from "./studios";
 
 export type ClassSearchFilters = {
   audiences?: Array<"adult" | "kids">;
@@ -20,7 +21,7 @@ const nameInFlight = new Map<string, Promise<string[]>>();
 
 export async function searchStudioIdsByClassName(query: string): Promise<string[]> {
   if (!supabase) return [];
-  const normalized = query.trim().toLocaleLowerCase("ko-KR");
+  const normalized = toSearchLowerCase(query.trim());
   if (normalized.length < 2) return [];
   const cached = nameCache.get(normalized);
   if (cached && Date.now() - cached.savedAt < CACHE_MS) {
@@ -52,7 +53,7 @@ export async function searchStudioIdsByClassName(query: string): Promise<string[
     }
     const filterStartedAt=Date.now();
     const studioIds = [...new Set<string>((data || [])
-      .filter((row: any) => String(row.title || "").toLocaleLowerCase("ko-KR").includes(normalized))
+      .filter((row: any) => toSearchLowerCase(String(row.title || "")).includes(normalized))
       .map((row: any) => row.studio_id)
       .filter((id: any): id is string => typeof id === "string"))];
     nameCache.set(normalized, { savedAt: Date.now(), studioIds });
