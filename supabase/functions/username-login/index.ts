@@ -30,7 +30,6 @@ function getClientAddress(req: Request): string {
   // Supabase's edge proxy supplies these headers. Prefer the proxy-populated
   // address and use the final forwarded hop as a fallback.
   return req.headers.get("cf-connecting-ip")?.trim()
-    || req.headers.get("x-real-ip")?.trim()
     || req.headers.get("x-forwarded-for")?.split(",").map((value) => value.trim()).filter(Boolean).at(-1)
     || "";
 }
