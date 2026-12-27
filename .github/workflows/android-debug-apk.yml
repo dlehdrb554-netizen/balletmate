@@ -107,7 +107,7 @@ jobs:
           const manifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
           const proguard = fs.readFileSync('android/app/proguard-rules.pro', 'utf8');
           const checks = [
-            ['AdMob Android App ID', manifest.includes('com.google.android.gms.ads.APPLICATION_ID') && manifest.includes('ca-app-pub-4000598976361530~3008750095')],
+            ['AdMob Android App ID', manifest.includes('com.google.android.gms.ads.APPLICATION_ID') && manifest.includes('ca-app-pub-3260761655971004~8643132412')],
             ['Delayed AdMob measurement', manifest.includes('com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT')],
             ['UMP R8 keep rule', proguard.includes('-keep class com.google.android.gms.internal.consent_sdk.** { *; }')],
           ];
