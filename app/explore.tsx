@@ -1669,7 +1669,7 @@ export default function Home() {
   syncLocationPermissionRef.current=syncLocationPermission;
   useEffect(()=>{
     let active=true;
-    void AsyncStorage.getItem("balletmate.locationDisclosureAccepted.v3").then(value=>{
+    void AsyncStorage.getItem("balletmate.locationDisclosureAccepted.v4").then(value=>{
       if(!active||value!=="1")return;
       locationDisclosureAcceptedRef.current=true;
       void syncLocationPermissionRef.current?.(false).catch(error=>console.warn("Location permission refresh failed:",error));
@@ -1843,7 +1843,6 @@ export default function Home() {
       if(requestId===locationRequestId.current)setLocationLoading(false);
     }
   };
-  // Location permissions and GPS are requested only after the user taps the location button.
   useEffect(()=>{AsyncStorage.getItem("balletmate.favorites.v1").then(ids=>{let savedIds:string[]=[];if(ids){const parsed=JSON.parse(ids);if(Array.isArray(parsed))savedIds=[...new Set(parsed.filter(x=>typeof x==="string"))];}guestFavoritesRef.current={ids:savedIds,studios:[]};setFavoriteIds(savedIds);setFavoriteStudios([]);}).catch(()=>{}).finally(()=>{AsyncStorage.removeItem("balletmate.favoriteStudios.v1").catch(()=>{});setFavoritesReady(true);});},[]);
   useEffect(()=>{if(favoritesReady){AsyncStorage.setItem("balletmate.favorites.v1",JSON.stringify(favoriteIds)).catch(()=>{});AsyncStorage.removeItem("balletmate.favoriteStudios.v1").catch(()=>{});}},[favoriteIds,favoriteStudios,favoritesReady]);
   useEffect(()=>{
@@ -2751,15 +2750,15 @@ export default function Home() {
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom:8}}>
             <View style={{padding:13,borderRadius:13,backgroundColor:isDark?"#30283D":"#F7F3FF",marginTop:8}}>
               <Text style={{fontSize:12,fontWeight:"700",color:isDark?"#E0D1FF":COLORS.purple,marginBottom:5}}>위치정보 이용 목적</Text>
-              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>현재 위치를 발레메이트 지도에 표시하고 주변 발레학원을 찾는 데 사용합니다. 위치 확인은 사용자가 GPS 버튼을 실행할 때 진행됩니다.</Text>
+              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>현재 위치를 발레메이트 지도에 표시하고 주변 발레학원을 찾는 데 사용합니다. 동의하고 위치 권한을 허용하면 앱을 켜거나 앱으로 돌아올 때, 현재 위치 버튼을 누를 때 위치를 확인합니다. 기기 설정에서 위치 권한을 끄면 언제든지 중단할 수 있습니다.</Text>
             </View>
             <View style={{padding:13,borderRadius:13,backgroundColor:isDark?"#24212C":palette.bg,marginTop:9}}>
               <Text style={{fontSize:12,fontWeight:"700",color:isDark?"#E0D1FF":COLORS.purple,marginBottom:5}}>단말기 내부 처리</Text>
-              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>GPS 좌표와 검색 범위는 기기에 저장된 학원 좌표와 단말기 안에서 비교합니다. GPS 좌표를 Supabase 서버나 카카오 장소 검색 API로 전송하거나 회원 DB에 저장하지 않습니다. 외부 지도 앱 길찾기에는 학원 목적지만 전달하며 현재 위치는 각 지도 앱이 자체적으로 확인합니다.</Text>
+              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>GPS 좌표와 검색 범위는 기기에 저장된 학원 좌표와 단말기 안에서 비교합니다. GPS 좌표를 발레메이트 서버로 전송하거나 회원 DB에 저장하지 않습니다. 외부 지도 앱 길찾기에는 학원 목적지만 전달하며 현재 위치는 각 지도 앱이 자체적으로 확인합니다.</Text>
             </View>
             <View style={{padding:13,borderRadius:13,backgroundColor:isDark?"#30283D":"#F7F3FF",marginTop:9}}>
               <Text style={{fontSize:12,fontWeight:"700",color:isDark?"#E0D1FF":COLORS.purple,marginBottom:5}}>카카오 지도 관련 안내</Text>
-              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>카카오 지도 SDK의 지도 타일 요청 과정에서 현재 화면에 표시되는 대략적인 지도 영역이 카카오에 전달될 수 있습니다. 직접 입력한 검색어도 장소 검색 서비스로 전달됩니다. 외부 지도 앱 길찾기에서는 선택한 학원의 목적지 정보만 해당 지도 앱에 전달됩니다.</Text>
+              <Text style={{fontSize:12,lineHeight:19,color:isDark?"#F0ECF6":COLORS.ink}}>카카오 지도 SDK의 지도 타일 요청 과정에서 현재 화면에 표시되는 대략적인 지도 영역이 카카오에 전달될 수 있습니다. 외부 지도 앱 길찾기에서는 선택한 학원의 목적지 정보만 해당 지도 앱에 전달됩니다.</Text>
             </View>
             <View style={{flexDirection:"row",gap:8,marginTop:10}}>
               <View style={{flex:1,padding:11,borderRadius:12,backgroundColor:isDark?"#24212C":palette.bg}}><Ionicons name="ban-outline" size={17} color={isDark?"#D7C9F2":COLORS.purple}/><Text style={{fontSize:11,fontWeight:"700",color:isDark?"#F0ECF6":COLORS.ink,marginTop:5}}>백그라운드 추적 없음</Text></View>
@@ -2769,7 +2768,7 @@ export default function Home() {
           </ScrollView>
           <View style={{flexDirection:"row",gap:9,marginTop:14}}>
             <Pressable onPress={()=>setLocationDisclosureOpen(false)} style={{flex:1,minHeight:48,borderRadius:12,alignItems:"center",justifyContent:"center",backgroundColor:isDark?"#37313F":"#F1EEF5"}}><Text style={{fontSize:13,fontWeight:"700",color:isDark?"#E6E0ED":COLORS.ink}}>취소</Text></Pressable>
-            <Pressable onPress={()=>{setLocationDisclosureOpen(false);locationDisclosureAcceptedRef.current=true;void AsyncStorage.setItem("balletmate.locationDisclosureAccepted.v3","1").catch(()=>{});void locate();}} style={{flex:1.35,minHeight:48,borderRadius:12,alignItems:"center",justifyContent:"center",backgroundColor:COLORS.purple}}><Text style={{fontSize:13,fontWeight:"700",color:"#FFFFFF"}}>동의하고 계속</Text></Pressable>
+            <Pressable onPress={()=>{setLocationDisclosureOpen(false);locationDisclosureAcceptedRef.current=true;void AsyncStorage.setItem("balletmate.locationDisclosureAccepted.v4","1").catch(()=>{});void locate();}} style={{flex:1.35,minHeight:48,borderRadius:12,alignItems:"center",justifyContent:"center",backgroundColor:COLORS.purple}}><Text style={{fontSize:13,fontWeight:"700",color:"#FFFFFF"}}>동의하고 계속</Text></Pressable>
           </View>
         </View>
       </View>
