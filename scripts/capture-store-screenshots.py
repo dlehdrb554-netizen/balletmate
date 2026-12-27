@@ -25,22 +25,10 @@ def sh(command):
     return adb("shell", command)
 
 
-def dump():
-    for _ in range(4):
-        if "dumped" in sh("uiautomator dump /sdcard/w.xml 2>&1"):
-            text = adb("exec-out", "cat", "/sdcard/w.xml")
-            try:
-                return text, list(ET.fromstring(text).iter("node"))
-            except ET.ParseError:
-                pass
-        time.sleep(2)
-    return "", []
-
-
 def shot(name):
     with open(f"shots/{name}.png", "wb") as f:
         f.write(adb("exec-out", "screencap", "-p", binary=True))
-    text, _ = dump()
+    text = device.dump_hierarchy()
     with open(f"shots/{name}.xml", "w") as f:
         f.write(text)
     print("shot", name, flush=True)
@@ -52,7 +40,10 @@ def center(node):
 
 
 def find(pattern):
-    _, nodes = dump()
+    try:
+        nodes = list(ET.fromstring(device.dump_hierarchy()).iter("node"))
+    except ET.ParseError:
+        return None
     for node in nodes:
         if re.search(pattern, node.get("text", "")) or re.search(pattern, node.get("content-desc", "")):
             x, y = center(node)
@@ -95,25 +86,35 @@ sh(demo + "network -e wifi show -e level 4 -e fully true")
 sh(demo + "network -e mobile hide")
 sh(demo + "notifications -e visible false")
 
+import uiautomator2
+
+device = uiautomator2.connect()
+
+
+def search(text):
+    if not tap("학원 및 지역 검색", 3):
+        return
+    field = device(className="android.widget.EditText")
+    if field.wait(timeout=10):
+        field.set_text(text)
+        time.sleep(6)
+        shot("search-typed")
+        sh("input keyevent 66")
+        time.sleep(10)
+        shot("search-result")
+
+
 sh(f"monkey -p {PACKAGE} 1")
-time.sleep(35)
+time.sleep(30)
 shot("01-start")
-if tap("^현 지도에서 검색$", 8):
-    shot("02-map")
-if tap("^(주변 학원|검색 결과)", 3):
-    shot("03-list-tap")
-sh("input swipe 540 1500 540 700 400")
-time.sleep(3)
-shot("04-list-raised")
-sh("input keyevent BACK")
-time.sleep(3)
-shot("05-after-back")
-if tap("^학원 및 지역 검색$", 3):
-    shot("06-search")
-    # adb cannot type Hangul, so pick whatever the search screen offers.
-    sh("input text 'ballet'")
-    time.sleep(5)
-    shot("07-search-typed")
-sh(f"logcat -d -t 400 > /sdcard/l.txt")
-with open("shots/logcat.txt", "w") as f:
-    f.write(adb("exec-out", "cat", "/sdcard/l.txt"))
+tap("^현 지도에서 검색$", 10)
+shot("02-map")
+search("강남")
+sh("input swipe 540 1500 540 800 300")
+time.sleep(4)
+shot("03-raised")
+if tap("선택$", 8):
+    shot("04-detail")
+    for index, tab in enumerate(["^수강료$", "^시간표$", "^사진$"]):
+        if tap(tab, 5):
+            shot(f"05-tab-{index}")
