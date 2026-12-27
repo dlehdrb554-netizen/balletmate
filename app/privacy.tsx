@@ -5,7 +5,7 @@ import {useRouter} from "expo-router";
 import { palette } from "../lib/tokens";
 import ScreenHeader from "../components/ScreenHeader";
 
-const POLICY_URL="https://dlehdrb554-netizen.github.io/balletmate/privacy-policy.html";
+const POLICY_URL="https://dlehdrb554-netizen.github.io/balletmate/privacy.html";
 
 export default function Privacy(){
  const dark=useColorScheme()==="dark";
