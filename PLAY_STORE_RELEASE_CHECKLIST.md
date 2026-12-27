@@ -93,7 +93,8 @@ Edge Function 배포 workflow가 `delete-account`, `privacy-policy`를 배포한
 - [x] R8 최적화에서 UMP Consent SDK 클래스를 보존하는 ProGuard 규칙 추가
 - [x] 배너는 Android 지도 화면에만 표시. 학원 목록 바텀시트가 확장되면 시트 아래로 가려지며, 즐겨찾기 등 다른 화면에서는 노출하지 않음.
 - [x] 배너는 절대 위치 오버레이로 배치해 지도 WebView 크기나 마운트 상태를 변경하지 않음. 광고 로드 때문에 지도 카메라/검색 상태를 초기화하지 않음.
-- [x] 개발·미리보기 기본 광고 ID는 Google 공식 테스트 배너(`TestIds.ADAPTIVE_BANNER`). 실광고 단위는 `EXPO_PUBLIC_ADMOB_TEST_MODE=false`를 명시한 경우에만 사용하며, `eas.json`의 production 프로필에 이 값을 지정함.
+- [x] 개발·미리보기 기본 광고 ID는 Google 공식 테스트 배너(`TestIds.ADAPTIVE_BANNER`). 실광고 단위는 `EXPO_PUBLIC_ADMOB_TEST_MODE=false`를 명시한 경우에만 사용함. 비공개 테스트 동안은 `eas.json`의 production 프로필도 `true`(시험용 광고)로 둠.
+- [ ] 정식 공개용 빌드 직전에 `eas.json` production 프로필의 `EXPO_PUBLIC_ADMOB_TEST_MODE`를 `false`로 바꿔 실광고로 전환.
 - [x] `EXPO_PUBLIC_ADMOB_TEST_DEVICE_ID`가 설정되면 SDK 초기화 전에 테스트 기기 목록에 반영.
 - [ ] Android release APK 빌드 및 에뮬레이터 실행 스모크 테스트 완료
 - [ ] 실제 Android 기기에서 테스트 배너 노출·레이아웃·화면 전환 검증
