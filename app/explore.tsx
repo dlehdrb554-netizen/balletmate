@@ -1004,7 +1004,7 @@ export default function Home() {
   },[results,searchMatches,areaLocked,selected,hasMapSearchRequested,hasActiveMapFilters,favoriteIds,eventStudioIds]);
   const searchedStudioIds=useMemo(()=>hasActiveMapFilters?[]:searchMatches.map(item=>item.id),[searchMatches,hasActiveMapFilters]);
   const handleMapRegionChange=useCallback((next:Region,source:"programmatic"|"user"="user")=>{
-    traceSearch(source==="programmatic"?"map-region-change-complete":"map-user-region-change-complete",{latitude:next.latitude,longitude:next.longitude,source});
+    traceSearch(source==="programmatic"?"map-region-change-complete":"map-user-region-change-complete",{source});
     setRegion(next);
     if(source==="programmatic")return;
     setMapGesturePending(false);
@@ -2051,7 +2051,7 @@ export default function Home() {
   };
   useEffect(()=>{
     if(view!=="map"||!pendingMapTarget)return;
-    traceSearch("map-target-effect-start",{latitude:pendingMapTarget.latitude,longitude:pendingMapTarget.longitude,hasMapRef:!!map.current});
+    traceSearch("map-target-effect-start",{hasMapRef:!!map.current});
     let cancelled=false;
     let attempts=0;
     let timer:ReturnType<typeof setTimeout>;

@@ -895,3 +895,25 @@
 - [ ] 새 광고 단위와 같은 계정의 Android App ID(`~` 형식)를 받아 `app.json`과 `android-debug-apk.yml`의 검사 값을 함께 교체
 - [ ] 새 광고 단위가 Android용 배너 형식인지 AdMob에서 확인
 - [ ] 테스트 기기로 등록한 실기기에서 실제 광고 단위 로드 확인
+
+## 2026-12-27 — 로그에서 지도 좌표 제거
+
+### 사용자 요청
+- 위치기반서비스 신고 없이 현위치 검색을 쓰는 방법 문의. 점검 중 발견해 제안한 항목이며, 사용자가 로그 수정에 따로 답하지는 않음.
+
+### 원인 분석
+- GPS 좌표는 서버로 전송하지 않지만, 검색 추적 로그 세 곳이 지도 중심 좌표를 기기 로그에 남겼음. 현재 위치 버튼을 누른 뒤에는 이 값이 현재 위치이므로 로그 파일을 공유하면 위치가 함께 전달될 수 있음.
+
+### 변경 내용
+- `app/explore.tsx`, `components/KakaoMap.tsx`: `map-region-change-complete`, `map-user-region-change-complete`, `map-target-effect-start`, `map-webview-region-message` 로그에서 위도·경도 제거. 단계 이름과 시간 기록은 유지.
+- `scripts/check-kakao-search-invariants.cjs`: 로그에 좌표가 들어가지 않는지 확인하는 검사 추가.
+
+### 유지한 기존 로직
+- 지도·검색 동작과 광고 설정은 변경하지 않음.
+
+### 검사 결과
+- 로컬에서 TypeScript, JSX raw-text, `check-kakao-search-invariants.cjs` 통과.
+- APK/AAB 빌드와 실기기 테스트는 수행하지 않음.
+
+### 롤백 방법
+- 이 변경의 커밋을 `git revert`. DB 변경 없음.
