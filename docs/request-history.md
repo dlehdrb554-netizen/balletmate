@@ -892,8 +892,32 @@
 - 이 변경의 커밋을 `git revert`. DB 변경 없음.
 
 ### 후속 필수 확인
-- [ ] 새 광고 단위와 같은 계정의 Android App ID(`~` 형식)를 받아 `app.json`과 `android-debug-apk.yml`의 검사 값을 함께 교체
+- [x] (2026-12-27 반영) 새 광고 단위와 같은 계정의 Android App ID(`~` 형식)를 받아 `app.json`과 `android-debug-apk.yml`의 검사 값을 함께 교체
 - [ ] 새 광고 단위가 Android용 배너 형식인지 AdMob에서 확인
+- [ ] 테스트 기기로 등록한 실기기에서 실제 광고 단위 로드 확인
+
+## 2026-12-27 — AdMob App ID 교체
+
+### 사용자 요청
+- 커뮤니티 광고 단위와 같은 계정의 AdMob App ID `ca-app-pub-3260761655971004~8643132412` 전달.
+
+### 원인 분석
+- 앱에 설정된 App ID(`ca-app-pub-4000598976361530~3008750095`)가 새 광고 단위와 다른 게시자 계정이었음.
+
+### 변경 내용
+- `app.json`: `react-native-google-mobile-ads`의 `androidAppId` 교체.
+- `.github/workflows/android-debug-apk.yml`: Manifest의 App ID 검사 값 교체.
+- 광고 단위, 테스트·실제 광고 전환 조건, UMP 동의 흐름은 변경하지 않음.
+
+### 검사 결과
+- 로컬에서 TypeScript, JSX raw-text, `check-kakao-search-invariants.cjs` 통과. Expo 설정으로 계산한 Android Manifest에 새 App ID가 들어가는 것을 확인.
+- APK/AAB 빌드, 실제 광고 노출, 실기기 테스트는 수행하지 않음.
+
+### 롤백 방법
+- 이 변경의 커밋을 `git revert`. DB 변경 없음.
+
+### 후속 필수 확인
+- [ ] 전달받은 App ID가 Android 앱의 것이고 광고 단위가 배너 형식인지 AdMob에서 확인
 - [ ] 테스트 기기로 등록한 실기기에서 실제 광고 단위 로드 확인
 
 ## 2026-12-27 — 로그에서 지도 좌표 제거

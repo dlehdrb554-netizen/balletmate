@@ -85,7 +85,7 @@ Edge Function 배포 workflow가 `delete-account`, `privacy-policy`를 배포한
 
 ### 현재 구현
 
-- [ ] Android AdMob App ID: 현재 `ca-app-pub-4000598976361530~3008750095`. 새 광고 단위와 게시자 번호가 달라 같은 계정(`3260761655971004`)의 App ID로 교체 필요.
+- [x] Android AdMob App ID: `ca-app-pub-3260761655971004~8643132412` (광고 단위와 같은 게시자 번호. AdMob에서 Android 앱의 ID인지 확인 필요)
 - [x] Android Banner Ad Unit ID: `ca-app-pub-3260761655971004/7800824030`
 - [x] `react-native-google-mobile-ads@17.6.1` 설치 및 Expo config plugin 연결
 - [x] UMP 동의 확인 후에만 Mobile Ads SDK 초기화 및 광고 요청
