@@ -124,30 +124,28 @@ shot("01-list")
 sh("input swipe 540 1280 540 1850 300")
 time.sleep(4)
 shot("02-map")
-search("강남", "03-gangnam")
-sh("input swipe 540 1500 540 700 300")
-time.sleep(4)
-shot("04-raised")
-names = []
-for node in ET.fromstring(device.dump_hierarchy()).iter("node"):
-    label = node.get("content-desc", "")
-    if label.endswith(" 선택"):
-        names.append(label)
-print("rows", names, flush=True)
-for index, label in enumerate(names[:4]):
-    if not tap("^" + re.escape(label) + "$", 8):
-        continue
-    shot(f"05-detail-{index}")
-    for key, tab in enumerate(["^수강료$", "^시간표$"]):
-        if tap(tab, 5, tries=1):
-            shot(f"05-detail-{index}-tab-{key}")
-    if not tap("학원 목록으로 돌아가기|^목록$", 4, tries=1):
-        sh("input keyevent BACK")
-        time.sleep(4)
-shot("06-back")
+if tap("^필터$", 4):
+    shot("03-filter")
+    sh("input keyevent BACK")
+    time.sleep(3)
+search("강남", "04-gangnam")
 for _ in range(2):
     tap("^비교에 추가$", 2)
-shot("07-compare-picked")
-tap("^지도 보기$|^지도보기$", 4)
-if tap("^비교$", 6):
-    shot("08-compare")
+tap("^찜하기$", 2)
+tap("^찜하기$", 2)
+shot("05-picked")
+if tap("^BNS발레 강남점 선택$", 9):
+    shot("06-detail")
+    sh("input swipe 540 1230 540 250 300")
+    time.sleep(5)
+    shot("07-detail-raised")
+    for key, tab in enumerate(["^수강료$", "^시간표$"]):
+        if tap(tab, 5, tries=2):
+            shot(f"08-detail-tab-{key}")
+    tap("^학원 상세정보 닫기$|학원 목록으로 돌아가기|^학원 카드 닫기$", 4)
+shot("09-closed")
+tap("^지도 보기$|^지도보기$", 4, tries=1)
+if tap("^저장$", 6, tries=2):
+    shot("10-saved")
+if tap("^비교$", 9, tries=2):
+    shot("11-compare")
