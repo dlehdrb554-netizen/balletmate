@@ -476,7 +476,7 @@ const KakaoMap = React.memo(forwardRef<KakaoMapHandle, Props>(function KakaoMap(
         webRef.current?.postMessage(JSON.stringify({type:"setTheme",isDark:darkMode}));
       }
       if (message.type === "region" && message.region) {
-        console.info("[BalletmateSearchTrace]",{stage:"map-webview-region-message",source:message.source==="programmatic"?"programmatic":"user",latitude:message.region.latitude,longitude:message.region.longitude,at:Date.now()});
+        console.info("[BalletmateSearchTrace]",{stage:"map-webview-region-message",source:message.source==="programmatic"?"programmatic":"user",at:Date.now()});
         lastRegionRef.current = message.region;
         onRegionChangeComplete?.(message.region, message.source === "programmatic" ? "programmatic" : "user");
       }
