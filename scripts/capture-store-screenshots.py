@@ -6,12 +6,14 @@ so no device position or member content is captured.
 import glob
 import os
 import re
+import shutil
 import subprocess
 import time
 import xml.etree.ElementTree as ET
 
 PACKAGE = "com.dlehdrb554.balletmate"
-os.makedirs("shots", exist_ok=True)
+shutil.rmtree("shots", ignore_errors=True)
+os.makedirs("shots")
 
 
 def adb(*args, check=False, binary=False, timeout=120):
@@ -25,7 +27,15 @@ def sh(command):
     return adb("shell", command)
 
 
+def dismiss_rating():
+    later = device(text="나중에")
+    if later.exists:
+        later.click()
+        time.sleep(2)
+
+
 def shot(name):
+    dismiss_rating()
     with open(f"shots/{name}.png", "wb") as f:
         f.write(adb("exec-out", "screencap", "-p", binary=True))
     text = device.dump_hierarchy()
@@ -54,6 +64,7 @@ def find(pattern):
 
 def tap(pattern, wait=4, tries=3):
     for _ in range(tries):
+        dismiss_rating()
         point = find(pattern)
         if point:
             sh(f"input tap {point[0]} {point[1]}")
@@ -91,30 +102,52 @@ import uiautomator2
 device = uiautomator2.connect()
 
 
-def search(text):
+def search(text, name):
     if not tap("학원 및 지역 검색", 3):
         return
     field = device(className="android.widget.EditText")
     if field.wait(timeout=10):
         field.set_text(text)
         time.sleep(6)
-        shot("search-typed")
+        shot(f"{name}-typed")
         sh("input keyevent 66")
         time.sleep(10)
-        shot("search-result")
+        shot(f"{name}-result")
 
 
 sh(f"monkey -p {PACKAGE} 1")
 time.sleep(30)
-shot("01-start")
 tap("^현 지도에서 검색$", 10)
-shot("02-map")
-search("강남")
-sh("input swipe 540 1500 540 800 300")
+time.sleep(25)
+shot("01-list")
+# Lower the list so the map and its pins fill the screen.
+sh("input swipe 540 1280 540 1850 300")
 time.sleep(4)
-shot("03-raised")
-if tap("선택$", 8):
-    shot("04-detail")
-    for index, tab in enumerate(["^수강료$", "^시간표$", "^사진$"]):
-        if tap(tab, 5):
-            shot(f"05-tab-{index}")
+shot("02-map")
+search("강남", "03-gangnam")
+sh("input swipe 540 1500 540 700 300")
+time.sleep(4)
+shot("04-raised")
+names = []
+for node in ET.fromstring(device.dump_hierarchy()).iter("node"):
+    label = node.get("content-desc", "")
+    if label.endswith(" 선택"):
+        names.append(label)
+print("rows", names, flush=True)
+for index, label in enumerate(names[:4]):
+    if not tap("^" + re.escape(label) + "$", 8):
+        continue
+    shot(f"05-detail-{index}")
+    for key, tab in enumerate(["^수강료$", "^시간표$"]):
+        if tap(tab, 5, tries=1):
+            shot(f"05-detail-{index}-tab-{key}")
+    if not tap("학원 목록으로 돌아가기|^목록$", 4, tries=1):
+        sh("input keyevent BACK")
+        time.sleep(4)
+shot("06-back")
+for _ in range(2):
+    tap("^비교에 추가$", 2)
+shot("07-compare-picked")
+tap("^지도 보기$|^지도보기$", 4)
+if tap("^비교$", 6):
+    shot("08-compare")
