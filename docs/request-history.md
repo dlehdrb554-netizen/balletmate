@@ -943,7 +943,7 @@
 - APK/AAB 빌드와 실기기 테스트는 수행하지 않음.
 
 ### 광고를 다시 켜는 방법
-- `eas.json` production 프로필의 `EXPO_PUBLIC_ADS_ENABLED`를 `true`로 바꾸고 새 앱 버전을 빌드. 그 전에 AdMob App ID 불일치와 개인정보처리방침의 광고 항목을 해결해야 함.
+- `eas.json` production 프로필의 `EXPO_PUBLIC_ADS_ENABLED`를 `true`로 바꾸고 새 앱 버전을 빌드. 그 전에 AdMob App ID 불일치를 해결해야 함. 개인정보처리방침에는 광고 항목이 이미 있음.
 
 ### 롤백 방법
 - 이 변경의 커밋을 `git revert`. DB 변경 없음.
