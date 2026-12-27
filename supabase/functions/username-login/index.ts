@@ -5,8 +5,34 @@ const cors = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const json = (body: unknown, status = 200, extraHeaders: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json", ...extraHeaders },
+  });
+
+async function hashClientAddress(address: string, secret: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(address));
+  return [...new Uint8Array(signature)]
+    .map((value) => value.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function getClientAddress(req: Request): string {
+  // Supabase's edge proxy supplies these headers. Prefer the proxy-populated
+  // address and use the final forwarded hop as a fallback.
+  return req.headers.get("cf-connecting-ip")?.trim()
+    || req.headers.get("x-forwarded-for")?.split(",").map((value) => value.trim()).filter(Boolean).at(-1)
+    || "";
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -18,28 +44,79 @@ Deno.serve(async (req) => {
   if (!url || !serviceKey || !anonKey) return json({ error: "Server configuration missing" }, 500);
 
   try {
-    const body = await req.json();
+    const contentLength = Number(req.headers.get("content-length") || 0);
+    if (contentLength > 4096) return json({ error: "요청 크기가 너무 큽니다." }, 413);
+    const rawBody = await req.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 4096) {
+      return json({ error: "요청 크기가 너무 큽니다." }, 413);
+    }
+
+    let body: { username?: unknown; password?: unknown };
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return json({ error: "요청 형식이 올바르지 않습니다." }, 400);
+    }
+
     const username = String(body?.username ?? "").trim().toLowerCase();
     const password = String(body?.password ?? "");
-    if (!/^[a-z0-9_]{3,24}$/.test(username) || !password) {
+    if (!/^[a-z0-9_]{3,24}$/.test(username) || !password || password.length > 256) {
       return json({ error: "아이디 또는 비밀번호를 확인해 주세요." }, 400);
     }
 
-    const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const clientAddress = getClientAddress(req);
+    if (!clientAddress) {
+      return json({ error: "로그인 요청을 확인할 수 없습니다. 잠시 후 다시 시도해 주세요." }, 503);
+    }
+
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    // Rate-limit by a keyed hash so raw IP addresses are never persisted.
+    const clientHash = await hashClientAddress(clientAddress, serviceKey);
+    const { data: limits, error: limitError } = await admin.rpc("consume_username_login_rate_limit", {
+      p_client_hash: clientHash,
+    });
+    if (limitError) {
+      console.error("Username login rate-limit check failed:", limitError.message);
+      return json({ error: "로그인 서비스를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도해 주세요." }, 503);
+    }
+    const limit = Array.isArray(limits) ? limits[0] : null;
+    if (!limit?.allowed) {
+      const resetAt = limit?.reset_at ? new Date(limit.reset_at).getTime() : Date.now() + 60_000;
+      const retryAfter = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
+      return json(
+        { error: "로그인 시도가 많습니다. 잠시 후 다시 시도해 주세요." },
+        429,
+        { "Retry-After": String(retryAfter) },
+      );
+    }
+
     const { data: profile, error: profileError } = await admin
       .from("user_profiles").select("user_id").eq("username", username).maybeSingle();
     if (profileError) throw profileError;
     if (!profile?.user_id) return json({ error: "아이디 또는 비밀번호를 확인해 주세요." }, 401);
 
     const { data: userData, error: userError } = await admin.auth.admin.getUserById(profile.user_id);
-    if (userError || !userData.user?.email) return json({ error: "아이디 또는 비밀번호를 확인해 주세요." }, 401);
+    if (userError || !userData.user?.email) {
+      return json({ error: "아이디 또는 비밀번호를 확인해 주세요." }, 401);
+    }
 
-    const auth = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data, error } = await auth.auth.signInWithPassword({ email: userData.user.email, password });
-    if (error || !data.session) return json({ error: "아이디 또는 비밀번호를 확인해 주세요." }, 401);
+    const auth = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data, error } = await auth.auth.signInWithPassword({
+      email: userData.user.email,
+      password,
+    });
+    if (error || !data.session) {
+      return json({ error: "아이디 또는 비밀번호를 확인해 주세요." }, 401);
+    }
     return json({ session: data.session, user: data.user });
   } catch (error) {
     console.error("username-login failed:", error);
-    return json({ error: error instanceof Error ? error.message : "로그인에 실패했습니다." }, 500);
+    // Do not expose database/provider internals to unauthenticated callers.
+    return json({ error: "로그인에 실패했습니다. 잠시 후 다시 시도해 주세요." }, 500);
   }
 });
