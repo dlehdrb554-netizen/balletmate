@@ -229,7 +229,7 @@ const styles=StyleSheet.create({
   navBadge:{position:"absolute",top:-4,right:-6,minWidth:14,height:14,paddingHorizontal:3,borderRadius:7,backgroundColor:palette.brand,alignItems:"center",justifyContent:"center"},
   navBadgeText:{fontSize:8,fontWeight:"400",letterSpacing:-0.08,color:"#FFFFFF",includeFontPadding:false},
   splash:{...StyleSheet.absoluteFill,backgroundColor:palette.brand,alignItems:"center",justifyContent:"center",zIndex:100,elevation:100},
-  splashLogo:{width:105,height:127,marginBottom:40},
+  splashLogo:{width:150,height:110,marginBottom:40},
   splashBrand:{fontSize:32,fontWeight:"700",color:"#FFFFFF",letterSpacing:-0.3},
   splashTagline:{fontSize:16,fontWeight:"500",color:"#F1EDFF",marginTop:10},
   crashFallback:{flex:1,backgroundColor:palette.bg,justifyContent:"center",padding:24,gap:14},

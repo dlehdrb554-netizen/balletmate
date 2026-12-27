@@ -1,3 +1,14 @@
+## 2026-12-27 · 앱 아이콘과 스플래시를 나비 로고로 교체
+
+- 앱 아이콘을 고리 두 개가 엮인 나비 모양으로 교체. 흰색 마크, 바탕은 `#7A55F5` → `#4A2AD0` 대각선 그라데이션
+- 받은 이미지는 모서리가 이미 둥글게 잘려 있어, 그라데이션을 모서리까지 이어 정사각형 `assets/icon.png`(1024×1024)를 만듦
+- 안드로이드: 바탕 이미지 `icon-android-background.png` 추가, 마크만 있는 `icon-android-foreground.png`와 단색 `icon-android-monochrome.png` 교체
+- 스플래시: 마크만 교체하고 단색 바탕 `#6B4EE6`은 유지. 앱 안의 스플래시 마크 크기는 새 비율에 맞춰 105×127 → 150×110
+- 메인 화면의 Balletmate 글자 로고는 변경하지 않음
+- 아이콘과 기본 화면은 새 빌드를 설치해야 바뀜
+- 되돌리기: 이 변경의 커밋을 revert
+- 수정 파일: `app.json`, `app/_layout.tsx`, `assets/icon.png`, `assets/icon-android-background.png`, `assets/icon-android-foreground.png`, `assets/icon-android-monochrome.png`, `assets/splash-mark.png`
+
 ## 2026-12-22 · 앱 아이콘과 스플래시 교체
 
 - 앱 아이콘을 하트 두 개가 겹친 B 모양으로 교체. 바탕은 브랜드 보라 `#6B4EE6`, 앞 하트는 흰색, 뒤 하트는 `#C3B5FB`
