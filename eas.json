@@ -22,6 +22,7 @@
       "distribution": "store",
       "environment": "production",
       "env": {
+        "EXPO_PUBLIC_ADS_ENABLED": "false",
         "EXPO_PUBLIC_ADMOB_TEST_MODE": "false"
       },
       "android": {

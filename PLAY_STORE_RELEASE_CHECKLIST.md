@@ -85,6 +85,7 @@ Edge Function 배포 workflow가 `delete-account`, `privacy-policy`를 배포한
 
 ### 현재 구현
 
+- [x] 첫 출시는 광고 없음: `eas.json` production 프로필의 `EXPO_PUBLIC_ADS_ENABLED=false`로 배너, 광고 동의 화면, SDK 초기화를 모두 건너뜀. 광고를 켤 때는 이 값을 `true`로 바꾸고 아래 미완료 항목을 먼저 처리.
 - [ ] Android AdMob App ID: 현재 `ca-app-pub-4000598976361530~3008750095`. 새 광고 단위와 게시자 번호가 달라 같은 계정(`3260761655971004`)의 App ID로 교체 필요.
 - [x] Android Banner Ad Unit ID: `ca-app-pub-3260761655971004/7800824030`
 - [x] `react-native-google-mobile-ads@17.6.1` 설치 및 Expo config plugin 연결
@@ -108,7 +109,7 @@ Edge Function 배포 workflow가 `delete-account`, `privacy-policy`를 배포한
 ### 개인정보·Play Console 출시 전 필수 작업
 
 - [ ] 개인정보처리방침에 Google Mobile Ads SDK 데이터 처리 항목 추가. SDK가 처리할 수 있는 IP 주소, 광고/앱 상호작용, 진단 정보, 기기/광고 식별자 및 수신처를 실제 SDK 데이터 공개 기준에 맞춰 반영.
-- [ ] Play Console에서 광고 포함 여부를 '예'로 선언하고 스토어 광고 포함 표시 확인.
+- [ ] Play Console 광고 포함 여부: 광고를 끈 첫 출시는 '아니요', 광고를 켜는 업데이트부터 '예'로 선언하고 스토어 광고 포함 표시 확인.
 - [ ] Play Console Data safety를 최종 출시 빌드와 SDK 데이터 공개 항목에 맞춰 갱신.
 - [ ] AdMob에서 UMP 개인정보 보호 메시지 및 적용 지역 설정 확인.
 - [ ] EEA 테스트가 필요한 경우 AdMob UMP 테스트 기기/테스트 지역 설정으로 동의 화면 확인.

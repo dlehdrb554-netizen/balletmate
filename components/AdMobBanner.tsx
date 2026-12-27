@@ -7,6 +7,11 @@ import mobileAds, {
   TestIds,
 } from "react-native-google-mobile-ads";
 
+// The production profile in eas.json sets EXPO_PUBLIC_ADS_ENABLED=false, so store
+// builds show no ads and skip the ad consent form and SDK initialization. To turn
+// ads back on, remove it or set it to "true".
+const ADS_ENABLED = process.env.EXPO_PUBLIC_ADS_ENABLED !== "false";
+
 const AdMobReadyContext = createContext(false);
 let initializationPromise: Promise<boolean> | null = null;
 
@@ -51,7 +56,7 @@ export function AdMobProvider({
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (!enabled || Platform.OS !== "android") return;
+    if (!ADS_ENABLED || !enabled || Platform.OS !== "android") return;
     let active = true;
 
     void initializeAdMob().then((canLoadAds) => {
@@ -78,7 +83,8 @@ export function AdMobBanner({onHeightChange}:{onHeightChange?:(height:number)=>v
 
   // Keep all development/preview builds on Google's demo inventory by default.
   // The production profile in eas.json sets EXPO_PUBLIC_ADMOB_TEST_MODE=false to
-  // serve the real unit. Elsewhere, set it only after registering test devices.
+  // serve the real unit when ads are enabled. Elsewhere, set it only after
+  // registering test devices.
   const useTestAds =
     __DEV__ || process.env.EXPO_PUBLIC_ADMOB_TEST_MODE !== "false";
   const unitId = useTestAds

@@ -204,4 +204,12 @@ assert.ok(communitySource.includes("<AdMobBanner onHeightChange={handleBannerHei
 const adSource = fs.readFileSync(path.join(__dirname, "..", "components", "AdMobBanner.tsx"), "utf8");
 assert.ok(adSource.includes("onLayout={event=>onHeightChange?.(Math.ceil(event.nativeEvent.layout.height))}"), "Adaptive banner must report its actual rendered height.");
 
+assert.ok(adSource.includes("if (!ADS_ENABLED || !enabled"), "Turning ads off must skip the consent form and SDK initialization.");
+const kakaoMapSource = fs.readFileSync(path.join(__dirname, "..", "components", "KakaoMap.tsx"), "utf8");
+for (const line of [...exploreSource.split("\n"), ...kakaoMapSource.split("\n")]) {
+  for (const call of line.match(/(?:console\.\w+|traceSearch)\([^;]*\);/g) || []) {
+    assert.equal(/\b(?:latitude|longitude)\b/.test(call), false, "Logs must not contain map or GPS coordinates: " + call.slice(0, 120));
+  }
+}
+
 console.log("Map/search lifecycle invariants passed: isolated local autocomplete (max 10), no per-keystroke Explore state updates, single in-place modal, one-frame focus, stale-request guards, deferred sheet expansion, stable map/WebView lifecycle, visible loading, and FAB/banner separation.");

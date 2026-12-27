@@ -895,3 +895,40 @@
 - [ ] 새 광고 단위와 같은 계정의 Android App ID(`~` 형식)를 받아 `app.json`과 `android-debug-apk.yml`의 검사 값을 함께 교체
 - [ ] 새 광고 단위가 Android용 배너 형식인지 AdMob에서 확인
 - [ ] 테스트 기기로 등록한 실기기에서 실제 광고 단위 로드 확인
+
+## 2026-12-27 — 출시용 빌드 광고 끄기 및 로그에서 좌표 제거
+
+### 사용자 요청
+- 위치기반서비스 신고 없이 현위치 검색을 쓰는 방법과 사업자등록 전 출시 방법 문의. 이후 사업자등록을 최대한 미루고 싶다고 답함.
+- 이를 광고를 끈 출시로 해석해 진행. 로그 좌표 제거는 함께 제안한 항목으로, 사용자가 따로 답하지는 않음.
+
+### 원인 분석
+- 출시용(production) 빌드는 커뮤니티 화면에 실제 광고를 표시하며, 광고 자체를 끄는 설정이 없었음. `EXPO_PUBLIC_ADMOB_TEST_MODE`는 테스트 광고로 바꿀 뿐임.
+- 광고 동의(UMP) 확인은 배너와 별개로 앱 시작 직후 실행되므로 배너만 숨기면 동의 화면은 계속 나올 수 있음.
+- GPS 좌표는 서버로 전송하지 않지만, 검색 추적 로그 세 곳이 지도 중심 좌표를 기기 로그에 남겼음. 현재 위치 버튼을 누른 뒤에는 이 값이 현재 위치임.
+
+### 변경 내용
+- `components/AdMobBanner.tsx`: `EXPO_PUBLIC_ADS_ENABLED=false`이면 광고 동의 확인, SDK 초기화, 배너 표시를 모두 건너뜀.
+- `eas.json`: production 프로필에 `EXPO_PUBLIC_ADS_ENABLED=false` 지정. 개발·미리보기 빌드와 GitHub APK는 기존처럼 테스트 광고 표시.
+- `app/explore.tsx`, `components/KakaoMap.tsx`: `map-region-change-complete`, `map-user-region-change-complete`, `map-target-effect-start`, `map-webview-region-message` 로그에서 위도·경도 제거. 단계 이름과 시간 기록은 유지.
+- `scripts/check-kakao-search-invariants.cjs`: 두 내용을 확인하는 검사 추가.
+- `PLAY_STORE_RELEASE_CHECKLIST.md`: 광고 없는 첫 출시 기준 반영.
+
+### 유지한 기존 로직
+- 광고 SDK, 광고 단위 ID, 배너 위치, 글쓰기 버튼 간격, 지도·검색 동작은 변경하지 않음. 광고 SDK는 앱에 포함된 상태로 남음.
+
+### 검사 결과
+- 로컬에서 TypeScript, JSX raw-text, `check-kakao-search-invariants.cjs` 통과.
+- 출시용 광고 설정으로 Android JS 번들을 만들어 광고 스위치가 `false`로 들어간 것을 확인.
+- APK/AAB 빌드와 실기기 테스트는 수행하지 않음.
+
+### 광고를 다시 켜는 방법
+- `eas.json` production 프로필의 `EXPO_PUBLIC_ADS_ENABLED`를 `true`로 바꾸고 새 앱 버전을 빌드. 그 전에 AdMob App ID 불일치와 개인정보처리방침의 광고 항목을 해결해야 함.
+
+### 롤백 방법
+- 이 변경의 커밋을 `git revert`. DB 변경 없음.
+
+### 후속 필수 확인
+- [ ] 출시용 빌드를 실기기에 설치해 광고와 광고 동의 화면이 나오지 않는지 확인
+- [ ] Play Console 광고 포함 여부를 '아니요'로 선언
+- [ ] 카카오 지도에 현재 지역이 전달되는 구조가 위치기반서비스사업 신고 대상인지 위치정보지원센터에 문의
