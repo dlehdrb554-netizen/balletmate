@@ -67,6 +67,7 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-android-foreground.png",
         "monochromeImage": "./assets/icon-android-monochrome.png",
+        "backgroundImage": "./assets/icon-android-background.png",
         "backgroundColor": "#6B4EE6"
       },
       "permissions": [
