@@ -13,7 +13,7 @@ import ScreenHeader from "../components/ScreenHeader";
 export const SIGNUP_CONSENT_STORAGE_KEY="balletmate.signupConsent.v1";
 export const TERMS_VERSION="2026-12-26";
 export const PRIVACY_VERSION="2026-12-26";
-const PRIVACY_URL="https://dlehdrb554-netizen.github.io/balletmate/privacy-policy.html";
+const PRIVACY_URL="https://dlehdrb554-netizen.github.io/balletmate/privacy.html";
 const OK_GREEN="#18794E";
 const C={purple:palette.brand,ink:palette.ink,muted:palette.muted,line:palette.line,pale:palette.brandPale};
 const escapeHtml=(value:string)=>value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
