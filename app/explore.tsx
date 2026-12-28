@@ -2940,7 +2940,8 @@ export default function Home() {
   enableContentPanningGesture
   enableHandlePanningGesture
   overDragResistanceFactor={2.5}
-  bottomInset={insets.bottom}
+  // Keep the detail sheet and its fixed action footer above the floating bottom navigation.
+  bottomInset={floatingNavClearance(insets.bottom)}
   topInset={Math.max(8,insets.top)}
   footerComponent={detailFooterComponent}
   onAnimate={(fromIndex,toIndex,fromPosition,toPosition)=>{const trace=detailTrace.current;if(trace)console.info("[BalletmateDetailTrace]",{stage:"detail-modal-animate",requestId:trace.requestId,studioId:trace.studioId,fromIndex,toIndex,fromPosition,toPosition,elapsedMs:Date.now()-trace.startedAt,at:Date.now()});}}
