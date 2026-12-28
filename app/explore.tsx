@@ -330,7 +330,8 @@ export default function Home() {
   const view: "map"|"list"|"favorites" = routeParams.view==="favorites" ? "favorites" : routeParams.view==="list" ? "list" : "map";
   useEffect(()=>{traceSearch("route-view-committed",{view,overlayOpen:searchOverlayOpenRef.current,activeRequest:searchSubmitRequestId.current});},[view]);
   // While the list sheet is raised it covers the floating tab bar (Figma ②·③); tell the root layout to hide it.
-  const mapListSheetCovering=view==="map"&&mapListSheetRaised;
+  // Hide the floating navigation while a studio detail is active; its fixed action footer owns that area.
+  const mapListSheetCovering=view==="map"&&(mapListSheetRaised||!!detailStudio);
   useEffect(()=>{
     const show=Keyboard.addListener("keyboardDidShow",()=>{traceSearch("keyboard-shown");});
     const hide=Keyboard.addListener("keyboardDidHide",()=>{traceSearch("keyboard-hidden");});
@@ -2940,8 +2941,7 @@ export default function Home() {
   enableContentPanningGesture
   enableHandlePanningGesture
   overDragResistanceFactor={2.5}
-  // Keep the detail sheet and its fixed action footer above the floating bottom navigation.
-  bottomInset={floatingNavClearance(insets.bottom)}
+  bottomInset={insets.bottom}
   topInset={Math.max(8,insets.top)}
   footerComponent={detailFooterComponent}
   onAnimate={(fromIndex,toIndex,fromPosition,toPosition)=>{const trace=detailTrace.current;if(trace)console.info("[BalletmateDetailTrace]",{stage:"detail-modal-animate",requestId:trace.requestId,studioId:trace.studioId,fromIndex,toIndex,fromPosition,toPosition,elapsedMs:Date.now()-trace.startedAt,at:Date.now()});}}
