@@ -391,3 +391,13 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - Community post/comment public reads expose author display name and author ID as part of the public community content contract. Likes remain narrowed to post ID only.
 - Broad base table SELECT grants therefore do not by themselves prove row exposure; RLS policy conditions are the effective row boundary. Avoid blanket revokes that could break app reads or RPC behavior. Continue targeted column/API minimization where data is not required.
 - No further grants changed in this pass.
+
+
+## 2026-12-30 — Storage policy follow-up and backlog capture
+
+- Re-enumerated all `storage.objects` policies and bucket settings.
+- Public buckets: community photos (8 MiB, JPEG/PNG/WebP), studio public materials (8 MiB, JPEG/PNG/WebP), studio representative images (8 MiB, JPEG/PNG/WebP), user avatars (2 MiB, JPEG only). Read access is public by design; write/delete policies require authenticated user-owned avatar/community-photo path, verified studio ownership, or admin scope.
+- Private `studio-business-documents` bucket remains private (10 MiB, JPEG/PNG/WebP/PDF) and has no object policies. This is fail-closed for client Storage API access. The owner application RPC validates that the submitted document path is under the caller's own UID folder, but a full upload/existence/content binding test is still required before enabling any policy.
+- No Storage policy changes made. Full negative tests with two real authenticated accounts remain pending.
+- Added `docs/TODO.md` with the scalable push delivery design: durable job queue, bounded recipient chunks, idempotency, retry/backoff, dead-letter state, progress metrics/admin UI, and >2,000-recipient load test. Current 2,000 cap explicitly remains until queue worker is implemented.
+- Added Auth leaked-password protection task with plan dependency. Supabase's current docs state HaveIBeenPwned leaked-password protection is available on Pro and above; dashboard location is Authentication → Sign In / Providers → Email. If the project is on Free, use available minimum-length/character-strength controls instead.
