@@ -58,7 +58,13 @@
           }
         }
       ],
-      "./plugins/withAndroidXWorkManager.js"
+      "./plugins/withAndroidXWorkManager.js",
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true
+        }
+      ]
     ],
     "android": {
       "package": "com.dlehdrb554.balletmate",
