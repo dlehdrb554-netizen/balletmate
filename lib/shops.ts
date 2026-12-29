@@ -11,7 +11,6 @@ export type BalletShop = {
   note: string | null;
   website_url: string | null;
   instagram_url: string | null;
-  phone: string | null;
 };
 
 /** 공개된 발레복샵 목록 (supabase/ballet_shops.sql). */
@@ -19,7 +18,7 @@ export async function fetchBalletShops(): Promise<BalletShop[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("ballet_shops")
-    .select("id,name,has_store,region,address,items,note,website_url,instagram_url,phone")
+    .select("id,name,has_store,region,address,items,note,website_url,instagram_url")
     .eq("is_active", true)
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });

@@ -1,6 +1,7 @@
 -- 발레복샵 목록: 누구나 읽고, 서비스 관리자만 쓴다. 다시 실행해도 안전하다.
--- 넣는 정보: 샵이 직접 공개한 이름·매장 여부·주소·대표 전화·공식 사이트와 인스타그램 주소, 직접 쓴 품목과 한 줄 소개.
--- 샵의 허락 없이는 넣지 않는 정보: 제품·매장 사진, 로고, 복사한 소개글, 다른 곳의 후기, 개인 휴대폰 번호, 다른 사이트·지도에서 통째로 옮긴 목록.
+-- 넣는 정보: 샵이 직접 공개한 이름·매장 여부·주소, 공식 사이트와 공식 인스타그램 계정으로 가는 링크, 직접 쓴 품목과 한 줄 소개.
+-- 전화번호는 넣지 않는다. 작은 샵은 대표 전화가 개인 휴대폰일 수 있다.
+-- 샵의 허락 없이는 넣지 않는 정보: 제품·매장 사진, 로고, 복사한 소개글, 다른 곳의 후기, 인스타그램 게시물·팔로워 수, 다른 사이트·지도에서 통째로 옮긴 목록.
 -- admin_security.sql(is_balletmate_admin)을 먼저 적용한 프로젝트에서 SQL Editor로 실행한다.
 create table if not exists public.ballet_shops (
   id uuid primary key default gen_random_uuid(),
@@ -12,7 +13,6 @@ create table if not exists public.ballet_shops (
   note text check (note is null or char_length(note) <= 300),
   website_url text check (website_url is null or website_url ~* '^https?://'),
   instagram_url text check (instagram_url is null or instagram_url ~* '^https?://'),
-  phone text,
   sort_order integer not null default 0,
   is_active boolean not null default true,
   created_at timestamptz not null default now()

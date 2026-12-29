@@ -67,7 +67,6 @@ export default function BalletShops() {
       item.website_url && { key: "site", icon: "globe-outline" as const, label: "사이트", run: () => openLink(item.website_url!) },
       item.instagram_url && { key: "instagram", icon: "logo-instagram" as const, label: "인스타그램", run: () => openLink(item.instagram_url!) },
       item.address && { key: "map", icon: "map-outline" as const, label: "지도", run: () => void openMap(item.address!) },
-      item.phone && { key: "phone", icon: "call-outline" as const, label: "전화", run: () => openLink("tel:" + item.phone!.replace(/[^0-9+]/g, "")) },
     ].filter(action => !!action);
     return (
       <View style={s.card}>
