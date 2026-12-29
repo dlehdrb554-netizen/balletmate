@@ -226,3 +226,21 @@ The other seven flagged tables have no anon/authenticated table privileges:
   - Auth leaked-password protection disabled (WARN); enable through Supabase Auth password security settings after owner approval.
 - Advisor's observed_at timestamp is 2026-12-29, so this is not a fully refreshed post-change snapshot. Re-run after remaining hardening.
 - Do not remove the SECURITY DEFINER property from aggregate APIs or owner/admin RPCs blindly; verify access contract and function body first.
+
+
+## 2026-12-30 — Phase 1 follow-up: SECURITY DEFINER search_path hardening
+
+- Normalized 16 live SECURITY DEFINER functions from `search_path=public` to `search_path=pg_catalog, public, pg_temp` after inspecting their definitions.
+- Updated functions include six admin report/content functions, studio exclusion trigger functions, `is_studio_owner`, owner class/gallery/profile functions, community terms trigger, studio registration report RPC, and review validation trigger.
+- Definitions inspected use schema-qualified `public.*` table/function references and qualified `auth.uid()`; no unsafe dynamic SQL path dependency was identified in the reviewed functions. The admin community removal function's dynamic SQL target is explicitly `public.dispatch_balletmate_push`.
+- Verification inventory confirms the changed functions now expose the explicit safe path. Non-admin test of `is_balletmate_admin()` still returns false after the change.
+- Full behavior regression for all changed functions/triggers has NOT YET been run. The functions with `search_path=public, storage` and functions with intentionally empty search_path remain separately pending dependency review.
+
+## 2026-12-30 — Current verified change summary
+
+- Community likes: anon can read `post_id` only; `user_id` and `created_at` are not selectable. Anon write privileges removed. Authenticated insert/delete remain constrained by RLS and column privileges.
+- Six internal import/discovery/audit tables: anon/authenticated direct grants revoked; RLS remains enabled with no policies.
+- 16 SECURITY DEFINER functions: search_path hardened as listed above.
+- App source update for community likes is committed to main, but device/build regression is still outstanding.
+- Storage bucket/object rules reviewed at policy level; negative cross-account tests remain outstanding.
+- No global revoke of SECURITY DEFINER EXECUTE has been performed. Public RPCs and owner/admin functions have app dependencies and must be reviewed individually.
