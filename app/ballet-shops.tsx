@@ -9,17 +9,19 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import ScreenHeader from "../components/ScreenHeader";
+import { rowColors } from "../components/StudioListSheet";
 import { trackEvent } from "../lib/analytics";
 import { fetchBalletShops, type BalletShop } from "../lib/shops";
 import { palette, radius, space } from "../lib/tokens";
 
-type Filter = "all" | "store";
+type Filter = "all" | "online" | "store";
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "전체" },
+  { id: "online", label: "온라인" },
   { id: "store", label: "오프라인 매장" },
 ];
 const matches = (shop: BalletShop, filter: Filter) =>
-  filter === "all" || shop.has_store;
+  filter === "all" || (filter === "online" ? shop.sells_online : shop.has_store);
 
 const openLink = (url: string) => {
   void Linking.openURL(url).catch(() => Alert.alert("링크 열기", "링크를 열 수 없습니다."));
@@ -69,14 +71,16 @@ export default function BalletShops() {
       item.address && { key: "map", icon: "map-outline" as const, label: "지도", run: () => void openMap(item.address!) },
     ].filter(action => !!action);
     return (
-      <View style={s.card}>
-        <View style={s.cardHead}>
-          <Text style={s.name}>{item.name}</Text>
-          {item.sells_online ? <Text style={s.badge}>온라인</Text> : null}
-          {item.has_store ? <Text style={s.badge}>오프라인 매장</Text> : null}
-        </View>
-        {place ? <Text style={s.place}>{place}</Text> : null}
-        {item.items.length ? <Text style={s.items}>{item.items.join(" · ")}</Text> : null}
+      <View style={s.row}>
+        <Text style={s.name}>{item.name}</Text>
+        {place ? <Text style={s.meta}>{place}</Text> : null}
+        {item.items.length ? <Text style={s.meta}>{item.items.join(" · ")}</Text> : null}
+        {item.sells_online || item.has_store ? (
+          <View style={s.tags}>
+            {item.sells_online ? <Text style={s.tag}>온라인</Text> : null}
+            {item.has_store ? <Text style={s.tag}>오프라인 매장</Text> : null}
+          </View>
+        ) : null}
         {item.note ? <Text style={s.note}>{item.note}</Text> : null}
         {actions.length ? (
           <View style={s.actions}>
@@ -136,26 +140,29 @@ export default function BalletShops() {
   );
 }
 
-// 글자 크기·굵기는 학원 목록 행(components/StudioListSheet.tsx의 StudioRow)과 맞춘다.
+// 학원 목록 행과 같은 색 (StudioListSheet의 밝은 화면 색)
+const list = rowColors(false);
+
+// 이 화면만의 글자 스타일을 만들지 않고 앱에서 쓰는 값을 그대로 쓴다.
+// 행·이름·정보·태그: 학원 목록(StudioListSheet의 StudioRow) / 칩: 저장 화면의 정렬 칩 / 소개: 커뮤니티 글 미리보기 / 버튼: 테두리는 학원 상세의 길찾기, 글자는 선택 안 된 칩
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: palette.bg },
-  chips: { paddingHorizontal: space.screenX, paddingTop: 12, paddingBottom: 4, gap: 8 },
-  chip: { height: 36, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: palette.stroke, backgroundColor: palette.surface, justifyContent: "center" },
+  screen: { flex: 1, backgroundColor: palette.surface },
+  chips: { paddingHorizontal: space.screenX, paddingTop: 12, paddingBottom: 4, gap: 6 },
+  chip: { height: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: palette.stroke, justifyContent: "center" },
   chipOn: { backgroundColor: palette.brandPale, borderColor: palette.brand },
   chipText: { fontSize: 13, fontWeight: "500", color: palette.muted },
   chipTextOn: { color: palette.brand, fontWeight: "700" },
-  list: { paddingHorizontal: space.screenX, paddingTop: 12, paddingBottom: 24, gap: space.cardGap },
-  card: { backgroundColor: palette.surface, borderRadius: radius.md, borderWidth: 1, borderColor: palette.line, padding: space.card },
-  cardHead: { flexDirection: "row", alignItems: "center", gap: 6 },
-  name: { flexShrink: 1, marginRight: 2, fontSize: 15, fontWeight: "700", lineHeight: 20, color: palette.ink },
-  badge: { fontSize: 11, fontWeight: "500", lineHeight: 14, color: palette.muted, backgroundColor: palette.surfaceMuted, borderRadius: 6, overflow: "hidden", paddingHorizontal: 6, paddingVertical: 3 },
-  place: { marginTop: 6, fontSize: 12, lineHeight: 16, color: palette.muted },
-  items: { marginTop: 4, fontSize: 12, lineHeight: 16, color: palette.muted },
+  list: { paddingBottom: 24 },
+  row: { paddingHorizontal: space.screenX, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: list.line },
+  name: { fontSize: 15, fontWeight: "700", lineHeight: 20, color: list.ink },
+  meta: { marginTop: 6, fontSize: 12, lineHeight: 16, color: list.muted },
+  tags: { flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 6 },
+  tag: { fontSize: 11, fontWeight: "500", lineHeight: 14, color: list.tagInk, backgroundColor: list.tagBg, borderRadius: 6, overflow: "hidden", paddingHorizontal: 6, paddingVertical: 3 },
   note: { marginTop: 8, fontSize: 13, lineHeight: 20, color: palette.muted },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 14 },
-  action: { minHeight: 40, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, borderRadius: radius.sm, borderWidth: 1, borderColor: palette.stroke, backgroundColor: palette.surface },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
+  action: { height: 36, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, borderRadius: radius.md, borderWidth: 1, borderColor: palette.stroke },
   actionPressed: { backgroundColor: palette.surfaceMuted },
-  actionText: { fontSize: 12, fontWeight: "500", lineHeight: 16, includeFontPadding: false, color: palette.muted },
+  actionText: { fontSize: 13, fontWeight: "500", color: palette.muted },
   emptyBox: { alignItems: "center", paddingTop: 60, gap: 14 },
   empty: { fontSize: 14, color: palette.sub },
   retryText: { fontSize: 13, fontWeight: "700", color: palette.brand },
