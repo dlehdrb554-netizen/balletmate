@@ -541,3 +541,14 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - 미사용 인덱스 23건: 통계 수집 기간이 짧거나 특정 작업에서만 쓰일 수 있으므로 즉시 삭제하지 않습니다.
 - 기본 키가 없는 내부 적재용 테이블 2개: 임시 적재 구조인지 확인하고 유지/개선 여부를 판단합니다.
 - 중복 허용 RLS 정책 32건: 관리자·학원장·공개 조회가 겹치는 의도된 정책이 남아 있어 개별 검토합니다.
+
+
+## 2026-12-30 — Storage 비공개 문서 접근 및 ACL 재확인
+
+- `storage.objects` 정책을 다시 확인했습니다. 비공개 `studio-business-documents` 버킷에는 anon/authenticated 대상 SELECT/INSERT/UPDATE/DELETE 정책이 없습니다.
+- 익명 역할로 전환한 DB 읽기 테스트에서 해당 버킷의 조회 행 수는 0으로 확인됐습니다. 테스트는 읽기 전용 트랜잭션으로 수행했습니다.
+- 공개 미디어 버킷은 의도된 공개 SELECT 정책을 유지하며, 업로드/수정/삭제 정책은 authenticated 사용자 및 학원 소유권 조건에 묶여 있습니다.
+- `storage.objects`의 anon 테이블 ACL에 INSERT/UPDATE/DELETE 권한이 표시되는 것도 확인했습니다. RLS 정책이 없어 현재 익명 쓰기 행위는 허용되지 않지만, 불필요한 ACL은 방어 심층 관점에서 제거하는 것이 바람직합니다.
+- anon 권한 회수 DDL을 시도했으나 Storage 테이블 소유자/관리 권한 제약으로 실제 ACL 값은 바뀌지 않았습니다. 따라서 권한 회수 완료로 기록하지 않습니다.
+- Storage 테이블 소유권을 임의 변경하거나 RLS를 완화하지 않았습니다. Supabase Storage 관리 권한 범위와 지원되는 권한 변경 방법을 확인한 뒤 재시도해야 합니다.
+- 실제 Storage HTTP API에서 익명 다운로드/업로드, 서로 다른 사용자 A/B 경로 접근 테스트는 아직 실행하지 않았습니다.
