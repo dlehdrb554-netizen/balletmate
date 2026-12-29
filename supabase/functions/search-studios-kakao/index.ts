@@ -29,6 +29,39 @@ async function hashClientAddress(address: string, secret: string): Promise<strin
 const normalize = (value: string) => value.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_./-]/g, "");
 
 
+async function readBoundedBody(req: Request, maxBytes: number): Promise<string> {
+  const lengthHeader = req.headers.get("content-length");
+  if (lengthHeader !== null) {
+    if (!/^\d+$/.test(lengthHeader)) throw new Error("INVALID_CONTENT_LENGTH");
+    if (Number(lengthHeader) > maxBytes) throw new Error("BODY_TOO_LARGE");
+  }
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("BODY_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS_HEADERS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -37,8 +70,19 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!kakaoKey || !supabaseUrl || !serviceKey) return json({ error: "서버 검색 설정이 누락되었습니다." }, 500);
 
+  let rawBody: string;
+  try {
+    rawBody = await readBoundedBody(req, 2048);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "";
+    return json({ error: reason === "BODY_TOO_LARGE" ? "요청 크기가 너무 큽니다." : "검색어를 확인해 주세요." }, reason === "BODY_TOO_LARGE" ? 413 : 400);
+  }
   let body: { query?: unknown; limit?: unknown };
-  try { body = await req.json(); } catch { return json({ error: "검색어를 확인해 주세요." }, 400); }
+  try {
+    const parsed: unknown = JSON.parse(rawBody);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "검색어를 확인해 주세요." }, 400);
+    body = parsed as { query?: unknown; limit?: unknown };
+  } catch { return json({ error: "검색어를 확인해 주세요." }, 400); }
   const query = String(body?.query ?? "").trim().replace(/\s+/g, " ");
   if (query.length < 2 || query.length > 80) return json({ error: "검색어는 2~80자로 입력해 주세요." }, 400);
   const resultLimit = Math.max(1, Math.min(MAX_KAKAO_RESULTS, Math.floor(Number(body.limit) || MAX_KAKAO_RESULTS)));
