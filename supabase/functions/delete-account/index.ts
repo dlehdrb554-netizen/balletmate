@@ -81,10 +81,30 @@ Deno.serve(async (req) => {
 
     let confirmation: unknown;
     try {
-      const rawBody = await req.text();
-      if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
-        return json({ error: "요청 크기가 너무 큽니다." }, 413);
+      const reader = req.body?.getReader();
+      const chunks: Uint8Array[] = [];
+      let totalBytes = 0;
+
+      if (reader) {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          totalBytes += value.byteLength;
+          if (totalBytes > MAX_BODY_BYTES) {
+            await reader.cancel();
+            return json({ error: "요청 크기가 너무 큽니다." }, 413);
+          }
+          chunks.push(value);
+        }
       }
+
+      const bodyBytes = new Uint8Array(totalBytes);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bodyBytes.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      const rawBody = new TextDecoder("utf-8", { fatal: true }).decode(bodyBytes);
       const body = rawBody ? JSON.parse(rawBody) : {};
       confirmation = body?.confirm;
     } catch {
