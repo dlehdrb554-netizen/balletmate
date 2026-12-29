@@ -598,3 +598,14 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - 정책 재조회 결과 각 테이블에서 명령별 정책이 하나씩만 존재하거나 anon/authenticated 역할이 분리된 상태를 확인했습니다.
 - 성능 Advisor multiple_permissive_policies 경고는 20건에서 8건으로 감소했습니다. 이전 36건 기준으로는 28건 감소했습니다.
 - 실제 관리자/학원장/일반 사용자 계정의 CRUD 및 공개 조회 회귀 테스트는 아직 수행하지 않았습니다. DB 정책 정의의 조건 동등성 검토 및 Advisor 재조회까지 완료한 상태입니다.
+
+## 2026-12-30 — 중복 허용 RLS 정책 성능 경고 0건 달성
+
+- 마지막 8건의 Advisor 경고는 모두 authenticated SELECT에서 공개 활성 행 정책과 관리자/학원장/본인 접근 정책이 겹치는 구조였습니다.
+- app_notices, ballet_shops, studios는 공개 SELECT를 anon 전용 활성 행 정책과 authenticated 전용 (활성 행 OR 관리자) 정책으로 분리하고, 관리자 ALL을 관리자 INSERT/UPDATE/DELETE 정책으로 나눴습니다.
+- class_sessions, classes, coupons는 anon 공개 활성 SELECT와 authenticated의 (활성 행 OR 관리자 OR 소유 학원장) SELECT를 분리했습니다. 기존 관리자/학원장 DML 조건은 INSERT/UPDATE/DELETE별 단일 정책으로 유지했습니다.
+- studio_owner_applications는 관리자 ALL을 관리자 DML 정책으로 분리하고 기존 본인 OR 관리자 SELECT를 유지했습니다. studio_review_verifications도 관리자 ALL을 DML 정책으로 분리하고 기존 본인 OR 학원장 OR 관리자 SELECT를 유지했습니다.
+- studio_owner_notices, studio_public_prices, studio_public_schedules는 앞 단계에서 공개/인증 조회와 관리자/학원장 DML을 분리한 상태를 재확인했습니다. 스케줄의 만료일 조건은 유지했습니다.
+- 모든 대상 테이블에서 기존 정책의 OR 합집합과 같은 조건을 SELECT/INSERT/UPDATE/DELETE별로 보존했습니다. 공개 익명 사용자는 기존과 동일하게 활성/유효 공개 행만 읽을 수 있고, 인증 사용자는 기존 공개 범위에 관리자·소유자·본인 접근 범위가 더해집니다.
+- 적용 후 pg_policies를 조회해 동일 테이블/명령/역할 조합에 정책이 중복으로 존재하지 않는지 확인했고 결과 0건이었습니다. 성능 Advisor에서도 multiple_permissive_policies 경고가 0건으로 사라졌습니다.
+- 이 변경은 RLS 정책 메타데이터만 수정했습니다. 실제 관리자·학원장·일반 사용자 계정으로 수행하는 CRUD, 비활성/만료 데이터 조회, 공개 anon 조회 회귀 테스트는 아직 실행하지 않았습니다. 출시 전 반드시 수행해야 합니다.
