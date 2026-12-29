@@ -3,8 +3,8 @@ import { supabase } from "./supabase";
 export type BalletShop = {
   id: string;
   name: string;
-  sells_online: boolean;
-  sells_offline: boolean;
+  /** 방문할 수 있는 매장이 있는지. 온라인 판매는 기본이라 따로 표시하지 않는다. */
+  has_store: boolean;
   region: string | null;
   address: string | null;
   items: string[];
@@ -19,7 +19,7 @@ export async function fetchBalletShops(): Promise<BalletShop[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("ballet_shops")
-    .select("id,name,sells_online,sells_offline,region,address,items,note,website_url,instagram_url,phone")
+    .select("id,name,has_store,region,address,items,note,website_url,instagram_url,phone")
     .eq("is_active", true)
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });

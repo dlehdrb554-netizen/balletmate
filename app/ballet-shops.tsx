@@ -13,14 +13,13 @@ import { trackEvent } from "../lib/analytics";
 import { fetchBalletShops, type BalletShop } from "../lib/shops";
 import { palette, radius, space } from "../lib/tokens";
 
-type Filter = "all" | "online" | "offline";
+type Filter = "all" | "store";
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "전체" },
-  { id: "online", label: "온라인" },
-  { id: "offline", label: "매장" },
+  { id: "store", label: "매장 있음" },
 ];
 const matches = (shop: BalletShop, filter: Filter) =>
-  filter === "all" || (filter === "online" ? shop.sells_online : shop.sells_offline);
+  filter === "all" || shop.has_store;
 
 const openLink = (url: string) => {
   void Linking.openURL(url).catch(() => Alert.alert("링크 열기", "링크를 열 수 없습니다."));
@@ -74,8 +73,7 @@ export default function BalletShops() {
       <View style={s.card}>
         <View style={s.cardHead}>
           <Text style={s.name}>{item.name}</Text>
-          {item.sells_online ? <Text style={[s.badge, s.badgeOnline]}>온라인</Text> : null}
-          {item.sells_offline ? <Text style={s.badge}>매장</Text> : null}
+          {item.has_store ? <Text style={s.badge}>매장 있음</Text> : null}
         </View>
         {place ? <Text style={s.place}>{place}</Text> : null}
         {item.items.length ? <Text style={s.items}>{item.items.join(" · ")}</Text> : null}
@@ -149,8 +147,7 @@ const s = StyleSheet.create({
   card: { backgroundColor: palette.surface, borderRadius: radius.md, borderWidth: 1, borderColor: palette.line, padding: space.card },
   cardHead: { flexDirection: "row", alignItems: "center", gap: 6 },
   name: { flexShrink: 1, marginRight: 2, fontSize: 16, fontWeight: "700", color: palette.ink },
-  badge: { fontSize: 11, fontWeight: "700", color: palette.muted, backgroundColor: palette.surfaceMuted, borderRadius: radius.sm, overflow: "hidden", paddingHorizontal: 7, paddingVertical: 3 },
-  badgeOnline: { color: palette.brand, backgroundColor: palette.brandPale },
+  badge: { fontSize: 11, fontWeight: "700", color: palette.brand, backgroundColor: palette.brandPale, borderRadius: radius.sm, overflow: "hidden", paddingHorizontal: 7, paddingVertical: 3 },
   place: { marginTop: 6, fontSize: 13, lineHeight: 19, color: palette.muted },
   items: { marginTop: 4, fontSize: 13, lineHeight: 19, color: palette.muted },
   note: { marginTop: 8, fontSize: 14, lineHeight: 21, color: palette.ink },
