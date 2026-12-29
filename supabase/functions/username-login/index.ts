@@ -34,6 +34,43 @@ function getClientAddress(req: Request): string {
     || "";
 }
 
+async function notifyRateLimitEvent(
+  url: string,
+  serviceKey: string,
+  clientHash: string,
+): Promise<void> {
+  const bucket = Math.floor(Date.now() / (15 * 60 * 1000));
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 2000);
+  try {
+    const response = await fetch(`${url}/functions/v1/security-alert`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${serviceKey}`,
+        apikey: serviceKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        event_type: "login.rate_limit_exceeded",
+        severity: "warning",
+        source: "username-login",
+        client_fingerprint: clientHash,
+        summary: "로그인 요청이 제한 기준을 초과했습니다. 동일 출처의 반복 시도를 확인하세요.",
+        metadata: { window_minutes: 15 },
+        dedupe_key: `login-rate-limit:${clientHash}:${bucket}`,
+      }),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      console.error("Security alert delivery request failed:", response.status);
+    }
+  } catch (error) {
+    console.error("Security alert request unavailable:", error instanceof Error ? error.message : "unknown");
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -84,6 +121,8 @@ Deno.serve(async (req) => {
     }
     const limit = Array.isArray(limits) ? limits[0] : null;
     if (!limit?.allowed) {
+      // Notify once per source and 15-minute window; never include a raw IP address.
+      await notifyRateLimitEvent(url, serviceKey, clientHash);
       const resetAt = limit?.reset_at ? new Date(limit.reset_at).getTime() : Date.now() + 60_000;
       const retryAfter = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
       return json(
