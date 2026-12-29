@@ -218,18 +218,16 @@ export default function Community(){
 
     // Keep compatibility until the accompanying SQL function has been installed.
     console.warn("Community metrics RPC unavailable; using legacy fallback:",metricsResult.error);
-    const [likesResult,commentsResult,ownLikesResult]=await Promise.all([
+    const [likesResult,commentsResult]=await Promise.all([
      supabase.from("community_post_likes").select("post_id").in("post_id",ids),
-     supabase.from("community_comments").select("post_id").in("post_id",ids),
-     userId?supabase.from("community_post_likes").select("post_id").eq("user_id",userId).in("post_id",ids):Promise.resolve({data:[],error:null} as any)
+     supabase.from("community_comments").select("post_id").in("post_id",ids)
     ]);
     if(requestId!==postRequestId.current)return;
-    if(likesResult.error||commentsResult.error||ownLikesResult.error)throw likesResult.error||commentsResult.error||ownLikesResult.error;
+    if(likesResult.error||commentsResult.error)throw likesResult.error||commentsResult.error;
     const next:Record<string,{likes:number;comments:number;liked:boolean}>={};
     for(const id of ids)next[id]={likes:0,comments:0,liked:false};
     for(const row of likesResult.data||[])if(next[row.post_id])next[row.post_id].likes++;
     for(const row of commentsResult.data||[])if(next[row.post_id])next[row.post_id].comments++;
-    for(const row of ownLikesResult.data||[])if(next[row.post_id])next[row.post_id].liked=true;
     setPostMetrics(next);
    })().catch(error=>console.warn("Community post metrics unavailable:",error));
   }catch(error:any){
@@ -348,7 +346,7 @@ export default function Community(){
   if(!userId||!supabase){requireLogin();return;}
   const current=postMetrics[post.id]||{likes:0,comments:0,liked:false};
   setPostMetrics(value=>({...value,[post.id]:{...current,liked:!current.liked,likes:Math.max(0,current.likes+(current.liked?-1:1))}}));
-  const result=current.liked?await supabase.from("community_post_likes").delete().eq("post_id",post.id).eq("user_id",userId):await supabase.from("community_post_likes").insert({post_id:post.id,user_id:userId});
+  const result=current.liked?await supabase.from("community_post_likes").delete().eq("post_id",post.id):await supabase.from("community_post_likes").insert({post_id:post.id,user_id:userId});
   if(result.error){setPostMetrics(value=>({...value,[post.id]:current}));Alert.alert("좋아요 처리 실패",getUserErrorMessage(result.error));}
  };
  const pickEditCommentPhoto=async()=>{
