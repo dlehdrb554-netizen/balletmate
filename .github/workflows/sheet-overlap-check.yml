@@ -15,7 +15,11 @@ permissions:
 jobs:
   capture:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        setup: [a, b, c, d, e]
     env:
       AAB_URL: https://expo.dev/artifacts/eas/pxSzUTzWAy2PYTohIB0xqJIpfrM0t5IQKdvQVb3o350.aab
       BUNDLETOOL_URL: https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
@@ -46,11 +50,11 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: pip install -q uiautomator2 && python3 scripts/check-sheet-overlap.py
+          script: pip install -q uiautomator2 && python3 scripts/check-sheet-overlap.py ${{ matrix.setup }}
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: sheet-overlap
+          name: sheet-overlap-${{ matrix.setup }}
           path: shots
           retention-days: 3

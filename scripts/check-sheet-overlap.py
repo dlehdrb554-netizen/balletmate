@@ -5,6 +5,7 @@ Temporary check. Location permission is never granted and the community screen i
 import glob
 import os
 import subprocess
+import sys
 import time
 
 PACKAGE = "com.dlehdrb554.balletmate"
@@ -85,7 +86,8 @@ def run(name, width, height, density, nav, font):
     print(sh(f"cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.{nav}"))
     time.sleep(8)
     sh(f"monkey -p {PACKAGE} 1")
-    time.sleep(30)
+    device(description="학원 및 지역 검색").wait(timeout=60)
+    time.sleep(5)  # splash and first map load
     shot(f"{name}-1-start")
     if not tap(3, description="학원 및 지역 검색"):
         return
@@ -94,7 +96,8 @@ def run(name, width, height, density, nav, font):
         field.set_text("강남")
         time.sleep(5)
         sh("input keyevent 66")
-        time.sleep(12)
+        device(textStartsWith="검색 결과").wait(timeout=30)
+        time.sleep(4)  # sheet animation
     shot(f"{name}-2-results")
     tap(4, description="지도 보기")
     shot(f"{name}-3-list-lowest")
@@ -116,7 +119,7 @@ def run(name, width, height, density, nav, font):
         shot(f"{name}-6-saved-detail")
 
 
-for setup in SETUPS:
+for setup in [s for s in SETUPS if s[0].startswith(sys.argv[1] + "-")]:
     try:
         run(*setup)
     except Exception as error:  # keep the other setups going
