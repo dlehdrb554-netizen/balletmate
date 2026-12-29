@@ -36,9 +36,13 @@ function getClientAddress(req: Request): string {
 
 async function notifyRateLimitEvent(
   url: string,
-  serviceKey: string,
+  alertSecret: string | null,
   clientHash: string,
 ): Promise<void> {
+  if (!alertSecret) {
+    console.error("Security alert skipped: SECURITY_ALERT_SHARED_SECRET is not configured.");
+    return;
+  }
   const bucket = Math.floor(Date.now() / (15 * 60 * 1000));
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 2000);
@@ -46,8 +50,7 @@ async function notifyRateLimitEvent(
     const response = await fetch(`${url}/functions/v1/security-alert`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${serviceKey}`,
-        apikey: serviceKey,
+        "x-security-alert-secret": alertSecret,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -78,6 +81,7 @@ Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const alertSecret = Deno.env.get("SECURITY_ALERT_SHARED_SECRET") ?? null;
   if (!url || !serviceKey || !anonKey) return json({ error: "Server configuration missing" }, 500);
 
   try {
@@ -122,7 +126,7 @@ Deno.serve(async (req) => {
     const limit = Array.isArray(limits) ? limits[0] : null;
     if (!limit?.allowed) {
       // Notify once per source and 15-minute window; never include a raw IP address.
-      await notifyRateLimitEvent(url, serviceKey, clientHash);
+      await notifyRateLimitEvent(url, alertSecret, clientHash);
       const resetAt = limit?.reset_at ? new Date(limit.reset_at).getTime() : Date.now() + 60_000;
       const retryAfter = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
       return json(
