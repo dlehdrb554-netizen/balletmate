@@ -562,3 +562,12 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - 새 인덱스는 아직 사용 통계가 축적되지 않았으므로 성능 Advisor의 미사용 인덱스 수가 일시적으로 증가할 수 있습니다. 이 인덱스는 일반 조회뿐 아니라 참조 대상 삭제/갱신 시 FK 검사 비용을 줄이는 목적이므로, 단순 미사용 경고만으로 제거하지 않습니다.
 - 데이터 규모는 확인 시점에 대부분 0~6행 수준의 소형 테이블이었고, 가장 큰 대상도 추정 4행이었습니다. 대규모 테이블 인덱스 빌드가 아니므로 적용 부담은 제한적입니다.
 - 앱 기능 회귀 테스트 및 실제 부모 계정/학원 삭제 테스트는 실행하지 않았습니다. FK 인덱스는 제약 조건이나 데이터 변경 없이 추가됐습니다.
+
+## 2026-12-30 — 커뮤니티 RLS 정책 통합 2차
+
+- community_comments와 community_posts의 관리자 삭제 정책 및 작성자 본인 삭제 정책은 모두 authenticated 역할의 DELETE에 대해 관리자 여부 또는 작성자 본인 여부를 확인하는 구조였습니다. 두 정책을 각각 단일 OR 조건 정책으로 통합했습니다.
+- community_reports의 관리자 조회 정책과 신고자 본인 조회 정책도 동일 역할/SELECT에서 각각 관리자 또는 reporter_id 본인 여부를 확인하므로 단일 OR 조건 정책으로 통합했습니다.
+- 통합 전후 USING 의미는 각각 is_balletmate_admin() OR author_id = (select auth.uid()), is_balletmate_admin() OR reporter_id = (select auth.uid())로 동일하게 유지했습니다. INSERT/UPDATE 정책과 공개 피드의 차단 사용자 필터는 변경하지 않았습니다.
+- 적용 후 pg_policies에서 세 테이블의 정책명, 역할, 명령, USING/WITH CHECK 표현식을 재조회했습니다.
+- 성능 Advisor의 multiple_permissive_policies 경고가 32건에서 29건으로 감소했습니다.
+- 실제 계정으로 관리자 삭제/작성자 삭제/신고자 조회/관리자 조회를 실행하는 회귀 테스트는 아직 수행하지 않았습니다. 정책 조건 동등성 검토 및 DB 메타데이터 확인 범위입니다.
