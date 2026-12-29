@@ -35,4 +35,4 @@ jobs:
           fi
           supabase functions deploy send-push --project-ref ykxvcqgdvifogahbbbwr --yes
           supabase functions deploy username-login --project-ref ykxvcqgdvifogahbbbwr --no-verify-jwt --yes
-          supabase functions deploy security-alert --project-ref ykxvcqgdvifogahbbbwr --yes
+          supabase functions deploy security-alert --project-ref ykxvcqgdvifogahbbbwr --no-verify-jwt --yes
