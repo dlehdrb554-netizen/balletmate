@@ -1,0 +1,11 @@
+name: Check production env (temporary)
+jobs:
+  check:
+    environment: production
+    runs_on: linux-medium
+    steps:
+      - name: Presence of public build variables
+        run: |
+          for k in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON_KEY EXPO_PUBLIC_TURNSTILE_SITE_KEY; do
+            if [ -n "$(printenv $k)" ]; then echo "$k set"; else echo "$k MISSING"; fi
+          done
