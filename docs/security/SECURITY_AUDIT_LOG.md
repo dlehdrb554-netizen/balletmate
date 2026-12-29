@@ -380,3 +380,14 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - Turn on Supabase Auth leaked-password protection in project Auth security settings (not exposed through available project SQL/config API in this session).
 - Run a real app build and end-to-end signup/login tests before sign-off.
 - Test proxy address headers in deployed Edge Function logs and confirm 429/Retry-After behavior.
+
+
+## 2026-12-30 — Public table/column grant review (continued)
+
+- Enumerated public-schema table and column SELECT grants for anon/authenticated across all public tables.
+- Confirmed sensitive user tables such as `user_profiles`, `user_favorites`, `user_push_tokens`, `admin_users`, `studio_owner_applications`, `studio_registration_reports`, and moderation/report tables have restrictive RLS policies. For example, `user_profiles` has no anon SELECT policy and authenticated SELECT is restricted to `user_id = auth.uid()`; public member profile access is through the dedicated RPC returning only user ID, display name, avatar URL.
+- `user_favorites` has authenticated own-row policy and no anon policy. `user_push_tokens` has authenticated own-row policy. `admin_users` exposes only the caller's own row to authenticated users; no anon policy.
+- `studio_owner_applications` and report tables are restricted to the submitting user and/or admins; no public anon read policy.
+- Community post/comment public reads expose author display name and author ID as part of the public community content contract. Likes remain narrowed to post ID only.
+- Broad base table SELECT grants therefore do not by themselves prove row exposure; RLS policy conditions are the effective row boundary. Avoid blanket revokes that could break app reads or RPC behavior. Continue targeted column/API minimization where data is not required.
+- No further grants changed in this pass.
