@@ -1,0 +1,56 @@
+name: Sheet overlap check
+
+# Temporary: runs the closed-test build on an emulator to see whether the map sheet overlaps the tab bar.
+on:
+  push:
+    branches:
+      - claude/project-thread-xj5uoh
+    paths:
+      - .github/workflows/sheet-overlap-check.yml
+      - scripts/check-sheet-overlap.py
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      AAB_URL: https://expo.dev/artifacts/eas/pxSzUTzWAy2PYTohIB0xqJIpfrM0t5IQKdvQVb3o350.aab
+      BUNDLETOOL_URL: https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Build installable APKs from the store bundle
+        run: |
+          curl -fsSL -o app.aab "$AAB_URL"
+          curl -fsSL -o bundletool.jar "$BUNDLETOOL_URL"
+          keytool -genkeypair -keystore local.jks -storepass android -keypass android -alias a -keyalg RSA -validity 30 -dname CN=local
+          echo '{"supportedAbis":["x86_64"],"supportedLocales":["ko-KR","en-US"],"screenDensity":420,"sdkVersion":35}' > spec.json
+          java -jar bundletool.jar build-apks --bundle=app.aab --output=app.apks --device-spec=spec.json --ks=local.jks --ks-pass=pass:android --ks-key-alias=a --key-pass=pass:android
+          mkdir apks && unzip -q app.apks -d apks
+
+      - name: Capture on the Android 15 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: pip install -q uiautomator2 && python3 scripts/check-sheet-overlap.py
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sheet-overlap
+          path: shots
+          retention-days: 3
