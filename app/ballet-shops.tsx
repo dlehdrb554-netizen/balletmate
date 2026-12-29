@@ -64,54 +64,48 @@ export default function BalletShops() {
   const goBack = () => { if (router.canGoBack()) router.back(); else router.replace("/community"); };
 
   const renderShop = ({ item }: { item: BalletShop }) => {
-    const actions = [
-      item.website_url && { key: "site", icon: "globe-outline" as const, label: "사이트", run: () => openLink(item.website_url!) },
-      item.instagram_url && { key: "instagram", icon: "logo-instagram" as const, label: "인스타그램", run: () => openLink(item.instagram_url!) },
-    ].filter(action => !!action);
+    const openSite = item.website_url
+      ? () => { void trackEvent("ballet_shop_open", { shop: item.name, target: "site" }); openLink(item.website_url!); }
+      : undefined;
+    // 행 전체를 눌러도 사이트가 열린다. 안쪽 길찾기를 화면 읽기 기능이 따로 찾을 수 있도록 행은 묶지 않고 화살표에 이름을 붙인다.
     return (
-      <View style={s.row}>
-        <View style={s.head}>
-          <Text style={s.name}>{item.name}</Text>
-          {item.sells_online ? <Text style={s.tag}>온라인</Text> : null}
-          {item.has_store ? <Text style={s.tag}>오프라인 매장</Text> : null}
-        </View>
-        {item.stores.map((store, index) => {
-          const storeName = item.stores.length > 1 ? store.name : undefined;
-          return (
-            <View key={index} style={s.store}>
-              <Text style={s.address}>{storeName ? storeName + " · " + store.address : store.address}</Text>
-              <Pressable
-                onPress={() => { void trackEvent("ballet_shop_open", { shop: item.name, target: "directions" }); void openDirections(store.address); }}
-                accessibilityRole="button"
-                accessibilityLabel={(storeName || item.name) + " 길찾기"}
-                hitSlop={{ top: 4, bottom: 4, left: 8, right: 8 }}
-                style={({ pressed }) => [s.directions, pressed && s.actionPressed]}
-              >
-                <Ionicons name="navigate-outline" size={13} color={palette.muted} />
-                <Text style={s.directionsText}>길찾기</Text>
-              </Pressable>
-            </View>
-          );
-        })}
-        {!item.stores.length && item.region ? <Text style={s.meta}>{item.region}</Text> : null}
-        {item.note ? <Text style={s.note}>{item.note}</Text> : null}
-        {actions.length ? (
-          <View style={s.actions}>
-            {actions.map(action => (
-              <Pressable
-                key={action.key}
-                onPress={() => { void trackEvent("ballet_shop_open", { shop: item.name, target: action.key }); action.run(); }}
-                accessibilityRole="button"
-                accessibilityLabel={item.name + " " + action.label}
-                style={({ pressed }) => [s.action, pressed && s.actionPressed]}
-              >
-                <Ionicons name={action.icon} size={15} color={palette.muted} />
-                <Text style={s.actionText}>{action.label}</Text>
-              </Pressable>
-            ))}
+      <Pressable onPress={openSite} disabled={!openSite} accessible={false} style={({ pressed }) => [s.row, pressed && s.pressed]}>
+        <View style={s.body}>
+          <View style={s.head}>
+            <Text style={s.name}>{item.name}</Text>
+            {item.sells_online ? <Text style={s.tag}>온라인</Text> : null}
+            {item.has_store ? <Text style={s.tag}>오프라인 매장</Text> : null}
           </View>
+          {item.stores.map((store, index) => {
+            const storeName = item.stores.length > 1 ? store.name : undefined;
+            return (
+              <View key={index} style={s.store}>
+                {storeName ? <Text style={s.storeName}>{storeName}</Text> : null}
+                <View style={s.addressRow}>
+                  <Text style={s.address}>{store.address}</Text>
+                  <Pressable
+                    onPress={() => { void trackEvent("ballet_shop_open", { shop: item.name, target: "directions" }); void openDirections(store.address); }}
+                    accessibilityRole="button"
+                    accessibilityLabel={(storeName || item.name) + " 길찾기"}
+                    hitSlop={8}
+                    style={({ pressed }) => [s.directions, pressed && s.pressed]}
+                  >
+                    <Ionicons name="navigate-outline" size={13} color={palette.muted} />
+                    <Text style={s.directionsText}>길찾기</Text>
+                  </Pressable>
+                </View>
+              </View>
+            );
+          })}
+          {!item.stores.length && item.region ? <Text style={s.region}>{item.region}</Text> : null}
+          {item.note ? <Text style={s.note}>{item.note}</Text> : null}
+        </View>
+        {openSite ? (
+          <Pressable onPress={openSite} accessibilityRole="link" accessibilityLabel={item.name + " 사이트 열기"} hitSlop={12}>
+            <Ionicons name="chevron-forward" size={18} color={list.icon} />
+          </Pressable>
         ) : null}
-      </View>
+      </Pressable>
     );
   };
 
@@ -156,8 +150,7 @@ export default function BalletShops() {
 // 학원 목록 행과 같은 색 (StudioListSheet의 밝은 화면 색)
 const list = rowColors(false);
 
-// 이 화면만의 글자 스타일을 만들지 않고 앱에서 쓰는 값을 그대로 쓴다.
-// 행·이름·정보·태그: 학원 목록(StudioListSheet의 StudioRow) / 칩: 저장 화면의 정렬 칩 / 소개: 커뮤니티 글 미리보기 / 버튼: 테두리는 학원 상세의 길찾기, 글자는 선택 안 된 칩
+// 배치는 사용자가 보내 준 매장 목록 이미지(이름 옆 테두리 표시, 주소, 오른쪽 화살표, 넓은 간격)를 따르고, 색·글자 크기·둥글기는 앱에서 쓰는 값이다.
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.surface },
   chips: { paddingHorizontal: space.screenX, paddingTop: 12, paddingBottom: 4, gap: 6 },
@@ -166,20 +159,20 @@ const s = StyleSheet.create({
   chipText: { fontSize: 13, fontWeight: "500", color: palette.muted },
   chipTextOn: { color: palette.brand, fontWeight: "700" },
   list: { paddingBottom: 24 },
-  row: { paddingHorizontal: space.screenX, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: list.line },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, marginLeft: space.screenX, paddingRight: space.screenX, paddingVertical: 20, borderBottomWidth: 1, borderBottomColor: list.line },
+  pressed: { opacity: 0.6 },
+  body: { flex: 1 },
+  head: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 4 },
   name: { fontSize: 15, fontWeight: "700", lineHeight: 20, color: list.ink, marginRight: 4 },
-  meta: { marginTop: 6, fontSize: 12, lineHeight: 16, color: list.muted },
-  head: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 4, rowGap: 4 },
-  store: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6 },
-  address: { flex: 1, fontSize: 12, lineHeight: 16, color: list.muted },
-  directions: { height: 28, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, borderRadius: radius.md, borderWidth: 1, borderColor: palette.stroke },
+  tag: { fontSize: 11, fontWeight: "500", lineHeight: 14, color: list.tagInk, borderWidth: 1, borderColor: palette.stroke, paddingHorizontal: 5, paddingVertical: 1 },
+  store: { marginTop: 10 },
+  storeName: { marginBottom: 2, fontSize: 13, fontWeight: "700", lineHeight: 18, color: list.ink },
+  addressRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  address: { flexShrink: 1, fontSize: 13, lineHeight: 18, color: list.ink },
+  directions: { flexDirection: "row", alignItems: "center", gap: 3 },
   directionsText: { fontSize: 12, fontWeight: "500", color: palette.muted },
-  tag: { fontSize: 11, fontWeight: "500", lineHeight: 14, color: list.tagInk, backgroundColor: list.tagBg, borderRadius: 6, overflow: "hidden", paddingHorizontal: 6, paddingVertical: 3 },
+  region: { marginTop: 10, fontSize: 13, lineHeight: 18, color: list.ink },
   note: { marginTop: 8, fontSize: 13, lineHeight: 20, color: palette.muted },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
-  action: { height: 36, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, borderRadius: radius.md, borderWidth: 1, borderColor: palette.stroke },
-  actionPressed: { backgroundColor: palette.surfaceMuted },
-  actionText: { fontSize: 13, fontWeight: "500", color: palette.muted },
   emptyBox: { alignItems: "center", paddingTop: 60, gap: 14 },
   empty: { fontSize: 14, color: palette.sub },
   retryText: { fontSize: 13, fontWeight: "700", color: palette.brand },
