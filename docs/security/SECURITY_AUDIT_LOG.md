@@ -588,3 +588,13 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - Supabase Edge Function send-push v135 배포 성공 및 ACTIVE 상태를 확인했습니다. 배포된 소스를 다시 조회해 MAX_REQUEST_BYTES, MAX_DATA_BYTES, MAX_RECIPIENTS 상수와 검증 코드가 포함된 것을 확인했습니다.
 - GitHub main의 supabase/functions/send-push/index.ts를 운영 v135 소스와 동기화했습니다. 커밋: 8ffe9972666f0487938f7aae6571d00f56adabb4.
 - 배포 번들링/파싱 단계는 통과했습니다. 실제 HTTP 400/413 경계 테스트, 정상 푸시 발송, 2,000명 초과 수신자 시나리오, 알림 수신 설정 회귀 테스트는 아직 수행하지 않았습니다. 실제 사용자에게 푸시를 보내는 검증은 실행하지 않았습니다.
+
+## 2026-12-30 — 관리자/학원장 RLS 정책 통합 추가
+
+- class_sessions, classes, coupons의 관리자 ALL 정책과 학원장 ALL 정책은 USING/WITH CHECK 각각 동일한 관리자 여부 OR 학원 소유권 조건이었습니다. 각 테이블에서 두 정책을 단일 ALL 정책으로 통합했습니다. 수업 세션의 소유권 확인은 기존과 동일하게 연결된 classes 행의 studio_id를 기준으로 유지했습니다.
+- studio_owner_notices, studio_public_prices, studio_public_schedules는 관리자 ALL 정책과 학원장별 INSERT/UPDATE/DELETE/SELECT 정책이 겹쳐 있었습니다. 기존 조건을 명령별 단일 정책으로 합치고, 공개 SELECT는 anon 전용 정책과 authenticated 전용 정책으로 분리했습니다.
+- authenticated SELECT는 관리자 OR 학원장 OR 기존 공개 활성 조건으로 구성했습니다. studio_public_schedules는 기존과 동일하게 공개 조건에 expires_at >= CURRENT_DATE를 유지했습니다.
+- INSERT는 관리자 또는 (학원장 소유권 AND 작성자/게시자 auth.uid() 일치), UPDATE는 관리자 또는 소유 학원, DELETE는 관리자 또는 소유 학원으로 유지했습니다. 공개 행 조회, 비활성/만료 행의 관리자·학원장 조회, 소유자 CRUD 범위는 기존 정책의 합집합과 동일하게 보존했습니다.
+- 정책 재조회 결과 각 테이블에서 명령별 정책이 하나씩만 존재하거나 anon/authenticated 역할이 분리된 상태를 확인했습니다.
+- 성능 Advisor multiple_permissive_policies 경고는 20건에서 8건으로 감소했습니다. 이전 36건 기준으로는 28건 감소했습니다.
+- 실제 관리자/학원장/일반 사용자 계정의 CRUD 및 공개 조회 회귀 테스트는 아직 수행하지 않았습니다. DB 정책 정의의 조건 동등성 검토 및 Advisor 재조회까지 완료한 상태입니다.
