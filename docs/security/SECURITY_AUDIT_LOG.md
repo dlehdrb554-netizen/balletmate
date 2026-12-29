@@ -61,14 +61,53 @@ Security Advisor reports five SECURITY DEFINER RPCs executable by anon:
 - GitHub code search did not return application call sites; app dependency mapping remains open. Do not revoke public execute until call sites and user-visible behavior are checked.
 
 ### Next actions
-1. Search the app source for all five RPC call sites and inspect the screens/data shapes.
-2. Confirm intended public data policy with the product behavior.
-3. Implement minimal response fields, request limits, and rate limiting where appropriate.
-4. Test anon and authenticated behavior, then verify app flows.
-5. Continue to Phase 3: internal table grants, followed by RLS and Storage policy review.
+1. Finish app call-site mapping for the five public RPCs and confirm intended public data policy.
+2. Apply only necessary field minimization, request limits, and rate limiting after dependency review.
+3. Test anon and authenticated behavior, then verify app flows.
+4. Continue with RLS and Storage policy review.
 
 ## Existing security monitoring baseline (previously implemented)
 - `public.security_event_logs` created with RLS enabled and direct anon/authenticated table privileges revoked; service_role access granted.
 - `security-alert` Edge Function deployed; admin warning/critical email delivery manually tested successfully by project owner.
 - `username-login` rate-limit path invokes security alert on rate-limit exceedance.
 - Email receipt was confirmed by project owner. This confirms the test path, not complete detection coverage for every threat class.
+
+### Follow-up source-history check
+- Existing repository migration `supabase/harden_review_verification_badge_lookup.sql` explicitly documents that the client uses `user_id` to associate verified reviews with authors. Therefore the badge RPC's user_id return is an intentional current API contract, not automatically an accidental leak. Still verify UI use and whether verified_at needs to be public before changing it.
+- Existing `supabase/security_definer_search_path_hardening.sql` is a general hardening migration, but live DB inspection still found several SECURITY DEFINER functions with `search_path=public`; the live state must be reconciled with the migration and later-created functions.
+- The prior `get_public_member_profiles` migration lacks the live function's 100-item cap; the live definition currently has the cap. Keep the live DB definition as source of truth and preserve this limit.
+
+### Phase 2 status
+- Definition-level review: COMPLETE.
+- Application call-site mapping: OPEN; GitHub code search did not surface matches. Existing SQL migration confirms the review-badge client contract only.
+- No RPC privileges or function bodies changed.
+
+## 2026-12-30 — Phase 3: internal table grants and RLS review
+
+### Security Advisor tables without policies
+Checked all 13 tables flagged by the Security Advisor. RLS is enabled on all 13 and none has a policy.
+
+Six tables still have direct table privileges granted to anon and authenticated despite having no RLS policies:
+- `studio_csv_staging`
+- `studio_discovery_cursor`
+- `studio_discovery_exclusions`
+- `studio_discovery_regions`
+- `studio_unrelated_deletion_audit`
+- `studios_import_2208`
+
+For these six tables, direct API access is currently blocked by RLS because no policies exist, but the underlying grants are unnecessarily broad and should be revoked after checking whether any client flow depends on them. This is defense-in-depth cleanup, not evidence that rows were exposed.
+
+The other seven flagged tables have no anon/authenticated table privileges:
+- `balletmate_system_migration_flags`
+- `community_submission_limits`
+- `kakao_search_rate_limits`
+- `security_event_logs`
+- `studio_detail_view_events`
+- `studio_review_attendance_codes`
+- `username_login_rate_limits`
+
+### Phase 3 status
+- RLS enabled on all 13 flagged tables: PASS.
+- No policies on these 13: consistent with private/internal table design, but confirm service-role/SECURITY DEFINER access paths before any policy changes.
+- Six tables have unnecessary direct grants while RLS currently blocks access: ACTION REQUIRED after dependency mapping.
+- No production grants, policies, or table definitions changed.
