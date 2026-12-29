@@ -757,7 +757,7 @@ export default function Community(){
      <View style={s.shopEntryIcon}><Ionicons name="bag-handle-outline" size={22} color={isDark?palette.brandOnDark:palette.brand}/></View>
      <View style={{flex:1}}>
       <Text style={s.shopEntryTitle}>발레복샵 모아보기</Text>
-      <Text style={s.shopEntrySub}>레오타드부터 토슈즈까지 {shopCount}곳을 한눈에</Text>
+      <Text style={s.shopEntrySub}>온라인샵부터 오프라인 매장까지 한눈에</Text>
      </View>
      <Ionicons name="chevron-forward" size={16} color={isDark?"#FFFFFF":palette.ink}/>
     </Pressable>}
