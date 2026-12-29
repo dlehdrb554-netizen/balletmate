@@ -20,6 +20,39 @@ const clean = (value: unknown, max: number) => {
   return text;
 };
 
+async function readBoundedBody(req: Request, maxBytes: number): Promise<string> {
+  const lengthHeader = req.headers.get("content-length");
+  if (lengthHeader !== null) {
+    if (!/^\d+$/.test(lengthHeader)) throw new Error("INVALID_CONTENT_LENGTH");
+    if (Number(lengthHeader) > maxBytes) throw new Error("BODY_TOO_LARGE");
+  }
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("BODY_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST 요청만 허용됩니다." }, 405);
@@ -38,11 +71,13 @@ Deno.serve(async (req) => {
 
   let body: Record<string, unknown>;
   try {
-    const raw = await req.text();
-    if (raw.length > 12_000) return json({ error: "제보 내용이 너무 큽니다." }, 413);
-    body = JSON.parse(raw);
-  } catch {
-    return json({ error: "요청 형식이 올바르지 않습니다." }, 400);
+    const raw = await readBoundedBody(req, 12_000);
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "요청 형식이 올바르지 않습니다." }, 400);
+    body = parsed as Record<string, unknown>;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "";
+    return json({ error: reason === "BODY_TOO_LARGE" ? "제보 내용이 너무 큽니다." : "요청 형식이 올바르지 않습니다." }, reason === "BODY_TOO_LARGE" ? 413 : 400);
   }
 
   const token = typeof body.turnstile_token === "string" ? body.turnstile_token.trim() : "";
