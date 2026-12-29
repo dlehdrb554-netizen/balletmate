@@ -70,40 +70,40 @@ export default function BalletShops() {
     // 행 전체를 눌러도 사이트가 열린다. 안쪽 길찾기를 화면 읽기 기능이 따로 찾을 수 있도록 행은 묶지 않고 화살표에 이름을 붙인다.
     return (
       <Pressable onPress={openSite} disabled={!openSite} accessible={false} style={({ pressed }) => [s.row, pressed && s.pressed]}>
-        <View style={s.body}>
-          <View style={s.head}>
+        <View style={s.head}>
+          <View style={s.title}>
             <Text style={s.name}>{item.name}</Text>
             {item.sells_online ? <Text style={s.tag}>온라인</Text> : null}
             {item.has_store ? <Text style={s.tag}>오프라인 매장</Text> : null}
           </View>
-          {item.stores.map((store, index) => {
-            const storeName = item.stores.length > 1 ? store.name : undefined;
-            return (
-              <View key={index} style={s.store}>
-                {storeName ? <Text style={s.storeName}>{storeName}</Text> : null}
-                <View style={s.addressRow}>
-                  <Text style={s.address}>{store.address}</Text>
-                  <Pressable
-                    onPress={() => { void trackEvent("ballet_shop_open", { shop: item.name, target: "directions" }); void openDirections(store.address); }}
-                    accessibilityRole="button"
-                    accessibilityLabel={(storeName || item.name) + " 길찾기"}
-                    hitSlop={8}
-                    style={({ pressed }) => pressed && s.pressed}
-                  >
-                    <Text style={s.directionsText}>길찾기</Text>
-                  </Pressable>
-                </View>
-              </View>
-            );
-          })}
-          {!item.stores.length && item.region ? <Text style={s.region}>{item.region}</Text> : null}
-          {item.note ? <Text style={s.note}>{item.note}</Text> : null}
+          {openSite ? (
+            <Pressable onPress={openSite} accessibilityRole="link" accessibilityLabel={item.name + " 사이트 열기"} hitSlop={14} style={s.arrow}>
+              <Ionicons name="chevron-forward" size={16} color={list.icon} />
+            </Pressable>
+          ) : null}
         </View>
-        {openSite ? (
-          <Pressable onPress={openSite} accessibilityRole="link" accessibilityLabel={item.name + " 사이트 열기"} hitSlop={12}>
-            <Ionicons name="chevron-forward" size={18} color={list.icon} />
-          </Pressable>
-        ) : null}
+        {item.stores.map((store, index) => {
+          const storeName = item.stores.length > 1 ? store.name : undefined;
+          return (
+            <View key={index} style={s.store}>
+              {storeName ? <Text style={s.storeName}>{storeName}</Text> : null}
+              <View style={s.addressRow}>
+                <Text style={s.address}>{store.address}</Text>
+                <Pressable
+                  onPress={() => { void trackEvent("ballet_shop_open", { shop: item.name, target: "directions" }); void openDirections(store.address); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={(storeName || item.name) + " 길찾기"}
+                  hitSlop={8}
+                  style={({ pressed }) => pressed && s.pressed}
+                >
+                  <Text style={s.directionsText}>길찾기</Text>
+                </Pressable>
+              </View>
+            </View>
+          );
+        })}
+        {!item.stores.length && item.region ? <Text style={s.region}>{item.region}</Text> : null}
+        {item.note ? <Text style={s.note}>{item.note}</Text> : null}
       </Pressable>
     );
   };
@@ -149,7 +149,7 @@ export default function BalletShops() {
 // 학원 목록 행과 같은 색 (StudioListSheet의 밝은 화면 색)
 const list = rowColors(false);
 
-// 배치는 사용자가 보내 준 매장 목록 이미지(이름 옆 표시, 주소, 오른쪽 화살표, 넓은 간격)를 따르고, 색·글자 크기·둥글기는 앱에서 쓰는 값이다.
+// 배치는 사용자가 보내 준 매장 목록 이미지(이름 옆 표시, 주소, 이름 줄 오른쪽 끝 화살표, 넓은 간격)를 따르고, 색·글자 크기·둥글기는 앱에서 쓰는 값이다.
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.surface },
   chips: { paddingHorizontal: space.screenX, paddingTop: 12, paddingBottom: 4, gap: 6 },
@@ -158,12 +158,14 @@ const s = StyleSheet.create({
   chipText: { fontSize: 13, fontWeight: "500", color: palette.muted },
   chipTextOn: { color: palette.brand, fontWeight: "700" },
   list: { paddingBottom: 24 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 96, marginLeft: space.screenX, paddingRight: space.screenX, paddingVertical: 28, borderBottomWidth: 1, borderBottomColor: list.line },
+  row: { justifyContent: "center", minHeight: 96, marginLeft: space.screenX, paddingRight: space.screenX, paddingVertical: 28, borderBottomWidth: 1, borderBottomColor: list.line },
   pressed: { opacity: 0.6 },
-  body: { flex: 1 },
-  head: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 4, rowGap: 4 },
+  head: { flexDirection: "row", alignItems: "center", gap: 12 },
+  title: { flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 4, rowGap: 4 },
   name: { fontSize: 15, fontWeight: "700", lineHeight: 20, color: list.ink, marginRight: 4 },
   tag: { fontSize: 11, fontWeight: "500", lineHeight: 14, color: list.tagInk, backgroundColor: list.tagBg, borderRadius: 6, overflow: "hidden", paddingHorizontal: 6, paddingVertical: 3 },
+  // 화살표 글리프의 옆 여백만큼 당겨 화면 오른쪽 여백에 맞춘다
+  arrow: { marginRight: -5 },
   store: { marginTop: 10 },
   storeName: { marginBottom: 2, fontSize: 13, fontWeight: "700", lineHeight: 18, color: list.ink },
   addressRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
