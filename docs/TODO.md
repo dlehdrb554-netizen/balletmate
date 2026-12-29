@@ -27,3 +27,7 @@
 
 - Do not mark an item complete until code/config is deployed and the relevant behavior has been tested.
 - Record test scope and limitations in `docs/security/SECURITY_AUDIT_LOG.md`.
+
+- [ ] Add a strict request-body byte limit to `delete-account` before JSON parsing; preserve the authenticated `auth.getUser()` check and retry-safe deletion order, then deploy and test malformed/oversized/valid requests.
+- [ ] Review whether `pg_net` and `pg_trgm` can be moved out of `public` without breaking SQL/function dependencies; prepare a dependency-checked migration before changing extension schemas.
+- [ ] Review public-column grants on active studio/class/coupon/notice/review tables. RLS filters rows, but public SELECT may still expose every granted column; compare app call sites before narrowing.
