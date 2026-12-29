@@ -579,3 +579,12 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - Performance Advisor가 지적한 기본 키 없는 두 테이블을 확인했습니다. studio_csv_staging은 0행이며 CSV 적재용 컬럼으로 구성돼 있습니다. studios_import_2208은 2,208행이지만 id 컬럼이 전부 NULL(고유/비NULL ID 0개)이므로 해당 컬럼에 PK를 추가할 수 없습니다.
 - 데이터 의미와 적재 작업의 재실행/중복 처리 규칙을 확인하지 않은 상태에서 임의의 surrogate key를 추가하면 기존 적재 스크립트와 데이터 정합성에 영향을 줄 수 있어 PK를 추가하지 않았습니다. staging 테이블의 수명과 실제 적재 경로를 확인한 뒤 개선합니다.
 - RLS는 두 테이블 모두 활성화되어 있고 클라이언트 정책이 없는 상태를 유지합니다.
+
+## 2026-12-30 — send-push 제한 누락 발견 및 v135 복구
+
+- 현재 운영 Edge Function을 다시 조회한 결과 send-push가 v134였고, 운영 소스와 GitHub main 소스 모두 감사 기록에 남아 있던 요청 본문/수신자 제한이 없는 상태였습니다. 이전 v133 기록만으로 제한이 계속 유지된다고 판단할 수 없다는 배포-저장소 불일치를 확인했습니다.
+- DB 호출부를 확인했습니다. 알림은 학원 즐겨찾기 변경, 커뮤니티 댓글/북마크 댓글, 전체 공지, 관리자 변경, 관리자 콘텐츠 조치 함수에서 dispatch_balletmate_push(jsonb)를 통해 호출됩니다. 기존 scope/preference/title/body/data 계약과 수신자 설정, 인앱 알림 저장, Expo 100건 단위 전송, DeviceNotRegistered 토큰 정리 흐름은 유지했습니다.
+- send-push에 요청 본문 최대 16KiB 스트리밍 제한, data 객체 최대 4KiB, 명시적 user_ids 최대 2,000개, 조회 후 중복 제거된 수신자 최대 2,000명 제한을 추가했습니다. favorites studio_id 및 명시적 user_ids UUID 형식을 검증하고 JSON 객체가 아닌 본문과 잘못된 JSON은 400, 크기/수신자 상한 초과는 413으로 거절합니다.
+- Supabase Edge Function send-push v135 배포 성공 및 ACTIVE 상태를 확인했습니다. 배포된 소스를 다시 조회해 MAX_REQUEST_BYTES, MAX_DATA_BYTES, MAX_RECIPIENTS 상수와 검증 코드가 포함된 것을 확인했습니다.
+- GitHub main의 supabase/functions/send-push/index.ts를 운영 v135 소스와 동기화했습니다. 커밋: 8ffe9972666f0487938f7aae6571d00f56adabb4.
+- 배포 번들링/파싱 단계는 통과했습니다. 실제 HTTP 400/413 경계 테스트, 정상 푸시 발송, 2,000명 초과 수신자 시나리오, 알림 수신 설정 회귀 테스트는 아직 수행하지 않았습니다. 실제 사용자에게 푸시를 보내는 검증은 실행하지 않았습니다.
