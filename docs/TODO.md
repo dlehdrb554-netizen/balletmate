@@ -1,33 +1,36 @@
-# Balletmate TODO
+# 발레메이트 개발 할 일 목록
 
-> Product and engineering backlog. Keep items here until implementation and verification are both complete.
+> 제품 및 개발 작업 목록입니다. 구현뿐 아니라 관련 검증까지 끝나야 완료로 표시합니다.
 
-## Security / reliability
+## 보안 및 안정성
 
-- [ ] **Replace the 2,000-recipient single-request push cap with queued, chunked delivery.**
-  - Keep the current 2,000-recipient cap as a per-job safety bound until the queue worker is implemented.
-  - Create a durable push-job record and enqueue recipient batches.
-  - Process bounded chunks asynchronously; do not hold one Edge Function request open for a full broadcast.
-  - Add idempotency keys / unique job-recipient records to prevent duplicate notifications.
-  - Add bounded retries with backoff and a dead-letter / terminal-failure state.
-  - Persist progress (queued, processed, sent, failed) and expose it to the admin monitoring UI.
-  - Preserve existing notification preferences, inbox writes, Expo ticket handling, and invalid-token cleanup.
-  - Load-test with more than 2,000 synthetic recipients before raising/removing the per-request cap.
-  - **Do not simply increase the cap or remove it without queueing and load tests.**
+- [ ] **푸시 알림 대량 발송을 대기열 기반으로 전환**
+  - 대기열 작업자가 구현되기 전까지 요청 1건당 최대 2,000명 제한을 유지합니다.
+  - 발송 작업과 수신자 묶음을 데이터베이스에 안전하게 저장합니다.
+  - Edge Function 요청 하나가 전체 발송이 끝날 때까지 대기하지 않도록 비동기 처리합니다.
+  - 중복 발송 방지를 위한 멱등성 키와 수신자별 고유 작업 기록을 둡니다.
+  - 재시도 횟수와 대기 시간을 제한하고, 최종 실패 상태를 별도로 기록합니다.
+  - 대기·처리·성공·실패 진행 상황을 저장하고 관리자 화면에서 확인할 수 있게 합니다.
+  - 기존 알림 수신 설정, 앱 내 알림 저장, Expo 발송 결과 처리, 잘못된 푸시 토큰 정리 기능을 유지합니다.
+  - 가상 수신자 2,000명 초과 부하 테스트를 통과한 뒤 요청 제한 상향 여부를 결정합니다.
+  - **대기열과 부하 테스트 없이 수신자 제한만 늘리거나 제거하지 않습니다.**
 
-- [ ] **[DEFERRED — Pro upgrade]** Enable Supabase Auth leaked-password protection after upgrading to Pro or above. Until then, retain the current password policy; do not treat this as a release blocker.
-- [ ] Verify deployed username-availability rate limit with real HTTP tests (including 429 and Retry-After), signup debounce, and complete-profile flow.
-- [ ] Verify push request size/recipient caps with real HTTP tests; confirm normal notification scopes still work.
-- [ ] Perform Storage cross-account negative tests for public-media write paths and private business-document bucket.
-- [ ] Review whether the private `studio-business-documents` bucket is legacy-unused or requires a secure owner/admin upload/download flow.
-- [ ] Re-run Supabase Security Advisor after all changes and resolve remaining actionable findings.
-- [ ] Run production build and end-to-end signup/login/community regression tests before release.
+- [ ] **[Pro 요금제 업그레이드 후 진행]** Supabase Auth의 유출 비밀번호 차단 기능을 활성화합니다. 업그레이드 전까지 현재 비밀번호 정책을 유지하며, 출시 차단 항목으로 취급하지 않습니다.
+- [ ] 사용자명 중복 확인 기능의 실제 HTTP 제한 테스트를 진행합니다. 429 응답과 Retry-After 헤더, 회원가입 입력 지연 처리, 프로필 완성 흐름을 함께 확인합니다.
+- [ ] 푸시 요청 크기와 수신자 수 제한을 실제 HTTP로 검증하고, 일반 알림 발송 범위가 정상 동작하는지 확인합니다.
+- [ ] 스토리지 교차 계정 접근 차단 테스트를 진행합니다. 공개 이미지 저장소의 쓰기 권한과 비공개 사업자 서류 저장소를 각각 확인합니다.
+- [ ] 비공개 `studio-business-documents` 저장소가 현재 사용되지 않는 구형 기능인지, 안전한 학원 관리자/관리자 업로드·다운로드 흐름이 필요한지 확인합니다.
+- [ ] 모든 변경 이후 Supabase 보안 점검을 다시 실행하고, 조치 가능한 항목을 해결합니다.
+- [ ] 출시 전에 프로덕션 빌드와 회원가입·로그인·커뮤니티 주요 흐름의 회귀 테스트를 진행합니다.
 
-## Completion rule
+## 추가 보안 개선 작업
 
-- Do not mark an item complete until code/config is deployed and the relevant behavior has been tested.
-- Record test scope and limitations in `docs/security/SECURITY_AUDIT_LOG.md`.
+- [ ] `delete-account` 함수에서 JSON 파싱 전에 요청 본문 바이트 크기를 제한합니다. 기존 로그인 사용자 확인(`auth.getUser()`)과 재시도 가능한 삭제 순서를 유지하고, 잘못된 형식·초과 크기·정상 요청을 각각 검증한 뒤 배포합니다.
+- [ ] `pg_net`, `pg_trgm` 확장 기능을 `public` 스키마 밖으로 이동할 수 있는지 의존성을 확인합니다. SQL 함수·인덱스·연산자 의존성을 확인한 마이그레이션을 준비한 뒤 변경합니다.
+- [ ] 활성 학원·수업·쿠폰·공지·리뷰 테이블의 공개 컬럼 권한을 점검합니다. RLS는 행을 제한하지만 허용된 컬럼은 모두 노출될 수 있으므로 앱의 실제 조회 코드와 비교한 뒤 필요한 컬럼만 허용합니다.
 
-- [ ] Add a strict request-body byte limit to `delete-account` before JSON parsing; preserve the authenticated `auth.getUser()` check and retry-safe deletion order, then deploy and test malformed/oversized/valid requests.
-- [ ] Review whether `pg_net` and `pg_trgm` can be moved out of `public` without breaking SQL/function dependencies; prepare a dependency-checked migration before changing extension schemas.
-- [ ] Review public-column grants on active studio/class/coupon/notice/review tables. RLS filters rows, but public SELECT may still expose every granted column; compare app call sites before narrowing.
+## 완료 기준
+
+- 코드 또는 설정 변경만으로 완료 처리하지 않습니다. 실제 배포 여부와 해당 기능의 동작 검증까지 끝나야 완료입니다.
+- 테스트 범위와 확인하지 못한 제한 사항은 `docs/security/SECURITY_AUDIT_LOG.md`에 기록합니다.
+- 아직 실행하지 않은 테스트는 완료로 표시하지 않습니다.
