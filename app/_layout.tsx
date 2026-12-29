@@ -84,7 +84,7 @@ function BottomNavigation(){
     {key:"map",label:"홈",icon:TAB_ICONS.home,activeIcon:TAB_ICONS.homeActive,active:pathname==="/"&&params.view!=="favorites",onPress:()=>openExploreTab({view:"map"})},
     {key:"favorites",label:"저장",icon:TAB_ICONS.saved,activeIcon:TAB_ICONS.savedActive,active:pathname==="/"&&params.view==="favorites",onPress:()=>openExploreTab({view:"favorites"})},
     {key:"compare",label:"비교",icon:TAB_ICONS.compare,active:false,onPress:()=>openExploreTab({view:"map",openCompare:"1"})},
-    {key:"community",label:"커뮤니티",icon:TAB_ICONS.community,activeIcon:TAB_ICONS.communityActive,active:pathname==="/community",onPress:()=>router.navigate("/community")},
+    {key:"community",label:"커뮤니티",icon:TAB_ICONS.community,activeIcon:TAB_ICONS.communityActive,active:pathname==="/community"||pathname==="/ballet-shops",onPress:()=>router.navigate("/community")},
     {key:"mypage",label:"마이",icon:TAB_ICONS.my,activeIcon:TAB_ICONS.myActive,active:pathname==="/mypage"||pathname==="/account" /* 비로그인 시 마이 → 로그인 화면 */,onPress:()=>router.navigate("/mypage")},
   ] as {key:string;label:string;icon:ImageSourcePropType;activeIcon?:ImageSourcePropType;active:boolean;onPress:()=>void}[];
   const activeColor=palette.brand;
