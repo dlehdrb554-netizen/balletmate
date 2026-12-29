@@ -167,7 +167,7 @@ const s = StyleSheet.create({
   // 화살표 글리프의 옆 여백만큼 당겨 화면 오른쪽 여백에 맞춘다
   arrow: { marginRight: -5 },
   store: { marginTop: 10 },
-  storeName: { marginBottom: 2, fontSize: 13, fontWeight: "700", lineHeight: 18, color: list.ink },
+  storeName: { marginBottom: 2, fontSize: 13, lineHeight: 18, color: list.ink },
   addressRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   address: { flexShrink: 1, fontSize: 13, lineHeight: 18, color: list.muted },
   directionsText: { fontSize: 13, lineHeight: 18, color: palette.brand },
