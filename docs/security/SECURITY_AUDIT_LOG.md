@@ -138,3 +138,57 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - `community_post_likes` anonymous user-id/timestamp exposure: ACTION REQUIRED.
 - Six internal tables' direct ACLs: ACTION REQUIRED after final dependency confirmation.
 - Storage bucket/object policy review: NOT STARTED.
+
+
+## 2026-12-30 — Phase 4 follow-up: community likes exposure fixed
+
+### Dependency review and implementation
+- Confirmed `app/community.tsx` uses `get_community_post_metrics` for normal feed metrics and has a legacy fallback that reads only `post_id` for counts.
+- Like removal previously filtered by both `post_id` and `user_id`. Updated it to filter by `post_id` only; the existing DELETE RLS policy still restricts deletion to rows where `user_id = auth.uid()`.
+- Removed the fallback query that selected the current user's like rows by `user_id`; if the aggregate RPC is unavailable, fallback now calculates counts and defaults `liked` to false rather than exposing/selecting internal user IDs.
+- App source change committed to `main`: `fab9d80be31c38d3b1b5d397dd998487d345d825`.
+
+### Live database hardening
+- Removed the broad public SELECT policy and replaced it with a SELECT policy for anon/authenticated while restricting column privileges.
+- Revoked all table-level privileges from anon and authenticated.
+- Granted SELECT only on `post_id` to anon/authenticated.
+- Granted authenticated INSERT only on `post_id,user_id`; granted authenticated DELETE. No anon write privileges.
+- Converted `get_community_post_metrics(uuid[])` to SECURITY DEFINER with `search_path=pg_catalog, public, pg_temp`, an input cap of 100 post IDs, and an aggregate-only return contract. Explicit EXECUTE granted to anon/authenticated; PUBLIC EXECUTE revoked.
+- This RPC returns only post ID, aggregate likes/comments counts, and whether the caller liked each post. It does not return user IDs or like timestamps.
+
+### Verification
+- Database privilege check: anon and authenticated have no table-level SELECT; both can SELECT `post_id`; neither can SELECT `user_id`.
+- Anon has no INSERT or DELETE; authenticated has column-scoped INSERT and DELETE.
+- RPC metadata check: SECURITY DEFINER enabled; safe explicit search_path set; EXECUTE available to anon/authenticated.
+- RPC empty-input call succeeded under both anon and authenticated role contexts.
+- No real like rows were created/deleted during tests.
+- App build/device regression test has NOT YET been run. The source commit is live on GitHub main; confirm Expo build and like/unlike behavior before treating end-to-end verification as complete.
+
+## 2026-12-30 — Phase 5: Storage and Edge Function review (initial pass)
+
+### Storage buckets and policies
+- Public buckets: `community-photos`, `studio-public-materials`, `studio-representative-images`, `user-avatars`. These appear to contain intentionally public community images, studio promotional materials, representative images, and profile avatars.
+- Private bucket: `studio-business-documents`. No anon/authenticated object policies were found for this bucket in the current storage policy inventory, consistent with private business documents.
+- Community photo upload/delete policies restrict authenticated writes to the caller's UUID folder; admin delete policy is separate.
+- Avatar upload/update/delete policies restrict the object path to the caller's UUID folder and `profile.jpg`.
+- Studio public material and representative image write/delete policies check studio ownership using `is_studio_owner`; public reads match the public bucket intent.
+- Bucket upload limits and MIME allowlists are configured: image buckets allow JPEG/PNG/WebP (avatar JPEG only); business documents allow JPEG/PNG/WebP/PDF and are private.
+- Remaining: inspect actual object path conventions and test cross-user/cross-studio negative access; public bucket flags mean public object reads bypass object SELECT policy, so do not store private data in those buckets.
+
+### Edge Functions (initial source inspection)
+- All currently listed functions have `verify_jwt=false`; source inspection shows several implement their own auth:
+  - `username-login`: public login endpoint; server-side rate limit keyed by HMAC of client IP, request/body bounds, generic auth errors, security alert on rate limit. Must remain public for username/password login.
+  - `send-push`: requires `PUSH_DISPATCH_SECRET` header before using service role. Keep secret server-side only.
+  - `submit-studio-registration-report`: requires server-side Turnstile verification and validates optional bearer token before attaching submitter ID.
+  - `security-alert`: requires dedicated `SECURITY_ALERT_SHARED_SECRET`, validates payload and size, stores events and sends escaped HTML email.
+  - `privacy-policy`: read-only redirect.
+  - `delete-account`: source review started; verify exact bearer authentication and deletion sequencing before sign-off.
+- `verify_jwt=false` is not automatically a vulnerability when the function is intentionally public or enforces its own independent authentication. Every function still needs a source-level auth and abuse-control review.
+
+### Current remaining work
+- Complete app build and live UI regression for community likes.
+- Finish delete-account and remaining Edge Function source review.
+- Verify Cloudflare Turnstile use in signup/username availability; rate-limit public `is_username_available`.
+- Revoke unnecessary direct grants on six internal tables only after a complete repository + Edge Function dependency scan.
+- Normalize SECURITY DEFINER search_path values only after inspecting each function's unqualified object references and dependencies.
+- Complete semantic review of public RLS policies, Storage cross-user tests, and final Security Advisor pass.
