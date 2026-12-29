@@ -150,7 +150,7 @@ export default function BalletShops() {
 // 학원 목록 행과 같은 색 (StudioListSheet의 밝은 화면 색)
 const list = rowColors(false);
 
-// 배치는 사용자가 보내 준 매장 목록 이미지(이름 옆 테두리 표시, 주소, 오른쪽 화살표, 넓은 간격)를 따르고, 색·글자 크기·둥글기는 앱에서 쓰는 값이다.
+// 배치는 사용자가 보내 준 매장 목록 이미지(이름 옆 표시, 주소, 오른쪽 화살표, 넓은 간격)를 따르고, 색·글자 크기·둥글기는 앱에서 쓰는 값이다.
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.surface },
   chips: { paddingHorizontal: space.screenX, paddingTop: 12, paddingBottom: 4, gap: 6 },
@@ -159,12 +159,12 @@ const s = StyleSheet.create({
   chipText: { fontSize: 13, fontWeight: "500", color: palette.muted },
   chipTextOn: { color: palette.brand, fontWeight: "700" },
   list: { paddingBottom: 24 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, marginLeft: space.screenX, paddingRight: space.screenX, paddingVertical: 20, borderBottomWidth: 1, borderBottomColor: list.line },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 96, marginLeft: space.screenX, paddingRight: space.screenX, paddingVertical: 28, borderBottomWidth: 1, borderBottomColor: list.line },
   pressed: { opacity: 0.6 },
   body: { flex: 1 },
-  head: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 4 },
+  head: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 4, rowGap: 4 },
   name: { fontSize: 15, fontWeight: "700", lineHeight: 20, color: list.ink, marginRight: 4 },
-  tag: { fontSize: 11, fontWeight: "500", lineHeight: 14, color: list.tagInk, borderWidth: 1, borderColor: palette.stroke, paddingHorizontal: 5, paddingVertical: 1 },
+  tag: { fontSize: 11, fontWeight: "500", lineHeight: 14, color: list.tagInk, backgroundColor: list.tagBg, borderRadius: 6, overflow: "hidden", paddingHorizontal: 6, paddingVertical: 3 },
   store: { marginTop: 10 },
   storeName: { marginBottom: 2, fontSize: 13, fontWeight: "700", lineHeight: 18, color: list.ink },
   addressRow: { flexDirection: "row", alignItems: "center", gap: 10 },
