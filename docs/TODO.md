@@ -15,7 +15,7 @@
   - Load-test with more than 2,000 synthetic recipients before raising/removing the per-request cap.
   - **Do not simply increase the cap or remove it without queueing and load tests.**
 
-- [ ] Enable Supabase Auth leaked-password protection if the project plan supports it (Pro or above); otherwise retain an 8+ character minimum and strong password requirements.
+- [ ] **[DEFERRED — Pro upgrade]** Enable Supabase Auth leaked-password protection after upgrading to Pro or above. Until then, retain the current password policy; do not treat this as a release blocker.
 - [ ] Verify deployed username-availability rate limit with real HTTP tests (including 429 and Retry-After), signup debounce, and complete-profile flow.
 - [ ] Verify push request size/recipient caps with real HTTP tests; confirm normal notification scopes still work.
 - [ ] Perform Storage cross-account negative tests for public-media write paths and private business-document bucket.
