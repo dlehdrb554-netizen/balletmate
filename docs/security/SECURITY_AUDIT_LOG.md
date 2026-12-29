@@ -252,3 +252,16 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - Recheck query confirms no remaining SECURITY DEFINER functions with `search_path=public`, `search_path=public, storage`, or `search_path=public, pg_temp`.
 - SECURITY DEFINER functions with intentionally empty search_path were left unchanged pending full source/dependency review; this is a separate safe-by-default pattern when all non-catalog objects are schema-qualified.
 - Re-ran a negative authenticated/non-admin call to `admin_list_community_reports()` after hardening; the function still rejects non-admin access. Transaction rolled back.
+
+
+## 2026-12-30 — Phase 4: broad public policy expression scan
+
+- Enumerated public-schema policies using literal `USING (true)`, `WITH CHECK (true)`, and null policy expressions.
+- The only public SELECT policy using unconditional `true` is the intentionally public `community_post_likes` post-id policy. Column grants now limit the exposed column to `post_id`.
+- Other public read policies are conditional on active/visible state or community block-list logic. Owner/admin write policies include ownership or admin predicates. No additional unconditional public write policy was identified in this scan.
+- This is a policy-expression scan, not a complete proof that every public table column is appropriate for public access. Continue column sensitivity review for all publicly readable tables.
+
+### Username availability RPC
+- `is_username_available(candidate)` returns only a boolean and checks username plus the reserved email mapping. It is used by signup as a debounced 400 ms availability check and again before signup submission; it is also used during complete-profile setup.
+- This public RPC permits username enumeration by repeated guesses. Do not revoke anon EXECUTE without replacing the signup flow.
+- Mitigation candidate: route anonymous availability checks through an IP-rate-limited Edge Function (or another abuse-resistant gate) while preserving the existing signup UX; authenticated complete-profile checks can continue through a restricted authenticated path. No change applied yet.
