@@ -49,6 +49,9 @@
 
 - [x] 보안 경보, 사용자명 중복 확인, 카카오 학원 검색, 사용자명 로그인, 학원 제보 Edge Function에 스트리밍 요청 본문 상한을 적용하고 ACTIVE 배포 및 GitHub 소스 동기화를 확인했습니다. 기존 상한은 각각 8KiB, 1KiB, 2KiB, 4KiB, 12KiB입니다. 실제 HTTP 400/413 경계 테스트는 남아 있습니다.
 
+
+- [x] 최신 GitHub Actions TypeScript 검증에서 앱 TypeScript, Kakao 검색 불변식, React Native JSX 텍스트 노드 검사, Expo Doctor 20/20, Supabase Edge Function Deno 타입 검사를 모두 통과했습니다. 실제 EAS 프로덕션 빌드 및 기기별 기능 회귀 테스트는 별도 잔여 항목입니다.
+
 ## 완료 기준
 
 - 코드 또는 설정 변경만으로 완료 처리하지 않습니다. 실제 배포 여부와 해당 기능의 동작 검증까지 끝나야 완료입니다.
