@@ -39,9 +39,9 @@ export default function Signup(){
   if(password!==confirm){Alert.alert("비밀번호 확인","비밀번호가 일치하지 않습니다.");return;}
   setBusy(true);
   try{
-   const check=await supabase.rpc("is_username_available",{candidate:un});
+   const check=await supabase.functions.invoke("username-availability",{body:{candidate:un}});
    if(check.error)throw check.error;
-   if(!check.data)throw new Error("이미 사용 중인 계정입니다.");
+   if(check.data?.available!==true)throw new Error("이미 사용 중인 계정입니다.");
    const consentRaw=await AsyncStorage.getItem("balletmate.signupConsent.v1");
    if(!consentRaw){router.replace({pathname:"/signup-consent",params:{next:"email"}});return;}
    const consent=JSON.parse(consentRaw);
@@ -60,7 +60,7 @@ export default function Signup(){
   const un=username.trim().toLowerCase();
   if(!supabase||!/^[a-z0-9_]{3,24}$/.test(un))return;
   let active=true;
-  const timer=setTimeout(()=>{void supabase!.rpc("is_username_available",{candidate:un}).then(({data,error})=>{if(active&&!error)setUsernameTaken(!data);});},400);
+  const timer=setTimeout(()=>{void supabase!.functions.invoke("username-availability",{body:{candidate:un}}).then(({data,error})=>{if(active&&!error&&data)setUsernameTaken(data.available!==true);});},400);
   return()=>{active=false;clearTimeout(timer);};
  },[username]);
  // 이메일 인증 메일을 보낸 뒤에는 알림창 대신 같은 내용을 화면으로 보여 준다 (Figma 179:3168 ⑤)
