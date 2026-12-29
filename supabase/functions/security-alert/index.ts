@@ -29,6 +29,39 @@ const json = (body: unknown, status = 200) =>
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 
+async function readBoundedBody(req: Request, maxBytes: number): Promise<string> {
+  const lengthHeader = req.headers.get("content-length");
+  if (lengthHeader !== null) {
+    if (!/^\d+$/.test(lengthHeader)) throw new Error("INVALID_CONTENT_LENGTH");
+    if (Number(lengthHeader) > maxBytes) throw new Error("BODY_TOO_LARGE");
+  }
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("BODY_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 
@@ -51,9 +84,21 @@ Deno.serve(async (req) => {
   if (mismatch !== 0) return json({ error: "Forbidden" }, 403);
 
   try {
-    const raw = await req.text();
-    if (new TextEncoder().encode(raw).byteLength > 8192) return json({ error: "Payload too large" }, 413);
-    const event = JSON.parse(raw) as SecurityEvent;
+    let raw: string;
+    try {
+      raw = await readBoundedBody(req, 8192);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "";
+      return json({ error: reason === "BODY_TOO_LARGE" ? "Payload too large" : "Invalid request body" }, reason === "BODY_TOO_LARGE" ? 413 : 400);
+    }
+    let event: SecurityEvent;
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "Invalid event" }, 400);
+      event = parsed as SecurityEvent;
+    } catch {
+      return json({ error: "Invalid JSON" }, 400);
+    }
 
     if (!event || !/^[a-z][a-z0-9_.-]{1,79}$/.test(event.event_type)
       || !["info", "warning", "critical"].includes(event.severity)
