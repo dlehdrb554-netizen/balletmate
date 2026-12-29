@@ -265,3 +265,26 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - `is_username_available(candidate)` returns only a boolean and checks username plus the reserved email mapping. It is used by signup as a debounced 400 ms availability check and again before signup submission; it is also used during complete-profile setup.
 - This public RPC permits username enumeration by repeated guesses. Do not revoke anon EXECUTE without replacing the signup flow.
 - Mitigation candidate: route anonymous availability checks through an IP-rate-limited Edge Function (or another abuse-resistant gate) while preserving the existing signup UX; authenticated complete-profile checks can continue through a restricted authenticated path. No change applied yet.
+
+
+## 2026-12-30 — Hotfix: community unlike permission regression
+
+### Root cause
+- After column-level grants were applied, authenticated users no longer had SELECT privilege on `community_post_likes.user_id`.
+- The existing DELETE RLS policy evaluates `user_id = auth.uid()`. The direct PostgREST DELETE path therefore depended on a column the client role could no longer select, producing the reported permission failure.
+- Table ACL check confirmed authenticated DELETE privilege had initially been granted, but the RLS predicate's protected column was not selectable. Granting SELECT(user_id) would expose internal IDs, so that is not an acceptable fix.
+
+### Fix
+- Added `public.unlike_community_post(uuid)`, a SECURITY DEFINER RPC with explicit `search_path=pg_catalog, public, pg_temp`.
+- RPC requires `auth.uid()`, deletes only the row matching both requested post ID and the caller's own user ID, and returns whether a row was deleted.
+- EXECUTE granted only to authenticated; revoked from PUBLIC and anon.
+- Revoked direct table DELETE from authenticated. Existing authenticated INSERT remains column-scoped to `post_id,user_id`; public SELECT remains column-scoped to `post_id`.
+- Updated `app/community.tsx` to call the RPC for unlike and retain the existing INSERT path for like.
+- App source hotfix committed to main: `d4faf549448df9521435f99ab2c4140e2693586a`.
+
+### Verification
+- ACL check: anon cannot execute RPC; authenticated can execute; authenticated cannot directly DELETE from table.
+- Authenticated role-context call with a dummy UUID and no corresponding owned like returned false without error. Transaction rolled back; no user data changed.
+- Anon role-context call was rejected with permission denied, as intended.
+- RPC metadata confirms SECURITY DEFINER and explicit safe search_path.
+- Real device unlike regression and Expo build remain pending; no actual user's like row was deleted during testing.
