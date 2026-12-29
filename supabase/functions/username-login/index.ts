@@ -74,6 +74,39 @@ async function notifyRateLimitEvent(
   }
 }
 
+async function readBoundedBody(req: Request, maxBytes: number): Promise<string> {
+  const lengthHeader = req.headers.get("content-length");
+  if (lengthHeader !== null) {
+    if (!/^\d+$/.test(lengthHeader)) throw new Error("INVALID_CONTENT_LENGTH");
+    if (Number(lengthHeader) > maxBytes) throw new Error("BODY_TOO_LARGE");
+  }
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("BODY_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -85,16 +118,19 @@ Deno.serve(async (req) => {
   if (!url || !serviceKey || !anonKey) return json({ error: "Server configuration missing" }, 500);
 
   try {
-    const contentLength = Number(req.headers.get("content-length") || 0);
-    if (contentLength > 4096) return json({ error: "요청 크기가 너무 큽니다." }, 413);
-    const rawBody = await req.text();
-    if (new TextEncoder().encode(rawBody).byteLength > 4096) {
-      return json({ error: "요청 크기가 너무 큽니다." }, 413);
+    let rawBody: string;
+    try {
+      rawBody = await readBoundedBody(req, 4096);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "";
+      return json({ error: reason === "BODY_TOO_LARGE" ? "요청 크기가 너무 큽니다." : "요청 형식이 올바르지 않습니다." }, reason === "BODY_TOO_LARGE" ? 413 : 400);
     }
 
     let body: { username?: unknown; password?: unknown };
     try {
-      body = JSON.parse(rawBody);
+      const parsed: unknown = JSON.parse(rawBody);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "요청 형식이 올바르지 않습니다." }, 400);
+      body = parsed as { username?: unknown; password?: unknown };
     } catch {
       return json({ error: "요청 형식이 올바르지 않습니다." }, 400);
     }
