@@ -160,25 +160,39 @@ export default function RootLayout() {
   },[]);
   useEffect(()=>{
     let active=true;
+    const handledResponses=new Set<string>();
     const openNotification=async(response:Notifications.NotificationResponse)=>{
-      const data=response.notification.request.content.data as Record<string,any>;
-      const notificationId=String(data?.notificationId||"");
-      if(notificationId&&supabase){
-        const {data:{user}}=await supabase.auth.getUser();
-        if(user){
-          const {error}=await supabase.from("user_notifications").update({read_at:new Date().toISOString()}).eq("id",notificationId).eq("user_id",user.id).is("dismissed_at",null);
-          if(!error)DeviceEventEmitter.emit("balletmate:user-notifications-changed");
+      const request=response.notification.request;
+      const responseKey=String(request.identifier||"");
+      if(responseKey&&handledResponses.has(responseKey))return;
+      if(responseKey)handledResponses.add(responseKey);
+      const data=(request.content.data||{}) as Record<string,unknown>;
+      const notificationId=String(data.notificationId||"");
+      try{
+        if(notificationId&&supabase){
+          const {data:{user},error:userError}=await supabase.auth.getUser();
+          if(!userError&&user){
+            const {error}=await supabase.from("user_notifications").update({read_at:new Date().toISOString()}).eq("id",notificationId).eq("user_id",user.id).is("dismissed_at",null);
+            if(!error)DeviceEventEmitter.emit("balletmate:user-notifications-changed");
+          }
         }
+      }catch(error){
+        console.warn("Notification read-state update failed:",error);
       }
       if(!active)return;
-      if(data?.studioId)router.navigate({pathname:"/",params:{studioId:String(data.studioId)}});
-      else if(data?.postId)router.push({pathname:"/community",params:{postId:String(data.postId)}});
-      else if(data?.noticeId)router.push({pathname:"/mypage",params:{open:"notices",noticeId:String(data.noticeId)}});
-      else router.push("/notifications");
-      void Notifications.clearLastNotificationResponseAsync().catch(()=>{});
+      try{
+        if(data.studioId)router.navigate({pathname:"/",params:{studioId:String(data.studioId)}});
+        else if(data.postId)router.push({pathname:"/community",params:{postId:String(data.postId)}});
+        else if(data.noticeId)router.push({pathname:"/mypage",params:{open:"notices",noticeId:String(data.noticeId)}});
+        else router.push("/notifications");
+      }catch(error){
+        console.warn("Notification navigation failed:",error);
+      }finally{
+        void Notifications.clearLastNotificationResponseAsync().catch(()=>{});
+      }
     };
-    const subscription=Notifications.addNotificationResponseReceivedListener(response=>{void openNotification(response);});
-    void Notifications.getLastNotificationResponseAsync().then(response=>{if(response)void openNotification(response);}).catch(()=>{});
+    const subscription=Notifications.addNotificationResponseReceivedListener(response=>{void openNotification(response).catch(error=>console.warn("Notification response handling failed:",error));});
+    void Notifications.getLastNotificationResponseAsync().then(response=>{if(response)void openNotification(response).catch(error=>console.warn("Initial notification response handling failed:",error));}).catch(()=>{});
     return()=>{active=false;subscription.remove();};
   },[router]);
   useEffect(()=>{
