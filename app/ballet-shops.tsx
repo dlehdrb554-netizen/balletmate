@@ -72,6 +72,7 @@ export default function BalletShops() {
       <View style={s.card}>
         <View style={s.cardHead}>
           <Text style={s.name}>{item.name}</Text>
+          {item.sells_online ? <Text style={[s.badge, s.badgeOnline]}>온라인</Text> : null}
           {item.has_store ? <Text style={s.badge}>오프라인 매장</Text> : null}
         </View>
         {place ? <Text style={s.place}>{place}</Text> : null}
@@ -147,6 +148,7 @@ const s = StyleSheet.create({
   cardHead: { flexDirection: "row", alignItems: "center", gap: 6 },
   name: { flexShrink: 1, marginRight: 2, fontSize: 16, fontWeight: "700", color: palette.ink },
   badge: { fontSize: 11, fontWeight: "700", color: palette.brand, backgroundColor: palette.brandPale, borderRadius: radius.sm, overflow: "hidden", paddingHorizontal: 7, paddingVertical: 3 },
+  badgeOnline: { color: palette.muted, backgroundColor: palette.surfaceMuted },
   place: { marginTop: 6, fontSize: 13, lineHeight: 19, color: palette.muted },
   items: { marginTop: 4, fontSize: 13, lineHeight: 19, color: palette.muted },
   note: { marginTop: 8, fontSize: 14, lineHeight: 21, color: palette.ink },

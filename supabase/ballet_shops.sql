@@ -6,7 +6,8 @@
 create table if not exists public.ballet_shops (
   id uuid primary key default gen_random_uuid(),
   name text not null unique check (char_length(btrim(name)) between 1 and 60),
-  has_store boolean not null default false, -- 온라인 판매가 기본, 방문할 매장이 있으면 true
+  sells_online boolean not null default true, -- 대부분 온라인으로도 판매하므로 기본값 true
+  has_store boolean not null default false, -- 방문할 오프라인 매장이 있으면 true
   region text,
   address text,
   items text[] not null default '{}',
