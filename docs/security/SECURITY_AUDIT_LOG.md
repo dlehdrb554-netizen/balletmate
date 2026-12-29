@@ -401,3 +401,14 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - No Storage policy changes made. Full negative tests with two real authenticated accounts remain pending.
 - Added `docs/TODO.md` with the scalable push delivery design: durable job queue, bounded recipient chunks, idempotency, retry/backoff, dead-letter state, progress metrics/admin UI, and >2,000-recipient load test. Current 2,000 cap explicitly remains until queue worker is implemented.
 - Added Auth leaked-password protection task with plan dependency. Supabase's current docs state HaveIBeenPwned leaked-password protection is available on Pro and above; dashboard location is Authentication → Sign In / Providers → Email. If the project is on Free, use available minimum-length/character-strength controls instead.
+
+
+## 2026-12-30 — Follow-up verification and deferred item status
+
+- User decision: defer Supabase Auth leaked-password protection until the project upgrades to Pro or above. The TODO now records this as deferred, not active work. No plan upgrade or Auth setting change was made.
+- Read-only live database check: all ordinary/partitioned tables in public still have RLS enabled (0 tables found with RLS disabled).
+- Read-only SECURITY DEFINER inventory: 68 public-schema SECURITY DEFINER functions; none were found with an unset search_path or the exact unsafe setting `search_path=public`. This does not replace per-function authorization and dependency review.
+- Storage policy inventory: 15 policies on storage.objects. Policies cover public reads for intended public-media buckets and owner-scoped upload/update/delete for community photos, avatars, studio materials, and representative images. The private business-document bucket has no anon/authenticated object policy in the inspected policy list. Cross-account HTTP/object tests remain outstanding; policy inspection alone is not an end-to-end proof.
+- Public policy scan found active-record SELECT policies for studios, classes, sessions, coupons, notices, schedules and public likes. These require column-level sensitivity review; active-row filters are not equivalent to exposing all columns safely.
+- Remaining verification: push and username rate-limit HTTP tests (including 429/Retry-After), Storage cross-account negative tests, full public RLS column review, full SECURITY DEFINER authorization/call-site review, delete-account and remaining Edge Function review, Expo production build and signup/login/community regression tests, and a final Security Advisor run.
+- No production DB changes were made during this follow-up read-only verification. No device build or real-user cross-account test was performed.
