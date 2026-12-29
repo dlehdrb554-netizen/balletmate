@@ -5,6 +5,7 @@ import {ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, Scr
 import {useRouter} from "expo-router";
 import {SafeAreaView} from "react-native-safe-area-context";
 import {supabase} from "../lib/supabase";
+import { removePushTokenBeforeLogout } from "../lib/push-token";
 import { palette } from "../lib/tokens";
 import ScreenHeader from "../components/ScreenHeader";
 import { AccountField, PasswordRuleList, PrimaryButton } from "../components/AccountFormKit";
@@ -97,7 +98,7 @@ export default function CompleteProfile(){
    </ScrollView>
    <View style={s.footer}>
     <PrimaryButton label={saving?"저장 중…":"가입 완료"} onPress={submit} disabled={saving}/>
-    <Pressable style={s.logout} onPress={async()=>{await supabase?.auth.signOut();router.replace("/account");}} accessibilityRole="button"><Text style={s.logoutText}>다른 계정으로 로그인</Text></Pressable>
+    <Pressable style={s.logout} onPress={async()=>{await removePushTokenBeforeLogout();await supabase?.auth.signOut();router.replace("/account");}} accessibilityRole="button"><Text style={s.logoutText}>다른 계정으로 로그인</Text></Pressable>
    </View>
   </KeyboardAvoidingView>
  </SafeAreaView>;
