@@ -633,3 +633,21 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - 통과한 단계: npm install, npx tsc --noEmit, Kakao 검색 데이터 경계 불변식, React Native raw text 검사(41개 파일), Expo Doctor(20/20), Deno 기반 Supabase Edge Function 전체 타입 검사.
 - Supabase Edge Function 및 Kakao/NEIS 배포 워크플로도 성공으로 완료됐습니다.
 - 이는 정적 타입/구성 검증입니다. EAS 프로덕션 앱 빌드, iOS/Android 실기기 테스트, 회원가입·로그인·커뮤니티·학원관리 CRUD 회귀 테스트, 실제 HTTP 400/413/429 경계 테스트는 아직 실행하지 않았습니다.
+
+## 2026-12-30 — Storage RLS 검증 및 HTTP 테스트 범위 정리
+
+- Storage 버킷 설정을 재조회했습니다. community-photos, studio-public-materials, studio-representative-images, user-avatars는 public이고 studio-business-documents는 private입니다. 현재 저장된 객체는 community-photos 3개, user-avatars 1개이며 studio-business-documents에는 객체가 없습니다.
+- storage.objects RLS 정책을 확인했습니다. 비공개 studio-business-documents 버킷에는 anon/authenticated SELECT/INSERT/UPDATE/DELETE 정책이 없습니다. 공개 버킷은 의도한 SELECT 정책만 anon/authenticated에 허용하고, 업로드/수정/삭제는 로그인 사용자 UID 또는 학원 소유권으로 제한합니다.
+- anon 역할로 storage.objects를 조회했을 때 community-photos 3개와 user-avatars 1개만 보였고 비공개 버킷 객체는 노출되지 않았습니다.
+- anon 역할에서 studio-business-documents에 가짜 경로 INSERT를 시도했을 때 PostgreSQL 42501 `new row violates row-level security policy`로 차단됐습니다. 파일 객체 생성은 되지 않았습니다.
+- 실제 저장된 아바타 객체를 대상으로 JWT sub를 소유자 A로 설정한 authenticated 역할의 no-op UPDATE는 1행에 매칭됐습니다. 다른 사용자 B의 UUID로 동일 UPDATE를 수행했을 때는 0행으로 필터링됐습니다. 두 트랜잭션 모두 ROLLBACK했고, 사후 객체 수가 기존 4개(커뮤니티 사진 3, 아바타 1) 그대로임을 확인했습니다.
+- Storage 테이블 ACL의 anon INSERT/UPDATE/DELETE privilege 조회값은 true로 표시됩니다. Supabase 관리형 Storage 테이블에서는 일반 SQL REVOKE가 실효되지 않는다는 Supabase KB 문서를 확인했으며, ACL 변경 재시도는 중단했습니다. 실제 접근 차단은 RLS 정책으로 검증합니다.
+- 비공개 사업자 서류 버킷은 현재 객체가 0개이고 접근 정책도 없습니다. 앱 코드에서 해당 버킷을 참조하는지 여부는 GitHub 코드 검색 결과가 비어 있어 아직 확인되지 않았으므로 구형 기능이라고 단정하거나 버킷을 삭제하지 않았습니다.
+- 실제 Storage HTTP API를 통한 업로드/다운로드 및 A/B 사용자 교차 접근 테스트는 수행하지 않았습니다. DB 역할/RLS 시뮬레이션과 정책 확인까지만 완료했습니다.
+
+## 2026-12-30 — HTTP 제한 구현 재확인
+
+- username-availability v2, username-login v82, search-studios-kakao v247 운영 소스를 재조회했습니다. 세 함수 모두 DB 제한 RPC 호출 후 HTTP 429를 반환하는 코드와 `Retry-After` 응답 헤더 설정을 포함합니다.
+- send-push v142 및 delete-account v116을 포함해 주요 제한 대상 함수의 운영 상태가 ACTIVE임을 확인했습니다.
+- 최근 24시간 function_edge_logs에서 username-availability, username-login, search-studios-kakao의 요청 기록은 확인되지 않았고, send-push는 200 응답 2건만 있었습니다. 따라서 실제 HTTP 429/Retry-After 동작을 로그로 검증할 수 없었습니다. 사용자 실계정/실 IP의 제한 카운터를 소진시키는 테스트는 수행하지 않았습니다.
+- 실제 HTTP 400/413/429 테스트는 격리된 테스트 계정과 테스트 IP/환경을 마련한 후 수행해야 합니다. 기존 DB 함수 경계 테스트만으로 HTTP 응답 헤더까지 통과했다고 간주하지 않습니다.
