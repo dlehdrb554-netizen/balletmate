@@ -192,3 +192,37 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - Revoke unnecessary direct grants on six internal tables only after a complete repository + Edge Function dependency scan.
 - Normalize SECURITY DEFINER search_path values only after inspecting each function's unqualified object references and dependencies.
 - Complete semantic review of public RLS policies, Storage cross-user tests, and final Security Advisor pass.
+
+
+## 2026-12-30 — Phase 3 follow-up: internal table grants revoked
+
+- Revoked all direct table privileges from `anon` and `authenticated` on:
+  - `studio_csv_staging`
+  - `studio_discovery_cursor`
+  - `studio_discovery_exclusions`
+  - `studio_discovery_regions`
+  - `studio_unrelated_deletion_audit`
+  - `studios_import_2208`
+- These six tables retain RLS enabled and zero policies. The inspected related database functions/triggers are privileged server/database paths; no client-side policy was needed.
+- Verification query returned zero anon/authenticated table grants for all six. Follow-up inventory confirms RLS=true and policy_count=0 for each.
+- Supabase Security Advisor still reports the 13 RLS-enabled/no-policy tables as INFO. This is expected for private/internal tables with no client access, not a reason to add permissive policies.
+
+## 2026-12-30 — Phase 5 follow-up: Edge Function auth and abuse controls
+
+- `delete-account`: requires POST, Bearer token, explicit `confirm: true`, validates identity through `auth.getUser()`, uses the verified user ID for cleanup, deletes storage and ownership records before deleting Auth identity last. The retry-safe sequence is intentional. Source inspection PASS; destructive end-to-end test not run.
+- `username-login`: public endpoint is intentional; rate-limit RPC failure fails closed (503), request body is capped at 4 KB, username/password format and length are validated, client address is HMAC-hashed before storage, and auth failures are generic. Remaining concern is rate-limit coverage for the separate public username availability RPC.
+- `send-push`: checks `PUSH_DISPATCH_SECRET` before service-role operations. Its secret must remain server-only. Payload validation and preference filtering are present; review recipient-scope abuse and add payload/recipient caps in a separate pass.
+- `submit-studio-registration-report`: requires Turnstile token and server-side Siteverify with expected action/hostname, bounds input lengths, and validates non-anonymous bearer tokens before attaching submitter ID. This function's Turnstile flow is server-enforced.
+- `security-alert`: requires the dedicated shared secret, bounds request/metadata sizes, validates fields, HTML-escapes email content, and deduplicates events. Previously confirmed email receipt remains the only end-to-end mail delivery test.
+- Important: `verify_jwt=false` on these functions is deliberate only where the handler enforces its own authentication or is intentionally public. Continue checking each remaining function; do not switch JWT verification globally without verifying client call contracts.
+
+## 2026-12-30 — Latest Security Advisor snapshot
+
+- Advisor currently reports:
+  - 13 RLS-enabled/no-policy tables (INFO), expected for private internal tables.
+  - 2 extensions in public schema: `pg_net`, `pg_trgm` (WARN; relocation requires extension/dependency review).
+  - 6 anon-executable SECURITY DEFINER functions, including the newly hardened `get_community_post_metrics` (intentional aggregate-only API), plus the five previously reviewed public RPCs.
+  - 41 authenticated-executable SECURITY DEFINER functions; most are intentional authenticated admin/owner or user workflows and require function-by-function guard validation rather than blanket revoke.
+  - Auth leaked-password protection disabled (WARN); enable through Supabase Auth password security settings after owner approval.
+- Advisor's observed_at timestamp is 2026-12-29, so this is not a fully refreshed post-change snapshot. Re-run after remaining hardening.
+- Do not remove the SECURITY DEFINER property from aggregate APIs or owner/admin RPCs blindly; verify access contract and function body first.
