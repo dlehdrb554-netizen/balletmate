@@ -244,3 +244,11 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - App source update for community likes is committed to main, but device/build regression is still outstanding.
 - Storage bucket/object rules reviewed at policy level; negative cross-account tests remain outstanding.
 - No global revoke of SECURITY DEFINER EXECUTE has been performed. Public RPCs and owner/admin functions have app dependencies and must be reviewed individually.
+
+
+### Remaining nonstandard search_path functions reviewed
+- `owner_update_studio_logo_image` and `owner_update_studio_representative_image` require the `storage` schema for `storage.foldername`; their path is now `pg_catalog, public, storage, pg_temp`.
+- `submit_studio_registration_report_public` uses schema-qualified public tables and is now `pg_catalog, public, pg_temp`.
+- Recheck query confirms no remaining SECURITY DEFINER functions with `search_path=public`, `search_path=public, storage`, or `search_path=public, pg_temp`.
+- SECURITY DEFINER functions with intentionally empty search_path were left unchanged pending full source/dependency review; this is a separate safe-by-default pattern when all non-catalog objects are schema-qualified.
+- Re-ran a negative authenticated/non-admin call to `admin_list_community_reports()` after hardening; the function still rejects non-admin access. Transaction rolled back.
