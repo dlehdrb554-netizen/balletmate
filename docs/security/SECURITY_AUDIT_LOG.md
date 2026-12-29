@@ -609,3 +609,17 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - 모든 대상 테이블에서 기존 정책의 OR 합집합과 같은 조건을 SELECT/INSERT/UPDATE/DELETE별로 보존했습니다. 공개 익명 사용자는 기존과 동일하게 활성/유효 공개 행만 읽을 수 있고, 인증 사용자는 기존 공개 범위에 관리자·소유자·본인 접근 범위가 더해집니다.
 - 적용 후 pg_policies를 조회해 동일 테이블/명령/역할 조합에 정책이 중복으로 존재하지 않는지 확인했고 결과 0건이었습니다. 성능 Advisor에서도 multiple_permissive_policies 경고가 0건으로 사라졌습니다.
 - 이 변경은 RLS 정책 메타데이터만 수정했습니다. 실제 관리자·학원장·일반 사용자 계정으로 수행하는 CRUD, 비활성/만료 데이터 조회, 공개 anon 조회 회귀 테스트는 아직 실행하지 않았습니다. 출시 전 반드시 수행해야 합니다.
+
+## 2026-12-30 — 주요 Edge Function 요청 본문 스트리밍 상한 적용
+
+- 기존 구현 중 일부는 req.text()/req.json()으로 본문 전체를 먼저 메모리에 읽은 뒤 크기를 확인했습니다. 선언된 Content-Length만 확인하는 방식은 chunked 요청에서 실제 바이트 상한을 보장하지 못합니다.
+- 아래 다섯 함수에 공통 스트리밍 리더를 적용했습니다. Content-Length가 있으면 사전 검사하고, 실제 스트림을 누적 읽으며 한도를 넘는 순간 reader.cancel()로 중단합니다. UTF-8 디코딩 오류/잘못된 길이 헤더는 400, 크기 초과는 413으로 처리합니다.
+  - security-alert: 8KiB
+  - username-availability: 1KiB
+  - search-studios-kakao: 2KiB
+  - username-login: 4KiB
+  - submit-studio-registration-report: 12KiB
+- 각 함수의 기존 비즈니스 검증, HMAC 기반 제한, Turnstile 검증, 인증 처리, 응답 형식 및 서비스 역할 사용 흐름은 유지했습니다. JSON 최상위가 객체가 아닌 경우도 400으로 거절합니다.
+- 다섯 Edge Function의 배포가 모두 ACTIVE로 응답했고, 배포 소스를 재조회해 readBoundedBody 구현을 확인했습니다. GitHub main에도 운영 소스를 동기화했습니다. username-availability는 저장소에 함수 소스 경로가 없어서 새 파일로 추가했습니다.
+- GitHub 커밋: security-alert ed27fd60c6c1dd99e6b09e73cb448924f30220ca, search-studios-kakao 37676f61ba97373468c079cb28831171654ef1ea, username-login 8cc4baadea148b49958547367a4b00a41ab85f81, submit-studio-registration-report 128c33518d750b7189717750aef886517eb05d77, username-availability e79d4bc377acb0924b18c5cc7c4cfcc7966d7c5f.
+- 배포 번들링은 모두 통과했습니다. 실제 HTTP 400/413 경계 테스트와 정상 회원가입/로그인/검색/제보/보안 경보 회귀 테스트는 아직 실행하지 않았습니다.
