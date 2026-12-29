@@ -571,3 +571,11 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - 적용 후 pg_policies에서 세 테이블의 정책명, 역할, 명령, USING/WITH CHECK 표현식을 재조회했습니다.
 - 성능 Advisor의 multiple_permissive_policies 경고가 32건에서 29건으로 감소했습니다.
 - 실제 계정으로 관리자 삭제/작성자 삭제/신고자 조회/관리자 조회를 실행하는 회귀 테스트는 아직 수행하지 않았습니다. 정책 조건 동등성 검토 및 DB 메타데이터 확인 범위입니다.
+
+## 2026-12-30 — 내부 적재 테이블 권한 및 기본 키 재검토
+
+- 이전 점검에서 직접 API 권한이 우려됐던 studio_csv_staging, studio_discovery_cursor, studio_discovery_exclusions, studio_discovery_regions, studio_unrelated_deletion_audit, studios_import_2208 여섯 테이블을 다시 확인했습니다.
+- 현재 relacl은 postgres와 service_role만 포함하며 anon/authenticated의 SELECT/INSERT 권한은 모두 false입니다. role_table_grants에서도 anon/authenticated 권한이 반환되지 않았습니다. 따라서 현재 시점에는 이 여섯 테이블의 클라이언트 직접 권한이 남아 있지 않습니다. 이번 확인에서는 권한 변경을 하지 않았습니다.
+- Performance Advisor가 지적한 기본 키 없는 두 테이블을 확인했습니다. studio_csv_staging은 0행이며 CSV 적재용 컬럼으로 구성돼 있습니다. studios_import_2208은 2,208행이지만 id 컬럼이 전부 NULL(고유/비NULL ID 0개)이므로 해당 컬럼에 PK를 추가할 수 없습니다.
+- 데이터 의미와 적재 작업의 재실행/중복 처리 규칙을 확인하지 않은 상태에서 임의의 surrogate key를 추가하면 기존 적재 스크립트와 데이터 정합성에 영향을 줄 수 있어 PK를 추가하지 않았습니다. staging 테이블의 수명과 실제 적재 경로를 확인한 뒤 개선합니다.
+- RLS는 두 테이블 모두 활성화되어 있고 클라이언트 정책이 없는 상태를 유지합니다.
