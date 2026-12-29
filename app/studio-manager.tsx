@@ -92,6 +92,7 @@ export default function StudioManager(){
  const load=useCallback(async()=>{
   if(!supabase){setLoading(false);return;}
   setLoading(true);
+  try{
   const {data:auth}=await supabase.auth.getSession();
   const current=auth.session;
   setSession(current);
@@ -145,7 +146,11 @@ export default function StudioManager(){
    setNotices(noticeResult.data||[]);setEditHistory(historyResult.error?[]:(historyResult.data||[]));
    setOwnerClasses(classResult.data||[]);setOwnerCoupons(couponResult.data||[]);setGalleryImages(galleryResult.error?[]:(galleryResult.data||[]));
   }
-  setLoading(false);
+  }catch(error){
+   console.warn("Studio manager load failed:",error);
+  }finally{
+   setLoading(false);
+  }
  },[studioId]);
 
  useEffect(()=>{void load();if(!supabase)return;const {data:{subscription}}=supabase.auth.onAuthStateChange(()=>{setTimeout(()=>{void load();},0);});return()=>subscription.unsubscribe();},[load]);
