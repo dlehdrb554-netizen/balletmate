@@ -412,3 +412,35 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - Public policy scan found active-record SELECT policies for studios, classes, sessions, coupons, notices, schedules and public likes. These require column-level sensitivity review; active-row filters are not equivalent to exposing all columns safely.
 - Remaining verification: push and username rate-limit HTTP tests (including 429/Retry-After), Storage cross-account negative tests, full public RLS column review, full SECURITY DEFINER authorization/call-site review, delete-account and remaining Edge Function review, Expo production build and signup/login/community regression tests, and a final Security Advisor run.
 - No production DB changes were made during this follow-up read-only verification. No device build or real-user cross-account test was performed.
+
+
+## 2026-12-30 — Phase 6: Edge Function and public-column follow-up
+
+### Live Edge Function inventory
+- 12 active Edge Functions were listed. Every one has `verify_jwt=false`; this is not itself a vulnerability, but each function must enforce its own authentication or be intentionally public.
+- `delete-account`: POST requires a Bearer token and validates it with `auth.getUser()`; destructive work is scoped to that verified user's ID, removes private business documents/community photos/avatar and user-owned notices/ownership before deleting the Auth identity last. This is retry-safe by design. New finding: request body is parsed with `req.json()` without a Content-Length or byte-size cap. Add a small cap before parsing; no live change made.
+- `submit-studio-registration-report`: requires Turnstile token, verifies it server-side with Siteverify, bounds raw request text to 12,000 characters, and validates an optional Bearer token with `auth.getUser()` before attaching submitter identity. Source review PASS for these controls.
+- `security-alert`: requires the dedicated shared secret, caps request body at 8KB and metadata at 4KB, validates identifiers/fingerprint/dedupe fields, persists deduplicated events. Source review PASS for its primary server-to-server gate.
+- `username-availability`: body cap 1KB, username format 3-24 chars, HMAC client fingerprint, server-only service-role rate-limit RPC, 20/minute and 120/hour limits, returns 429 with Retry-After. The rate-limit SQL RPC explicitly requires `auth.role() = service_role`; no public execute path was identified. Live HTTP 429 test remains outstanding.
+- `username-login`: body cap 4KB, username/password validation, server-only HMAC-IP rate limit (8/minute, 40/hour), generic auth failures and security alert. Source review PASS for these controls; live 429 test remains outstanding.
+- `search-studios-kakao`: 2-80 character query, maximum 30 results, server-only HMAC-IP rate limit (15/minute, 120/hour), 7-second upstream timeout, no forwarding of Kakao coordinates. Source review PASS for these controls; live 429 test remains outstanding.
+- `neis-ballet-discovery`: requires `CRAWL_WORKER_SECRET`; no client JWT expected for this server worker. `neis-ballet-kakao-verification` and `studio-discovery-worker` are retired/410 responses; confirm no active scheduler still calls them before removing.
+- `send-push`: requires `PUSH_DISPATCH_SECRET`; request-size/recipient bounds previously deployed. Source includes a duplicate identical recipient-limit check (harmless, cleanup candidate). No load/HTTP test performed.
+- `privacy-policy` is a read-only public redirect.
+
+### Public-column sensitivity review (sampled tables)
+- `user_profiles` has RLS limited to the current user's row; public profile display data is served through the explicit profile RPC rather than public table SELECT. Phone number and phone verification timestamp are therefore not public through the inspected table policy.
+- `studio_owner_applications` includes business registration number, representative name, contact phone, document path and verification details, but SELECT policy is limited to the owning user or admin. Private document bucket is non-public. Continue testing object-level isolation.
+- Public studio/class/coupon/notice/review tables expose active/visible rows. Their SELECT policies filter rows but do not by themselves restrict columns. The current sample includes operational metadata such as publisher/creator IDs and image paths; determine which columns are actually needed by client queries before narrowing grants. No column grants changed.
+- Community post/comment author IDs are present in public rows and support the existing block/report/profile association behavior; not removed without call-site redesign.
+
+### Latest Security Advisor snapshot
+- 14 RLS-enabled tables without policies (INFO): expected internal/private tables in the current inventory, but keep checking grants and server-side access.
+- 2 extensions installed in `public` (WARN): `pg_net`, `pg_trgm`. Schema relocation needs dependency review; no change made.
+- 6 anon-executable SECURITY DEFINER functions (WARN): public profile/metrics/ranking/username/badge RPCs. Their public exposure is intentional for current app flows; do not blanket-revoke. Preserve rate limits and response minimization.
+- 42 authenticated-executable SECURITY DEFINER functions (WARN): includes admin and studio-owner RPCs. Admin functions have explicit `is_balletmate_admin()` guards based on earlier review; complete authorization checks for all owner/member functions remains necessary.
+- Leaked-password protection warning remains intentionally deferred until Pro upgrade per user decision.
+
+### Verification limits
+- This phase used live source/metadata inspection and read-only SQL only. No HTTP requests were sent to destructive account deletion or authenticated functions; no synthetic user/storage objects were created.
+- No app/device build, live cross-account Storage test, push load test, or 429 rate-limit test was run. No production DB/function change was made in this phase.
