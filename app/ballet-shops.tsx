@@ -16,7 +16,7 @@ import { palette, radius, space } from "../lib/tokens";
 type Filter = "all" | "store";
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "전체" },
-  { id: "store", label: "매장 있음" },
+  { id: "store", label: "오프라인 매장" },
 ];
 const matches = (shop: BalletShop, filter: Filter) =>
   filter === "all" || shop.has_store;
@@ -73,7 +73,7 @@ export default function BalletShops() {
       <View style={s.card}>
         <View style={s.cardHead}>
           <Text style={s.name}>{item.name}</Text>
-          {item.has_store ? <Text style={s.badge}>매장 있음</Text> : null}
+          {item.has_store ? <Text style={s.badge}>오프라인 매장</Text> : null}
         </View>
         {place ? <Text style={s.place}>{place}</Text> : null}
         {item.items.length ? <Text style={s.items}>{item.items.join(" · ")}</Text> : null}
