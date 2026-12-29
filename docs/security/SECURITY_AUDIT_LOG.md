@@ -444,3 +444,26 @@ The other seven flagged tables have no anon/authenticated table privileges:
 ### Verification limits
 - This phase used live source/metadata inspection and read-only SQL only. No HTTP requests were sent to destructive account deletion or authenticated functions; no synthetic user/storage objects were created.
 - No app/device build, live cross-account Storage test, push load test, or 429 rate-limit test was run. No production DB/function change was made in this phase.
+
+
+## 2026-12-30 — 공개 테이블 익명 쓰기 권한 정리 및 확장 기능 의존성 재점검
+
+### 익명 사용자 쓰기 권한 정리
+- `app_notices`, `class_sessions`, `classes`, `coupons`, `studio_owner_notices`, `studio_reviews`, `studios`의 실제 RLS 정책을 확인했습니다.
+- 일곱 테이블 모두 익명 사용자(`anon`)에게 허용된 정책은 공개 행 조회(SELECT)뿐이며, 익명 INSERT/UPDATE/DELETE 정책은 없습니다.
+- 그런데 테이블 권한 목록에는 익명 사용자의 INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER 권한이 불필요하게 부여돼 있었습니다.
+- 위 일곱 테이블에서 익명 쓰기 및 불필요한 부가 권한을 회수했습니다. 공개 조회 권한은 유지했습니다.
+- 변경 후 권한 조회 결과: 일곱 테이블 모두 `anon`에는 SELECT만 남아 있습니다.
+- 학원 관리자와 관리자의 실제 쓰기 권한은 authenticated 역할 및 기존 RLS 정책을 변경하지 않았습니다.
+- 확인 범위: 마이그레이션 적용 성공 및 DB 권한 목록 재조회. 실제 앱의 학원 정보 수정·수업 관리·공지 등록 회귀 테스트는 아직 실행하지 않았습니다.
+
+### 확장 기능 의존성
+- `pg_net`과 `pg_trgm`은 현재 모두 `public` 스키마에 설치돼 있습니다.
+- `pg_trgm` 연산자 클래스를 사용하는 인덱스 3개가 `studios` 테이블의 학원명·주소·지역 검색에 사용됩니다.
+- `pg_net`은 `public.dispatch_balletmate_push(jsonb)` 함수에서 `net.http_post`로 푸시 Edge Function을 호출하는 데 사용됩니다. 확장 기능에는 내부 HTTP 큐 및 관련 함수가 포함돼 있습니다.
+- 따라서 확장 기능 스키마를 바로 이동하지 않았습니다. 검색 인덱스와 푸시 발송 의존성을 포함한 마이그레이션·롤백 계획이 먼저 필요합니다.
+
+### 아직 남은 확인
+- `delete-account`는 여전히 JSON 파싱 전 요청 본문 바이트 제한이 없습니다. 호출부와 요청 형식을 확인한 뒤 수정·테스트·배포해야 합니다.
+- 공개 테이블의 컬럼별 조회 범위는 실제 앱 조회 코드와 대조하는 작업이 남아 있습니다. 이번 권한 정리는 익명 쓰기 권한에 한정되며 공개 SELECT 컬럼을 축소한 것은 아닙니다.
+- 푸시·사용자명 제한의 실제 HTTP 429 테스트, 스토리지 교차 계정 테스트, 앱 빌드 및 주요 흐름 회귀 테스트는 아직 실행하지 않았습니다.
