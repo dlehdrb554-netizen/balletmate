@@ -65,9 +65,27 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // Reject oversized requests before buffering/parsing JSON. Check both the
+    // declared length and the actual UTF-8 byte length (headers are not trusted).
+    const MAX_BODY_BYTES = 4 * 1024;
+    const contentLength = req.headers.get("Content-Length");
+    if (contentLength !== null) {
+      const declaredLength = Number(contentLength);
+      if (!Number.isFinite(declaredLength) || declaredLength < 0) {
+        return json({ error: "요청 형식이 올바르지 않습니다." }, 400);
+      }
+      if (declaredLength > MAX_BODY_BYTES) {
+        return json({ error: "요청 크기가 너무 큽니다." }, 413);
+      }
+    }
+
     let confirmation: unknown;
     try {
-      const body = await req.json();
+      const rawBody = await req.text();
+      if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
+        return json({ error: "요청 크기가 너무 큽니다." }, 413);
+      }
+      const body = rawBody ? JSON.parse(rawBody) : {};
       confirmation = body?.confirm;
     } catch {
       return json({ error: "요청 형식이 올바르지 않습니다." }, 400);
