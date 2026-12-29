@@ -57,9 +57,9 @@ export default function CompleteProfile(){
   if(!supabase)return;
   setSaving(true);
   try{
-   const {data:available,error:checkError}=await supabase.rpc("is_username_available",{candidate:value});
+   const {data:availability,error:checkError}=await supabase.functions.invoke("username-availability",{body:{candidate:value}});
    if(checkError)throw checkError;
-   if(available!==true)throw new Error("이미 사용 중인 아이디입니다. 다른 아이디를 입력해 주세요.");
+   if(availability?.available!==true)throw new Error("이미 사용 중인 아이디입니다. 다른 아이디를 입력해 주세요.");
    const {error:updateError}=await supabase.auth.updateUser({password,data:{username:value}});
    if(updateError)throw updateError;
    const {data:{user}}=await supabase.auth.getUser();
