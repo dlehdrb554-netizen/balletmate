@@ -511,3 +511,16 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - 요청 본문 최대 4KiB, 스트리밍 읽기 중 상한 검사, 초과 시 읽기 취소를 적용했습니다.
 - Supabase v114 ACTIVE 및 GitHub main 소스 동기화를 확인했습니다.
 - 실제 HTTP 400/413 및 정상 삭제 테스트는 아직 실행하지 않았습니다.
+
+
+## 2026-12-30 — 중복 허용 RLS 정책 정리 1차
+
+- 성능 Advisor에서 중복 허용 정책 36건이 확인돼 실제 정책 조건을 비교했습니다.
+- `user_notification_preferences`: 동일한 `user_id = auth.uid()` 조건의 ALL 정책 2개 중 하나를 제거했습니다.
+- `classes`: 기존 `owners manage own classes` ALL 정책이 `is_studio_owner(studio_id)`를 USING/WITH CHECK 모두에서 적용하고 있었습니다. 이와 동일 조건의 SELECT/INSERT/UPDATE/DELETE 세부 정책 4개를 제거했습니다.
+- `studio_public_prices`, `studio_public_schedules`: 기존 학원장 삭제 정책이 이미 `is_studio_owner(studio_id)`로 소유자 권한을 검사하고 있었고, 별도 직접 `studio_owners` 조회 정책은 동일 소유자 범위의 중복이어서 각 1개씩 제거했습니다. 관리자 권한은 별도 관리자 ALL 정책으로 유지됩니다.
+- `studio_review_verifications`: 본인 또는 관리자만 읽는 SELECT 정책은 본인·해당 학원장·관리자 읽기 정책의 부분집합이므로 중복 정책 1개를 제거했습니다.
+- 총 7개 정책 제거 후 정책 목록을 다시 조회해 남은 정책과 조건을 확인했습니다.
+- 성능 Advisor의 중복 허용 정책 경고는 36건에서 32건으로 감소했습니다.
+- 관리자 ALL, 학원장 소유권, INSERT의 작성자 일치 조건, 공개 활성 데이터 조회 조건은 그대로 유지했습니다.
+- 실제 사용자·학원장 계정으로 CRUD 회귀 테스트는 아직 실행하지 않았습니다. 나머지 32건은 관리자/학원장/공개 조회 정책의 의도된 중첩이 포함돼 있어 개별 검토 후 처리합니다.
