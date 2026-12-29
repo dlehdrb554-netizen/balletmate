@@ -88,9 +88,8 @@ export default function BalletShops() {
                     accessibilityRole="button"
                     accessibilityLabel={(storeName || item.name) + " 길찾기"}
                     hitSlop={8}
-                    style={({ pressed }) => [s.directions, pressed && s.pressed]}
+                    style={({ pressed }) => pressed && s.pressed}
                   >
-                    <Ionicons name="navigate-outline" size={13} color={palette.muted} />
                     <Text style={s.directionsText}>길찾기</Text>
                   </Pressable>
                 </View>
@@ -167,10 +166,9 @@ const s = StyleSheet.create({
   tag: { fontSize: 11, fontWeight: "500", lineHeight: 14, color: list.tagInk, backgroundColor: list.tagBg, borderRadius: 6, overflow: "hidden", paddingHorizontal: 6, paddingVertical: 3 },
   store: { marginTop: 10 },
   storeName: { marginBottom: 2, fontSize: 13, fontWeight: "700", lineHeight: 18, color: list.ink },
-  addressRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  addressRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   address: { flexShrink: 1, fontSize: 13, lineHeight: 18, color: list.ink },
-  directions: { flexDirection: "row", alignItems: "center", gap: 3 },
-  directionsText: { fontSize: 12, fontWeight: "500", color: palette.muted },
+  directionsText: { fontSize: 13, lineHeight: 18, color: palette.brand },
   region: { marginTop: 10, fontSize: 13, lineHeight: 18, color: list.ink },
   note: { marginTop: 8, fontSize: 13, lineHeight: 20, color: palette.muted },
   emptyBox: { alignItems: "center", paddingTop: 60, gap: 14 },
