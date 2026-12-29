@@ -34,13 +34,21 @@ Deno.serve(async (req) => {
 
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !serviceKey) return json({ error: "Server configuration missing" }, 500);
+  const sharedSecret = Deno.env.get("SECURITY_ALERT_SHARED_SECRET");
+  if (!url || !serviceKey || !sharedSecret) {
+    return json({ error: "Server configuration missing" }, 500);
+  }
 
-  // The gateway validates the JWT; require the exact service-role credential as
-  // an additional server-to-server restriction. Never call this from the app.
-  if (req.headers.get("authorization") !== `Bearer ${serviceKey}`) {
+  // This endpoint uses a dedicated server-to-server secret, never a client API key.
+  const suppliedSecret = req.headers.get("x-security-alert-secret") ?? "";
+  if (suppliedSecret.length !== sharedSecret.length) {
     return json({ error: "Forbidden" }, 403);
   }
+  let mismatch = 0;
+  for (let i = 0; i < sharedSecret.length; i++) {
+    mismatch |= suppliedSecret.charCodeAt(i) ^ sharedSecret.charCodeAt(i);
+  }
+  if (mismatch !== 0) return json({ error: "Forbidden" }, 403);
 
   try {
     const raw = await req.text();
