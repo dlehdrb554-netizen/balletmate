@@ -88,7 +88,7 @@ export default function BalletShops() {
                 accessibilityLabel={item.name + " " + action.label}
                 style={({ pressed }) => [s.action, pressed && s.actionPressed]}
               >
-                <Ionicons name={action.icon} size={16} color={palette.brand} />
+                <Ionicons name={action.icon} size={15} color={palette.muted} />
                 <Text style={s.actionText}>{action.label}</Text>
               </Pressable>
             ))}
@@ -126,7 +126,7 @@ export default function BalletShops() {
             ListEmptyComponent={
               <View style={s.emptyBox}>
                 <Text style={s.empty}>{failed ? "발레복샵을 불러오지 못했어요." : shops.length ? "여기에 맞는 샵이 없어요." : "아직 등록된 샵이 없어요."}</Text>
-                {failed ? <Pressable onPress={() => { setLoading(true); void load(); }} accessibilityRole="button" style={s.retry}><Text style={s.actionText}>다시 시도</Text></Pressable> : null}
+                {failed ? <Pressable onPress={() => { setLoading(true); void load(); }} accessibilityRole="button" style={s.retry}><Text style={s.retryText}>다시 시도</Text></Pressable> : null}
               </View>
             }
           />
@@ -136,6 +136,7 @@ export default function BalletShops() {
   );
 }
 
+// 글자 크기·굵기는 학원 목록 행(components/StudioListSheet.tsx의 StudioRow)과 맞춘다.
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
   chips: { paddingHorizontal: space.screenX, paddingTop: 12, paddingBottom: 4, gap: 8 },
@@ -146,16 +147,17 @@ const s = StyleSheet.create({
   list: { paddingHorizontal: space.screenX, paddingTop: 12, paddingBottom: 24, gap: space.cardGap },
   card: { backgroundColor: palette.surface, borderRadius: radius.md, borderWidth: 1, borderColor: palette.line, padding: space.card },
   cardHead: { flexDirection: "row", alignItems: "center", gap: 6 },
-  name: { flexShrink: 1, marginRight: 2, fontSize: 16, fontWeight: "700", color: palette.ink },
-  badge: { fontSize: 11, fontWeight: "500", color: palette.muted, backgroundColor: palette.surfaceMuted, borderRadius: radius.sm, overflow: "hidden", paddingHorizontal: 7, paddingVertical: 3 },
-  place: { marginTop: 6, fontSize: 13, lineHeight: 19, color: palette.muted },
-  items: { marginTop: 4, fontSize: 13, lineHeight: 19, color: palette.muted },
-  note: { marginTop: 8, fontSize: 14, lineHeight: 21, color: palette.ink },
+  name: { flexShrink: 1, marginRight: 2, fontSize: 15, fontWeight: "700", lineHeight: 20, color: palette.ink },
+  badge: { fontSize: 11, fontWeight: "500", lineHeight: 14, color: palette.muted, backgroundColor: palette.surfaceMuted, borderRadius: 6, overflow: "hidden", paddingHorizontal: 6, paddingVertical: 3 },
+  place: { marginTop: 6, fontSize: 12, lineHeight: 16, color: palette.muted },
+  items: { marginTop: 4, fontSize: 12, lineHeight: 16, color: palette.muted },
+  note: { marginTop: 8, fontSize: 13, lineHeight: 20, color: palette.muted },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 14 },
   action: { minHeight: 40, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, borderRadius: radius.sm, borderWidth: 1, borderColor: palette.stroke, backgroundColor: palette.surface },
-  actionPressed: { backgroundColor: palette.brandPale },
-  actionText: { fontSize: 13, fontWeight: "700", color: palette.brand },
+  actionPressed: { backgroundColor: palette.surfaceMuted },
+  actionText: { fontSize: 12, fontWeight: "500", lineHeight: 16, includeFontPadding: false, color: palette.muted },
   emptyBox: { alignItems: "center", paddingTop: 60, gap: 14 },
   empty: { fontSize: 14, color: palette.sub },
+  retryText: { fontSize: 13, fontWeight: "700", color: palette.brand },
   retry: { minHeight: 44, justifyContent: "center", paddingHorizontal: 16 },
 });
