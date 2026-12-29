@@ -346,7 +346,7 @@ export default function Community(){
   if(!userId||!supabase){requireLogin();return;}
   const current=postMetrics[post.id]||{likes:0,comments:0,liked:false};
   setPostMetrics(value=>({...value,[post.id]:{...current,liked:!current.liked,likes:Math.max(0,current.likes+(current.liked?-1:1))}}));
-  const result=current.liked?await supabase.from("community_post_likes").delete().eq("post_id",post.id):await supabase.from("community_post_likes").insert({post_id:post.id,user_id:userId});
+  const result=current.liked?await supabase.rpc("unlike_community_post",{p_post_id:post.id}):await supabase.from("community_post_likes").insert({post_id:post.id,user_id:userId});
   if(result.error){setPostMetrics(value=>({...value,[post.id]:current}));Alert.alert("좋아요 처리 실패",getUserErrorMessage(result.error));}
  };
  const pickEditCommentPhoto=async()=>{
