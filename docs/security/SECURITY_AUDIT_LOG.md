@@ -288,3 +288,51 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - Anon role-context call was rejected with permission denied, as intended.
 - RPC metadata confirms SECURITY DEFINER and explicit safe search_path.
 - Real device unlike regression and Expo build remain pending; no actual user's like row was deleted during testing.
+
+
+## 2026-12-30 — Continued security review: Storage, public RPCs, admin guards, Edge Functions
+
+### Storage policy review
+- Public buckets confirmed: `community-photos`, `studio-public-materials`, `studio-representative-images`, `user-avatars`. These are public media buckets; public reads are intentional only for non-sensitive media.
+- Private bucket `studio-business-documents` is configured private, allows JPEG/PNG/WebP/PDF, max 10 MiB. No Storage object policies currently exist for this bucket, so client direct upload/download is blocked by RLS. No current app source references to this bucket were found in the inspected studio manager screen; verify whether this legacy flow is retired before adding any policies.
+- Public media buckets have write policies limited to the caller's own avatar/community-photo folder or verified studio ownership. No anonymous write policy found.
+- Storage object table grants to anon/authenticated exist at table level, but the listed RLS policies scope row access by bucket and path. Do not revoke global storage.objects grants because that would break public reads and authenticated uploads across buckets.
+- Cross-account Storage tests have not been performed; do not claim full isolation proof.
+
+### Public SECURITY DEFINER RPCs
+- `get_public_member_profiles(uuid[])` returns only user ID, public display name, avatar URL; maximum 100 IDs. This is an intentional public-profile contract used by community/explore screens.
+- `get_studio_favorite_rank(text)` and `get_studio_popular_views_rank(text)` return top-10 aggregate studio rankings, excluding owners/admin accounts from counts. These are intentional public aggregate endpoints.
+- `get_community_post_metrics(uuid[])` is aggregate-only and capped at 100 IDs after the like-privacy fix.
+- `is_username_available(text)` remains an enumeration/automation surface: only boolean output, but repeated guesses can discover registered usernames. It is called anonymously in signup and authenticated during account setup. Keep public availability until an Edge Function rate-limited replacement is ready; do not revoke now.
+- `list_studio_review_verification_badges(uuid)` returns user IDs and verification timestamps. App uses the user ID to attach the badge to the corresponding review author; exact timestamp is not needed by that UI. Candidate privacy improvement: change output to user ID only after confirming all consumers/migrations, using drop/recreate with signature dependency review. Not changed in this pass.
+
+### Admin function guard scan
+- Current live scan found all 15 `admin_*` SECURITY DEFINER functions include an `is_balletmate_admin()` check in their definitions.
+- All 15 are executable by authenticated role, but each function performs its own admin authorization check. This is intentional and avoids breaking the admin UI.
+- The previous negative test of `admin_list_community_reports()` still rejects a non-admin authenticated role. Full negative test of every admin RPC remains pending.
+
+### Attendance verification code
+- `owner_issue_studio_review_code(uuid)` checks `is_studio_owner(p_studio_id)` and generates 12 hexadecimal characters from a UUID (48 bits), then stores the code for one-time use with 72-hour expiry.
+- `claim_studio_review_attendance_code(text)` requires authenticated identity, locks the matching unclaimed/unexpired code row, rejects the issuing owner and the studio owner, then marks it claimed and writes verification for the caller. One-time transactional claim behavior is sound on source review.
+- No active unclaimed codes currently exist. No code changes made.
+
+### Edge Functions
+- `neis-ballet-kakao-verification` and `studio-discovery-worker` are retired endpoints returning 410; no privileged operations remain in their current source.
+- `neis-ballet-discovery` requires `CRAWL_WORKER_SECRET` before using NEIS API and service-role DB client.
+- `search-studios-kakao` is intentionally public search; validates POST/body/query length, caps results at 30, HMAC-hashes client address, and calls fail-closed DB rate limiter before Kakao API access.
+- Remaining Edge Function review: inspect all payload bounds and recipient authorization in `send-push`, and complete cross-function secret inventory. Existing source checks show secret gate before service-role work.
+
+### Auth and Security Advisor
+- Latest available Security Advisor response still has observed_at=2026-12-29T16:13:30.705Z (pre-dates today's changes); do not treat it as a refreshed post-change report.
+- Current findings: 13 RLS-enabled/no-policy internal tables (INFO), 2 extensions in public schema (`pg_net`, `pg_trgm`), 6 anon-executable SECURITY DEFINER functions (the intentional public APIs listed above), 42 authenticated-executable SECURITY DEFINER functions, and leaked-password protection disabled.
+- All 15 admin_* functions are individually guarded; authenticated SECURITY DEFINER warnings are not proof of a bypass.
+- Leaked-password protection should be enabled in Supabase Auth password security settings. It was not changed through SQL because it is an Auth project setting.
+- Extension relocation remains pending because dependencies and application references must be checked before moving `pg_net` or `pg_trgm`.
+
+### Next verification tasks
+- Check every public table's sensitive columns and public SELECT grants.
+- Complete full negative tests for admin/owner RPCs and Storage cross-account access.
+- Review notification dispatch function for caller/recipient authorization, batch caps, and untrusted payload handling.
+- Rate-limit username availability without breaking anonymous signup; consider Turnstile or Edge Function proxy.
+- Verify whether business-document bucket is legacy-unused or needs a private upload/download flow.
+- Obtain a fresh Security Advisor snapshot after changes are fully deployed.
