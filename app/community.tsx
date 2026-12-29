@@ -17,6 +17,7 @@ import { supabase } from "../lib/supabase";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {runOnJS,useAnimatedStyle,useSharedValue,withSpring} from "react-native-reanimated";
 import { palette } from "../lib/tokens";
+import { countBalletShops } from "../lib/shops";
 
 type Category="전체"|"학원 추천"|"발레복 추천"|"자유";
 type Post={id:string;author_id:string;author_name:string;category:Exclude<Category,"전체">;title:string;content:string;image_urls:string[];created_at:string};
@@ -107,6 +108,9 @@ export default function Community(){
  const [sortMode,setSortMode]=useState<"latest"|"likes"|"comments">("latest");
  const [sortMenuOpen,setSortMenuOpen]=useState(false);
  const [category,setCategory]=useState<Category>("전체");
+ // 발레복샵 목록 입구: 등록된 샵이 있을 때만 보인다
+ const [shopCount,setShopCount]=useState(0);
+ useEffect(()=>{let active=true;countBalletShops().then(count=>{if(active)setShopCount(count);}).catch(()=>{});return()=>{active=false;};},[]);
  const [selected,setSelected]=useState<Post|null>(null);
  const [comments,setComments]=useState<Comment[]>([]);
  const [visibleCommentCount,setVisibleCommentCount]=useState(5);
@@ -749,6 +753,11 @@ export default function Community(){
    :
    <>
     <View style={s.tabs}>{categories.map(item=>{const on=item===category;return <Pressable key={item} onPress={()=>setCategory(item)} accessibilityRole="tab" accessibilityState={{selected:on}} style={s.tab}><Text style={[s.tabText,on&&s.tabTextOn]}>{item}</Text><View style={[s.tabLine,on&&{backgroundColor:isDark?"#FFFFFF":palette.ink}]}/></Pressable>;})}</View>
+    {shopCount>0&&(category==="전체"||category==="발레복 추천")&&<Pressable onPress={()=>router.push("/ballet-shops")} style={s.shopEntry} accessibilityRole="button" accessibilityLabel={"발레복샵 "+shopCount+"곳 모아보기"}>
+     <Ionicons name="bag-handle-outline" size={18} color={C.purple}/>
+     <Text style={s.shopEntryText}>발레복샵 {shopCount}곳 모아보기</Text>
+     <Ionicons name="chevron-forward" size={16} color={C.purple}/>
+    </Pressable>}
     <View style={s.categorySortRow}>
      <Text style={s.countText}>{loading?"":"글 "+visiblePosts.length}</Text>
      <View style={s.sortWrap}>
@@ -923,6 +932,8 @@ const createSRedesign = (dark:boolean) => StyleSheet.create(themeStyles({
  tabText:{fontSize:14,fontWeight:"500",color:palette.sub},
  tabTextOn:{fontWeight:"700",color:palette.ink},
  tabLine:{alignSelf:"stretch",height:2,marginTop:10,borderRadius:1,backgroundColor:"transparent"},
+ shopEntry:{flexDirection:"row",alignItems:"center",gap:8,minHeight:48,marginHorizontal:16,marginTop:12,paddingHorizontal:14,borderRadius:12,backgroundColor:palette.brandPale},
+ shopEntryText:{flex:1,fontSize:14,fontWeight:"700",color:palette.brand},
  categorySortRow:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingHorizontal:16,paddingTop:12,paddingBottom:4,zIndex:20},
  countText:{fontSize:13,fontWeight:"500",color:palette.sub},
  sortTrigger:{minHeight:32,flexDirection:"row",alignItems:"center",gap:4,paddingHorizontal:4},
