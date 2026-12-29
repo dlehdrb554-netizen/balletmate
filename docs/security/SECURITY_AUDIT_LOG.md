@@ -355,3 +355,28 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - Confirmed retired endpoints return 410; NEIS worker uses dedicated crawl secret; Kakao live search uses fail-closed HMAC IP rate limiting.
 - Remaining highest-priority items: add bounds to push dispatch, rate-limit anonymous username availability, perform complete table/column privacy scan, test Storage cross-account access, and enable leaked-password protection in Auth settings.
 - No further production changes were made during this checkpoint.
+
+
+## 2026-12-30 — Hardening: push dispatch limits and username availability rate limit
+
+### send-push Edge Function v133
+- Added a 16 KiB request body cap and a 4 KiB notification data object cap.
+- Validates JSON object shape, data object type, title/body types, UUID format for studio ID and explicit recipient IDs.
+- Explicit recipient arrays are capped at 2,000; resolved recipient sets for all scopes are also capped at 2,000 before preferences/inbox insertion/push dispatch.
+- Existing shared-secret authentication, recipient scope resolution, preferences, inbox persistence, Expo batching, and invalid-token cleanup remain unchanged.
+- Deployed successfully as Edge Function version 133. No production push was sent as part of verification.
+- Operational note: broadcasts/favorite lists exceeding 2,000 recipients now fail closed with 413 rather than attempting an unbounded send. If Balletmate grows beyond this, implement cursor-based chunked dispatch with a queue rather than raising the cap without bound.
+
+### username-availability Edge Function and DB limiter
+- Added private table `username_availability_rate_limits`, RLS enabled, no anon/authenticated grants; service_role only.
+- Added `consume_username_availability_rate_limit(text)`, SECURITY DEFINER with empty search_path; EXECUTE restricted to service_role. Uses HMAC-SHA256 address hash, stores no raw IP, allows 20 checks/minute and 120/hour per source, and prunes counters older than 2 days.
+- Deployed `username-availability` Edge Function v1. It enforces a 1 KiB body cap, validates username syntax, requires a proxy-provided client address, consumes the limiter fail-closed, then calls the existing boolean-only `is_username_available` RPC using server-side service role.
+- Updated signup debounce check, signup final preflight, and complete-profile preflight to call the new Edge Function. Existing UX and username boolean response semantics are preserved.
+- App commits: signup `c0ac47f1971b50667d3899c2ad4524f4fc230652`; complete-profile `ccebc43db9959d494ebcfb86491e26df81c63255`.
+- Verification: limiter RPC is not executable by anon/authenticated and is executable by service_role; table RLS is enabled. Negative anon role test was denied with 42501 as expected. Edge Functions report ACTIVE (send-push v133; username-availability v1).
+- Not yet verified: real mobile signup debounce, authenticated complete-profile flow, and live HTTP 429 behavior. No actual user registration was created during testing.
+
+### Remaining
+- Turn on Supabase Auth leaked-password protection in project Auth security settings (not exposed through available project SQL/config API in this session).
+- Run a real app build and end-to-end signup/login tests before sign-off.
+- Test proxy address headers in deployed Edge Function logs and confirm 429/Retry-After behavior.
