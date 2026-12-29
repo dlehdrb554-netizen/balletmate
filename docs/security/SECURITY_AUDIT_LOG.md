@@ -336,3 +336,22 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - Rate-limit username availability without breaking anonymous signup; consider Turnstile or Edge Function proxy.
 - Verify whether business-document bucket is legacy-unused or needs a private upload/download flow.
 - Obtain a fresh Security Advisor snapshot after changes are fully deployed.
+
+
+## 2026-12-30 — Push dispatch deep review
+
+- `dispatch_balletmate_push(jsonb)` reads the endpoint URL and dispatch secret from Supabase Vault and calls the Edge Function with `x-push-secret`; no secret literal is embedded in SQL. This function uses an intentionally empty search_path and schema-qualified Vault/net references.
+- `send-push` validates the shared secret before service-role client creation and supports four scopes: favorites, admins, all registered users, and explicit user IDs.
+- Recipient preferences and master push switch are applied before tokens are read. Notification inbox rows are inserted per recipient before Expo dispatch. Invalid device tokens are removed only when Expo reports DeviceNotRegistered.
+- Remaining hardening gaps in `send-push`: no explicit request-body byte cap, no maximum recipient count, no maximum number of explicit user IDs, and `data` object is accepted without a depth/size schema. A caller holding the secret could cause large notification inserts/push bursts. The secret is server-side in Vault and should not be exposed to clients, but add server-side payload/recipient caps in a compatible follow-up.
+- Push response currently returns per-ticket error messages (truncated) and recipient/device totals. It does not return token values, but consider minimizing error detail and logging safely.
+- No send-push code changed in this pass.
+
+## 2026-12-30 — Security review checkpoint
+
+- Confirmed live admin_* function guard scan: 15/15 contain admin guard.
+- Confirmed public RPC contracts and max limits; username enumeration and badge timestamp minimization remain candidates.
+- Confirmed Storage public/private bucket flags and path-scoped policies; private business document bucket currently has no object policies and appears unused by inspected current manager flow.
+- Confirmed retired endpoints return 410; NEIS worker uses dedicated crawl secret; Kakao live search uses fail-closed HMAC IP rate limiting.
+- Remaining highest-priority items: add bounds to push dispatch, rate-limit anonymous username availability, perform complete table/column privacy scan, test Storage cross-account access, and enable leaked-password protection in Auth settings.
+- No further production changes were made during this checkpoint.
