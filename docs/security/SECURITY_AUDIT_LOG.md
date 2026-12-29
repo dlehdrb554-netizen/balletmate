@@ -111,3 +111,30 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - No policies on these 13: consistent with private/internal table design, but confirm service-role/SECURITY DEFINER access paths before any policy changes.
 - Six tables have unnecessary direct grants while RLS currently blocks access: ACTION REQUIRED after dependency mapping.
 - No production grants, policies, or table definitions changed.
+
+### Application dependency mapping (read-only source inspection)
+- `get_public_member_profiles`: called from `app/community.tsx` for author avatars and from `app/explore.tsx` for studio notice author display name/avatar. Preserve the current response contract unless these call sites are migrated.
+- `get_studio_favorite_rank` and `get_studio_popular_views_rank`: called from `app/explore.tsx` for studio ranking lists. Public aggregate output is consistent with the UI purpose.
+- `is_username_available`: called from `app/signup.tsx` (availability check and submit-time recheck) and `app/complete-profile.tsx`. It must remain callable before account creation unless the signup flow is redesigned. Username enumeration/rate-limit risk remains.
+- `list_studio_review_verification_badges`: called from `app/explore.tsx` and its result is mapped by user_id to show verified-review badges. Preserve this dependency; assess whether exact verification timestamps are actually needed by the UI before reducing returned fields.
+- `community_post_likes`: `app/community.tsx` reads only `post_id` for aggregate counts and the current user's liked-post state; insert/delete is constrained by RLS to the authenticated user's own row.
+
+## 2026-12-30 — Phase 4: broader public-schema RLS and policy review (initial pass)
+
+### Table coverage
+- Every ordinary/partitioned table currently found in the `public` schema has RLS enabled. No public-schema base table with RLS disabled was returned by the inventory query.
+- The 13 Security Advisor tables with RLS enabled but no policies were rechecked. All 13 have no anon/authenticated privileges or have no-policy RLS blocking direct API row access.
+- Six internal tables have overly broad table-level ACL grants to anon and authenticated despite no RLS policies: `studio_csv_staging`, `studio_discovery_cursor`, `studio_discovery_exclusions`, `studio_discovery_regions`, `studio_unrelated_deletion_audit`, `studios_import_2208`. Live function-reference scan found three related SECURITY DEFINER/trigger functions: `admin_cleanup_unrelated_studios`, `block_excluded_studio_insert`, and `capture_studio_discovery_exclusion`. These are server/database-side paths; client direct table access is not needed based on current inspected app call sites. Revoke direct anon/authenticated grants is a candidate hardening change, but not yet applied.
+- Main user-owned data tables have RLS policies scoped to auth.uid() or studio ownership; admin write/read policies call `is_balletmate_admin()`.
+- Public read policies exist for active studios, classes, sessions, coupons, notices, schedules, gallery images and visible community/review content; these appear consistent with app browsing behavior but need row/column sensitivity review.
+
+### Specific privacy item
+- `community_post_likes` has an anon SELECT policy of `true` and its columns include `post_id`, `user_id`, `created_at`. The app's inspected community metrics code selects only `post_id`, but the current database policy permits anonymous callers to select all columns, including the liker user_id and timestamp. This is a confirmed overexposure candidate. Review column-level grants/API behavior and preserve public like counts while preventing public enumeration of user IDs/timestamps.
+- No RLS policies or table privileges have been changed in this phase.
+
+### Phase 4 status
+- RLS enabled on all public base tables: PASS.
+- Full semantic validation of every policy: IN PROGRESS.
+- `community_post_likes` anonymous user-id/timestamp exposure: ACTION REQUIRED.
+- Six internal tables' direct ACLs: ACTION REQUIRED after final dependency confirmation.
+- Storage bucket/object policy review: NOT STARTED.
