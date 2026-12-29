@@ -6,13 +6,15 @@ on:
       - main
     paths:
       - "supabase/functions/send-push/**"
+      - "supabase/functions/username-login/**"
+      - "supabase/functions/security-alert/**"
       - "supabase/config.toml"
       - ".github/workflows/deploy-supabase-functions.yml"
   workflow_dispatch:
 
 jobs:
   deploy-send-push:
-    name: Deploy send-push
+    name: Deploy Supabase Edge Functions
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -32,3 +34,5 @@ jobs:
             exit 1
           fi
           supabase functions deploy send-push --project-ref ykxvcqgdvifogahbbbwr --yes
+          supabase functions deploy username-login --project-ref ykxvcqgdvifogahbbbwr --no-verify-jwt --yes
+          supabase functions deploy security-alert --project-ref ykxvcqgdvifogahbbbwr --yes
