@@ -623,3 +623,13 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - 다섯 Edge Function의 배포가 모두 ACTIVE로 응답했고, 배포 소스를 재조회해 readBoundedBody 구현을 확인했습니다. GitHub main에도 운영 소스를 동기화했습니다. username-availability는 저장소에 함수 소스 경로가 없어서 새 파일로 추가했습니다.
 - GitHub 커밋: security-alert ed27fd60c6c1dd99e6b09e73cb448924f30220ca, search-studios-kakao 37676f61ba97373468c079cb28831171654ef1ea, username-login 8cc4baadea148b49958547367a4b00a41ab85f81, submit-studio-registration-report 128c33518d750b7189717750aef886517eb05d77, username-availability e79d4bc377acb0924b18c5cc7c4cfcc7966d7c5f.
 - 배포 번들링은 모두 통과했습니다. 실제 HTTP 400/413 경계 테스트와 정상 회원가입/로그인/검색/제보/보안 경보 회귀 테스트는 아직 실행하지 않았습니다.
+
+## 2026-12-30 — CI 타입 오류 수정 및 전체 정적 검증 통과
+
+- send-push 요청 본문 제한 복구 후 GitHub Actions TypeScript validation에서 payload.data.kind의 타입 오류(TS2339)가 확인됐습니다. JSON 객체 검증 후에도 Record<string, unknown>에서 data가 빈 객체 타입으로 좁혀지는 문제였습니다.
+- PushPayload 타입에 data?: Record<string, unknown>을 명시하고 JSON 파싱 결과의 타입 단언을 수정했습니다. 동작 로직/제한값/발송 대상 계약은 변경하지 않았습니다.
+- 수정 소스를 Supabase send-push Edge Function에 재배포하고 GitHub main에 반영했습니다. 배포 응답 ACTIVE, version 140을 확인했습니다.
+- 수정 커밋 1c9404c07d075448104ca0159089c5a5ba031dc0의 GitHub Actions TypeScript validation이 최종 SUCCESS로 완료됐습니다.
+- 통과한 단계: npm install, npx tsc --noEmit, Kakao 검색 데이터 경계 불변식, React Native raw text 검사(41개 파일), Expo Doctor(20/20), Deno 기반 Supabase Edge Function 전체 타입 검사.
+- Supabase Edge Function 및 Kakao/NEIS 배포 워크플로도 성공으로 완료됐습니다.
+- 이는 정적 타입/구성 검증입니다. EAS 프로덕션 앱 빌드, iOS/Android 실기기 테스트, 회원가입·로그인·커뮤니티·학원관리 CRUD 회귀 테스트, 실제 HTTP 400/413/429 경계 테스트는 아직 실행하지 않았습니다.
