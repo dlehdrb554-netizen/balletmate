@@ -754,9 +754,12 @@ export default function Community(){
    <>
     <View style={s.tabs}>{categories.map(item=>{const on=item===category;return <Pressable key={item} onPress={()=>setCategory(item)} accessibilityRole="tab" accessibilityState={{selected:on}} style={s.tab}><Text style={[s.tabText,on&&s.tabTextOn]}>{item}</Text><View style={[s.tabLine,on&&{backgroundColor:isDark?"#FFFFFF":palette.ink}]}/></Pressable>;})}</View>
     {shopCount>0&&(category==="전체"||category==="발레복 추천")&&<Pressable onPress={()=>router.push("/ballet-shops")} style={s.shopEntry} accessibilityRole="button" accessibilityLabel={"발레복샵 "+shopCount+"곳 모아보기"}>
-     <Ionicons name="bag-handle-outline" size={18} color={C.purple}/>
-     <Text style={s.shopEntryText}>발레복샵 {shopCount}곳 모아보기</Text>
-     <Ionicons name="chevron-forward" size={16} color={C.purple}/>
+     <View style={s.shopEntryIcon}><Ionicons name="bag-handle-outline" size={22} color={isDark?palette.brandOnDark:palette.brand}/></View>
+     <View style={{flex:1}}>
+      <Text style={s.shopEntryTitle}>발레복샵 모아보기</Text>
+      <Text style={s.shopEntrySub}>레오타드부터 토슈즈까지 {shopCount}곳을 한눈에</Text>
+     </View>
+     <Ionicons name="chevron-forward" size={16} color={isDark?"#FFFFFF":palette.ink}/>
     </Pressable>}
     <View style={s.categorySortRow}>
      <Text style={s.countText}>{loading?"":"글 "+visiblePosts.length}</Text>
@@ -932,8 +935,10 @@ const createSRedesign = (dark:boolean) => StyleSheet.create(themeStyles({
  tabText:{fontSize:14,fontWeight:"500",color:palette.sub},
  tabTextOn:{fontWeight:"700",color:palette.ink},
  tabLine:{alignSelf:"stretch",height:2,marginTop:10,borderRadius:1,backgroundColor:"transparent"},
- shopEntry:{flexDirection:"row",alignItems:"center",gap:8,minHeight:48,marginHorizontal:16,marginTop:12,paddingHorizontal:14,borderRadius:12,backgroundColor:palette.brandPale},
- shopEntryText:{flex:1,fontSize:14,fontWeight:"700",color:palette.brand},
+ shopEntry:{flexDirection:"row",alignItems:"center",gap:12,minHeight:76,marginHorizontal:16,marginTop:12,paddingHorizontal:16,paddingVertical:14,borderRadius:12,borderWidth:1,borderColor:palette.line,backgroundColor:palette.surface},
+ shopEntryIcon:{width:44,height:44,borderRadius:22,alignItems:"center",justifyContent:"center",backgroundColor:palette.brandPale},
+ shopEntryTitle:{fontSize:15,fontWeight:"700",lineHeight:20,color:palette.ink},
+ shopEntrySub:{marginTop:3,fontSize:12,lineHeight:16,color:palette.muted},
  categorySortRow:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingHorizontal:16,paddingTop:12,paddingBottom:4,zIndex:20},
  countText:{fontSize:13,fontWeight:"500",color:palette.sub},
  sortTrigger:{minHeight:32,flexDirection:"row",alignItems:"center",gap:4,paddingHorizontal:4},
