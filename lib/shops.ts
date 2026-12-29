@@ -1,5 +1,7 @@
 import { supabase } from "./supabase";
 
+export type BalletShopStore = { name?: string; address: string };
+
 export type BalletShop = {
   id: string;
   name: string;
@@ -7,8 +9,7 @@ export type BalletShop = {
   /** 방문할 수 있는 오프라인 매장이 있는지 */
   has_store: boolean;
   region: string | null;
-  address: string | null;
-  items: string[];
+  stores: BalletShopStore[];
   note: string | null;
   website_url: string | null;
   instagram_url: string | null;
@@ -19,7 +20,7 @@ export async function fetchBalletShops(): Promise<BalletShop[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("ballet_shops")
-    .select("id,name,sells_online,has_store,region,address,items,note,website_url,instagram_url")
+    .select("id,name,sells_online,has_store,region,stores,note,website_url,instagram_url")
     .eq("is_active", true)
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });

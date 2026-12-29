@@ -27,12 +27,12 @@ const openLink = (url: string) => {
   void Linking.openURL(url).catch(() => Alert.alert("링크 열기", "링크를 열 수 없습니다."));
 };
 
-/** 설정 화면에서 고른 기본 길찾기 앱의 지도로 주소를 연다. */
-const openMap = async (address: string) => {
+/** 설정 화면에서 고른 기본 길찾기 앱으로 주소를 연다. 좌표가 없으므로 학원 길찾기와 같이 구글은 길찾기, 카카오·네이버는 주소 검색으로 연다. */
+const openDirections = async (address: string) => {
   const provider = await AsyncStorage.getItem("balletmate.mapProvider.v1").catch(() => null);
   const query = encodeURIComponent(address);
   openLink(
-    provider === "google" ? "https://www.google.com/maps/search/?api=1&query=" + query
+    provider === "google" ? "https://www.google.com/maps/dir/?api=1&destination=" + query
       : provider === "naver" ? "https://map.naver.com/p/search/" + query
       : "https://map.kakao.com/link/search/" + query,
   );
@@ -64,23 +64,36 @@ export default function BalletShops() {
   const goBack = () => { if (router.canGoBack()) router.back(); else router.replace("/community"); };
 
   const renderShop = ({ item }: { item: BalletShop }) => {
-    const place = item.address || item.region;
     const actions = [
       item.website_url && { key: "site", icon: "globe-outline" as const, label: "사이트", run: () => openLink(item.website_url!) },
       item.instagram_url && { key: "instagram", icon: "logo-instagram" as const, label: "인스타그램", run: () => openLink(item.instagram_url!) },
-      item.address && { key: "map", icon: "map-outline" as const, label: "지도", run: () => void openMap(item.address!) },
     ].filter(action => !!action);
     return (
       <View style={s.row}>
-        <Text style={s.name}>{item.name}</Text>
-        {place ? <Text style={s.meta}>{place}</Text> : null}
-        {item.items.length ? <Text style={s.meta}>{item.items.join(" · ")}</Text> : null}
-        {item.sells_online || item.has_store ? (
-          <View style={s.tags}>
-            {item.sells_online ? <Text style={s.tag}>온라인</Text> : null}
-            {item.has_store ? <Text style={s.tag}>오프라인 매장</Text> : null}
-          </View>
-        ) : null}
+        <View style={s.head}>
+          <Text style={s.name}>{item.name}</Text>
+          {item.sells_online ? <Text style={s.tag}>온라인</Text> : null}
+          {item.has_store ? <Text style={s.tag}>오프라인 매장</Text> : null}
+        </View>
+        {item.stores.map((store, index) => {
+          const storeName = item.stores.length > 1 ? store.name : undefined;
+          return (
+            <View key={index} style={s.store}>
+              <Text style={s.address}>{storeName ? storeName + " · " + store.address : store.address}</Text>
+              <Pressable
+                onPress={() => { void trackEvent("ballet_shop_open", { shop: item.name, target: "directions" }); void openDirections(store.address); }}
+                accessibilityRole="button"
+                accessibilityLabel={(storeName || item.name) + " 길찾기"}
+                hitSlop={{ top: 4, bottom: 4, left: 8, right: 8 }}
+                style={({ pressed }) => [s.directions, pressed && s.actionPressed]}
+              >
+                <Ionicons name="navigate-outline" size={13} color={palette.muted} />
+                <Text style={s.directionsText}>길찾기</Text>
+              </Pressable>
+            </View>
+          );
+        })}
+        {!item.stores.length && item.region ? <Text style={s.meta}>{item.region}</Text> : null}
         {item.note ? <Text style={s.note}>{item.note}</Text> : null}
         {actions.length ? (
           <View style={s.actions}>
@@ -154,9 +167,13 @@ const s = StyleSheet.create({
   chipTextOn: { color: palette.brand, fontWeight: "700" },
   list: { paddingBottom: 24 },
   row: { paddingHorizontal: space.screenX, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: list.line },
-  name: { fontSize: 15, fontWeight: "700", lineHeight: 20, color: list.ink },
+  name: { fontSize: 15, fontWeight: "700", lineHeight: 20, color: list.ink, marginRight: 4 },
   meta: { marginTop: 6, fontSize: 12, lineHeight: 16, color: list.muted },
-  tags: { flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 6 },
+  head: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 4, rowGap: 4 },
+  store: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6 },
+  address: { flex: 1, fontSize: 12, lineHeight: 16, color: list.muted },
+  directions: { height: 28, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, borderRadius: radius.md, borderWidth: 1, borderColor: palette.stroke },
+  directionsText: { fontSize: 12, fontWeight: "500", color: palette.muted },
   tag: { fontSize: 11, fontWeight: "500", lineHeight: 14, color: list.tagInk, backgroundColor: list.tagBg, borderRadius: 6, overflow: "hidden", paddingHorizontal: 6, paddingVertical: 3 },
   note: { marginTop: 8, fontSize: 13, lineHeight: 20, color: palette.muted },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },

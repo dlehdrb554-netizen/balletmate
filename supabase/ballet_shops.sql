@@ -9,8 +9,9 @@ create table if not exists public.ballet_shops (
   sells_online boolean not null default true, -- 대부분 온라인으로도 판매하므로 기본값 true
   has_store boolean not null default false, -- 방문할 오프라인 매장이 있으면 true
   region text,
-  address text,
-  items text[] not null default '{}',
+  -- 매장별 이름과 주소: [{"name": "분당점", "address": "경기 성남시 …"}]. 매장이 한 곳이면 name은 생략해도 된다.
+  stores jsonb not null default '[]' check (jsonb_typeof(stores) = 'array'),
+  items text[] not null default '{}', -- 파는 품목. 기록용이며 지금 화면에는 보이지 않는다
   note text check (note is null or char_length(note) <= 300),
   website_url text check (website_url is null or website_url ~* '^https?://'),
   instagram_url text check (instagram_url is null or instagram_url ~* '^https?://'),
