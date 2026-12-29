@@ -5,7 +5,7 @@ import * as Clipboard from "expo-clipboard";
 import {Gesture, GestureDetector, GestureHandlerRootView} from "react-native-gesture-handler";
 import ReanimatedAnimated, {runOnJS,useSharedValue,useAnimatedStyle,withSpring} from "react-native-reanimated";
 import {themeStyles } from "../lib/theme";
-import { floatingNavClearance } from "../lib/layout";
+import { floatingNavClearance, mapSheetCollapsedHeight } from "../lib/layout";
 import StudioListSheet, { StudioRow, rowColors, distanceKm as rowDistanceKm, type StudioListSheetHandle } from "../components/StudioListSheet";
 
 const UI_ICONS={
@@ -239,9 +239,9 @@ export default function Home() {
   const rootNavigationState = useRootNavigationState();
   const routeParams = useLocalSearchParams<{studioId?:string;studioTab?:string;searchQuery?:string;view?:string;openCompare?:string;compareCount?:string}>();
   const insets = useSafeAreaInsets();
-  const mapOverlayBottom=floatingNavClearance(insets.bottom);
-  // 학원 목록 바텀시트: 접힘 높이 = 하단 탭이 가리는 영역 + 헤더(손잡이 + "주변 학원 N곳"). 지도 위 버튼·카드는 그 위에 놓인다.
-  const mapListSheetCollapsedHeight=mapOverlayBottom-8+54;
+  const { height: windowHeight, fontScale } = useWindowDimensions();
+  // 학원 목록 바텀시트: 접힘 높이 = 하단 탭이 가리는 영역 + 헤더(손잡이 + "주변 학원 N곳", 글자 크기에 따라 커짐). 지도 위 버튼·카드는 그 위에 놓인다.
+  const mapListSheetCollapsedHeight=mapSheetCollapsedHeight(insets.bottom,fontScale);
   const mapSheetOverlayBottom=mapListSheetCollapsedHeight+12;
   const listSheetRef=useRef<StudioListSheetHandle|null>(null);
   const [mapListSheetRaised,setMapListSheetRaised]=useState(false);
@@ -249,7 +249,6 @@ export default function Home() {
   const openDetailRef=useRef<((studio:Studio)=>void)|null>(null);
   // Closing a detail that was shown in the map sheet (×, back button) also clears the highlighted pin.
   const detailWasOpenOnMap=useRef(false);
-  const { height: windowHeight } = useWindowDimensions();
   const modalBottomInset = Math.max(insets.bottom, Platform.OS === "android" ? 24 : 0);
   const modalAvailableHeight = Math.max(1, windowHeight - insets.top - modalBottomInset - 16);
   const modalSheetHeight = Math.min(windowHeight * 0.88, modalAvailableHeight);

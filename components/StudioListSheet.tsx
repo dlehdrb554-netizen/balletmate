@@ -1,5 +1,5 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { Alert, Image, Modal, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Alert, Image, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 import BottomSheet, { BottomSheetFlatList, BottomSheetFooter, type BottomSheetBackgroundProps, type BottomSheetFooterProps, type BottomSheetHandleProps } from "@gorhom/bottom-sheet";
 import Animated, { Extrapolation, FadeIn, interpolate, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { fetchStudioSortCounts, type StudioSortCounts } from "../lib/studioSortCounts";
@@ -204,11 +204,16 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
     onSelectStudio, onClearSelected, onOpenDetail, onToggleFavorite, onToggleCompare, onRaisedChange,
   } = props;
   const sheetRef = useRef<BottomSheet>(null);
-  const [index, setIndex] = useState(0);
+  const { fontScale } = useWindowDimensions();
+  const [index, setIndex] = useState(selected ? 1 : 0);
   const [sortKey, setSortKey] = useState<SortKey>("distance");
   const [sortOpen, setSortOpen] = useState(false);
   const [sortCounts, setSortCounts] = useState<Record<string, StudioSortCounts>>({});
   const mode: "list" | "studio" = selected ? "studio" : "list";
+  // At the lowest step the tab bar is back, so the detail shows only its first title line (handle 32 + padding 4 + line 30)
+  // and the rest, including the action footer, gives way to a plain fill behind the tab bar.
+  const collapsedDetailHeight = Math.max(70, 36 + Math.ceil(30 * fontScale));
+  const collapsedFill = <View pointerEvents="none" style={{ height: Math.max(0, collapsedHeight - collapsedDetailHeight), backgroundColor: studioBackground ?? palette.bg }} />;
   // One sheet for both the list and a picked studio: collapsed / half / full.
   const snapPoints = useMemo(() => [collapsedHeight, "50%", "100%"], [collapsedHeight]);
   useImperativeHandle(ref, () => ({
@@ -326,7 +331,7 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
         animatedIndex={animatedIndex}
         handleComponent={handleProps => <FadingHandle {...handleProps} color={colors.handle} />}
         backgroundComponent={backgroundProps => <SheetBackground {...backgroundProps} color={mode === "studio" && studioContent ? (studioBackground ?? colors.bg) : colors.bg} />}
-        footerComponent={mode === "studio" && selected && studioContent && studioFooter ? (footerProps: BottomSheetFooterProps) => <BottomSheetFooter {...footerProps}>{studioFooter}</BottomSheetFooter> : undefined}
+        footerComponent={mode === "studio" && selected && studioContent && studioFooter ? (footerProps: BottomSheetFooterProps) => <BottomSheetFooter {...footerProps}>{index === 0 ? collapsedFill : studioFooter}</BottomSheetFooter> : undefined}
         keyboardBehavior="interactive"
         android_keyboardInputMode="adjustResize"
         style={styles.sheetShadow}
