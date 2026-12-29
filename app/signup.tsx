@@ -60,7 +60,7 @@ export default function Signup(){
   const un=username.trim().toLowerCase();
   if(!supabase||!/^[a-z0-9_]{3,24}$/.test(un))return;
   let active=true;
-  const timer=setTimeout(()=>{void supabase!.functions.invoke("username-availability",{body:{candidate:un}}).then(({data,error})=>{if(active&&!error&&data)setUsernameTaken(data.available!==true);});},400);
+  const timer=setTimeout(()=>{void supabase!.functions.invoke("username-availability",{body:{candidate:un}}).then(({data,error})=>{if(!active)return;if(error||!data){setUsernameTaken(null);return;}setUsernameTaken(data.available!==true);}).catch(()=>{if(active)setUsernameTaken(null);});},400);
   return()=>{active=false;clearTimeout(timer);};
  },[username]);
  // 이메일 인증 메일을 보낸 뒤에는 알림창 대신 같은 내용을 화면으로 보여 준다 (Figma 179:3168 ⑤)
