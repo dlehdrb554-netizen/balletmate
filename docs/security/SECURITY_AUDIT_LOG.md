@@ -651,3 +651,11 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - send-push v142 및 delete-account v116을 포함해 주요 제한 대상 함수의 운영 상태가 ACTIVE임을 확인했습니다.
 - 최근 24시간 function_edge_logs에서 username-availability, username-login, search-studios-kakao의 요청 기록은 확인되지 않았고, send-push는 200 응답 2건만 있었습니다. 따라서 실제 HTTP 429/Retry-After 동작을 로그로 검증할 수 없었습니다. 사용자 실계정/실 IP의 제한 카운터를 소진시키는 테스트는 수행하지 않았습니다.
 - 실제 HTTP 400/413/429 테스트는 격리된 테스트 계정과 테스트 IP/환경을 마련한 후 수행해야 합니다. 기존 DB 함수 경계 테스트만으로 HTTP 응답 헤더까지 통과했다고 간주하지 않습니다.
+
+## 2026-12-30 — 미사용 인덱스 경고 검토
+
+- 성능 Advisor에서 unused_index 경고 51건을 확인했습니다. `pg_stat_user_indexes` 기준 public 스키마의 idx_scan=0 인덱스는 83개였으며, 이 중 제약조건 인덱스 25개와 FK 선두 컬럼용 인덱스 28개가 포함되어 있습니다. FK 인덱스 28개는 직전 FK 누락 개선으로 추가된 인덱스이므로 아직 운영 쿼리에서 조회되지 않았더라도 부모 행 참조 무결성 검사/삭제 성능을 위해 유지합니다.
+- pg_stat_database.stats_reset 값은 NULL입니다. 통계 초기화 시점을 확인할 수 없고, 최근 생성된 인덱스의 사용 기간도 개별적으로 확인되지 않아 idx_scan=0만으로 삭제하지 않았습니다.
+- 검색 함수 public.search_studios는 pg_stat_statements에 약 171회 호출 기록이 있습니다. 내부의 활성 학원명/지역/주소 부분 일치 검색은 현재 1,947개 학원 데이터에서 EXPLAIN 결과 Seq Scan을 선택했습니다. 이 규모에서는 순차 스캔이 더 저렴할 수 있으며, 세 개 GIN trigram 인덱스가 현재 실행 계획에서 사용되지 않는다는 이유만으로 제거하지 않았습니다. 데이터 증가 시 계획을 다시 확인합니다.
+- studios_district_idx, 학원 심사 상태 인덱스, 관리자 이력/알림/신고/가격표/시간표 인덱스 등도 앱 조회 경로와 관리자 작업에 사용될 수 있어 코드/쿼리 호출 관계 확인 전 제거하지 않았습니다.
+- 이번 단계에서는 인덱스 DROP/REINDEX/통계 초기화 등 데이터베이스 변경을 하지 않았습니다. 성능 Advisor 경고 51건은 즉시 삭제 대상이 아니라 운영 관찰 대상임을 TODO에 반영했습니다.
