@@ -8,6 +8,44 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
+const MAX_REQUEST_BYTES = 16 * 1024;
+const MAX_DATA_BYTES = 4 * 1024;
+const MAX_RECIPIENTS = 2000;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function readBoundedBody(req: Request, maxBytes: number): Promise<string> {
+  const lengthHeader = req.headers.get("content-length");
+  if (lengthHeader !== null) {
+    if (!/^\d+$/.test(lengthHeader)) throw new Error("INVALID_CONTENT_LENGTH");
+    if (Number(lengthHeader) > maxBytes) throw new Error("BODY_TOO_LARGE");
+  }
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("BODY_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -19,11 +57,48 @@ Deno.serve(async (req) => {
   if (!url || !serviceKey) return json({ error: "Server configuration missing" }, 500);
 
   try {
-    const payload = await req.json();
+    let rawBody: string;
+    try {
+      rawBody = await readBoundedBody(req, MAX_REQUEST_BYTES);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "";
+      return json({ error: reason === "BODY_TOO_LARGE" ? "Request body too large" : "Invalid request body" }, reason === "BODY_TOO_LARGE" ? 413 : 400);
+    }
+    let payload: Record<string, unknown>;
+    try {
+      const parsed: unknown = JSON.parse(rawBody);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return json({ error: "Invalid notification payload" }, 400);
+      }
+      payload = parsed as Record<string, unknown>;
+    } catch {
+      return json({ error: "Invalid JSON" }, 400);
+    }
+    if (payload.data !== undefined) {
+      if (!payload.data || typeof payload.data !== "object" || Array.isArray(payload.data)) {
+        return json({ error: "Invalid notification data" }, 400);
+      }
+      if (new TextEncoder().encode(JSON.stringify(payload.data)).byteLength > MAX_DATA_BYTES) {
+        return json({ error: "Notification data too large" }, 413);
+      }
+    }
     const scope = payload?.scope === "favorites" ? "favorites" : payload?.scope === "admins" ? "admins" : payload?.scope === "all" ? "all" : payload?.scope === "users" ? "users" : null;
     const preference = String(payload?.preference || "");
     const allowed = ["announcements", "favoriteNotices", "favoritePrices", "favoriteSchedules", "adminStudioChanges", "postComments", "bookmarkComments"];
     if (!scope || !allowed.includes(preference)) return json({ error: "Invalid notification payload" }, 400);
+    if (scope === "favorites" && (typeof payload.studio_id !== "string" || !UUID_RE.test(payload.studio_id))) {
+      return json({ error: "Invalid studio_id" }, 400);
+    }
+    if (scope === "users") {
+      if (payload.user_ids !== undefined && !Array.isArray(payload.user_ids)) {
+        return json({ error: "Invalid user_ids" }, 400);
+      }
+      const requestedIds = Array.isArray(payload.user_ids) ? payload.user_ids : [];
+      if (requestedIds.length > MAX_RECIPIENTS) return json({ error: "Recipient limit exceeded" }, 413);
+      if (requestedIds.some((id: unknown) => typeof id !== "string" || !UUID_RE.test(id))) {
+        return json({ error: "Invalid recipient ID" }, 400);
+      }
+    }
     const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
     let userIds: string[] = [];
@@ -35,7 +110,7 @@ Deno.serve(async (req) => {
       userIds = Array.from(new Set<string>((favorites || []).map((row: any): string => String(row.user_id))));
     } else if (scope === "users") {
       const requested = (Array.isArray(payload?.user_ids) ? payload.user_ids : []) as unknown[];
-      const validUserIds: string[] = requested.map((id: unknown) => String(id)).filter((id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
+      const validUserIds: string[] = requested.map((id: unknown) => String(id));
       userIds = [...new Set<string>(validUserIds)];
     } else if (scope === "admins") {
       const { data: admins, error: adminError } = await db.from("admin_users").select("user_id");
@@ -46,6 +121,7 @@ Deno.serve(async (req) => {
       if (registeredError) throw registeredError;
       userIds = Array.from(new Set<string>((registered || []).map((row: any): string => String(row.user_id))));
     }
+    if (userIds.length > MAX_RECIPIENTS) return json({ error: "Recipient limit exceeded" }, 413);
     if (!userIds.length) return json({ ok: true, recipients: 0, sent: 0 });
 
     const { data: prefRows, error: prefError } = await db.from("user_notification_preferences")
@@ -69,6 +145,7 @@ Deno.serve(async (req) => {
       if (preferences?.pushEnabled === false) return false;
       return preferences ? preferences[preference] !== false : defaultEnabled;
     });
+    if (userIds.length > MAX_RECIPIENTS) return json({ error: "Recipient limit exceeded" }, 413);
     if (!userIds.length) return json({ ok: true, recipients: 0, sent: 0 });
     const { data: tokens, error: tokenError } = await db.from("user_push_tokens")
       .select("user_id,expo_push_token").in("user_id", userIds);
