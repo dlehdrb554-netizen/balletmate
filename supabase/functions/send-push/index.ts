@@ -64,13 +64,13 @@ Deno.serve(async (req) => {
       const reason = error instanceof Error ? error.message : "";
       return json({ error: reason === "BODY_TOO_LARGE" ? "Request body too large" : "Invalid request body" }, reason === "BODY_TOO_LARGE" ? 413 : 400);
     }
-    let payload: Record<string, unknown>;
+    let payload: Record<string, unknown> & { data?: Record<string, unknown> };
     try {
       const parsed: unknown = JSON.parse(rawBody);
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
         return json({ error: "Invalid notification payload" }, 400);
       }
-      payload = parsed as Record<string, unknown>;
+      payload = parsed as Record<string, unknown> & { data?: Record<string, unknown> };
     } catch {
       return json({ error: "Invalid JSON" }, 400);
     }
