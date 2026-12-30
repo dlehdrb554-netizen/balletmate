@@ -670,3 +670,14 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - `app/notifications.tsx`: 알림 목록 조회의 예외 처리와 loading 해제를 보강했습니다. 알림 삭제/모두 삭제의 busy 상태가 요청 실패에도 해제되도록 finally 처리하고, 복구/읽음 처리 네트워크 예외도 사용자 안내로 전환했습니다.
 - 변경은 GitHub main에 직접 반영했습니다. 최종 반영 커밋 `352d2e4de866502ac5bc4862b3a1a161c8c5ee2e` 기준 GitHub Actions TypeScript validation은 실행 대기/진행 중이므로 아직 통과로 기록하지 않습니다.
 - 이번 변경은 코드 수준의 방어 처리입니다. 수업 캐시 무효화 경쟁 재현 테스트, 인증/알림 네트워크 실패 주입 테스트, Android APK 재빌드 및 실기기 회귀 테스트는 아직 실행하지 않았습니다.
+
+
+## 2026-12-30 — 학원 관리자 데이터 일관성 보강 및 CI 통과
+
+- `lib/classes.ts`: 처음 도입한 숫자 세대 Map 방식은 무효화된 학원 ID가 계속 쌓일 수 있어, 요청별 상태 객체(`invalidated`)로 바꿨습니다. 캐시 무효화 시 진행 중 요청을 표시하고, 이전 응답은 캐시에 저장하지 않고 새 조회 결과를 기다립니다. 캐시 세대 관리용 별도 Map이 없어 메모리 누적 위험도 피했습니다.
+- `app/password.tsx`: 비밀번호 변경 화면 진입 시 `auth.getUser()`가 reject되거나 로그인 사용자가 없을 때 처리되지 않은 Promise가 남거나 소셜 로그인 여부를 잘못 판정할 수 있어 오류 안내 및 로그인 화면 이동을 추가했습니다.
+- `app/settings.tsx`: 기본 지도 앱 설정은 기존 코드에서 저장 실패를 무시한 채 UI 상태와 이벤트를 먼저 변경했습니다. 저장 성공 후에만 UI/이벤트를 반영하고, 저장 실패 시 안내하도록 순서를 변경했습니다.
+- `app/studio-manager.tsx`: 수업/혜택 활성 상태 변경에 중복 실행 방지, try/catch/finally를 추가했습니다. 시간표/가격표 이미지 교체에서 새 DB 행 등록 후 기존 자료 비활성화가 실패하면 새 행과 파일을 함께 정리하고, 이미 비활성화한 기존 행은 복구하도록 보상 처리를 추가했습니다. 복구가 실패하면 새 자료 파일을 성급하게 삭제하지 않고 참조 관계를 보존하도록 했습니다.
+- 최종 코드 커밋 `4ca897deb6f67b6562e342979a7b6772018466f8`의 GitHub Actions TypeScript validation이 SUCCESS로 완료됐습니다. 통과 단계: npm install, `npx tsc --noEmit`, Kakao 검색 경계 검사, React Native raw text 검사, Expo Doctor, Supabase Edge Function 전체 Deno 타입 검사.
+- Android standalone APK 및 에뮬레이터 smoke-test 작업은 push 트리거에서 조건에 따라 SKIPPED됐습니다. 따라서 새 APK 빌드 및 실기기 동작은 검증되지 않았습니다.
+- 네트워크 타임아웃 후 DB 커밋 여부가 불명확한 이미지 업로드 보상 처리, Storage 객체 고아 파일 여부, 실제 DB/Storage 실패 주입 테스트는 남아 있습니다. 앱의 커뮤니티 좋아요/북마크 요청 경쟁도 추가 점검이 필요합니다.
