@@ -327,9 +327,15 @@ export default function StudioManager(){
   finally{setSaving(false);}
  };
  const toggleOwnerClass=async(item:any)=>{
-  if(!supabase)return;
-  const {error}=await supabase.from("classes").update({is_active:!item.is_active}).eq("id",item.id).eq("studio_id",studioId);
-  if(error)Alert.alert("수업 변경 실패",getUserErrorMessage(error));else{invalidateClassesForStudio(studioId);await load();}
+  if(!supabase||!owner||saving)return;
+  setSaving(true);
+  try{
+   const {error}=await supabase.from("classes").update({is_active:!item.is_active}).eq("id",item.id).eq("studio_id",studioId);
+   if(error)throw error;
+   invalidateClassesForStudio(studioId);
+   await load();
+  }catch(error:any){Alert.alert("수업 변경 실패",getUserErrorMessage(error,"수업 상태를 변경하지 못했습니다."));}
+  finally{setSaving(false);}
  };
  const saveCoupon=async()=>{
   if(!supabase||!owner||couponTitle.trim().length<2||!couponDiscount.trim()){Alert.alert("혜택 정보","혜택명과 할인 내용을 입력해 주세요.");return;}
@@ -343,9 +349,14 @@ export default function StudioManager(){
   finally{setSaving(false);}
  };
  const toggleOwnerCoupon=async(item:any)=>{
-  if(!supabase)return;
-  const {error}=await supabase.from("coupons").update({is_active:!item.is_active}).eq("id",item.id).eq("studio_id",studioId);
-  if(error)Alert.alert("혜택 변경 실패",getUserErrorMessage(error));else await load();
+  if(!supabase||!owner||saving)return;
+  setSaving(true);
+  try{
+   const {error}=await supabase.from("coupons").update({is_active:!item.is_active}).eq("id",item.id).eq("studio_id",studioId);
+   if(error)throw error;
+   await load();
+  }catch(error:any){Alert.alert("혜택 변경 실패",getUserErrorMessage(error,"혜택 상태를 변경하지 못했습니다."));}
+  finally{setSaving(false);}
  };
  const pickStudioPhotos=async()=>{
   const remaining=Math.max(0,10-activeGalleryCount);
@@ -476,15 +487,29 @@ export default function StudioManager(){
   if(!supabase||!owner)return;
   const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:["images"],allowsMultipleSelection:false,quality:0.9});
   if(result.canceled||!result.assets[0])return;
-  setSaving(true);let uploadedPath:string|null=null;
+  setSaving(true);let uploadedPath:string|null=null;let insertedRecord=false;
+  const table=kind==="schedule"?"studio_public_schedules":"studio_public_prices";
   try{
    uploadedPath=await uploadMaterialImage(result.assets[0],kind);
-   const table=kind==="schedule"?"studio_public_schedules":"studio_public_prices";
    const payload:any=kind==="schedule"?{studio_id:studioId,schedule_text:null,image_path:uploadedPath,published_by:session.user.id,expires_at:dateAfterDays(180),is_active:true}:{studio_id:studioId,amount_krw:null,price_period:null,frequency_per_week:null,image_path:uploadedPath,published_by:session.user.id,expires_at:dateAfterDays(180),is_active:true};
    const {error}=await supabase.from(table).insert(payload);if(error)throw error;
+   insertedRecord=true;
    for(const item of materials.filter(item=>item.kind===kind&&item.is_active)){const {error:hideError}=await supabase.from(table).update({is_active:false}).eq("id",item.id).eq("studio_id",studioId);if(hideError)throw hideError;}
    invalidateStudioPublicMaterials(studioId);Alert.alert(kind==="schedule"?"시간표 공개 완료":"가격표 공개 완료","새 이미지가 학원 상세 페이지에 공개되었습니다.");await load();
-  }catch(error:any){if(uploadedPath)await supabase.storage.from("studio-public-materials").remove([uploadedPath]);Alert.alert("이미지 변경 실패",getUserErrorMessage(error,"이미지를 공개하지 못했습니다."));}
+  }catch(error:any){
+   let canRemoveUploadedFile=true;
+   if(insertedRecord&&uploadedPath){
+    try{
+     const {data:removedRows,error:rollbackError}=await supabase.from(table).delete().eq("studio_id",studioId).eq("image_path",uploadedPath).select("id");
+     if(rollbackError||!removedRows?.length){canRemoveUploadedFile=false;console.warn("New material rollback failed; keeping referenced storage object:",rollbackError?.message||"record not removed");}
+    }catch(rollbackError){canRemoveUploadedFile=false;console.warn("New material rollback failed; keeping referenced storage object:",rollbackError);}
+   }
+   if(uploadedPath&&canRemoveUploadedFile){
+    try{const {error:cleanupError}=await supabase.storage.from("studio-public-materials").remove([uploadedPath]);if(cleanupError)console.warn("New material storage cleanup failed:",cleanupError.message);}
+    catch(cleanupError){console.warn("New material storage cleanup failed:",cleanupError);}
+   }
+   Alert.alert("이미지 변경 실패",getUserErrorMessage(error,"이미지를 공개하지 못했습니다."));
+  }
   finally{setSaving(false);}
  };
  const setGalleryRole=async(item:any)=>{
