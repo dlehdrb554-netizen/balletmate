@@ -681,3 +681,13 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - 최종 코드 커밋 `4ca897deb6f67b6562e342979a7b6772018466f8`의 GitHub Actions TypeScript validation이 SUCCESS로 완료됐습니다. 통과 단계: npm install, `npx tsc --noEmit`, Kakao 검색 경계 검사, React Native raw text 검사, Expo Doctor, Supabase Edge Function 전체 Deno 타입 검사.
 - Android standalone APK 및 에뮬레이터 smoke-test 작업은 push 트리거에서 조건에 따라 SKIPPED됐습니다. 따라서 새 APK 빌드 및 실기기 동작은 검증되지 않았습니다.
 - 네트워크 타임아웃 후 DB 커밋 여부가 불명확한 이미지 업로드 보상 처리, Storage 객체 고아 파일 여부, 실제 DB/Storage 실패 주입 테스트는 남아 있습니다. 앱의 커뮤니티 좋아요/북마크 요청 경쟁도 추가 점검이 필요합니다.
+
+
+## 2026-12-30 — 계정 초기화·커뮤니티 반응·학원 관리자 추가 보강
+
+- `app/complete-profile.tsx`: 세션 조회와 `user_profiles` 조회의 반환 오류/Promise reject를 구분해 처리했습니다. 프로필 조회에 실패하면 로그인 필요 화면으로 잘못 표시하지 않고, 회원정보 확인 실패 안내를 표시하도록 했습니다.
+- `app/_layout.tsx`: 하단 탭 프로필 이미지 조회의 Promise reject를 처리해 공통 레이아웃에서 처리되지 않은 비동기 예외가 발생하지 않도록 했습니다.
+- `app/community.tsx`: 좋아요 요청 중 동일 게시글 중복 요청을 막고, DB 오류 또는 네트워크 reject 시 낙관적으로 변경한 좋아요 수/상태를 원복하도록 했습니다. 북마크도 중복 요청을 차단하고 예외를 안내하며, 초기 조회는 화면 종료/사용자 전환 이후 오래된 응답이 상태를 덮지 않도록 했습니다.
+- `app/studio-manager.tsx`: 수업/혜택 활성 상태 변경에 try/catch/finally 및 중복 요청 보호를 추가했습니다. 시간표/가격표 교체는 새 자료를 삽입한 뒤 기존 자료를 비활성화하는 과정에서 실패하면, 기존 자료를 복구하고 새 DB 행/Storage 객체를 보상 정리하도록 했습니다. 기존 자료 복구가 실패한 경우에는 새 파일을 삭제하지 않아 활성 DB 행이 존재하는데 파일만 없어지는 상황을 피하도록 했습니다.
+- 이 추가 변경을 포함한 최신 코드 커밋 `e88403a50ca46d1cddf10b751f55c577e63ce6f6`의 GitHub Actions TypeScript validation은 현재 실행 중이며, 완료 결과를 확인한 뒤 최종 상태를 기록합니다.
+- APK 빌드/실기기 테스트는 별도 실행되지 않았습니다. 이미지 업로드 타임아웃/부분 실패의 DB·Storage 일관성, 커뮤니티 좋아요/북마크 동시 요청, 계정 초기 조회 실패 주입은 실제 기기/테스트 환경에서 추가 검증해야 합니다.
