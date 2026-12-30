@@ -46,7 +46,7 @@ export default function Account(){
 
  useEffect(()=>{
   if(!supabase)return;
-  supabase.auth.getSession().then(({data})=>setSession(data.session));
+  void supabase.auth.getSession().then(({data,error})=>{if(error)throw error;setSession(data.session);}).catch(error=>{console.warn("Account session load failed:",error);setSession(null);});
   const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nextSession)=>setSession(nextSession));
   return()=>subscription.unsubscribe();
  },[]);
@@ -61,6 +61,8 @@ export default function Account(){
     supabase.rpc("is_balletmate_admin")
    ]).then(([profile,role])=>{
     if(!active)return;
+    if(profile.error)throw profile.error;
+    if(role.error)throw role.error;
     const metadata=session.user.user_metadata||{};
     const username=profile.data?.username||"";
     const displayName=profile.data?.display_name||"";
@@ -68,7 +70,7 @@ export default function Account(){
     // Keep the internal social_* username private; show only the app display name.
     setDisplay(isAdmin?"관리자":displayName||(username.startsWith("social_")?"발레메이트 회원":username)||"회원");
     setAdminRole(isAdmin);
-   });
+   }).catch(error=>{if(!active)return;console.warn("Account profile load failed:",error);setDisplay("회원");setAdminRole(false);});
   }else {setDisplay("");setAdminRole(null);}
   return()=>{active=false;};
  },[session]);
