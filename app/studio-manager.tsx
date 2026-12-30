@@ -497,12 +497,13 @@ export default function StudioManager(){
    for(const item of materials.filter(item=>item.kind===kind&&item.is_active)){const {error:hideError}=await supabase.from(table).update({is_active:false}).eq("id",item.id).eq("studio_id",studioId);if(hideError)throw hideError;deactivatedRecordIds.push(item.id);}
    invalidateStudioPublicMaterials(studioId);Alert.alert(kind==="schedule"?"시간표 공개 완료":"가격표 공개 완료","새 이미지가 학원 상세 페이지에 공개되었습니다.");await load();
   }catch(error:any){
+   let canRollbackNewRecord=true;
    let canRemoveUploadedFile=true;
    if(deactivatedRecordIds.length){
-    try{const {error:restoreError}=await supabase.from(table).update({is_active:true}).eq("studio_id",studioId).in("id",deactivatedRecordIds);if(restoreError){canRemoveUploadedFile=false;console.warn("Previous material restore failed:",restoreError.message);}}
-    catch(restoreError){canRemoveUploadedFile=false;console.warn("Previous material restore failed:",restoreError);}
+    try{const {error:restoreError}=await supabase.from(table).update({is_active:true}).eq("studio_id",studioId).in("id",deactivatedRecordIds);if(restoreError){canRollbackNewRecord=false;canRemoveUploadedFile=false;console.warn("Previous material restore failed:",restoreError.message);}}
+    catch(restoreError){canRollbackNewRecord=false;canRemoveUploadedFile=false;console.warn("Previous material restore failed:",restoreError);}
    }
-   if(insertedRecord&&uploadedPath){
+   if(insertedRecord&&uploadedPath&&canRollbackNewRecord){
     try{
      const {data:removedRows,error:rollbackError}=await supabase.from(table).delete().eq("studio_id",studioId).eq("image_path",uploadedPath).select("id");
      if(rollbackError||!removedRows?.length){canRemoveUploadedFile=false;console.warn("New material rollback failed; keeping referenced storage object:",rollbackError?.message||"record not removed");}
