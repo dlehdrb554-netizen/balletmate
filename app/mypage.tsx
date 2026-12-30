@@ -105,7 +105,7 @@ export default function MyPage(){
   else if(routeParams.open==="account")setMenu("account");
   else setMenu(current=>current==="notifications"?null:current);
  },[routeParams.open,routeParams.noticeId]);
- useEffect(()=>{if(!menu||!user||!supabase)return;let active=true;(async()=>{let data:any[]=[];let r:any;
+ useEffect(()=>{if(!menu||!user||!supabase)return;let active=true;(async()=>{try{let data:any[]=[];let r:any;
   if(menu==="bookmarks"){r=await supabase.from("community_post_bookmarks").select("post_id,created_at,community_posts(id,title,content,category,created_at)").eq("user_id",user.id).order("created_at",{ascending:false});data=(r.data||[]).map((x:any)=>x.community_posts).filter(Boolean);}
   else if(menu==="activity"&&activity==="posts"){r=await supabase.from("community_posts").select("id,title,content,category,created_at").eq("author_id",user.id).order("created_at",{ascending:false});data=r.data||[];}
   else if(menu==="activity"&&activity==="comments"){r=await supabase.from("community_comments").select("id,post_id,content,created_at,community_posts(title)").eq("author_id",user.id).order("created_at",{ascending:false});data=r.data||[];}
@@ -113,7 +113,7 @@ export default function MyPage(){
   else if(menu==="notices"){r=await supabase.from("app_notices").select("id,title,body,created_at").eq("is_active",true).order("created_at",{ascending:false}).limit(50);data=r.data||[];}
   else if(menu==="noticeDetail"){r=await supabase.from("app_notices").select("id,title,body,created_at").eq("is_active",true).eq("id",String(routeParams.noticeId||"")).maybeSingle();data=r.data?[r.data]:[];}
   if(r?.error){Alert.alert("목록 조회 실패",getUserErrorMessage(r.error));return;}if(active)setItems(data);
- })();return()=>{active=false;};},[menu,activity,user,routeParams.noticeId]);
+ }catch(error){if(active)Alert.alert("목록 조회 실패",getUserErrorMessage(error,"목록을 불러오지 못했습니다."));}})();return()=>{active=false;};},[menu,activity,user,routeParams.noticeId]);
  useEffect(()=>{if(!user||!supabase)return;let active=true;const client=supabase;Promise.all([
   client.from("community_posts").select("id",{count:"exact",head:true}).eq("author_id",user.id),
   client.from("community_comments").select("id",{count:"exact",head:true}).eq("author_id",user.id),
@@ -135,8 +135,8 @@ export default function MyPage(){
  },[profileOpen,menu,notificationFromSettings,routeParams.open,routeParams.returnTo,routeParams.from,router]));
  
  
- useEffect(()=>{if(!user||!supabase)return;let active=true;supabase.from("user_notification_preferences").select("preferences").eq("user_id",user.id).maybeSingle().then(({data})=>{if(active&&data?.preferences){setAlerts(v=>({...v,postComments:true,bookmarkComments:true,...data.preferences}));setPushEnabled(data.preferences.pushEnabled!==false);}});return()=>{active=false;};},[user]);
- const persistNotificationPreferences=async(next:any)=>{await AsyncStorage.setItem("balletmate.notification.preferences",JSON.stringify(next));if(user&&supabase){const {error}=await supabase.from("user_notification_preferences").upsert({user_id:user.id,preferences:next,updated_at:new Date().toISOString()},{onConflict:"user_id"});if(error)Alert.alert("알림 설정 저장 실패",getUserErrorMessage(error));}};
+ useEffect(()=>{if(!user||!supabase)return;let active=true;supabase.from("user_notification_preferences").select("preferences").eq("user_id",user.id).maybeSingle().then(({data,error})=>{if(error)throw error;if(active&&data?.preferences){setAlerts(v=>({...v,postComments:true,bookmarkComments:true,...data.preferences}));setPushEnabled(data.preferences.pushEnabled!==false);}}).catch(error=>{if(active)console.warn("Notification preferences load failed:",error);});return()=>{active=false;};},[user]);
+ const persistNotificationPreferences=async(next:any)=>{try{await AsyncStorage.setItem("balletmate.notification.preferences",JSON.stringify(next));if(user&&supabase){const {error}=await supabase.from("user_notification_preferences").upsert({user_id:user.id,preferences:next,updated_at:new Date().toISOString()},{onConflict:"user_id"});if(error)throw error;}}catch(error){Alert.alert("알림 설정 저장 실패",getUserErrorMessage(error,"알림 설정을 저장하지 못했습니다."));}};
  const updateAlert=async(key:keyof typeof alerts,value:boolean)=>{const next={...alerts,[key]:value};setAlerts(next);await persistNotificationPreferences({...next,pushEnabled});};
  const updatePushEnabled=async(value:boolean)=>{setPushEnabled(value);await persistNotificationPreferences({...alerts,pushEnabled:value});};
  const toggleLock=()=>Alert.alert(locked?"재로그인 설정 해제":"앱 실행 시 재로그인 설정",locked?"앱 실행 시 재로그인 설정을 해제할까요?":"설정하면 지금 로그아웃되며, 다음 앱 실행부터 다시 로그인해야 합니다.",[{text:"취소",style:"cancel"},{text:locked?"해제":"설정",onPress:async()=>{const enabled=!locked;setLocked(enabled);try{await AsyncStorage.setItem("balletmate.screen_lock",enabled?"1":"0");if(enabled&&supabase){const {error}=await supabase.auth.signOut({scope:"local"});if(error)throw error;Alert.alert("재로그인 설정","로그아웃되었습니다. 다시 이용하려면 로그인해 주세요.");router.replace("/account");}}catch(error:any){setLocked(false);await AsyncStorage.setItem("balletmate.screen_lock","0").catch(()=>{});Alert.alert("재로그인 설정 실패",getUserErrorMessage(error,"설정을 저장하지 못했습니다."));}}}]);
