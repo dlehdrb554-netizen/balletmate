@@ -105,6 +105,8 @@ export default function Community(){
  const [posts,setPosts]=useState<Post[]>([]);
  const [authorAvatars,setAuthorAvatars]=useState<Record<string,string|null>>({});
  const [postMetrics,setPostMetrics]=useState<Record<string,{likes:number;comments:number;liked:boolean}>>({});
+ const likeRequests=useRef(new Set<string>());
+ const bookmarkRequests=useRef(new Set<string>());
  const [sortMode,setSortMode]=useState<"latest"|"likes"|"comments">("latest");
  const [sortMenuOpen,setSortMenuOpen]=useState(false);
  const [category,setCategory]=useState<Category>("전체");
@@ -344,10 +346,17 @@ export default function Community(){
  };
  const toggleLike=async(post:Post)=>{
   if(!userId||!supabase){requireLogin();return;}
+  if(likeRequests.current.has(post.id))return;
+  likeRequests.current.add(post.id);
   const current=postMetrics[post.id]||{likes:0,comments:0,liked:false};
   setPostMetrics(value=>({...value,[post.id]:{...current,liked:!current.liked,likes:Math.max(0,current.likes+(current.liked?-1:1))}}));
-  const result=current.liked?await supabase.rpc("unlike_community_post",{p_post_id:post.id}):await supabase.from("community_post_likes").insert({post_id:post.id,user_id:userId});
-  if(result.error){setPostMetrics(value=>({...value,[post.id]:current}));Alert.alert("좋아요 처리 실패",getUserErrorMessage(result.error));}
+  try{
+   const result=current.liked?await supabase.rpc("unlike_community_post",{p_post_id:post.id}):await supabase.from("community_post_likes").insert({post_id:post.id,user_id:userId});
+   if(result.error)throw result.error;
+  }catch(error:any){
+   setPostMetrics(value=>({...value,[post.id]:current}));
+   Alert.alert("좋아요 처리 실패",getUserErrorMessage(error,"좋아요를 변경하지 못했습니다."));
+  }finally{likeRequests.current.delete(post.id);}
  };
  const pickEditCommentPhoto=async()=>{
   const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -361,8 +370,37 @@ export default function Community(){
   const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:["images"],quality:0.85});
   if(!result.canceled&&result.assets?.[0])setCommentPhoto(result.assets[0]);
  };
- const toggleBookmark=async(post:Post)=>{if(!userId||!supabase){requireLogin();return;}const exists=bookmarkedIds.includes(post.id);if(exists){const {error}=await supabase.from("community_post_bookmarks").delete().eq("user_id",userId).eq("post_id",post.id);if(error){Alert.alert("북마크 해제 실패",getUserErrorMessage(error));return;}setBookmarkedIds(v=>v.filter(id=>id!==post.id));}else{const {error}=await supabase.from("community_post_bookmarks").insert({user_id:userId,post_id:post.id});if(error){Alert.alert("북마크 저장 실패",getUserErrorMessage(error));return;}setBookmarkedIds(v=>[...v,post.id]);}};
- useEffect(()=>{if(!supabase||!userId)return;supabase.from("community_post_bookmarks").select("post_id").eq("user_id",userId).then(({data})=>setBookmarkedIds((data||[]).map(x=>x.post_id)));},[userId]);
+ const toggleBookmark=async(post:Post)=>{
+  if(!userId||!supabase){requireLogin();return;}
+  if(bookmarkRequests.current.has(post.id))return;
+  bookmarkRequests.current.add(post.id);
+  const exists=bookmarkedIds.includes(post.id);
+  try{
+   if(exists){
+    const {error}=await supabase.from("community_post_bookmarks").delete().eq("user_id",userId).eq("post_id",post.id);
+    if(error)throw error;
+    setBookmarkedIds(v=>v.filter(id=>id!==post.id));
+   }else{
+    const {error}=await supabase.from("community_post_bookmarks").insert({user_id:userId,post_id:post.id});
+    if(error)throw error;
+    setBookmarkedIds(v=>v.includes(post.id)?v:[...v,post.id]);
+   }
+  }catch(error:any){Alert.alert(exists?"북마크 해제 실패":"북마크 저장 실패",getUserErrorMessage(error,"북마크를 변경하지 못했습니다."));}
+  finally{bookmarkRequests.current.delete(post.id);}
+ };
+ useEffect(()=>{
+  let active=true;
+  if(!supabase||!userId){setBookmarkedIds([]);return()=>{active=false;};}
+  const loadBookmarks=async()=>{
+   try{
+    const {data,error}=await supabase.from("community_post_bookmarks").select("post_id").eq("user_id",userId);
+    if(error)throw error;
+    if(active)setBookmarkedIds((data||[]).map(x=>x.post_id));
+   }catch(error){if(active)console.warn("Community bookmarks unavailable:",error);}
+  };
+  void loadBookmarks();
+  return()=>{active=false;};
+ },[userId]);
  useEffect(()=>{if(!params.postId||!supabase)return;let active=true;supabase.from("community_posts").select("id,author_id,author_name,category,title,content,image_urls,created_at").eq("id",params.postId).maybeSingle().then(({data,error})=>{if(active&&data&&!error)void openPost(data as Post);});return()=>{active=false;};},[params.postId]);
  const requireLogin=()=>{Alert.alert("로그인이 필요합니다","게시글과 댓글 작성은 가입한 회원만 이용할 수 있습니다.",[{text:"취소",style:"cancel"},{text:"로그인",onPress:()=>router.push("/account")}]);};
  const requireMemberProfile=async()=>{if(!supabase||!userId)return false;const {data,error}=await supabase.from("user_profiles").select("display_name").eq("user_id",userId).maybeSingle();if(error){Alert.alert("회원 정보 확인 실패",getUserErrorMessage(error));return false;}if(!String(data?.display_name||"").trim()){Alert.alert("회원정보 등록 필요","게시글과 댓글을 작성하려면 회원정보 등록을 완료해 주세요.",[{text:"취소",style:"cancel"},{text:"등록하기",onPress:()=>router.push("/onboarding")}]);return false;}return true;};
