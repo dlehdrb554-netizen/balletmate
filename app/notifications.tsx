@@ -23,20 +23,25 @@ export default function NotificationsScreen(){
   const load=useCallback(async()=>{
     if(!supabase){setLoading(false);setLoadError("서버 연결을 확인할 수 없습니다.");return;}
     setLoading(true);setLoadError("");
-    const {data,error}=await supabase.from("user_notifications").select("id,title,body,kind,data,read_at,created_at,dismissed_at").is("dismissed_at",null).order("created_at",{ascending:false}).limit(100);
-    if(error){setLoadError(error.message.includes("user_notifications")?"알림함 데이터베이스 설정이 필요합니다. 관리자에게 문의해 주세요.":"알림을 불러오지 못했습니다.");}
-    else {
+    try{
+      const {data,error}=await supabase.from("user_notifications").select("id,title,body,kind,data,read_at,created_at,dismissed_at").is("dismissed_at",null).order("created_at",{ascending:false}).limit(100);
+      if(error)throw error;
       setItems((data||[]) as NotificationItem[]);
-    }
-    setLoading(false);
+    }catch(error:any){
+      setLoadError(String(error?.message||"").includes("user_notifications")?"알림함 데이터베이스 설정이 필요합니다. 관리자에게 문의해 주세요.":"알림을 불러오지 못했습니다.");
+    }finally{setLoading(false);}
   },[]);
   useFocusEffect(useCallback(()=>{void load();},[load]));
   const removeItem=async(item:NotificationItem)=>{
     if(!supabase||busy)return;
     setBusy(true);
-    const {error}=await supabase.from("user_notifications").update({dismissed_at:new Date().toISOString()}).eq("id",item.id);
-    setBusy(false);
-    if(error){Alert.alert("알림 삭제 실패","알림을 삭제하지 못했습니다.");return;}
+    try{
+      const {error}=await supabase.from("user_notifications").update({dismissed_at:new Date().toISOString()}).eq("id",item.id);
+      if(error)throw error;
+    }catch{
+      Alert.alert("알림 삭제 실패","알림을 삭제하지 못했습니다.");
+      return;
+    }finally{setBusy(false);}
     setItems(current=>current.filter(x=>x.id!==item.id));
     if(undoTimer.current)clearTimeout(undoTimer.current);
     setUndoItem(item);
@@ -48,8 +53,13 @@ export default function NotificationsScreen(){
     if(!item||!supabase)return;
     if(undoTimer.current)clearTimeout(undoTimer.current);
     setUndoItem(null);
-    const {error}=await supabase.from("user_notifications").update({dismissed_at:null}).eq("id",item.id);
-    if(error){Alert.alert("복구 실패","알림을 복구하지 못했습니다.");return;}
+    try{
+      const {error}=await supabase.from("user_notifications").update({dismissed_at:null}).eq("id",item.id);
+      if(error)throw error;
+    }catch{
+      Alert.alert("복구 실패","알림을 복구하지 못했습니다.");
+      return;
+    }
     setItems(current=>[item,...current].sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime()));
     DeviceEventEmitter.emit("balletmate:user-notifications-changed");
   };
@@ -59,9 +69,13 @@ export default function NotificationsScreen(){
       {text:"취소",style:"cancel"},
       {text:"모두 지우기",style:"destructive",onPress:async()=>{
         setBusy(true);
-        const {error}=await supabase!.from("user_notifications").update({dismissed_at:new Date().toISOString()}).is("dismissed_at",null);
-        setBusy(false);
-        if(error){Alert.alert("삭제 실패","알림을 모두 삭제하지 못했습니다.");return;}
+        try{
+          const {error}=await supabase!.from("user_notifications").update({dismissed_at:new Date().toISOString()}).is("dismissed_at",null);
+          if(error)throw error;
+        }catch{
+          Alert.alert("삭제 실패","알림을 모두 삭제하지 못했습니다.");
+          return;
+        }finally{setBusy(false);}
         setItems([]);setUndoItem(null);
         if(undoTimer.current)clearTimeout(undoTimer.current);
         DeviceEventEmitter.emit("balletmate:user-notifications-changed");
@@ -70,7 +84,7 @@ export default function NotificationsScreen(){
   };
   const openItem=async(item:NotificationItem)=>{
     if(!supabase)return;
-    if(!item.read_at){const {error}=await supabase.from("user_notifications").update({read_at:new Date().toISOString()}).eq("id",item.id).is("read_at",null);if(error){Alert.alert("알림 처리 실패","읽음 상태를 변경하지 못했습니다.");return;}setItems(current=>current.map(x=>x.id===item.id?{...x,read_at:new Date().toISOString()}:x));DeviceEventEmitter.emit("balletmate:user-notifications-changed");}
+    if(!item.read_at){try{const {error}=await supabase.from("user_notifications").update({read_at:new Date().toISOString()}).eq("id",item.id).is("read_at",null);if(error)throw error;setItems(current=>current.map(x=>x.id===item.id?{...x,read_at:new Date().toISOString()}:x));DeviceEventEmitter.emit("balletmate:user-notifications-changed");}catch{Alert.alert("알림 처리 실패","읽음 상태를 변경하지 못했습니다.");return;}}
     const data=item.data||{};
     if(data.studioId)router.push({pathname:"/",params:{studioId:String(data.studioId),studioTab:"notices"}});
     else if(data.postId)router.push({pathname:"/community",params:{postId:String(data.postId)}});
