@@ -14,6 +14,7 @@ export type StudioClass = {
 
 const classCache = new Map<string, { savedAt: number; rows: StudioClass[] }>();
 const inFlightClassRequests = new Map<string, Promise<StudioClass[]>>();
+const classCacheVersions = new Map<string, number>();
 const CLASS_CACHE_MS = 10 * 60_000;
 const MAX_CLASS_CACHE_ENTRIES = 100;
 
@@ -29,7 +30,11 @@ function pruneClassCache(now: number) {
   }
 }
 
-export function invalidateClassesForStudio(studioId: string) { classCache.delete(studioId); inFlightClassRequests.delete(studioId); }
+export function invalidateClassesForStudio(studioId: string) {
+  classCache.delete(studioId);
+  inFlightClassRequests.delete(studioId);
+  classCacheVersions.set(studioId, (classCacheVersions.get(studioId) ?? 0) + 1);
+}
 
 export async function fetchClassesForStudio(studioId: string): Promise<StudioClass[]> {
   if (!supabase || !studioId) return [];
@@ -48,6 +53,7 @@ export async function fetchClassesForStudio(studioId: string): Promise<StudioCla
   if (inFlight) return inFlight;
 
   const client = supabase;
+  const requestVersion = classCacheVersions.get(studioId) ?? 0;
   const request = (async () => {
     const { data, error } = await client
       .from("classes")
@@ -60,6 +66,11 @@ export async function fetchClassesForStudio(studioId: string): Promise<StudioCla
       ...row,
       class_sessions: (row.class_sessions ?? []).filter((session) => session.is_active !== false),
     }));
+    // An invalidation may have happened while this request was in flight.
+    // Never let the older response repopulate the cache or reach the caller as fresh data.
+    if ((classCacheVersions.get(studioId) ?? 0) !== requestVersion) {
+      return fetchClassesForStudio(studioId);
+    }
     const savedAt = Date.now();
     pruneClassCache(savedAt);
     if (!classCache.has(studioId) && classCache.size >= MAX_CLASS_CACHE_ENTRIES) {
