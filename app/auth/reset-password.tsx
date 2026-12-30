@@ -45,9 +45,13 @@ export default function ResetPassword() {
       if (!code && !linkError) return;
       handled.current = true;
       if (linkError || !supabase) { setStage("invalid"); return; }
-      const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code!);
-      if (!active) return;
-      setStage(exchangeError ? "invalid" : "form");
+      try {
+        const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code!);
+        if (!active) return;
+        setStage(exchangeError ? "invalid" : "form");
+      } catch {
+        if (active) setStage("invalid");
+      }
     };
     const first = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v);
     void handle(first(params.code), first(params.error_description));
