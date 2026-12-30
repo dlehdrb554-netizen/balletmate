@@ -21,25 +21,31 @@ export default function CompleteProfile(){
  const [loading,setLoading]=useState(true);
  const [saving,setSaving]=useState(false);
  const [signedIn,setSignedIn]=useState(false);
+ const [loadFailed,setLoadFailed]=useState(false);
 
  useEffect(()=>{
   let active=true;
   const load=async()=>{
    if(!supabase){if(active)setLoading(false);return;}
-   const {data:{session},error}=await supabase.auth.getSession();
-   if(!active)return;
-   if(error||!session){setSignedIn(false);setLoading(false);return;}
-   setSignedIn(true);
-   const {data:profile}=await supabase.from("user_profiles").select("username").eq("user_id",session.user.id).maybeSingle();
-   if(!active)return;
-   if(profile?.username&&!profile.username.startsWith("social_")){
-    router.replace("/account");
-    return;
-   }
-   const meta=session.user.user_metadata||{};
-   const suggested=String(meta.full_name||meta.name||meta.nickname||"").toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,24);
-   if(suggested.length>=3)setUsername(suggested);
-   setLoading(false);
+   try{
+    const {data:{session},error}=await supabase.auth.getSession();
+    if(!active)return;
+    if(error)throw error;
+    if(!session){setSignedIn(false);setLoading(false);return;}
+    setSignedIn(true);
+    const {data:profile,error:profileError}=await supabase.from("user_profiles").select("username").eq("user_id",session.user.id).maybeSingle();
+    if(!active)return;
+    if(profileError)throw profileError;
+    if(profile?.username&&!profile.username.startsWith("social_")){
+     router.replace("/account");
+     return;
+    }
+    const meta=session.user.user_metadata||{};
+    const suggested=String(meta.full_name||meta.name||meta.nickname||"").toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,24);
+    if(suggested.length>=3)setUsername(suggested);
+   }catch(error){
+    if(active){console.warn("Complete profile load failed:",error);setLoadFailed(true);}
+   }finally{if(active)setLoading(false);}
   };
   void load();
   return()=>{active=false;};
@@ -74,6 +80,7 @@ export default function CompleteProfile(){
  };
 
  if(loading)return <SafeAreaView style={s.safe}><View style={s.center}><ActivityIndicator size="large" color={C.purple}/><Text style={s.muted}>가입 정보를 확인하고 있어요.</Text></View></SafeAreaView>;
+ if(loadFailed)return <SafeAreaView style={s.safe}><View style={s.center}><Text style={s.title}>회원 정보를 확인하지 못했어요</Text><Text style={s.muted}>네트워크 상태를 확인한 뒤 다시 로그인해 주세요.</Text><Pressable style={s.button} onPress={()=>router.replace("/account")}><Text style={s.buttonText}>로그인 화면으로</Text></Pressable></View></SafeAreaView>;
  if(!signedIn)return <SafeAreaView style={s.safe}><View style={s.center}><Text style={s.title}>로그인이 필요해요</Text><Pressable style={s.button} onPress={()=>router.replace("/account")}><Text style={s.buttonText}>로그인 화면으로</Text></Pressable></View></SafeAreaView>;
 
  // 회원 정보 등록 (Figma "계정 — 로그인 · 회원가입 · 회원 정보 등록" ⑥, node 179:3168)
