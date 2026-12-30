@@ -4,7 +4,7 @@
  * 기본 길찾기 앱은 explore.tsx와 같은 저장값(balletmate.mapProvider.v1)을 쓰고, 바꾸면 이벤트로 알린다.
  */
 import React, { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -53,10 +53,14 @@ export default function Settings() {
   }, []);
 
   const choose = async (next: Provider) => {
-    setProvider(next);
-    setPickerOpen(false);
-    await AsyncStorage.setItem(MAP_KEY, next).catch(() => {});
-    DeviceEventEmitter.emit("balletmate:map-provider", next);
+    try {
+      await AsyncStorage.setItem(MAP_KEY, next);
+      setProvider(next);
+      setPickerOpen(false);
+      DeviceEventEmitter.emit("balletmate:map-provider", next);
+    } catch {
+      Alert.alert("설정 저장 실패", "기본 지도 앱을 저장하지 못했습니다. 다시 시도해 주세요.");
+    }
   };
 
   const row = (label: string, onPress: () => void, value?: string) => (
