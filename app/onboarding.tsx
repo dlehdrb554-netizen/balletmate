@@ -13,7 +13,22 @@ const C={bg:palette.bg,ink:palette.ink,muted:palette.muted,purple:palette.brand,
 export default function Onboarding(){
  const isDark=useColorScheme()==="dark";
  const s=useMemo(()=>createS(isDark),[isDark]);const router=useRouter();const [display,setDisplay]=useState(""),[username,setUsername]=useState(""),[password,setPassword]=useState(""),[confirm,setConfirm]=useState(""),[busy,setBusy]=useState(false);
- useEffect(()=>{if(!supabase)return;supabase.auth.getUser().then(({data})=>{if(!data.user)router.replace("/account");});},[]);
+ useEffect(()=>{
+  let active=true;
+  const checkSession=async()=>{
+   if(!supabase){if(active)router.replace("/account");return;}
+   try{
+    const {data,error}=await supabase.auth.getUser();
+    if(!active)return;
+    if(error)throw error;
+    if(!data.user)router.replace("/account");
+   }catch{
+    if(active)Alert.alert("로그인 확인 실패","로그인 상태를 확인하지 못했습니다. 다시 로그인해 주세요.",[{text:"확인",onPress:()=>router.replace("/account")}]);
+   }
+  };
+  void checkSession();
+  return()=>{active=false;};
+ },[router]);
  const valid=password.length>=8&&/[A-Z]/.test(password)&&/[a-z]/.test(password)&&/[0-9]/.test(password)&&/[^A-Za-z0-9]/.test(password);
  const submit=async()=>{if(!supabase)return;const un=username.trim().toLowerCase(),dn=display.trim();if(!/^[a-z0-9_]{3,24}$/.test(un)){Alert.alert("계정 확인","영문 소문자, 숫자, 밑줄로 3~24자 입력해 주세요.");return;}if(dn.length<2||dn.length>20){Alert.alert("닉네임 확인","닉네임은 2~20자로 입력해 주세요.");return;}if(!valid){Alert.alert("비밀번호 확인","비밀번호 조건을 확인해 주세요.");return;}if(password!==confirm){Alert.alert("비밀번호 확인","비밀번호가 일치하지 않습니다.");return;}setBusy(true);try{const check=await supabase.rpc("is_username_available",{candidate:un});if(check.error)throw check.error;if(!check.data)throw new Error("이미 사용 중인 계정입니다.");const profile=await supabase.rpc("complete_member_profile",{p_username:un,p_display_name:dn});if(profile.error)throw profile.error;const auth=await supabase.auth.updateUser({password,data:{username:un,display_name:dn}});if(auth.error)throw auth.error;const destination=await AsyncStorage.getItem("balletmate.auth.returnTo");await AsyncStorage.removeItem("balletmate.auth.returnTo");const next=destination==="mypage-settings"?"/mypage?open=settings":destination==="mypage"?"/mypage":"/";Alert.alert("가입 정보 등록 완료","닉네임, 계정, 비밀번호가 등록되었습니다.",[{text:"확인",onPress:()=>router.replace(next as any)}]);}catch(e:any){Alert.alert("등록 실패",getUserErrorMessage(e,"회원 정보를 등록하지 못했습니다."));}finally{setBusy(false);}};
  // 회원 정보 등록 (Figma "계정 — 로그인 · 회원가입 · 회원 정보 등록" ⑥, node 179:3168)
