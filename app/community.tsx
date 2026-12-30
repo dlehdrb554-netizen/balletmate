@@ -390,10 +390,11 @@ export default function Community(){
  };
  useEffect(()=>{
   let active=true;
-  if(!supabase||!userId){setBookmarkedIds([]);return()=>{active=false;};}
+  const client=supabase;
+  if(!client||!userId){setBookmarkedIds([]);return()=>{active=false;};}
   const loadBookmarks=async()=>{
    try{
-    const {data,error}=await supabase.from("community_post_bookmarks").select("post_id").eq("user_id",userId);
+    const {data,error}=await client.from("community_post_bookmarks").select("post_id").eq("user_id",userId);
     if(error)throw error;
     if(active)setBookmarkedIds((data||[]).map(x=>x.post_id));
    }catch(error){if(active)console.warn("Community bookmarks unavailable:",error);}
