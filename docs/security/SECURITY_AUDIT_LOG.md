@@ -691,3 +691,12 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - `app/studio-manager.tsx`: 수업/혜택 활성 상태 변경에 try/catch/finally 및 중복 요청 보호를 추가했습니다. 시간표/가격표 교체는 새 자료를 삽입한 뒤 기존 자료를 비활성화하는 과정에서 실패하면, 기존 자료를 복구하고 새 DB 행/Storage 객체를 보상 정리하도록 했습니다. 기존 자료 복구가 실패한 경우에는 새 파일을 삭제하지 않아 활성 DB 행이 존재하는데 파일만 없어지는 상황을 피하도록 했습니다.
 - 이 추가 변경을 포함한 최신 코드 커밋 `e88403a50ca46d1cddf10b751f55c577e63ce6f6`의 GitHub Actions TypeScript validation은 현재 실행 중이며, 완료 결과를 확인한 뒤 최종 상태를 기록합니다.
 - APK 빌드/실기기 테스트는 별도 실행되지 않았습니다. 이미지 업로드 타임아웃/부분 실패의 DB·Storage 일관성, 커뮤니티 좋아요/북마크 동시 요청, 계정 초기 조회 실패 주입은 실제 기기/테스트 환경에서 추가 검증해야 합니다.
+
+
+## 2026-12-30 — 최종 정적 검증 결과 및 CI 타입 수정
+
+- `app/community.tsx` 북마크 초기 조회의 비동기 클로저에서 Supabase 클라이언트 null 가능성이 남아 있던 것을 확인했습니다. 클라이언트를 로컬 상수로 좁힌 뒤 비동기 조회에서 사용하도록 수정했습니다.
+- 최종 코드 커밋 `4b9729307c7d7f232c1a4c4b52456ac2a4829d40`의 GitHub Actions TypeScript validation이 SUCCESS로 완료됐습니다.
+- 통과 항목: npm install, `npx tsc --noEmit`, Kakao 검색 데이터 경계 검사, React Native raw text 검사, Expo Doctor, Supabase Edge Function 전체 Deno 타입 검사.
+- 이전 중간 커밋에서 확인된 TypeScript 오류는 수정 후 최종 커밋에서 통과했습니다. 최종 커밋의 타입 검사 오류는 없습니다.
+- Android standalone APK 작업은 push 트리거 조건상 SKIPPED이며, 실기기 기능 검증도 수행하지 않았습니다. 네트워크 오류/타임아웃 실패 주입 테스트와 Storage/DB 보상 처리 검증은 남아 있습니다.
