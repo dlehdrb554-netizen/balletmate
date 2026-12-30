@@ -13,7 +13,7 @@ export type StudioClass = {
 };
 
 const classCache = new Map<string, { savedAt: number; rows: StudioClass[] }>();
-const inFlightClassRequests = new Map<string, Promise<StudioClass[]>>();
+const inFlightClassRequests = new Map<string, { promise: Promise<StudioClass[]>; invalidated: boolean }>();
 const CLASS_CACHE_MS = 10 * 60_000;
 const MAX_CLASS_CACHE_ENTRIES = 100;
 
@@ -31,6 +31,8 @@ function pruneClassCache(now: number) {
 
 export function invalidateClassesForStudio(studioId: string) {
   classCache.delete(studioId);
+  const pending = inFlightClassRequests.get(studioId);
+  if (pending) pending.invalidated = true;
   inFlightClassRequests.delete(studioId);
 }
 
@@ -48,9 +50,10 @@ export async function fetchClassesForStudio(studioId: string): Promise<StudioCla
   }
 
   const inFlight = inFlightClassRequests.get(studioId);
-  if (inFlight) return inFlight;
+  if (inFlight) return inFlight.promise;
 
   const client = supabase;
+  const requestState = { invalidated: false, promise: Promise.resolve([] as StudioClass[]) };
   const request = (async () => {
     const { data, error } = await client
       .from("classes")
@@ -65,7 +68,7 @@ export async function fetchClassesForStudio(studioId: string): Promise<StudioCla
     }));
     // An invalidation may have happened while this request was in flight.
     // Never let the older response repopulate the cache or reach the caller as fresh data.
-    if (inFlightClassRequests.get(studioId) !== request) {
+    if (requestState.invalidated) {
       return fetchClassesForStudio(studioId);
     }
     const savedAt = Date.now();
@@ -77,9 +80,10 @@ export async function fetchClassesForStudio(studioId: string): Promise<StudioCla
     classCache.set(studioId, { savedAt, rows });
     return rows;
   })().finally(() => {
-    if (inFlightClassRequests.get(studioId) === request) inFlightClassRequests.delete(studioId);
+    if (inFlightClassRequests.get(studioId) === requestState) inFlightClassRequests.delete(studioId);
   });
 
-  inFlightClassRequests.set(studioId, request);
+  requestState.promise = request;
+  inFlightClassRequests.set(studioId, requestState);
   return request;
 }
