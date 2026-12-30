@@ -45,8 +45,12 @@ function BottomNavigation(){
     const loadAvatar=async(userId:string|null)=>{
       const currentRequest=++requestId;
       if(!userId){if(active){setAvatarUserId(null);setAvatarUrl(null);}return;}
-      const {data,error}=await client.from("user_profiles").select("avatar_url").eq("user_id",userId).maybeSingle();
-      if(active&&currentRequest===requestId&&!error)setAvatarUrl(data?.avatar_url||null);
+      try{
+        const {data,error}=await client.from("user_profiles").select("avatar_url").eq("user_id",userId).maybeSingle();
+        if(active&&currentRequest===requestId)setAvatarUrl(error?null:data?.avatar_url||null);
+      }catch{
+        if(active&&currentRequest===requestId)setAvatarUrl(null);
+      }
     };
     void client.auth.getSession().then(({data})=>{
       if(!active)return;
