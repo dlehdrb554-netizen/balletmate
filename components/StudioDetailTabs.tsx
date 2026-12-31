@@ -327,7 +327,7 @@ export function ScheduleTab(props: {
 type ReviewFilter = "all" | "verified" | "오전" | "오후";
 
 export function ReviewsTab(props: {
-  c: DetailColors; reviews: any[]; loading: boolean; myUserId?: string | null;
+  c: DetailColors; reviews: any[]; loading: boolean; failed: boolean; myUserId?: string | null;
   onWrite: () => void; onEdit: (item: any) => void; onDelete: (item: any) => void; onReport: (id: string) => void;
   cleanText: (value: any) => string;
 }) {
@@ -349,6 +349,11 @@ export function ReviewsTab(props: {
   const shown = reviews.filter(r => filter === "all" ? true : filter === "verified" ? !!r.verified_at : r.time_band === filter);
 
   if (props.loading && !count) return <ActivityIndicator color={palette.brand} style={{ margin: 32 }} />;
+  if (!count && props.failed) return (
+    <Section title="리뷰" c={c}>
+      <Text style={{ fontSize: 13, color: c.muted, textAlign: "center", paddingVertical: 12 }}>리뷰를 불러오지 못했어요. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.</Text>
+    </Section>
+  );
   if (!count) return (
     <Section title="리뷰" c={c}>
       <View style={{ alignItems: "center", gap: 8, paddingVertical: 12 }}>

@@ -436,7 +436,7 @@ export default function Home() {
   const detailRequestId=useRef(0);
   const detailTrace=useRef<{requestId:number;studioId:string;startedAt:number;surface:string;layoutLogged:boolean}|null>(null);
   const [detailExpanded,setDetailExpanded]=useState(false);
-  const [detailContentError,setDetailContentError]=useState<string|null>(null);
+  const [detailFailedParts,setDetailFailedParts]=useState<("수업"|"가격표"|"시간표")[]>([]);
   const [detailTab,setDetailTab]=useState<"home"|"price"|"schedule"|"reviews"|"photos"|"notices">("home");
   const [detailShowTop,setDetailShowTop]=useState(false);
   const detailScrollRef=useRef<any>(null);
@@ -485,6 +485,8 @@ export default function Home() {
   const closePhotoViewer=useCallback(()=>{setPhotoViewerUrl(null);setPhotoViewerLabel(null);setPhotoViewerImages([]);photoViewerImagesRef.current=[];photoViewerIndexRef.current=0;photoViewerScale.value=1;photoViewerBaseScale.value=1;},[]);
   const [studioGalleryLoading,setStudioGalleryLoading]=useState(false);
   const [reviewsLoading,setReviewsLoading]=useState(false);
+  const [reviewsFailed,setReviewsFailed]=useState(false);
+  const [reviewsRetry,setReviewsRetry]=useState(0);
   const [reviewRating,setReviewRating]=useState(5);
   const [reviewPros,setReviewPros]=useState("");
   const [reviewCons,setReviewCons]=useState("");
@@ -810,6 +812,8 @@ export default function Home() {
   const [classTypeOptions,setClassTypeOptions]=useState<string[]>([]);
   const [classFilterIds,setClassFilterIds]=useState<string[]>([]);
   const [classFilterLoading,setClassFilterLoading]=useState(false);
+  const [classFilterFailed,setClassFilterFailed]=useState(false);
+  const [classFilterRetry,setClassFilterRetry]=useState(0);
   const [maxDistance,setMaxDistance]=useState<number|null>(null);
   const [locationLoading,setLocationLoading]=useState(false);
   const locationRequestId=useRef(0);
@@ -877,6 +881,7 @@ export default function Home() {
     let active=true;
     setReviewVerified(false);
     setReviewsLoading(true);
+    setReviewsFailed(false);
     (async()=>{
       try{
         const {data:authData}=await client.auth.getSession();
@@ -902,11 +907,11 @@ export default function Home() {
         const mine=rows.find((row:any)=>row.user_id===userId);
         if(mine){setReviewRating(Number(mine.rating));}
         else{setReviewRating(5);}
-      }catch(error){if(active){console.warn("Studio reviews unavailable:",error);setStudioReviews([]);}}
+      }catch(error){if(active){console.warn("Studio reviews unavailable:",error);setStudioReviews([]);setReviewsFailed(true);}}
       finally{if(active)setReviewsLoading(false);}
     })();
     return()=>{active=false;};
-  },[detailStudio?.id,detailTab]);
+  },[detailStudio?.id,detailTab,reviewsRetry]);
 
   useEffect(()=>{
     if(!supabase)return;
@@ -921,21 +926,22 @@ export default function Home() {
 
   const hasClassLevelFilters=!!(adult||kids||classTypeFilter||level||dayFilters.length||timeFilter||durationFilter!==null);
   useEffect(()=>{
-    if(!supabase||!hasClassLevelFilters){setClassFilterIds([]);setClassFilterLoading(false);return;}
+    if(!supabase||!hasClassLevelFilters){setClassFilterIds([]);setClassFilterLoading(false);setClassFilterFailed(false);return;}
     let active=true;
     const timer=setTimeout(()=>{
       setClassFilterLoading(true);
+      setClassFilterFailed(false);
       searchStudiosByClassFilters({
         audiences:[adult?"adult":null,kids?"kids":null].filter((value):value is "adult"|"kids"=>value!==null),
         classType:classTypeFilter,level,weekdays:dayFilters.flatMap(label=>{const day=WEEKDAY_OPTIONS.find(option=>option.label===label);return day?[day.value]:[];}),
         timeOfDay:timeFilter as "오전"|"오후"|null,
         durationMinutes:durationFilter,
       }).then(ids=>{if(active)setClassFilterIds(ids);})
-        .catch(error=>{if(active){setClassFilterIds([]);console.warn("Class filter search failed:",error);}})
+        .catch(error=>{if(active){setClassFilterIds([]);setClassFilterFailed(true);console.warn("Class filter search failed:",error);}})
         .finally(()=>{if(active)setClassFilterLoading(false);});
     },250);
     return()=>{active=false;clearTimeout(timer);};
-  },[adult,kids,classTypeFilter,level,dayFilters,timeFilter,durationFilter,hasClassLevelFilters]);
+  },[adult,kids,classTypeFilter,level,dayFilters,timeFilter,durationFilter,hasClassLevelFilters,classFilterRetry]);
 
   // Class-name keyword lookup runs only after explicit search submission.
   // Typing must stay local so each keystroke cannot trigger a database request.
@@ -1486,17 +1492,21 @@ export default function Home() {
       }
     }
 
+    // 조회에 실패한 것을 "등록된 학원이 없다"고 안내하지 않도록 구분한다.
+    let searchFailed=false;
     if(supabase&&query.length>=2){
       // Search only Balletmate-owned academy and class data. Never call Kakao Local API.
       logSearchTiming("owned-data-search-start",{academyDatabase:true,classTitle:true});
       const dbStartedAt=Date.now();
       const dbPromise=searchStudiosByName(query,{limit:10}).then(rows=>{logSearchTiming("academy-query-consumed",{rows:rows.length,elapsedMs:Date.now()-dbStartedAt});return rows;}).catch(error=>{
         console.warn("Database studio search failed:",error);
+        searchFailed=true;
         return [] as StudioRecord[];
       });
       const classStartedAt=Date.now();
       const classPromise=searchStudioIdsByClassName(query).then(ids=>{logSearchTiming("class-title-query-consumed",{studios:ids.length,elapsedMs:Date.now()-classStartedAt});return ids;}).catch(error=>{
         console.warn("Class title search failed:",error);
+        searchFailed=true;
         return [] as string[];
       });
       let databaseResultReady=false;
@@ -1555,7 +1565,7 @@ export default function Home() {
         const known=[...studios,...directoryStudios];
         const knownIds=new Set(known.map(studio=>studio.id));
         const missing=classIds.filter(id=>!knownIds.has(id)).slice(0,10);
-        const fetched=missing.length?(await fetchStudiosByIds(missing).catch(()=>[])).map(mapStudioRecord):[];
+        const fetched=missing.length?(await fetchStudiosByIds(missing).catch(()=>{searchFailed=true;return [];})).map(mapStudioRecord):[];
         if(requestId!==searchSubmitRequestId.current)return;
         const classMatches=[...known,...fetched].filter(studio=>
           classIds.includes(studio.id)&&!isExcludedStudioSearchResult(studio.name));
@@ -1579,10 +1589,17 @@ export default function Home() {
     }
 
     if(requestId!==searchSubmitRequestId.current)return;
-    logSearchTiming("owned-data-no-results");
+    logSearchTiming(searchFailed?"owned-data-search-failed":"owned-data-no-results");
     setSearchSubmitting(false);
     if(!searchOverlayOpenRef.current)setSearchFocused(false);
     searchOverlayCardBackRef.current=false;
+    if(searchFailed){
+      Alert.alert("검색하지 못했어요","네트워크 연결을 확인한 뒤 다시 시도해 주세요.",[
+        {text:"닫기",style:"cancel"},
+        {text:"다시 검색",onPress:()=>{void submitSearchRef.current(query);}}
+      ]);
+      return;
+    }
     Alert.alert("검색 결과 없음","등록된 학원이나 수업 정보가 없습니다. 찾는 학원이 없다면 학원 정보 제보를 이용해 주세요.");
     return;
 
@@ -2029,8 +2046,9 @@ export default function Home() {
     const queryAtStart=committedSearch.trim();
     const normalizedTerm=queryAtStart.toLocaleLowerCase("ko-KR").replace(/[\s·ㆍ()_/-]/g,"");
     // Run optional class-title matching while the local directory is being loaded.
+    let classSearchFailed=false;
     const classIdsPromise:Promise<string[]>=queryAtStart.length>=2
-      ?searchStudioIdsByClassName(queryAtStart).catch(()=>[])
+      ?searchStudioIdsByClassName(queryAtStart).catch(()=>{classSearchFailed=true;return [];})
       :Promise.resolve([]);
 
     areaSearchLoadingRef.current=true;
@@ -2090,7 +2108,9 @@ export default function Home() {
       if(detailStudio)clearSelectedStudio();
       if(matches.length)requestAnimationFrame(()=>listSheetRef.current?.raise());
       logAreaSearch("viewport-search-complete",{resultRows:matches.length,totalElapsedMs:Date.now()-searchStartedAt});
-      if(!matches.length){
+      if(!matches.length&&classSearchFailed){
+        Alert.alert("검색하지 못했어요","네트워크 연결을 확인한 뒤 다시 시도해 주세요.");
+      }else if(!matches.length){
         Alert.alert("검색 결과 없음","현재 지도 범위에서 검색어와 일치하는 등록 학원을 찾지 못했습니다. 지도를 이동하거나 검색어를 바꿔 주세요.");
       }
     }catch(error){
@@ -2305,6 +2325,22 @@ export default function Home() {
       if(requestId===detailRequestId.current)setDetailCanonicalLoading(false);
     }
   };
+  const loadDetailContent=(studioId:string,requestId:number)=>{
+    const isCurrent=()=>requestId===detailRequestId.current;
+    const markFailed=(part:"수업"|"가격표"|"시간표",error:unknown)=>{
+      console.warn("Studio detail content unavailable:",part,error);
+      if(isCurrent())setDetailFailedParts(current=>[...current.filter(item=>item!==part),part]);
+    };
+    setDetailFailedParts([]);
+    setClassesLoading(true);
+    retryDetailRequest(()=>fetchClassesForStudio(studioId)).then(rows=>{if(isCurrent())setStudioClasses(rows);})
+      .catch(error=>markFailed("수업",error))
+      .finally(()=>{if(isCurrent())setClassesLoading(false);});
+    retryDetailRequest(()=>fetchStudioPublicPrices(studioId)).then(rows=>{if(isCurrent())setStudioPublicPrices(rows);})
+      .catch(error=>markFailed("가격표",error));
+    retryDetailRequest(()=>fetchStudioPublicSchedules(studioId)).then(rows=>{if(isCurrent())setStudioPublicSchedules(rows);})
+      .catch(error=>markFailed("시간표",error));
+  };
   const openDetail=async(s:Studio)=>{
     const detailStartedAt=Date.now();
     const requestId=++detailRequestId.current;
@@ -2315,7 +2351,7 @@ export default function Home() {
     setDetailTab("home");
     setDetailExpanded(false);
     setDetailStudio(s);
-    setDetailContentError(null);
+    setReviewsFailed(false);
     setDetailCanonicalError(null);
     setDetailCanonicalLoading(!!supabaseConfigured);
     setStudioClasses([]);
@@ -2328,7 +2364,6 @@ export default function Home() {
     setDetailEvents([]);
     fetchCouponsForStudio(s.id).then(rows=>{if(requestId===detailRequestId.current)setDetailEvents(rows);}).catch(()=>{});
     if(supabaseConfigured){
-      setClassesLoading(true);
       retryDetailRequest(()=>fetchStudioById(s.id)).then(row=>{
         if(requestId!==detailRequestId.current)return;
         if(row){setDetailStudio(mapStudioRecord(row));setDetailCanonicalError(null);}
@@ -2339,13 +2374,7 @@ export default function Home() {
           console.warn("Canonical studio detail lookup failed:",error);
         }
       }).finally(()=>{if(requestId===detailRequestId.current)setDetailCanonicalLoading(false);});
-      retryDetailRequest(()=>fetchClassesForStudio(s.id)).then(rows=>{if(requestId===detailRequestId.current)setStudioClasses(rows);})
-        .catch(error=>{console.warn("Studio classes unavailable:",error);if(requestId===detailRequestId.current)setStudioClasses([]);})
-        .finally(()=>{if(requestId===detailRequestId.current)setClassesLoading(false);});
-      retryDetailRequest(()=>fetchStudioPublicPrices(s.id)).then(rows=>{if(requestId===detailRequestId.current)setStudioPublicPrices(rows);})
-        .catch(error=>{console.warn("Approved studio prices unavailable:",error);if(requestId===detailRequestId.current){setStudioPublicPrices([]);setDetailContentError("가격표 자료를 불러오지 못했습니다.");}});
-      retryDetailRequest(()=>fetchStudioPublicSchedules(s.id)).then(rows=>{if(requestId===detailRequestId.current)setStudioPublicSchedules(rows);})
-        .catch(error=>{console.warn("Approved studio schedules unavailable:",error);if(requestId===detailRequestId.current){setStudioPublicSchedules([]);setDetailContentError("시간표 자료를 불러오지 못했습니다.");}});
+      loadDetailContent(s.id,requestId);
     }
   };
   openDetailAction.current=openDetail;
@@ -2491,7 +2520,16 @@ export default function Home() {
   })();
   const detailHasPrice=studioClasses.some(item=>Number(item.price||0)>0)||studioPublicPrices.some(item=>Number(item.amount_krw||0)>0);
   const detailHasSchedule=studioClasses.some((item:any)=>Array.isArray(item.class_sessions)&&item.class_sessions.length>0)||studioPublicSchedules.length>0;
-  const detailInfoEmpty=!classesLoading&&!studioClasses.length&&!studioPublicPrices.length&&!studioPublicSchedules.length;
+  // 불러오지 못한 정보를 "등록되지 않았다"고 안내하지 않는다.
+  const detailPriceFailed=detailFailedParts.includes("수업")||detailFailedParts.includes("가격표");
+  const detailScheduleFailed=detailFailedParts.includes("수업")||detailFailedParts.includes("시간표");
+  const detailFailedLabel=[...detailFailedParts,...(reviewsFailed?["리뷰"]:[])].join("·");
+  const retryDetailContent=()=>{
+    if(!detailStudio)return;
+    if(detailFailedParts.length)loadDetailContent(detailStudio.id,detailRequestId.current);
+    if(reviewsFailed)setReviewsRetry(value=>value+1);
+  };
+  const detailInfoEmpty=!detailFailedLabel&&!classesLoading&&!studioClasses.length&&!studioPublicPrices.length&&!studioPublicSchedules.length;
   const detailDescriptionText=detailStudio?cleanPublicText(detailStudio.description||"").trim():"";
   const detailIsSparse=!!detailStudio&&!classesLoading&&!reviewsLoading&&!studioGalleryLoading&&!detailCanonicalLoading
     &&detailInfoEmpty&&!studioReviews.length&&!detailPhotoUrls.length&&!detailEvents.length&&!studioOwnerNotices.length
@@ -2541,7 +2579,7 @@ export default function Home() {
   <View style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:4,marginTop:4}}>
     {!!detailPlaceLabel&&<Text style={{fontSize:13,color:dMuted}}>{detailPlaceLabel}</Text>}
     {!!detailPlaceLabel&&<Text style={{fontSize:13,color:dSub}}>·</Text>}
-    {detailStudio.rating>0||studioReviews.length>0?<Text style={{fontSize:13,fontWeight:"700",color:dInk}}>★ {(detailStudio.rating>0?detailStudio.rating:detailReviewAverage).toFixed(1)}</Text>:<Text style={{fontSize:13,color:dSub}}>아직 리뷰 없음</Text>}
+    {detailStudio.rating>0||studioReviews.length>0?<Text style={{fontSize:13,fontWeight:"700",color:dInk}}>★ {(detailStudio.rating>0?detailStudio.rating:detailReviewAverage).toFixed(1)}</Text>:<Text style={{fontSize:13,color:dSub}}>{reviewsFailed?"리뷰 확인 안 됨":"아직 리뷰 없음"}</Text>}
     {studioReviews.length>0&&<Text style={{fontSize:13,color:dMuted}}>({studioReviews.length})</Text>}
   </View>
   {(detailStudio.adult||detailStudio.kids||detailStudio.coupon||detailEvents.length>0)&&<View style={{flexDirection:"row",flexWrap:"wrap",gap:6,marginTop:10}}>
@@ -2562,7 +2600,7 @@ export default function Home() {
 </View>}
 {!(detailTab==="home"&&detailIsSparse)&&<View style={{flexDirection:"row",paddingHorizontal:8,borderBottomWidth:1,borderBottomColor:dLine,marginBottom:0}}>{([{id:"home",label:"홈"},{id:"price",label:"수강료"},{id:"schedule",label:"시간표"},{id:"reviews",label:studioReviews.length?"리뷰 "+studioReviews.length:"리뷰"},{id:"photos",label:"사진"},{id:"notices",label:"소식"}] as const).map(tab=><Pressable key={tab.id} onPress={()=>{setDetailShowTop(false);detailScrollRef.current?.scrollTo({y:0,animated:false});setDetailTab(tab.id);}} accessibilityRole="tab" accessibilityState={{selected:detailTab===tab.id}} style={{flex:1,minWidth:0,alignItems:"center",paddingTop:12}}><Text numberOfLines={1} style={{fontSize:14,fontWeight:detailTab===tab.id?"700":"500",color:detailTab===tab.id?dInk:dSub}}>{tab.label}</Text><View style={{alignSelf:"stretch",height:2,marginTop:10,borderRadius:1,backgroundColor:detailTab===tab.id?dInk:"transparent"}}/></Pressable>)}</View>}
 </View>
-{!!detailContentError&&<View style={{marginHorizontal:12,marginBottom:8,padding:9,borderRadius:9,backgroundColor:isDark?"#2A2418":"#FFF8E8"}}><Text style={{fontSize:11,color:"#8B641B"}}>{detailContentError}</Text></View>}{detailCanonicalLoading&&<View style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8,paddingVertical:8}}><ActivityIndicator size="small" color={COLORS.purple}/><Text style={styles.photoCredit}>학원 정보 동기화 중…</Text></View>}
+{!!detailFailedLabel&&<View style={{marginHorizontal:12,marginBottom:8,padding:10,borderRadius:10,backgroundColor:isDark?"#2A2418":"#FFF8E8",flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}><Text style={{flex:1,fontSize:12,color:isDark?"#F0D9A8":"#8B641B"}}>{detailFailedLabel} 정보를 불러오지 못했어요</Text><Pressable onPress={retryDetailContent} hitSlop={8} accessibilityRole="button" style={{paddingHorizontal:10,paddingVertical:6,borderRadius:8,backgroundColor:isDark?"#4A3D20":"#F6E7C1"}}><Text style={{fontSize:12,fontWeight:"700",color:isDark?"#F0D9A8":"#8B641B"}}>재시도</Text></Pressable></View>}{detailCanonicalLoading&&<View style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8,paddingVertical:8}}><ActivityIndicator size="small" color={COLORS.purple}/><Text style={styles.photoCredit}>학원 정보 동기화 중…</Text></View>}
 {!!detailCanonicalError&&<View style={{marginHorizontal:12,marginBottom:8,padding:10,borderRadius:10,backgroundColor:isDark?"#2A1C1C":"#FFF1F0",flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><Text style={{flex:1,fontSize:12,color:"#A53A35"}}>일부 상세 정보 갱신 실패</Text><Pressable disabled={detailCanonicalLoading} onPress={()=>retryCanonicalDetail(detailStudio!.id,detailRequestId.current)} style={{paddingHorizontal:10,paddingVertical:6,backgroundColor:"#FCE1DE",borderRadius:8}}><Text style={{fontSize:12,fontWeight:"700",color:"#A53A35"}}>재시도</Text></Pressable></View>}
 {detailStudio&&<>
  {detailTab==="home"&&detailIsSparse&&<>
@@ -2598,7 +2636,7 @@ export default function Home() {
    </View>
  </>}
  {detailTab==="home"&&!detailIsSparse&&<>
-   {(()=>{const durations=Array.from(new Set([...studioClasses.map(item=>Number(item.duration_minutes||0)),...(detailStudio.classDurations||[]).map(Number),Number(detailStudio.duration||0)].filter(value=>value>0))).sort((a,b)=>a-b);const durationCounts=new Map<number,number>();studioClasses.forEach(item=>{const value=Number(item.duration_minutes||0);if(value>0)durationCounts.set(value,(durationCounts.get(value)||0)+1);});const durationRank=[...durationCounts.entries()].sort((x,y)=>y[1]-x[1]);const durationMode=durationRank.length>1&&durationRank[0][1]>=2&&durationRank[0][1]>durationRank[1][1]?durationRank[0][0]:null;const classPrices=studioClasses.map(item=>Number(item.price||0)).filter(value=>value>0);const publicPrices=studioPublicPrices.map(item=>Number(item.amount_krw||0)).filter(value=>value>0);const amounts=classPrices.length?classPrices:publicPrices;const won=(value:number)=>value%10000===0?(value/10000).toLocaleString("ko-KR")+"만":value.toLocaleString("ko-KR");const priceLabel=amounts.length?(Math.min(...amounts)===Math.max(...amounts)?won(amounts[0])+"원":won(Math.min(...amounts))+"~"+won(Math.max(...amounts))+"원"):"학원에 문의";const pricePeriod=amounts.length?(classPrices.length?"수업 등록 가격":(studioPublicPrices.find(item=>Number(item.amount_krw||0)>0)?.price_period||"등록된 가격표")):null;const reviewTime=!detailHasSchedule?detailReviewTimeStats:null;const cells:{icon:any;label:string;value:string;note?:string|null;muted?:boolean;tag?:string;ask?:boolean}[]=[
+   {(()=>{const durations=Array.from(new Set([...studioClasses.map(item=>Number(item.duration_minutes||0)),...(detailStudio.classDurations||[]).map(Number),Number(detailStudio.duration||0)].filter(value=>value>0))).sort((a,b)=>a-b);const durationCounts=new Map<number,number>();studioClasses.forEach(item=>{const value=Number(item.duration_minutes||0);if(value>0)durationCounts.set(value,(durationCounts.get(value)||0)+1);});const durationRank=[...durationCounts.entries()].sort((x,y)=>y[1]-x[1]);const durationMode=durationRank.length>1&&durationRank[0][1]>=2&&durationRank[0][1]>durationRank[1][1]?durationRank[0][0]:null;const classPrices=studioClasses.map(item=>Number(item.price||0)).filter(value=>value>0);const publicPrices=studioPublicPrices.map(item=>Number(item.amount_krw||0)).filter(value=>value>0);const amounts=classPrices.length?classPrices:publicPrices;const won=(value:number)=>value%10000===0?(value/10000).toLocaleString("ko-KR")+"만":value.toLocaleString("ko-KR");const priceLabel=amounts.length?(Math.min(...amounts)===Math.max(...amounts)?won(amounts[0])+"원":won(Math.min(...amounts))+"~"+won(Math.max(...amounts))+"원"):detailPriceFailed?"확인 안 됨":"학원에 문의";const pricePeriod=amounts.length?(classPrices.length?"수업 등록 가격":(studioPublicPrices.find(item=>Number(item.amount_krw||0)>0)?.price_period||"등록된 가격표")):null;const reviewTime=!detailHasSchedule?detailReviewTimeStats:null;const cells:{icon:any;label:string;value:string;note?:string|null;muted?:boolean;tag?:string;ask?:boolean}[]=[
      reviewTime?{icon:"time-outline",label:"수강생이 다니는 때",value:reviewTime.label,note:durations.length>1?"수업 "+durations[0]+"~"+durations[durations.length-1]+"분":durations.length?"수업 "+durations[0]+"분":null,tag:"리뷰 "+reviewTime.count+"개 기준"}:{icon:"time-outline",label:"수업 시간",value:durations.length>1?durations[0]+"~"+durations[durations.length-1]+"분":durations.length?durations[0]+"분":"정보 없음",note:durations.length>1?(durationMode?durationMode+"분 수업이 가장 많아요":"수업 "+durations.length+"종"):null,muted:!durations.length},
      {icon:"wallet-outline",label:"월 수강료",value:priceLabel,note:pricePeriod,muted:!amounts.length,ask:!amounts.length},
      {icon:"person-outline",label:"대상",value:[detailStudio.adult?"성인":null,detailStudio.kids?"키즈":null].filter(Boolean).join(" · ")||"정보 없음",muted:!detailStudio.adult&&!detailStudio.kids},
@@ -2612,7 +2650,7 @@ export default function Home() {
        {!!cell.tag&&detailSourceTag(cell.tag)}
        {cell.ask&&!!detailStudio.phone&&<Pressable onPress={()=>callStudio(detailStudio.phone)} hitSlop={6} accessibilityRole="button" style={{flexDirection:"row",alignItems:"center",gap:2}}><Text style={{fontSize:12,fontWeight:"700",color:isDark?"#D8C6FF":COLORS.purple}}>전화로 물어보기</Text><Ionicons name="chevron-forward" size={12} color={isDark?"#D8C6FF":COLORS.purple}/></Pressable>}
      </View>)}</View>
-     {!detailHasPrice&&!detailHasSchedule&&<View style={{flexDirection:"row",alignItems:"center",gap:10,padding:16,borderRadius:12,backgroundColor:isDark?"#2A2340":COLORS.pale}}>
+     {!detailHasPrice&&!detailHasSchedule&&!detailPriceFailed&&!detailScheduleFailed&&<View style={{flexDirection:"row",alignItems:"center",gap:10,padding:16,borderRadius:12,backgroundColor:isDark?"#2A2340":COLORS.pale}}>
        <Ionicons name="chatbubble-ellipses-outline" size={18} color={isDark?"#E0D4FF":COLORS.purple}/>
        <View style={{flex:1,minWidth:0,gap:1}}><Text style={{fontSize:13,fontWeight:"700",color:dInk}}>가격·시간표는 아직 등록 전이에요</Text><Text style={{fontSize:12,lineHeight:18,color:dMuted}}>전화로 물어볼 때 "성인 입문반 시간·수강료"를 여쭤보세요</Text></View>
        {!!detailStudio.phone&&<Pressable onPress={()=>callStudio(detailStudio.phone)} accessibilityRole="button" accessibilityLabel="전화로 물어보기" style={{flexDirection:"row",alignItems:"center",gap:3,paddingHorizontal:10,paddingVertical:7,borderRadius:8,backgroundColor:COLORS.purple}}><Ionicons name="call-outline" size={13} color="#FFFFFF"/><Text style={{fontSize:12,fontWeight:"700",color:"#FFFFFF"}}>전화</Text></Pressable>}
@@ -2641,7 +2679,7 @@ export default function Home() {
          <Text numberOfLines={3} style={{fontSize:14,lineHeight:21,color:dInk}}>{cleanPublicText(item.pros||item.content||item.cons)||"내용 없음"}</Text>
          {!!meta&&<Text numberOfLines={1} style={{fontSize:12,color:dSub}}>{meta}</Text>}
        </Pressable>;})()}
-     </>:<Text style={{fontSize:12,color:dMuted}}>아직 리뷰가 없어요. 다녀보셨다면 첫 리뷰를 남겨 주세요.</Text>}
+     </>:<Text style={{fontSize:12,color:dMuted}}>{reviewsFailed?"리뷰를 불러오지 못했어요.":"아직 리뷰가 없어요. 다녀보셨다면 첫 리뷰를 남겨 주세요."}</Text>}
    </View>
    {!!(detailStudio.address||detailStudio.area)&&<>
    <View style={{height:8,backgroundColor:dGap}}/>
@@ -2673,7 +2711,7 @@ export default function Home() {
 {(detailTab==="price"||detailTab==="schedule")&&!classesLoading&&(detailTab==="price"?(!detailHasPrice&&!studioPublicPrices.length):(!detailHasSchedule))&&<View>
  <View style={{alignItems:"center",gap:8,paddingTop:28,paddingBottom:28,paddingHorizontal:16}}>
    <View style={{width:48,height:48,borderRadius:24,alignItems:"center",justifyContent:"center",backgroundColor:dCard}}><Ionicons name={detailTab==="price"?"wallet-outline":"calendar-outline"} size={24} color={dSub}/></View>
-   <Text style={{fontSize:15,fontWeight:"700",color:dInk,marginTop:4}}>{detailTab==="price"?"아직 수강료가 등록되지 않았어요":"아직 시간표가 등록되지 않았어요"}</Text>
+   <Text style={{fontSize:15,fontWeight:"700",color:dInk,marginTop:4}}>{detailTab==="price"?(detailPriceFailed?"수강료를 불러오지 못했어요":"아직 수강료가 등록되지 않았어요"):(detailScheduleFailed?"시간표를 불러오지 못했어요":"아직 시간표가 등록되지 않았어요")}</Text>
    <Text style={{fontSize:13,color:dMuted,textAlign:"center"}}>{detailStudio.phone?"학원에 바로 물어보거나, 수강생 리뷰로 대략 확인해 보세요":"수강생 리뷰로 대략 확인해 보세요"}</Text>
    {!!detailStudio.phone&&<Pressable onPress={()=>callStudio(detailStudio.phone)} accessibilityRole="button" style={{alignSelf:"stretch",marginTop:12,height:48,borderRadius:12,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:5,backgroundColor:COLORS.purple}}><Ionicons name="call-outline" size={16} color="#FFFFFF"/><Text style={{fontSize:14,fontWeight:"700",color:"#FFFFFF"}}>{detailTab==="price"?"전화로 수강료 물어보기":"전화로 시간표 물어보기"}</Text></Pressable>}
  </View>
@@ -2695,7 +2733,7 @@ export default function Home() {
 </View>}
 {detailTab==="price"&&!classesLoading&&(detailHasPrice||studioPublicPrices.length>0)&&<PriceTab c={detailTabColors} classes={studioClasses} publicPrices={studioPublicPrices} events={detailEvents} coupon={!!detailStudio.coupon} onOpenImage={(url,group)=>openPhotoViewer(url,group,"학원이 올린 가격표")} onReport={()=>{void openStudioInfoReport();}}/>}
 {detailTab==="schedule"&&!classesLoading&&detailHasSchedule&&<ScheduleTab key={detailStudio.id} c={detailTabColors} classes={studioClasses} publicSchedules={studioPublicSchedules} onOpenImage={(url,group)=>openPhotoViewer(url,group,"학원이 올린 시간표")} onReport={()=>{void openStudioInfoReport();}}/>}
-{detailTab==="reviews"&&<ReviewsTab key={detailStudio.id} c={detailTabColors} reviews={studioReviews} loading={reviewsLoading} myUserId={reviewUserId} onWrite={startNewStudioReview} onEdit={beginStudioReviewEdit} onDelete={deleteStudioReview} onReport={id=>setReviewReportTarget(id)} cleanText={value=>cleanPublicText(value)||""}/>}
+{detailTab==="reviews"&&<ReviewsTab key={detailStudio.id} c={detailTabColors} reviews={studioReviews} loading={reviewsLoading} failed={reviewsFailed} myUserId={reviewUserId} onWrite={startNewStudioReview} onEdit={beginStudioReviewEdit} onDelete={deleteStudioReview} onReport={id=>setReviewReportTarget(id)} cleanText={value=>cleanPublicText(value)||""}/>}
 {detailTab==="photos"&&<PhotosTab key={detailStudio.id} c={detailTabColors} images={studioGalleryImages} loading={studioGalleryLoading} failedIds={failedGalleryImageIds} onOpen={openPhotoViewer} onFail={id=>setFailedGalleryImageIds(current=>current.includes(id)?current:[...current,id])} onOwner={openStudioOwnerRegistration}/>}
 {detailTab==="notices"&&<NoticesTab key={detailStudio.id} c={detailTabColors} notices={studioOwnerNotices} loading={studioOwnerNoticesLoading} hasMore={studioOwnerNoticesHasMore} events={detailEvents} description={detailDescriptionText} websiteUrl={detailStudio.websiteUrl} sourceUrl={detailStudio.sourceUrl} cleanText={value=>cleanPublicText(value)||""} onReport={()=>{void openStudioInfoReport();}}/>}</>}</>}
 </BottomSheetScrollView>
@@ -2742,7 +2780,7 @@ export default function Home() {
           onClearSelected={clearSelectedStudio}
           onOpenDetail={openStudioDetailFromSheet}
           titlePrefix={search.trim()?"검색 결과":"주변 학원"}
-          statusText={results.length?null:backendState==="loading"?"불러오는 중":backendState==="error"?"연결 오류":hasMapSearchRequested?null:"현 지도에서 검색해 주세요"}
+          statusText={results.length?null:classFilterFailed?"필터를 적용하지 못했어요":backendState==="loading"?"불러오는 중":backendState==="error"?"연결 오류":hasMapSearchRequested?null:"현 지도에서 검색해 주세요"}
           origin={locationGranted&&currentLocation?currentLocation:{latitude:region.latitude,longitude:region.longitude}}
           favoriteIds={favoriteIds}
           compareIds={compareIds}
@@ -2795,7 +2833,7 @@ export default function Home() {
       <View style={{flexDirection:"row",alignItems:"center",justifyContent:"flex-end",marginTop:7}}><Text style={{fontSize:11,fontWeight:"700",color:COLORS.purple}}>지도에서 위치 확인  ›</Text></View>
     </Pressable>}
   </View>
-</View>}<FlatList data={visibleListRows} keyExtractor={i=>i.id} renderItem={renderStudioListItem} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled" initialNumToRender={25} maxToRenderPerBatch={25} windowSize={7} onEndReached={loadMoreListRows} onEndReachedThreshold={0.45} ListFooterComponent={listRows.length>visibleListRows.length?<Pressable onPress={loadMoreListRows} style={{padding:16,alignItems:"center"}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>학원 더 불러오기 · {visibleListRows.length}/{listRows.length}</Text></Pressable>:listRows.length>0?<Text style={{padding:16,textAlign:"center",fontSize:11,color:COLORS.muted}}>모든 학원을 확인했습니다.</Text>:undefined} ListEmptyComponent={<View style={{alignItems:"center",paddingHorizontal:24,paddingVertical:30,gap:9}}><Ionicons name="search-outline" size={28} color={COLORS.muted}/><Text style={styles.empty}>{backendState==="error"?"학원 정보를 불러올 수 없습니다.":"조건에 맞는 학원이 없어요."}</Text>{view==="list"&&<>{backendState==="error"?<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"700",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></>:<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>지역이나 수업 필터 때문에 결과가 없을 수 있어요.</Text><Pressable onPress={resetListFilters} style={{marginTop:4,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.pale}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>지역·검색·필터 초기화</Text></Pressable></>}</>}</View>}/></View>}
+</View>}<FlatList data={visibleListRows} keyExtractor={i=>i.id} renderItem={renderStudioListItem} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled" initialNumToRender={25} maxToRenderPerBatch={25} windowSize={7} onEndReached={loadMoreListRows} onEndReachedThreshold={0.45} ListFooterComponent={listRows.length>visibleListRows.length?<Pressable onPress={loadMoreListRows} style={{padding:16,alignItems:"center"}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>학원 더 불러오기 · {visibleListRows.length}/{listRows.length}</Text></Pressable>:listRows.length>0?<Text style={{padding:16,textAlign:"center",fontSize:11,color:COLORS.muted}}>모든 학원을 확인했습니다.</Text>:undefined} ListEmptyComponent={<View style={{alignItems:"center",paddingHorizontal:24,paddingVertical:30,gap:9}}><Ionicons name="search-outline" size={28} color={COLORS.muted}/><Text style={styles.empty}>{backendState==="error"?"학원 정보를 불러올 수 없습니다.":classFilterFailed?"필터를 적용하지 못했어요.":"조건에 맞는 학원이 없어요."}</Text>{view==="list"&&<>{backendState==="error"?<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"700",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></>:classFilterFailed?<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>네트워크 연결을 확인한 뒤 다시 시도해 주세요.</Text><Pressable onPress={()=>setClassFilterRetry(value=>value+1)} style={{marginTop:8,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"700",color:"#FFFFFF"}}>다시 시도</Text></Pressable></>:<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>지역이나 수업 필터 때문에 결과가 없을 수 있어요.</Text><Pressable onPress={resetListFilters} style={{marginTop:4,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.pale}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>지역·검색·필터 초기화</Text></Pressable></>}</>}</View>}/></View>}
     </View>
     
     <Modal visible={locationDisclosureOpen} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setLocationDisclosureOpen(false)}>
@@ -3030,6 +3068,10 @@ export default function Home() {
             {visibleFilterSections.map(section=><View key={section.key} onLayout={event=>{const y=event.nativeEvent.layout.y;filterSectionY.current[section.key]=y;if(filterFocus===section.key){setFilterFocus(null);filterTabLockUntil.current=Date.now()+600;requestAnimationFrame(()=>filterScrollRef.current?.scrollTo({y:Math.max(0,y-8),animated:false}));}}}><Text style={styles.sectionTitle}>{section.label}</Text>{renderFilterChoices(section.key)}</View>)}
             {view==="map"&&mapMoved&&<Text style={styles.filterHint}>이동한 지역의 학원까지 확인하려면 지도로 돌아가 ‘현 지도에서 검색’을 눌러주세요.</Text>}
           </ScrollView>
+          {classFilterFailed&&<View style={{flexDirection:"row",alignItems:"center",gap:8,marginTop:10}}>
+            <Text style={{flex:1,fontSize:12,color:isDark?"#FFDAD6":"#9B302A"}}>수업 정보를 불러오지 못해 필터를 적용하지 못했어요.</Text>
+            <Pressable onPress={()=>setClassFilterRetry(value=>value+1)} hitSlop={8} accessibilityRole="button"><Text style={{fontSize:12,fontWeight:"700",color:isDark?"#D8C6FF":COLORS.purple}}>다시 시도</Text></Pressable>
+          </View>}
           <View style={[styles.modalActions,{marginTop:10,paddingBottom:4}]}>
             <Pressable style={styles.resetButton} onPress={resetFilters}><Text style={styles.resetText}>초기화</Text></Pressable>
             <Pressable style={styles.applyButton} onPress={()=>setFilterOpen(false)} accessibilityRole="button" accessibilityLabel={`${results.length}개 학원 보기`}><Text style={styles.applyText}>{results.length}개 학원 보기</Text></Pressable>
