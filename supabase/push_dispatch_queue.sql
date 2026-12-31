@@ -164,3 +164,76 @@ select cron.schedule(
     );
   $job$
 );
+-- Make DB-trigger retries idempotent. A single logical source-row change keeps the same key.
+create or replace function public.dispatch_balletmate_push(p_payload jsonb)
+returns void language plpgsql security definer set search_path=''
+as $$
+declare v_url text; v_secret text; v_payload jsonb;
+begin
+  v_payload := case
+    when p_payload ? 'idempotency_key' then p_payload
+    else p_payload || jsonb_build_object('idempotency_key',pg_catalog.gen_random_uuid()::text)
+  end;
+  select decrypted_secret into v_url from vault.decrypted_secrets where name='balletmate_push_function_url' limit 1;
+  select decrypted_secret into v_secret from vault.decrypted_secrets where name='balletmate_push_dispatch_secret' limit 1;
+  if coalesce(v_url,'')='' or coalesce(v_secret,'')='' then
+    raise warning 'Balletmate push secrets are not configured; notification event was not dispatched.';
+    return;
+  end if;
+  begin
+    perform net.http_post(
+      url:=v_url,
+      headers:=jsonb_build_object('Content-Type','application/json','x-push-secret',v_secret),
+      body:=v_payload,
+      timeout_milliseconds:=5000
+    );
+  exception when others then
+    raise warning 'Push dispatch request failed: %',sqlerrm;
+  end;
+end;
+$$;
+revoke all on function public.dispatch_balletmate_push(jsonb) from public,anon,authenticated;
+
+create or replace function public.notify_favorite_studio_update()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare v_studio_id uuid; v_title text; v_body text; v_kind text; v_event_key text;
+begin
+  v_studio_id:=new.studio_id;
+  v_event_key:=tg_table_name||':'||coalesce(to_jsonb(new)->>'id','unknown')||':'||
+    coalesce(to_jsonb(new)->>'updated_at',to_jsonb(new)->>'created_at',pg_catalog.clock_timestamp()::text);
+  if tg_table_name='studio_owner_notices' then
+    v_kind:='favoriteNotices'; v_title:='찜한 학원 공지사항 업데이트';
+    v_body:=coalesce(new.title,'새 공지사항이 등록되었습니다.');
+  elsif tg_table_name='studio_public_prices' then
+    v_kind:='favoritePrices'; v_title:='찜한 학원 가격표 업데이트';
+    v_body:='학원 가격 정보가 업데이트되었습니다.';
+  else
+    v_kind:='favoriteSchedules'; v_title:='찜한 학원 시간표 업데이트';
+    v_body:='학원 시간표가 업데이트되었습니다.';
+  end if;
+  if coalesce(new.is_active,true)=false then return new; end if;
+  perform public.dispatch_balletmate_push(jsonb_build_object(
+    'scope','favorites','studio_id',v_studio_id,'preference',v_kind,'idempotency_key',v_event_key,
+    'title',v_title,'body',left(v_body,180),'data',jsonb_build_object('studioId',v_studio_id,'kind',v_kind)
+  ));
+  return new;
+end;
+$$;
+revoke all on function public.notify_favorite_studio_update() from public;
+
+create or replace function public.notify_global_app_notice()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+begin
+  if new.is_active then
+    perform public.dispatch_balletmate_push(jsonb_build_object(
+      'scope','all','preference','announcements','idempotency_key','app_notices:'||new.id::text,
+      'title',new.title,'body',left(new.body,180),
+      'data',jsonb_build_object('noticeId',new.id,'kind','announcement')
+    ));
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.notify_global_app_notice() from public;
