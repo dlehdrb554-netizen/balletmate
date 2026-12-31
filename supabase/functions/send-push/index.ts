@@ -201,11 +201,10 @@ Deno.serve(async (req) => {
         .upsert(notificationRows, { onConflict: "dispatch_job_id,user_id", ignoreDuplicates: true });
       if (notificationError) throw notificationError;
     }
-    const { data: createdNotifications, error: createdError } = await db.from("user_notifications")
-      .select("id,user_id").eq("dispatch_job_id", queueJobId).in("user_id", userIds);
-    if (createdError) throw createdError;
+    const createdNotifications = await readAllRows<{ id: string; user_id: string }>((from, to) =>
+      db.from("user_notifications").select("id,user_id").eq("dispatch_job_id", queueJobId).in("user_id", userIds).range(from, to));
     const notificationByUser = new Map<string, string>();
-    for (const row of createdNotifications || []) notificationByUser.set(String(row.user_id), String(row.id));
+    for (const row of createdNotifications) notificationByUser.set(String(row.user_id), String(row.id));
 
     const validTokens = (tokens || []).filter((row: any) =>
       row.expo_push_token.startsWith("ExpoPushToken[") || row.expo_push_token.startsWith("ExponentPushToken["));
@@ -219,9 +218,9 @@ Deno.serve(async (req) => {
         .upsert(deliveryRows, { onConflict: "job_id,expo_push_token", ignoreDuplicates: true });
       if (deliveryInsertError) throw deliveryInsertError;
     }
-    const { data: pendingDeliveries, error: pendingError } = await db.from("push_dispatch_deliveries")
-      .select("user_id,expo_push_token").eq("job_id", queueJobId).eq("status", "pending").in("user_id", userIds);
-    if (pendingError) throw pendingError;
+    const pendingDeliveries = await readAllRows<{ user_id: string; expo_push_token: string }>((from, to) =>
+      db.from("push_dispatch_deliveries").select("user_id,expo_push_token")
+        .eq("job_id", queueJobId).eq("status", "pending").in("user_id", userIds).range(from, to));
 
     const messages = (pendingDeliveries || []).map((row: any) => ({
       userId: String(row.user_id),
