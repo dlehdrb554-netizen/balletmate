@@ -30,6 +30,7 @@ export default function AuthCallback(){
    handled.current=true;
    if(!supabase){setFailed(true);setMessage("Supabase 설정을 확인할 수 없습니다.");return;}
    const {data:{user},error}=await supabase.auth.exchangeCodeForSession(code);
+   // Server acceptance history is authoritative; local pending state only preserves navigation.
    let missingConsent=false;
    if(user&&!error){
     try{
