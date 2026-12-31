@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { getRateLimitHashSecret, getSupabaseSecretKey } from "../_shared/api-keys.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -52,7 +53,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   const url = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const serviceKey = getSupabaseSecretKey();
+  const rateLimitSecret = serviceKey ? getRateLimitHashSecret(serviceKey) : null;
   if (!url || !serviceKey) return json({ error: "Service unavailable" }, 503);
   try {
     let raw: string;
@@ -77,7 +79,7 @@ Deno.serve(async (req) => {
       || "";
     if (!address) return json({ error: "Request could not be verified" }, 503);
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const clientHash = await hashAddress(address, serviceKey);
+    const clientHash = await hashAddress(address, rateLimitSecret!);
     const { data: limits, error: limitError } = await admin.rpc("consume_username_availability_rate_limit", { p_client_hash: clientHash });
     if (limitError) {
       console.error("Username availability limiter failed:", limitError.message);
