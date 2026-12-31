@@ -700,3 +700,18 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - 통과 항목: npm install, `npx tsc --noEmit`, Kakao 검색 데이터 경계 검사, React Native raw text 검사, Expo Doctor, Supabase Edge Function 전체 Deno 타입 검사.
 - 이전 중간 커밋에서 확인된 TypeScript 오류는 수정 후 최종 커밋에서 통과했습니다. 최종 커밋의 타입 검사 오류는 없습니다.
 - Android standalone APK 작업은 push 트리거 조건상 SKIPPED이며, 실기기 기능 검증도 수행하지 않았습니다. 네트워크 오류/타임아웃 실패 주입 테스트와 Storage/DB 보상 처리 검증은 남아 있습니다.
+
+## 2026-12-31 — 회원가입 필수 동의 서버 이력 및 로그인 경로 강제
+
+- 기존 구현은 `auth.user_metadata`의 약관 버전/동의 시각/만 14세 값을 읽어 동의 여부를 판단했습니다. Supabase `user_metadata`는 사용자가 수정할 수 있으므로 서버 동의 이력의 권위 있는 근거로 사용하지 않도록 변경했습니다.
+- Supabase DB migration `20261231034805_add_server_verified_signup_consent`로 `public.signup_consent_acceptances`를 만들었습니다. 사용자 UID, 이용약관 버전, 개인정보 처리방침 버전, 만 14세 확인, 서버 기본값으로 생성되는 `accepted_at`/`created_at`을 보관하고 버전 조합별 중복을 막습니다.
+- `20261231035031_harden_signup_consent_insert_policy`에서 INSERT를 본인 UID + 현재 버전 + 만 14세 확인으로 제한하는 RLS 정책을 추가했습니다. 클라이언트는 `accepted_at` 및 `created_at` 컬럼을 지정할 수 없고, UPDATE/DELETE 권한도 없습니다. SELECT는 본인 행만 허용합니다.
+- `record_signup_consent`는 SECURITY INVOKER로 변경했습니다. 인증 사용자만 실행할 수 있고, `auth.uid()`와 현재 버전을 검증한 뒤 RLS를 통과해 기록합니다. SECURITY DEFINER 권한을 추가하지 않았습니다.
+- `lib/pending-consent.ts`는 서버 이력을 조회하고 RPC로 기록하도록 변경했습니다. 임시 복귀 정보 저장 실패를 성공으로 무시하지 않으며, 앱 재실행 때는 서버 기록을 다시 확인하므로 로컬 저장 실패가 동의 우회로 이어지지 않습니다.
+- `app/auth/callback.tsx`: Google·Kakao 및 이메일 인증 콜백에서 서버 기록을 확인합니다. 이메일 가입은 인증 전 동의 버전을 전달받은 경우에만 서버 RPC가 현재 버전을 다시 검증해 기록합니다. 동의 기록이 없는 관리자 포함 모든 계정은 동의 화면으로 이동합니다.
+- `app/account.tsx`: 이메일/아이디 비밀번호 로그인 및 복귀 목적 화면 이동 전에 서버 동의 기록을 확인합니다.
+- `app/_layout.tsx`: 앱 재실행 시 서버 기록을 확인하고, 미동의 상태에서 푸시 알림으로 다른 화면에 진입하지 못하도록 했습니다.
+- `app/signup-consent.tsx`: 로그인 후 동의 완료 시 user_metadata 갱신 대신 서버 RPC를 호출합니다. 이메일 가입 전 동의는 가입 흐름에 전달하되 인증 후 서버 이력으로 확정합니다.
+- 검증: 실제 DB에서 테이블 RLS 활성화, anon SELECT 차단, authenticated 본인 SELECT 허용, 직접 테이블 INSERT 권한 제한, anon RPC 실행 차단, authenticated RPC 실행 허용을 확인했습니다. authenticated 역할과 테스트 UID를 설정해 RPC 기록/본인 행 조회를 트랜잭션 안에서 확인한 뒤 ROLLBACK했고, 사후 테스트 잔여 행 0건을 확인했습니다. 클라이언트가 accepted_at/created_at을 INSERT로 지정할 수 없고 함수가 SECURITY INVOKER임을 확인했습니다.
+- Security Advisor에서 신규 함수가 SECURITY DEFINER 경고에 포함되지 않는 것을 확인했습니다. 기존 authenticated SECURITY DEFINER 경고 수는 42건입니다.
+- Android standalone APK 워크플로는 push 트리거 조건상 SKIPPED이며 새 APK/실기기 테스트는 수행하지 않았습니다. TypeScript validation 결과는 별도 확인합니다.
