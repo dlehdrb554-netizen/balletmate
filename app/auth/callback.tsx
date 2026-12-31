@@ -52,7 +52,7 @@ export default function AuthCallback(){
    else {
      if(user){
       // 아래 조회 중에 앱이 종료돼도 다음 실행 때 동의 화면으로 돌아오도록 먼저 표시해 둔다.
-      if(missingConsent)await savePendingConsent({userId:user.id,next:"/"});
+      if(missingConsent){try{await savePendingConsent({userId:user.id,next:"/"});}catch(storageError){console.warn("Pending consent persistence failed:",storageError);}}
       const [profile,admin]=await Promise.all([
        supabase.from("user_profiles").select("username,display_name").eq("user_id",user.id).maybeSingle(),
        supabase.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle()
