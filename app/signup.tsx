@@ -10,6 +10,7 @@ import {supabase} from "../lib/supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { palette } from "../lib/tokens";
 import ScreenHeader from "../components/ScreenHeader";
+import {SIGNUP_TERMS_VERSION,SIGNUP_PRIVACY_VERSION,recordSignupConsent,savePendingConsent} from "../lib/pending-consent";
 
 const C={bg:palette.bg,ink:palette.ink,muted:palette.muted,purple:palette.brand,line:palette.line,pale:palette.brandPale};
 export default function Signup(){
@@ -45,11 +46,18 @@ export default function Signup(){
    const consentRaw=await AsyncStorage.getItem("balletmate.signupConsent.v1");
    if(!consentRaw){router.replace({pathname:"/signup-consent",params:{next:"email"}});return;}
    const consent=JSON.parse(consentRaw);
-   if(!consent?.age14Confirmed||!consent?.termsVersion||!consent?.privacyVersion||!consent?.acceptedAt)throw new Error("필수 약관 동의 정보를 확인할 수 없습니다. 다시 동의해 주세요.");
+   if(consent?.age14Confirmed!==true||consent?.termsVersion!==SIGNUP_TERMS_VERSION||consent?.privacyVersion!==SIGNUP_PRIVACY_VERSION||!consent?.acceptedAt)throw new Error("필수 약관 동의 정보가 최신 버전이 아닙니다. 다시 동의해 주세요.");
    const result=await supabase.auth.signUp({email:em,password,options:{data:{username:un,display_name:dn,legal_terms_version:consent.termsVersion,privacy_policy_version:consent.privacyVersion,legal_accepted_at:consent.acceptedAt,age_14_confirmed:true},emailRedirectTo:"balletmate://auth/callback"}});
    if(result.error)throw result.error;
-   if(result.data.session)Alert.alert("가입 완료","회원가입이 완료되었습니다.",[{text:"확인",onPress:()=>router.replace("/") }]);
-   else setSentTo(em);
+   if(result.data.session){
+    try{
+     await recordSignupConsent(supabase);
+     Alert.alert("가입 완료","회원가입이 완료되었습니다.",[{text:"확인",onPress:()=>router.replace("/") }]);
+    }catch{
+     if(result.data.user)await savePendingConsent({userId:result.data.user.id,next:"/onboarding"});
+     router.replace("/signup-consent?next=post-auth");
+    }
+   }else setSentTo(em);
   }catch(e:any){Alert.alert("회원가입 실패",getUserErrorMessage(e,"가입을 완료하지 못했습니다."));}
   finally{setBusy(false);}
  };
