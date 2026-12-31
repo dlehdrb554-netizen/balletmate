@@ -5,7 +5,9 @@
 ## 1. SQL 실행
 
 Supabase SQL Editor에서 `supabase/push_notifications_and_app_notices.sql` 전체를 실행합니다.
-이 파일은 기기 토큰, 앱 공지사항, 찜한 학원 업데이트 트리거를 생성합니다.\n\n추가로 `supabase/in_app_notifications.sql`과 `supabase/push_dispatch_queue.sql`을 순서대로 실행하세요. 전자는 개인별 알림함과 읽음 상태를, 후자는 발송 대기열·중복 방지·재시도·1분 주기 작업자를 생성합니다.
+이 파일은 기기 토큰, 앱 공지사항, 찜한 학원 업데이트 트리거를 생성합니다.
+
+추가로 `supabase/in_app_notifications.sql`과 `supabase/push_dispatch_queue.sql`을 순서대로 실행하세요. 전자는 개인별 알림함과 읽음 상태를, 후자는 발송 대기열·중복 방지·재시도·1분 주기 작업자를 생성합니다.
 
 ## 2. Edge Function 비밀키 설정
 
@@ -33,7 +35,11 @@ select vault.create_secret(
 앱은 `Constants.easConfig.projectId` 또는 `expo.extra.eas.projectId`에서 EAS Project ID를 읽어 Expo Push Token을 등록합니다.
 현재 `app.json`에 EAS Project ID가 설정되어 있습니다. 실제 EAS 프로젝트와 UUID가 일치하는지 확인하고, 알림 배지 기능을 반영하려면 새 네이티브 앱 빌드를 배포하세요.
 
-## 4. 발송 대기열\n\n`push_dispatch_queue.sql` 실행 후 `balletmate-push-queue-worker` cron 작업이 매분 대기 작업을 처리합니다. `PUSH_DISPATCH_SECRET`과 Vault의 `balletmate_push_dispatch_secret`, `balletmate_push_function_url`이 이미 설정되어 있어야 합니다. 현재 수신자 최대 2,000명 제한은 부하 검증 전까지 유지합니다.\n\n## 5. 공지사항
+## 4. 발송 대기열
+
+`push_dispatch_queue.sql` 실행 후 `balletmate-push-queue-worker` cron 작업이 매분 대기 작업을 처리합니다. `PUSH_DISPATCH_SECRET`과 Vault의 `balletmate_push_dispatch_secret`, `balletmate_push_function_url`이 이미 설정되어 있어야 합니다. 현재 수신자 최대 2,000명 제한은 부하 검증 전까지 유지합니다.
+
+## 5. 공지사항
 
 관리자 화면의 `공지사항` 탭에서 앱 공지를 등록·숨김·삭제할 수 있습니다. 새 공지를 등록하면 활성 사용자 중 공지 알림을 켠 사용자에게 푸시 발송을 요청합니다.
 
