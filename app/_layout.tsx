@@ -10,7 +10,7 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "../lib/supabase";
 import { registerPushToken } from "../lib/push-token";
-import { clearPendingConsent, hasSignupConsent, readPendingConsent } from "../lib/pending-consent";
+import { clearPendingConsent, hasSignupConsent, readPendingConsent, savePendingConsent } from "../lib/pending-consent";
 import * as Notifications from "expo-notifications";
 import { trackEvent, trackScreenView } from "../lib/analytics";
 import { FLOATING_NAV_SIDE, FLOATING_NAV_HEIGHT, floatingNavBottom } from "../lib/layout";
@@ -188,7 +188,12 @@ export default function RootLayout() {
       // 필수 동의를 마치기 전에는 알림으로 동의 화면을 벗어나지 않게 한다.
       const pending=await readPendingConsent();
       const member=pending&&supabase?(await supabase.auth.getSession()).data.session?.user:null;
-      if(!active||(member&&member.id===pending?.userId&&!hasSignupConsent(member)))return;
+      if(!active)return;
+      if(member&&member.id===pending?.userId&&supabase){
+        let consented=false;
+        try{consented=await hasSignupConsent(supabase,member.id);}catch(error){console.warn("Notification consent check failed:",error);}
+        if(!consented)return;
+      }
       try{
         if(data.studioId)router.navigate({pathname:"/",params:{studioId:String(data.studioId)}});
         else if(data.postId)router.push({pathname:"/community",params:{postId:String(data.postId)}});
@@ -213,13 +218,40 @@ export default function RootLayout() {
       const userId=session?.user?.id||null;
       if(userId===registeredUserId)return;
       registeredUserId=userId;
-      // 필수 동의 화면에서 앱이 종료됐던 회원은 다음 실행 때 동의 화면으로 되돌린다.
-      if(session&&!hasSignupConsent(session.user))void readPendingConsent().then(pending=>{if(pending?.userId===userId)router.replace("/signup-consent?next=post-auth");});
       // 인증 콜백 안에서 Supabase를 바로 호출하면 잠길 수 있어 다음 순서로 미룬다.
       if(userId)setTimeout(()=>{void registerPushToken(userId);},0);
     });
     return()=>subscription.unsubscribe();
   },[router]);
+  useEffect(()=>{
+    // 앱 재실행 시 서버 동의 이력을 확인한다. OAuth callback은 콜백 화면이 먼저 처리한다.
+    if(!supabase||pathname==="/auth/callback"||pathname==="/signup-consent")return;
+    let active=true;
+    void (async()=>{
+      try{
+        const {data,error}=await supabase.auth.getSession();
+        if(error)throw error;
+        const user=data.session?.user;
+        if(!user||!active)return;
+        let accepted=false;
+        try{accepted=await hasSignupConsent(supabase,user.id);}catch(consentError){console.warn("Startup consent verification failed:",consentError);}
+        if(!active)return;
+        if(!accepted){
+          const pending=await readPendingConsent();
+          if(!pending||pending.userId!==user.id){
+            try{await savePendingConsent({userId:user.id,next:"/"});}catch(storageError){console.warn("Pending consent persistence failed:",storageError);}
+          }
+          router.replace("/signup-consent?next=post-auth");
+        }else{
+          const pending=await readPendingConsent();
+          if(pending?.userId===user.id)await clearPendingConsent();
+        }
+      }catch(error){
+        console.warn("Startup session verification failed:",error);
+      }
+    })();
+    return()=>{active=false;};
+  },[]);
   useEffect(()=>{
     const channel=supabase?.channel("root-user-notifications").on("postgres_changes",{event:"*",schema:"public",table:"user_notifications"},()=>{
       DeviceEventEmitter.emit("balletmate:user-notifications-changed");
