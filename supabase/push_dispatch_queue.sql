@@ -38,8 +38,7 @@ alter table public.user_notifications
   add column if not exists dispatch_job_id uuid
   references public.push_dispatch_jobs(id) on delete set null;
 create unique index if not exists user_notifications_dispatch_recipient_uidx
-  on public.user_notifications(dispatch_job_id, user_id)
-  where dispatch_job_id is not null;
+  on public.user_notifications(dispatch_job_id, user_id);
 
 alter table public.push_dispatch_jobs enable row level security;
 alter table public.push_dispatch_deliveries enable row level security;
