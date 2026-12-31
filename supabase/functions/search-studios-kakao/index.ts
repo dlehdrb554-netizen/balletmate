@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { getRateLimitHashSecret, getSupabaseSecretKey } from "../_shared/api-keys.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -67,7 +68,8 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   const kakaoKey = Deno.env.get("KAKAO_REST_API_KEY");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const serviceKey = getSupabaseSecretKey();
+  const rateLimitSecret = serviceKey ? getRateLimitHashSecret(serviceKey) : null;
   if (!kakaoKey || !supabaseUrl || !serviceKey) return json({ error: "서버 검색 설정이 누락되었습니다." }, 500);
 
   let rawBody: string;
@@ -100,7 +102,7 @@ Deno.serve(async (req) => {
 
 
   try {
-    const clientHash = await hashClientAddress(clientAddress, serviceKey);
+    const clientHash = await hashClientAddress(clientAddress, rateLimitSecret!);
     const { data: limitRows, error: limitError } = await db.rpc("consume_kakao_search_rate_limit", {
       p_client_hash: clientHash,
     });
