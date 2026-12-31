@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { Platform, View, useWindowDimensions } from "react-native";
+import { AppState, Platform, View, useWindowDimensions } from "react-native";
 import mobileAds, {
   AdsConsent,
   BannerAd,
@@ -8,20 +8,23 @@ import mobileAds, {
 } from "react-native-google-mobile-ads";
 
 const AdMobReadyContext = createContext(false);
-let initializationPromise: Promise<boolean> | null = null;
+let initializationPromise: Promise<boolean | null> | null = null;
 
-async function initializeAdMob(): Promise<boolean> {
+/** true: 광고 가능, false: 동의에 따라 광고 불가, null: 네트워크 문제 등으로 확인 실패 */
+async function initializeAdMob(): Promise<boolean | null> {
   if (!initializationPromise) {
     initializationPromise = (async () => {
+      let consentFailed = false;
       try {
         await AdsConsent.gatherConsent();
       } catch {
         // UMP may fail to refresh; the SDK can still use the previous consent state.
+        consentFailed = true;
       }
 
       try {
         const { canRequestAds } = await AdsConsent.getConsentInfo();
-        if (!canRequestAds) return false;
+        if (!canRequestAds) return consentFailed ? null : false;
 
         const testDeviceId = process.env.EXPO_PUBLIC_ADMOB_TEST_DEVICE_ID;
         if (testDeviceId) {
@@ -33,9 +36,13 @@ async function initializeAdMob(): Promise<boolean> {
         await mobileAds().initialize();
         return true;
       } catch {
-        return false;
+        return null;
       }
-    })();
+    })().then((result) => {
+      // 실패한 결과는 남기지 않아 다음에 다시 확인할 수 있게 한다.
+      if (result === null) initializationPromise = null;
+      return result;
+    });
   }
 
   return initializationPromise;
@@ -54,12 +61,24 @@ export function AdMobProvider({
     if (!enabled || Platform.OS !== "android") return;
     let active = true;
 
-    void initializeAdMob().then((canLoadAds) => {
-      if (active) setReady(canLoadAds);
+    let needsRetry = false;
+    const check = () => {
+      needsRetry = false;
+      void initializeAdMob().then((canLoadAds) => {
+        if (!active) return;
+        needsRetry = canLoadAds === null;
+        setReady(canLoadAds === true);
+      });
+    };
+    check();
+    // 인터넷 없이 앱을 켰다면, 앱으로 다시 돌아올 때 한 번 더 확인한다.
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active" && needsRetry) check();
     });
 
     return () => {
       active = false;
+      subscription.remove();
     };
   }, [enabled]);
 
