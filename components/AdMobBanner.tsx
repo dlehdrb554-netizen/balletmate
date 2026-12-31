@@ -1,44 +1,81 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
-import { Platform, View, useWindowDimensions } from "react-native";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { AppState, Platform, View, useWindowDimensions } from "react-native";
 import mobileAds, {
   AdsConsent,
+  AdsConsentInfo,
+  AdsConsentPrivacyOptionsRequirementStatus,
   BannerAd,
   BannerAdSize,
   TestIds,
 } from "react-native-google-mobile-ads";
 
-const AdMobReadyContext = createContext(false);
-let initializationPromise: Promise<boolean> | null = null;
+type AdMobStatus = {
+  /** 동의를 확인하고 SDK를 초기화해 광고를 요청할 수 있는 상태 */
+  ready: boolean;
+  /** 이용자가 광고 동의를 다시 고를 수 있는 메뉴를 보여 줘야 하는 지역인지 */
+  privacyOptionsRequired: boolean;
+  /** 네트워크 문제 등으로 확인하지 못해 다시 시도할 상태 */
+  retry: boolean;
+};
 
-async function initializeAdMob(): Promise<boolean> {
-  if (!initializationPromise) {
-    initializationPromise = (async () => {
+const INITIAL_STATUS: AdMobStatus = { ready: false, privacyOptionsRequired: false, retry: false };
+const AdMobContext = createContext({
+  ...INITIAL_STATUS,
+  openPrivacyOptions: async () => {},
+});
+let sdkInitialization: Promise<unknown> | null = null;
+let statusCheck: Promise<AdMobStatus> | null = null;
+
+function initializeSdk() {
+  if (!sdkInitialization) {
+    sdkInitialization = (async () => {
+      const testDeviceId = process.env.EXPO_PUBLIC_ADMOB_TEST_DEVICE_ID;
+      if (testDeviceId) {
+        await mobileAds().setRequestConfiguration({
+          testDeviceIdentifiers: [testDeviceId],
+        });
+      }
+      await mobileAds().initialize();
+    })().catch((error) => {
+      sdkInitialization = null;
+      throw error;
+    });
+  }
+  return sdkInitialization;
+}
+
+async function applyConsent(info: AdsConsentInfo, consentFailed = false): Promise<AdMobStatus> {
+  const privacyOptionsRequired =
+    info.privacyOptionsRequirementStatus === AdsConsentPrivacyOptionsRequirementStatus.REQUIRED;
+  if (!info.canRequestAds) return { ready: false, privacyOptionsRequired, retry: consentFailed };
+  try {
+    await initializeSdk();
+    return { ready: true, privacyOptionsRequired, retry: consentFailed };
+  } catch {
+    return { ready: false, privacyOptionsRequired, retry: true };
+  }
+}
+
+function checkAdMobStatus(): Promise<AdMobStatus> {
+  if (!statusCheck) {
+    statusCheck = (async () => {
+      let consentFailed = false;
       try {
         await AdsConsent.gatherConsent();
       } catch {
         // UMP may fail to refresh; the SDK can still use the previous consent state.
+        consentFailed = true;
       }
-
       try {
-        const { canRequestAds } = await AdsConsent.getConsentInfo();
-        if (!canRequestAds) return false;
-
-        const testDeviceId = process.env.EXPO_PUBLIC_ADMOB_TEST_DEVICE_ID;
-        if (testDeviceId) {
-          await mobileAds().setRequestConfiguration({
-            testDeviceIdentifiers: [testDeviceId],
-          });
-        }
-
-        await mobileAds().initialize();
-        return true;
+        return await applyConsent(await AdsConsent.getConsentInfo(), consentFailed);
       } catch {
-        return false;
+        return { ...INITIAL_STATUS, retry: true };
       }
-    })();
+    })().finally(() => {
+      statusCheck = null;
+    });
   }
-
-  return initializationPromise;
+  return statusCheck;
 }
 
 export function AdMobProvider({
@@ -48,30 +85,50 @@ export function AdMobProvider({
   enabled: boolean;
   children: React.ReactNode;
 }) {
-  const [ready, setReady] = useState(false);
+  const [status, setStatus] = useState(INITIAL_STATUS);
 
   useEffect(() => {
     if (!enabled || Platform.OS !== "android") return;
     let active = true;
-
-    void initializeAdMob().then((canLoadAds) => {
-      if (active) setReady(canLoadAds);
+    void checkAdMobStatus().then((next) => {
+      if (active) setStatus(next);
     });
-
     return () => {
       active = false;
     };
   }, [enabled]);
 
-  return (
-    <AdMobReadyContext.Provider value={ready}>
-      {children}
-    </AdMobReadyContext.Provider>
-  );
+  // 인터넷 없이 앱을 켰다면, 앱으로 다시 돌아올 때 한 번 더 확인한다.
+  useEffect(() => {
+    if (!enabled || !status.retry) return;
+    let active = true;
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      void checkAdMobStatus().then((next) => {
+        if (active) setStatus(next);
+      });
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [enabled, status.retry]);
+
+  const openPrivacyOptions = useCallback(async () => {
+    setStatus(await applyConsent(await AdsConsent.showPrivacyOptionsForm()));
+  }, []);
+  const value = useMemo(() => ({ ...status, openPrivacyOptions }), [status, openPrivacyOptions]);
+
+  return <AdMobContext.Provider value={value}>{children}</AdMobContext.Provider>;
+}
+
+export function useAdPrivacyOptions() {
+  const { privacyOptionsRequired, openPrivacyOptions } = useContext(AdMobContext);
+  return { privacyOptionsRequired, openPrivacyOptions };
 }
 
 export function AdMobBanner({onHeightChange}:{onHeightChange?:(height:number)=>void}={}) {
-  const ready = useContext(AdMobReadyContext);
+  const { ready } = useContext(AdMobContext);
   const { width: screenWidth } = useWindowDimensions();
   const [loaded, setLoaded] = useState(false);
   if (!ready || Platform.OS !== "android") return null;

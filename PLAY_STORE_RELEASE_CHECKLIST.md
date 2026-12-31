@@ -89,6 +89,7 @@ Edge Function 배포 workflow가 `delete-account`, `privacy-policy`를 배포한
 - [x] Android Banner Ad Unit ID: `ca-app-pub-3260761655971004/7800824030`
 - [x] `react-native-google-mobile-ads@17.6.1` 설치 및 Expo config plugin 연결
 - [x] UMP 동의 확인 후에만 Mobile Ads SDK 초기화 및 광고 요청
+- [x] 광고 동의 변경 메뉴가 필요한 지역(UMP `privacyOptionsRequirementStatus`)이면 설정 화면에 "광고 개인정보 설정" 표시. 실제 표시는 AdMob의 개인정보 메시지 설정과 테스트 지역 기기로 확인 필요
 - [x] `delayAppMeasurementInit: true` 적용으로 동의 전 앱 측정 지연
 - [x] R8 최적화에서 UMP Consent SDK 클래스를 보존하는 ProGuard 규칙 추가
 - [x] 배너는 Android 지도 화면에만 표시. 학원 목록 바텀시트가 확장되면 시트 아래로 가려지며, 즐겨찾기 등 다른 화면에서는 노출하지 않음.
