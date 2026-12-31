@@ -10,6 +10,7 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "../lib/supabase";
 import { registerPushToken } from "../lib/push-token";
+import { clearPendingConsent, hasSignupConsent, readPendingConsent } from "../lib/pending-consent";
 import * as Notifications from "expo-notifications";
 import { trackEvent, trackScreenView } from "../lib/analytics";
 import { FLOATING_NAV_SIDE, FLOATING_NAV_HEIGHT, floatingNavBottom } from "../lib/layout";
@@ -22,7 +23,7 @@ Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAl
 function BottomNavigation(){
   const router=useRouter();
   const pathname=usePathname();
-  const params=useGlobalSearchParams<{view?:string;compareCount?:string}>();
+  const params=useGlobalSearchParams<{view?:string;compareCount?:string;next?:string}>();
   const insets=useSafeAreaInsets();
   const dark=useColorScheme()==="dark";
   const [compareCount,setCompareCount]=useState(0);
@@ -111,6 +112,7 @@ function BottomNavigation(){
   </View>;
   if(isMapHome&&mapSheetRaised)return null;
   if(pathname==="/community"&&communityPostOpen)return null;
+  if(pathname==="/signup-consent"&&params.next==="post-auth")return null;
   if(isMapHome)return <View pointerEvents="box-none" style={{position:"absolute",left:FLOATING_NAV_SIDE,right:FLOATING_NAV_SIDE,bottom}}>{pill}</View>;
   return <View style={{backgroundColor:dark?"#101010":palette.bg,paddingHorizontal:FLOATING_NAV_SIDE,paddingTop:8,paddingBottom:bottom}}>{pill}</View>;
 }
@@ -183,7 +185,8 @@ export default function RootLayout() {
       }catch(error){
         console.warn("Notification read-state update failed:",error);
       }
-      if(!active)return;
+      // 필수 동의를 마치기 전에는 알림으로 동의 화면을 벗어나지 않게 한다.
+      if(await readPendingConsent()||!active)return;
       try{
         if(data.studioId)router.navigate({pathname:"/",params:{studioId:String(data.studioId)}});
         else if(data.postId)router.push({pathname:"/community",params:{postId:String(data.postId)}});
@@ -203,15 +206,18 @@ export default function RootLayout() {
     // 로그아웃할 때 토큰을 지우므로, 다시 로그인하면 마이페이지를 열지 않아도 이 기기를 등록한다.
     if(!supabase)return;
     let registeredUserId:string|null=null;
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
+      if(event==="SIGNED_OUT")void clearPendingConsent();
       const userId=session?.user?.id||null;
       if(userId===registeredUserId)return;
       registeredUserId=userId;
+      // 필수 동의 화면에서 앱이 종료됐던 회원은 다음 실행 때 동의 화면으로 되돌린다.
+      if(session&&!hasSignupConsent(session.user))void readPendingConsent().then(pending=>{if(pending?.userId===userId)router.replace("/signup-consent?next=post-auth");});
       // 인증 콜백 안에서 Supabase를 바로 호출하면 잠길 수 있어 다음 순서로 미룬다.
       if(userId)setTimeout(()=>{void registerPushToken(userId);},0);
     });
     return()=>subscription.unsubscribe();
-  },[]);
+  },[router]);
   useEffect(()=>{
     const channel=supabase?.channel("root-user-notifications").on("postgres_changes",{event:"*",schema:"public",table:"user_notifications"},()=>{
       DeviceEventEmitter.emit("balletmate:user-notifications-changed");

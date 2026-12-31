@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../lib/supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { palette } from "../../lib/tokens";
+import { hasSignupConsent, savePendingConsent } from "../../lib/pending-consent";
 
 export default function AuthCallback(){
  const isDark=useColorScheme()==="dark";
@@ -28,34 +29,37 @@ export default function AuthCallback(){
    if(!code)return;
    handled.current=true;
    if(!supabase){setFailed(true);setMessage("Supabase 설정을 확인할 수 없습니다.");return;}
-   const {error}=await supabase.auth.exchangeCodeForSession(code);
-   if(!active)return;
+   const {data:{user},error}=await supabase.auth.exchangeCodeForSession(code);
+   const missingConsent=!!user&&!hasSignupConsent(user);
+   // 처리 중에 다른 화면으로 나가도 동의가 필요한 회원은 끝까지 확인해 동의 화면으로 보낸다.
+   if(!active&&!missingConsent)return;
    if(error){setFailed(true);setMessage("로그인 인증을 완료하지 못했습니다. 다시 로그인해 주세요.");}
    else {
-     const {data:{user}}=await supabase.auth.getUser();
      if(user){
       const [profile,admin]=await Promise.all([
        supabase.from("user_profiles").select("username,display_name").eq("user_id",user.id).maybeSingle(),
        supabase.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle()
       ]);
-      if(admin.error){setFailed(true);setMessage("계정 정보를 확인하지 못했습니다. 다시 로그인해 주세요.");return;}
+      // 관리자 여부를 확인하지 못해도 동의 기록이 없으면 동의 화면으로 보낸다.
+      if(admin.error&&!missingConsent){setFailed(true);setMessage("계정 정보를 확인하지 못했습니다. 다시 로그인해 주세요.");return;}
       const isAdmin=!!admin.data?.user_id;
       const hasCompletedProfile=!!String(profile.data?.display_name||"").trim();
-      const hasConsent=!!(user.user_metadata?.legal_terms_version&&user.user_metadata?.privacy_policy_version&&user.user_metadata?.legal_accepted_at&&user.user_metadata?.age_14_confirmed===true);
-      if(!isAdmin&&!hasCompletedProfile&&!hasConsent)setNextRoute("/signup-consent?next=post-auth");
-      else if(!isAdmin&&!hasCompletedProfile)setNextRoute("/onboarding");
+      let next="/";
+      if(!isAdmin&&!hasCompletedProfile)next="/onboarding";
       else{
        const destination=await AsyncStorage.getItem("balletmate.auth.returnTo");
        const returnPath=await AsyncStorage.getItem("balletmate.auth.returnToPath");
-       if(destination==="mypage")setNextRoute("/mypage");
-       else if(destination==="mypage-settings")setNextRoute("/mypage?open=settings");
+       if(destination==="mypage")next="/mypage";
+       else if(destination==="mypage-settings")next="/mypage?open=settings";
        else if(destination==="studio-manager"){
         const studioId=await AsyncStorage.getItem("balletmate.auth.returnToStudioId");
         const studioName=await AsyncStorage.getItem("balletmate.auth.returnToStudioName");
-        if(studioId)setNextRoute("/studio-manager?studioId="+encodeURIComponent(studioId)+"&studioName="+encodeURIComponent(studioName||"선택한 학원"));
-       }else if(returnPath&&returnPath.startsWith("/")&&!returnPath.startsWith("//")&&!returnPath.startsWith("/auth/"))setNextRoute(returnPath);
+        if(studioId)next="/studio-manager?studioId="+encodeURIComponent(studioId)+"&studioName="+encodeURIComponent(studioName||"선택한 학원");
+       }else if(returnPath&&returnPath.startsWith("/")&&!returnPath.startsWith("//")&&!returnPath.startsWith("/auth/"))next=returnPath;
       }
       await AsyncStorage.multiRemove(["balletmate.auth.returnTo","balletmate.auth.returnToPath","balletmate.auth.returnToStudioId","balletmate.auth.returnToStudioName"]);
+      if(missingConsent&&!isAdmin){await savePendingConsent({userId:user.id,next});router.replace("/signup-consent?next=post-auth");return;}
+      setNextRoute(next);
      }
      setMessage("로그인이 완료되었습니다.");
     }
