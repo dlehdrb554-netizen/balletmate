@@ -14,8 +14,11 @@ export type ClassSearchFilters = {
 const CACHE_MS = 2 * 60_000;
 const NAME_REQUEST_WINDOW_MS = 60_000;
 const MAX_NAME_REQUESTS_PER_WINDOW = 20;
+const MAX_NAME_CACHE_ENTRIES = 100;
+const CLASS_ROWS_PAGE_SIZE = 1000;
 let classRowsCache: { savedAt: number; rows: any[] } | null = null;
-let classRowsInFlight: Promise<any[]> | null = null;
+let classRowsInFlight: { promise: Promise<any[]>; invalidated: boolean } | null = null;
+let nameCacheEpoch = 0;
 let nameRequestTimes: number[] = [];
 const nameCache = new Map<string, { savedAt: number; studioIds: string[] }>();
 const nameInFlight = new Map<string, Promise<string[]>>();
@@ -24,6 +27,8 @@ export async function searchStudioIdsByClassName(query: string): Promise<string[
   if (!supabase) return [];
   const normalized = toSearchLowerCase(query.trim());
   if (normalized.length < 2) return [];
+  const now = Date.now();
+  for (const [key, value] of nameCache) if (now - value.savedAt >= CACHE_MS) nameCache.delete(key);
   const cached = nameCache.get(normalized);
   if (cached && Date.now() - cached.savedAt < CACHE_MS) {
     console.info("[BalletmateSearchTrace]",{stage:"class-title-cache-hit",studios:cached.studioIds.length,queryLength:normalized.length});
@@ -41,6 +46,7 @@ export async function searchStudioIdsByClassName(query: string): Promise<string[
     throw new Error("수업명 검색 한도에 도달했습니다. 잠시 후 다시 이용해 주세요.");
   }
   nameRequestTimes.push(requestedAt);
+  const requestEpoch = nameCacheEpoch;
   const request = (async () => {
     const startedAt=Date.now();
     console.info("[BalletmatePerf]",{stage:"class-title-query-start",queryLength:query.trim().length});
@@ -59,7 +65,13 @@ export async function searchStudioIdsByClassName(query: string): Promise<string[
       .filter((row: any) => toSearchLowerCase(String(row.title || "")).includes(normalized))
       .map((row: any) => row.studio_id)
       .filter((id: any): id is string => typeof id === "string"))];
-    nameCache.set(normalized, { savedAt: Date.now(), studioIds });
+    if (requestEpoch === nameCacheEpoch) {
+      if (!nameCache.has(normalized) && nameCache.size >= MAX_NAME_CACHE_ENTRIES) {
+        const oldestKey = nameCache.keys().next().value;
+        if (oldestKey) nameCache.delete(oldestKey);
+      }
+      nameCache.set(normalized, { savedAt: Date.now(), studioIds });
+    }
     console.info("[BalletmateSearchTrace]",{stage:"class-title-query-complete",rows:data?.length??0,studios:studioIds.length,queryElapsedMs:Date.now()-startedAt,filterElapsedMs:Date.now()-filterStartedAt});
     return studioIds;
   })().catch((error) => {
@@ -83,25 +95,44 @@ function matchesTime(value: string, period: "오전" | "오후") {
   return hour >= 12;
 }
 
-/** Every filter combination reads the same rows, so they share one download. */
+/** Invalidate shared filter and keyword caches after an owner changes class data. */
+export function invalidateClassSearchCache() {
+  classRowsCache = null;
+  const pending = classRowsInFlight;
+  if (pending) pending.invalidated = true;
+  classRowsInFlight = null;
+  nameCacheEpoch += 1;
+  nameCache.clear();
+}
+
+/** Every filter combination shares a complete, paginated class snapshot. */
 async function loadClassRows(): Promise<any[]> {
   if (!supabase) return [];
   if (classRowsCache && Date.now() - classRowsCache.savedAt < CACHE_MS) return classRowsCache.rows;
-  if (classRowsInFlight) return classRowsInFlight;
+  if (classRowsInFlight) return classRowsInFlight.promise;
+  const client = supabase;
+  const requestState = { invalidated: false, promise: Promise.resolve([] as any[]) };
   const request = (async () => {
-    const { data, error } = await supabase
-      .from("classes")
-      .select("studio_id,audience,level,class_type,duration_minutes,class_sessions(weekday,start_time)")
-      .eq("is_active", true)
-      .limit(1000);
-    if (error) throw error;
-    const rows = data || [];
+    const rows: any[] = [];
+    for (let offset = 0; ; offset += CLASS_ROWS_PAGE_SIZE) {
+      const { data, error } = await client
+        .from("classes")
+        .select("studio_id,audience,level,class_type,duration_minutes,class_sessions(weekday,start_time)")
+        .eq("is_active", true)
+        .range(offset, offset + CLASS_ROWS_PAGE_SIZE - 1);
+      if (error) throw error;
+      const page = data || [];
+      rows.push(...page);
+      if (page.length < CLASS_ROWS_PAGE_SIZE) break;
+    }
+    if (requestState.invalidated) return loadClassRows();
     classRowsCache = { savedAt: Date.now(), rows };
     return rows;
   })().finally(() => {
-    classRowsInFlight = null;
+    if (classRowsInFlight === requestState) classRowsInFlight = null;
   });
-  classRowsInFlight = request;
+  requestState.promise = request;
+  classRowsInFlight = requestState;
   return request;
 }
 
