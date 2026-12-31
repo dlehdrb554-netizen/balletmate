@@ -78,6 +78,9 @@ jobs:
           fi
           npx eas-cli@latest env:pull --environment preview
 
+      - name: Force test ads for internal standalone APK
+        run: echo "EXPO_PUBLIC_ADMOB_TEST_MODE=true" >> "$GITHUB_ENV"
+
       - name: Diagnose Expo Android autolinking publication metadata
         run: |
           npx expo-modules-autolinking resolve --platform android --json > autolinking-android.json
@@ -86,6 +89,7 @@ jobs:
       - name: Generate Android native project
         env:
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
         run: npx expo prebuild --platform android --non-interactive
 
