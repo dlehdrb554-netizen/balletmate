@@ -363,7 +363,7 @@ export default function Admin() {
   const logout=async()=>{await removePushTokenBeforeLogout();await supabase?.auth.signOut();setSession(null);setAuthorized(false);};
   const startEdit=(r:StudioRow)=>{
     editingCoordinatesRef.current={id:r.id,latitude:Number(r.latitude),longitude:Number(r.longitude),sourceName:r.source_name||null};
-    setEditing(r.id);setForm({name:r.name,latitude:String(r.latitude),longitude:String(r.longitude),district:r.district||"",address:r.address||"",phone:r.phone||"",website_url:r.website_url||"",source_url:r.source_url||"",source_name:r.source_name||"",verified_at:r.verified_at?r.verified_at.slice(0,10):"",adult_classes:r.adult_classes,kids_classes:r.kids_classes,is_active:r.is_active});
+    setRegistrationDraftId(null);setEditing(r.id);setForm({name:r.name,latitude:String(r.latitude),longitude:String(r.longitude),district:r.district||"",address:r.address||"",phone:r.phone||"",website_url:r.website_url||"",source_url:r.source_url||"",source_name:r.source_name||"",verified_at:r.verified_at?r.verified_at.slice(0,10):"",adult_classes:r.adult_classes,kids_classes:r.kids_classes,is_active:r.is_active});
   };
   useEffect(()=>{
     if(!editing||adminTab!=="studios")return;
@@ -408,12 +408,6 @@ export default function Admin() {
     if(!supabase)return;
     if(!form.name.trim()||!form.latitude.trim()||!form.longitude.trim()){Alert.alert("필수 정보","학원명과 위도/경도를 확인하세요.");return;}
     if(!editing&&!form.source_name.includes("주소기반산업지원서비스")){Alert.alert("좌표 출처 확인","신규 학원 좌표는 주소기반산업지원서비스 공공 주소 데이터에서 계산한 값만 등록할 수 있습니다. 정보 출처명에 '주소기반산업지원서비스'를 입력하세요.");return;}
-    if(registrationDraftId){
-      // 서버의 제보 연결 조건과 같다. 저장한 뒤에 연결이 실패해 학원만 남지 않도록 먼저 확인한다.
-      const report=registrationReportRows.find((row:any)=>String(row.id)===registrationDraftId);
-      if(report&&form.name.trim()!==report.academy_name){Alert.alert("학원명 확인","제보된 학원명("+report.academy_name+") 그대로 등록해야 제보와 연결됩니다. 이름은 등록한 뒤 수정하세요.");return;}
-      if(form.source_url.trim()){Alert.alert("출처 주소 확인","제보로 등록할 때는 출처 URL을 비워 두세요. 등록한 뒤 추가할 수 있습니다.");return;}
-    }
     if(!isValidStudioHomepageUrl(form.website_url)){Alert.alert("대표 홈페이지 주소","HTTPS 주소를 입력하세요. 일반 홈페이지, 네이버 블로그, 인스타그램만 등록할 수 있으며 공식 등록정보 및 카카오 장소 주소는 대표 홈페이지로 사용할 수 없습니다.");return;}
     if(form.source_url.trim()&&!/^https?:\/\//i.test(form.source_url.trim())){Alert.alert("출처 주소","출처 URL은 http:// 또는 https:// 주소로 입력하세요.");return;}
     const verifiedAt=form.verified_at.trim()?new Date(form.verified_at.trim()):null;
@@ -428,13 +422,22 @@ export default function Admin() {
     const keepsPublicCoordinateSource=!!existingStudio?.sourceName?.includes("주소기반산업지원서비스");
     const sourceName=editing&&keepsPublicCoordinateSource&&!enteredSourceName.includes("주소기반산업지원서비스")
       ?[enteredSourceName,"주소기반산업지원서비스"].filter(Boolean).join(" · ")
-      :registrationDraftId&&!enteredSourceName.includes("사용자 직접 제보")
+      :!editing&&registrationDraftId&&!enteredSourceName.includes("사용자 직접 제보")
         ?"사용자 직접 제보 · "+enteredSourceName
         :enteredSourceName;
     const payload={name:form.name.trim(),latitude:lat,longitude:lng,district:form.district.trim()||null,address:form.address.trim()||null,phone:form.phone.trim()||null,website_url:form.website_url.trim()||null,source_url:form.source_url.trim()||null,source_name:sourceName||null,verified_at:verifiedAt?verifiedAt.toISOString():null,adult_classes:form.adult_classes,kids_classes:form.kids_classes,is_active:form.is_active,updated_at:new Date().toISOString()};
-    setBusy(true);
     const completedReportId=reportEditingId;
-    const completedRegistrationDraftId=registrationDraftId;
+    const completedRegistrationDraftId=editing?null:registrationDraftId;
+    setBusy(true);
+    if(completedRegistrationDraftId){
+      // 저장한 뒤 제보 연결이 거부돼 학원만 남지 않도록, 서버의 연결 조건을 최신 제보로 먼저 확인한다.
+      const {data:report,error:reportError}=await supabase.from("studio_registration_reports").select("academy_name,status,created_studio_id").eq("id",completedRegistrationDraftId).maybeSingle();
+      const problem=reportError?getUserErrorMessage(reportError)
+        :!report||!["pending","in_review"].includes(report.status)||report.created_studio_id?"이미 처리되었거나 찾을 수 없는 제보입니다. 제보 목록을 새로고침해 주세요."
+        :payload.name!==report.academy_name?"제보된 학원명("+report.academy_name+") 그대로 등록해야 제보와 연결됩니다. 이름은 등록한 뒤 수정하세요."
+        :payload.source_url?"제보로 등록할 때는 출처 URL을 비워 두세요. 등록한 뒤 추가할 수 있습니다.":null;
+      if(problem){setBusy(false);Alert.alert("제보 확인",problem);return;}
+    }
     const q:any=editing?supabase.from("studios").update(payload).eq("id",editing):supabase.from("studios").insert(payload).select("id").single();
     const {data:savedRow,error}=await q;
     if(error)Alert.alert("저장 실패",getUserErrorMessage(error));
