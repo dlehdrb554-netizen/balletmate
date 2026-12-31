@@ -1,10 +1,13 @@
-import React,{useMemo,useRef,useState} from "react";
-import {Alert,Modal,Pressable,ScrollView,StyleSheet,Text,View,useColorScheme} from "react-native";
+import React,{useCallback,useMemo,useRef,useState} from "react";
+import {Alert,BackHandler,Modal,Pressable,ScrollView,StyleSheet,Text,View,useColorScheme} from "react-native";
 import {SafeAreaView} from "react-native-safe-area-context";
 import {WebView} from "react-native-webview";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {supabase} from "../lib/supabase";
-import {useLocalSearchParams,useRouter} from "expo-router";
+import {removePushTokenBeforeLogout} from "../lib/push-token";
+import {clearPendingConsent,readPendingConsent} from "../lib/pending-consent";
+import {getUserErrorMessage} from "../lib/error-utils";
+import {Stack,useFocusEffect,useLocalSearchParams,useRouter} from "expo-router";
 import {TERMS_SECTIONS} from "./terms";
 import { palette } from "../lib/tokens";
 import { Ionicons } from "@expo/vector-icons";
@@ -36,20 +39,44 @@ export default function SignupConsent(){
  const openDoc=(doc:"terms"|"privacy")=>{setDocReachedEnd(false);setActiveDoc(doc);};
  const closeDoc=()=>{if(!docReachedEnd)return;if(activeDoc==="terms"){setTermsRead(true);setTermsAgreed(true);}if(activeDoc==="privacy"){setPrivacyRead(true);setPrivacyAgreed(true);}setActiveDoc(null);};
  const ready=termsRead&&privacyRead&&termsAgreed&&privacyAgreed&&ageAgreed;
+ const postAuth=params.next==="post-auth";
+ // 동의 저장과 나가기가 겹치거나 두 번 실행되지 않게 한다. 성공하면 화면을 떠나므로 실패했을 때만 푼다.
+ const busy=useRef(false);
+ // 소셜 로그인 뒤에는 이미 세션이 있으므로, 동의하지 않고 나가면 로그아웃한다.
+ const leavePostAuth=useCallback(async()=>{
+  if(busy.current)return;
+  busy.current=true;
+  try{
+   await removePushTokenBeforeLogout();
+   const {error}=await supabase!.auth.signOut({scope:"local"});
+   // 오프라인이면 오류가 나도 이 기기의 세션은 지워지므로, 세션이 남았을 때만 실패로 본다.
+   if(error&&(await supabase!.auth.getSession()).data.session)throw error;
+   await clearPendingConsent();
+   router.replace("/account");
+  }catch(error:any){busy.current=false;Alert.alert("로그아웃 실패",getUserErrorMessage(error));}
+ },[router]);
+ useFocusEffect(useCallback(()=>{
+  if(!postAuth)return;
+  const subscription=BackHandler.addEventListener("hardwareBackPress",()=>{void leavePostAuth();return true;});
+  return()=>subscription.remove();
+ },[postAuth,leavePostAuth]));
  const continueSignup=async()=>{
-  if(!ready)return;
+  if(!ready||busy.current)return;
+  busy.current=true;
   const acceptedAt=new Date().toISOString();
   try{
    await AsyncStorage.setItem(SIGNUP_CONSENT_STORAGE_KEY,JSON.stringify({termsVersion:TERMS_VERSION,privacyVersion:PRIVACY_VERSION,acceptedAt,age14Confirmed:true}));
-   if(params.next==="post-auth"){
+   if(postAuth){
     if(!supabase)throw new Error("로그인 정보를 확인할 수 없습니다.");
-    const {error}=await supabase.auth.updateUser({data:{legal_terms_version:TERMS_VERSION,privacy_policy_version:PRIVACY_VERSION,legal_accepted_at:acceptedAt,age_14_confirmed:true}});
+    const {data,error}=await supabase.auth.updateUser({data:{legal_terms_version:TERMS_VERSION,privacy_policy_version:PRIVACY_VERSION,legal_accepted_at:acceptedAt,age_14_confirmed:true}});
     if(error)throw error;
-    router.replace("/onboarding");
+    const pending=await readPendingConsent();
+    await clearPendingConsent();
+    router.replace((pending&&pending.userId===data.user?.id?pending.next:"/onboarding") as any);
    }else if(params.next==="email")router.replace("/signup");
    else if(params.next==="google"||params.next==="kakao")router.replace({pathname:"/account",params:{consentProvider:params.next}});
    else router.replace("/account");
-  }catch{Alert.alert("저장 실패","동의 정보를 저장하지 못했습니다. 다시 시도해 주세요.");}
+  }catch{busy.current=false;Alert.alert("저장 실패","동의 정보를 저장하지 못했습니다. 다시 시도해 주세요.");}
  };
  // 가입 전 필수 동의 (Figma "계정 — 로그인 · 회원가입 · 회원 정보 등록" ②③, node 179:3168)
  const checkBox=(checked:boolean)=><View style={[s.checkButton,checked&&s.checked]}>{checked&&<Ionicons name="checkmark" size={16} color="#FFFFFF"/>}</View>;
@@ -63,7 +90,8 @@ export default function SignupConsent(){
   </Pressable>
  );
  return <SafeAreaView style={s.safe} edges={["top","bottom"]}>
-  <ScreenHeader title="회원가입" onBack={()=>router.back()}/>
+  {postAuth&&<Stack.Screen options={{gestureEnabled:false}}/>}
+  <ScreenHeader title="회원가입" onBack={()=>{if(postAuth)void leavePostAuth();else router.back();}}/>
   <ScrollView contentContainerStyle={s.body}>
    <Text style={s.title}>가입 전 필수 동의</Text>
    <Text style={s.subtitle}>발레메이트 가입을 위해 아래 내용을 확인해 주세요.</Text>

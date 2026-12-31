@@ -51,7 +51,8 @@ export default function Account(){
   return()=>subscription.unsubscribe();
  },[]);
 
- useEffect(()=>{if(session&&routeParams.returnTo){if(routeParams.returnTo==="studio-manager"&&routeParams.studioId){router.replace({pathname:"/studio-manager",params:{studioId:routeParams.studioId,studioName:routeParams.studioName||"선택한 학원"}});return;}router.replace(routeParams.returnTo==="mypage-settings"?"/mypage?open=settings":"/mypage");}},[session,routeParams.returnTo,routeParams.studioId,routeParams.studioName,router]);
+ // 이 화면 위에 필수 동의 화면이 떠 있으면 세션이 갱신돼도 이동하지 않는다.
+ useEffect(()=>{if(session&&routeParams.returnTo&&pathname!=="/signup-consent"){if(routeParams.returnTo==="studio-manager"&&routeParams.studioId){router.replace({pathname:"/studio-manager",params:{studioId:routeParams.studioId,studioName:routeParams.studioName||"선택한 학원"}});return;}router.replace(routeParams.returnTo==="mypage-settings"?"/mypage?open=settings":"/mypage");}},[session,routeParams.returnTo,routeParams.studioId,routeParams.studioName,router]);
 
  useEffect(()=>{
   let active=true;

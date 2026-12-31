@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState, useMemo} from "react";
+import React, {useCallback, useEffect, useRef, useState, useMemo} from "react";
 import { getUserErrorMessage } from "../lib/error-utils";
 import {themeStyles } from "../lib/theme";
 import { ActivityIndicator, Alert, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme} from "react-native";
@@ -89,30 +89,39 @@ export default function StudioManager(){
  const activeGalleryCount=galleryImages.filter(x=>x.is_active).length;
  const representativeImageUrl=useMemo(()=>{if(!supabase||!representativeImagePath)return null;const bucket=representativeImagePath.includes("/gallery/")?"studio-public-materials":"studio-representative-images";return supabase.storage.from(bucket).getPublicUrl(representativeImagePath).data.publicUrl;},[representativeImagePath]);
 
+ const loadRequestId=useRef(0);
+ const loadedUserId=useRef<string|null|undefined>(undefined);
  const load=useCallback(async()=>{
   if(!supabase){setLoading(false);return;}
+  const requestId=++loadRequestId.current;
   setLoading(true);
   try{
   const {data:auth}=await supabase.auth.getSession();
+  if(requestId!==loadRequestId.current)return;
   const current=auth.session;
+  loadedUserId.current=current?.user.id||null;
   setSession(current);
   if(!current){setOwner(false);setIsAdmin(false);setApplication(null);setOwnedStudios([]);setLoading(false);return;}
   const {data:adminData,error:adminError}=await supabase.rpc("is_balletmate_admin");
+  if(requestId!==loadRequestId.current)return;
   const admin= !adminError && adminData===true;
   setIsAdmin(admin);
   if(!studioId){
    if(admin){
     const {data:allStudios,error:allStudiosError}=await supabase.from("studios").select("id,name,district,address").order("name");
+    if(requestId!==loadRequestId.current)return;
     if(allStudiosError){setOwnedStudios([]);Alert.alert("전체 학원 조회 실패",getUserErrorMessage(allStudiosError));}
     else setOwnedStudios(allStudios||[]);
     setOwner(true);
     setLoading(false);return;
    }
    const {data:ownerRows,error:ownerListError}=await supabase.from("studio_owners").select("studio_id").eq("user_id",current.user.id);
+   if(requestId!==loadRequestId.current)return;
    if(ownerListError){setOwnedStudios([]);Alert.alert("관리 학원 조회 실패",getUserErrorMessage(ownerListError));}
    else if(ownerRows?.length){
     const ids=ownerRows.map((row:any)=>row.studio_id);
     const {data:studios,error:studioListError}=await supabase.from("studios").select("id,name,district,address").in("id",ids);
+    if(requestId!==loadRequestId.current)return;
     if(studioListError){setOwnedStudios([]);Alert.alert("학원 정보 조회 실패",getUserErrorMessage(studioListError));}
     else setOwnedStudios(studios||[]);
    }else setOwnedStudios([]);
@@ -128,6 +137,7 @@ export default function StudioManager(){
    const fallback=await supabase.from("studios").select("name,district,address,phone,website_url,description,representative_image_path,coupon_available").eq("id",studioId).maybeSingle();
    studioData=fallback.data;
   }
+  if(requestId!==loadRequestId.current)return;
   setOwner(admin||!!ownerResult.data);
   setApplication(admin?null:appResult.data||null);
   if(appResult.data){setBlogUrl(appResult.data.verification_url||"");setBlogVerificationCode(appResult.data.verification_code||"");setVerificationMethod(appResult.data.verification_method||"phone");}
@@ -142,6 +152,7 @@ export default function StudioManager(){
     ,supabase.from("coupons").select("id,title,description,discount_text,is_active,starts_at,ends_at").eq("studio_id",studioId).order("created_at",{ascending:false}).limit(30),
     supabase.from("studio_gallery_images").select("id,image_path,is_active,created_at").eq("studio_id",studioId).order("created_at",{ascending:false}).limit(60)
    ]);
+   if(requestId!==loadRequestId.current)return;
    setMaterials([...(scheduleResult.data||[]).map(x=>({...x,kind:"schedule"})),...(priceResult.data||[]).map(x=>({...x,kind:"price"}))]);
    setNotices(noticeResult.data||[]);setEditHistory(historyResult.error?[]:(historyResult.data||[]));
    setOwnerClasses(classResult.data||[]);setOwnerCoupons(couponResult.data||[]);setGalleryImages(galleryResult.error?[]:(galleryResult.data||[]));
@@ -149,13 +160,37 @@ export default function StudioManager(){
   }catch(error){
    console.warn("Studio manager load failed:",error);
   }finally{
-   setLoading(false);
+   if(requestId===loadRequestId.current)setLoading(false);
   }
  },[studioId]);
 
- useEffect(()=>{void load();if(!supabase)return;const {data:{subscription}}=supabase.auth.onAuthStateChange(()=>{setTimeout(()=>{void load();},0);});return()=>subscription.unsubscribe();},[load]);
+ useEffect(()=>{void load();if(!supabase)return;const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nextSession)=>{if((nextSession?.user?.id||null)===loadedUserId.current)return;setTimeout(()=>{void load();},0);});return()=>subscription.unsubscribe();},[load]);
  useEffect(()=>{if(!studioId&&ownedStudios.length===1&&!loading){const studio=ownedStudios[0];router.replace({pathname:"/studio-manager",params:{studioId:studio.id,studioName:studio.name}});}},[studioId,ownedStudios,loading,router]);
- useEffect(()=>{if(!session||owner)return;const timer=setInterval(()=>{void load();},15000);return()=>clearInterval(timer);},[session,owner,load]);
+ // 심사 결과만 조용히 확인한다. 작성 중인 신청서는 건드리지 않고, 권한이 생겼을 때만 전체를 다시 불러온다.
+ const userId=session?.user?.id;
+ const hasOwnedStudios=ownedStudios.length>0;
+ useEffect(()=>{
+  if(!supabase||!userId||owner||loading||(!studioId&&hasOwnedStudios))return;
+  const client=supabase;
+  let active=true,busy=false;
+  const checkStatus=async()=>{
+   if(busy)return;
+   busy=true;
+   try{
+    const ownerQuery=client.from("studio_owners").select("studio_id").eq("user_id",userId);
+    const [ownerResult,appResult]=await Promise.all([
+     (studioId?ownerQuery.eq("studio_id",studioId):ownerQuery).limit(1),
+     studioId?client.from("studio_owner_applications").select("id,status,auto_match_status,auto_match_details,review_note,created_at,verification_url,verification_code,verification_method").eq("studio_id",studioId).eq("user_id",userId).order("created_at",{ascending:false}).limit(1).maybeSingle():null
+    ]);
+    if(!active)return;
+    if(ownerResult.data?.length){void load();return;}
+    // '다시 신청하기'로 새 신청서를 연 뒤에는 이전 반려 결과로 되돌리지 않는다.
+    if(appResult&&!appResult.error)setApplication((current:any)=>!current&&appResult.data?.status==="rejected"?current:appResult.data);
+   }catch{}finally{busy=false;}
+  };
+  const timer=setInterval(()=>{void checkStatus();},15000);
+  return()=>{active=false;clearInterval(timer);};
+ },[userId,owner,loading,studioId,hasOwnedStudios,load]);
 
  const searchStudiosForApplication=async()=>{
   const query=studioSearch.trim();
