@@ -13,6 +13,9 @@
     "preview": {
       "distribution": "internal",
       "environment": "preview",
+      "env": {
+        "EXPO_PUBLIC_ADMOB_TEST_MODE": "false"
+      },
       "android": {
         "buildType": "apk"
       },
@@ -23,7 +26,7 @@
       "environment": "production",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_ADMOB_TEST_MODE": "true"
+        "EXPO_PUBLIC_ADMOB_TEST_MODE": "false"
       },
       "android": {
         "buildType": "app-bundle"
