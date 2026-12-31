@@ -14,6 +14,7 @@ import * as ImageManipulator from "expo-image-manipulator";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
+import { requestPhotoLibraryAccess } from "../lib/photo-permission";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {runOnJS,useAnimatedStyle,useSharedValue,withSpring} from "react-native-reanimated";
 import { palette } from "../lib/tokens";
@@ -359,13 +360,13 @@ export default function Community(){
   }finally{likeRequests.current.delete(post.id);}
  };
  const pickEditCommentPhoto=async()=>{
-  const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();
+  const permission=await requestPhotoLibraryAccess();
   if(!permission.granted){Alert.alert("사진 접근 권한","댓글 사진을 수정하려면 사진 접근 권한이 필요합니다.");return;}
   const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:["images"],quality:0.85});
   if(!result.canceled&&result.assets?.[0]){setEditCommentPhoto(result.assets[0]);setEditCommentPhotoUri(result.assets[0].uri);}
  };
  const pickCommentPhoto=async()=>{
-  const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();
+  const permission=await requestPhotoLibraryAccess();
   if(!permission.granted){Alert.alert("사진 접근 권한","댓글 사진을 첨부하려면 사진 접근 권한이 필요합니다.");return;}
   const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:["images"],quality:0.85});
   if(!result.canceled&&result.assets?.[0])setCommentPhoto(result.assets[0]);
@@ -421,10 +422,9 @@ export default function Community(){
     const permission=await ImagePicker.requestCameraPermissionsAsync();
     if(!permission.granted){Alert.alert("카메라 권한 필요","사진을 촬영하려면 카메라 접근을 허용해 주세요.",[{text:"취소",style:"cancel"},{text:"설정 열기",onPress:()=>Linking.openSettings()}]);return;}
    }else{
-    const current=await ImagePicker.getMediaLibraryPermissionsAsync();
-    const permission=current.granted?current:await ImagePicker.requestMediaLibraryPermissionsAsync();
+    const permission=await requestPhotoLibraryAccess();
     if(!permission.granted){Alert.alert("사진 접근 권한 필요","게시글에 첨부할 사진을 선택하려면 사진 보관함 접근을 허용해 주세요.",[{text:"취소",style:"cancel"},{text:"설정 열기",onPress:()=>Linking.openSettings()}]);return;}
-    setLimitedPhotoAccess(permission.accessPrivileges==="limited");
+    setLimitedPhotoAccess(permission.limited);
    }
    const result=source==="camera"?await ImagePicker.launchCameraAsync({mediaTypes:["images"],quality:0.85}):await ImagePicker.launchImageLibraryAsync({mediaTypes:["images"],allowsMultipleSelection:true,selectionLimit:4-selectedPhotos.length,quality:0.85});
    if(result.canceled||!result.assets.length)return;
@@ -641,8 +641,7 @@ export default function Community(){
  };
  const pickEditPostPhotos=async(replaceIndex?:number)=>{
   try{
-   const current=await ImagePicker.getMediaLibraryPermissionsAsync();
-   const permission=current.granted?current:await ImagePicker.requestMediaLibraryPermissionsAsync();
+   const permission=await requestPhotoLibraryAccess();
    if(!permission.granted){Alert.alert("사진 접근 권한","게시글 사진을 수정하려면 사진 접근 권한이 필요합니다.",[{text:"취소",style:"cancel"},{text:"설정 열기",onPress:()=>Linking.openSettings()}]);return;}
    const remaining=replaceIndex===undefined?4-editPostPhotos.length:1;
    if(remaining<=0){Alert.alert("사진 첨부","게시글 사진은 최대 4장까지 등록할 수 있습니다.");return;}

@@ -139,7 +139,8 @@ begin
     join public.studio_registration_reports r on r.id = p_report_id
     where s.id = p_studio_id
       and s.name = r.academy_name
-      and s.source_name = '사용자 직접 제보'
+      -- 좌표 출처 제약 때문에 학원 출처에는 주소기반산업지원서비스 표기도 함께 들어간다.
+      and s.source_name like '%사용자 직접 제보%'
       and coalesce(s.source_url, '') = ''
       and r.status in ('pending','in_review')
       and r.created_studio_id is null

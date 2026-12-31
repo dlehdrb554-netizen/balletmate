@@ -323,12 +323,12 @@ export default function Admin() {
     setApprovedOwnersBusy(false);
   },[authorized]);
   useEffect(()=>{if(authorized&&adminTab==="approvedOwners")void loadApprovedOwners();},[authorized,adminTab,loadApprovedOwners]);
-  const revokeApprovedOwner=(item:any)=>Alert.alert("학원 관리자 권한 해제",String(item.studio?.name||"이 학원")+"의 관리자 권한을 해제할까요? 해당 계정은 더 이상 이 학원을 수정할 수 없습니다.",[
+  const revokeApprovedOwner=(item:any)=>Alert.alert("학원 관리자 권한 해제",String(item.studio?.name||"이 학원")+"의 관리자 권한을 해제할까요?\n계정 ID: "+item.user_id+"\n이 계정은 더 이상 이 학원을 수정할 수 없습니다.",[
     {text:"취소",style:"cancel"},
     {text:"권한 해제",style:"destructive",onPress:async()=>{
       if(!supabase)return;
       setApprovedOwnersBusy(true);
-      const {error}=await supabase.rpc("admin_revoke_studio_owner",{p_studio_id:item.studio_id});
+      const {error}=await supabase.rpc("admin_revoke_studio_owner",{p_studio_id:item.studio_id,p_user_id:item.user_id});
       if(error)Alert.alert("권한 해제 실패",getUserErrorMessage(error));
       else Alert.alert("권한 해제 완료","학원 관리자 권한을 해제했습니다.");
       await loadApprovedOwners();
@@ -408,6 +408,12 @@ export default function Admin() {
     if(!supabase)return;
     if(!form.name.trim()||!form.latitude.trim()||!form.longitude.trim()){Alert.alert("필수 정보","학원명과 위도/경도를 확인하세요.");return;}
     if(!editing&&!form.source_name.includes("주소기반산업지원서비스")){Alert.alert("좌표 출처 확인","신규 학원 좌표는 주소기반산업지원서비스 공공 주소 데이터에서 계산한 값만 등록할 수 있습니다. 정보 출처명에 '주소기반산업지원서비스'를 입력하세요.");return;}
+    if(registrationDraftId){
+      // 서버의 제보 연결 조건과 같다. 저장한 뒤에 연결이 실패해 학원만 남지 않도록 먼저 확인한다.
+      const report=registrationReportRows.find((row:any)=>String(row.id)===registrationDraftId);
+      if(report&&form.name.trim()!==report.academy_name){Alert.alert("학원명 확인","제보된 학원명("+report.academy_name+") 그대로 등록해야 제보와 연결됩니다. 이름은 등록한 뒤 수정하세요.");return;}
+      if(form.source_url.trim()){Alert.alert("출처 주소 확인","제보로 등록할 때는 출처 URL을 비워 두세요. 등록한 뒤 추가할 수 있습니다.");return;}
+    }
     if(!isValidStudioHomepageUrl(form.website_url)){Alert.alert("대표 홈페이지 주소","HTTPS 주소를 입력하세요. 일반 홈페이지, 네이버 블로그, 인스타그램만 등록할 수 있으며 공식 등록정보 및 카카오 장소 주소는 대표 홈페이지로 사용할 수 없습니다.");return;}
     if(form.source_url.trim()&&!/^https?:\/\//i.test(form.source_url.trim())){Alert.alert("출처 주소","출처 URL은 http:// 또는 https:// 주소로 입력하세요.");return;}
     const verifiedAt=form.verified_at.trim()?new Date(form.verified_at.trim()):null;
@@ -422,7 +428,9 @@ export default function Admin() {
     const keepsPublicCoordinateSource=!!existingStudio?.sourceName?.includes("주소기반산업지원서비스");
     const sourceName=editing&&keepsPublicCoordinateSource&&!enteredSourceName.includes("주소기반산업지원서비스")
       ?[enteredSourceName,"주소기반산업지원서비스"].filter(Boolean).join(" · ")
-      :enteredSourceName;
+      :registrationDraftId&&!enteredSourceName.includes("사용자 직접 제보")
+        ?"사용자 직접 제보 · "+enteredSourceName
+        :enteredSourceName;
     const payload={name:form.name.trim(),latitude:lat,longitude:lng,district:form.district.trim()||null,address:form.address.trim()||null,phone:form.phone.trim()||null,website_url:form.website_url.trim()||null,source_url:form.source_url.trim()||null,source_name:sourceName||null,verified_at:verifiedAt?verifiedAt.toISOString():null,adult_classes:form.adult_classes,kids_classes:form.kids_classes,is_active:form.is_active,updated_at:new Date().toISOString()};
     setBusy(true);
     const completedReportId=reportEditingId;
@@ -593,7 +601,7 @@ export default function Admin() {
         {adminTab==="approvedOwners"&&<View style={styles.panel}>
           <View style={styles.listHead}><Text style={styles.heading}>승인된 학원 관리자 ({approvedOwners.length})</Text><Pressable onPress={loadApprovedOwners} disabled={approvedOwnersBusy}><Text style={styles.refresh}>{approvedOwnersBusy?"조회 중…":"새로고침"}</Text></Pressable></View>
           <Text style={styles.hint}>학원별로 승인된 계정과 승인 시각을 확인합니다. 서비스 전체 운영자 권한과는 별개입니다.</Text>
-          {approvedOwnersBusy&&!approvedOwners.length?<ActivityIndicator color={c.purple}/>:approvedOwners.length?approvedOwners.map(item=><View key={item.studio_id} style={{borderTopWidth:1,borderTopColor:palette.line,paddingTop:12,marginTop:12}}>
+          {approvedOwnersBusy&&!approvedOwners.length?<ActivityIndicator color={c.purple}/>:approvedOwners.length?approvedOwners.map(item=><View key={item.studio_id+item.user_id} style={{borderTopWidth:1,borderTopColor:palette.line,paddingTop:12,marginTop:12}}>
             <Text style={{fontSize:14,fontWeight:"700",color:palette.ink}}>{item.studio?.name||"학원 정보 없음"}</Text>
             <Text style={styles.hint}>사업체: {item.business_name||"미등록"} · 대표자: {item.representative_name||"미등록"}</Text>
             <Text style={styles.hint}>학원 위치: {[item.studio?.district,item.studio?.address].filter(Boolean).join(" · ")||"정보 없음"}</Text>
