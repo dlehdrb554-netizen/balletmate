@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { getSupabaseSecretKey } from "../_shared/api-keys.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -53,7 +54,7 @@ Deno.serve(async (req) => {
   const expected = Deno.env.get("PUSH_DISPATCH_SECRET");
   if (!expected || req.headers.get("x-push-secret") !== expected) return json({ error: "Unauthorized" }, 401);
   const url = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const serviceKey = getSupabaseSecretKey();
   if (!url || !serviceKey) return json({ error: "Server configuration missing" }, 500);
 
   try {
