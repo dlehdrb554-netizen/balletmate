@@ -3,10 +3,12 @@ import { createClient } from "@supabase/supabase-js";
 
 // Public client credentials only. Database access must remain protected by RLS.
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() || "";
-const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim() || "";
+const publicKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim()
+  || process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim()
+  || "";
 
-export const supabaseConfigured = Boolean(url && anonKey);
-export const supabase = supabaseConfigured ? createClient(url!, anonKey!, {
+export const supabaseConfigured = Boolean(url && publicKey);
+export const supabase = supabaseConfigured ? createClient(url!, publicKey!, {
   auth: {
     flowType: "pkce",
     storage: AsyncStorage,
