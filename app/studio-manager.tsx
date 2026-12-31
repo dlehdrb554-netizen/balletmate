@@ -15,6 +15,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
 import { invalidateClassesForStudio } from "../lib/classes";
+import { invalidateClassSearchCache } from "../lib/class-search";
 import { palette } from "../lib/tokens";
 
 const C={ink:palette.ink,muted:palette.muted,purple:palette.brand,pale:palette.brandPale,line:palette.line,bg:palette.bg,red:"#A33342"};
@@ -310,7 +311,7 @@ export default function StudioManager(){
    }));
    const {data,error}=await supabase.rpc("owner_bulk_import_classes",{p_studio_id:studioId,p_rows:payload});
    if(error)throw error;
-   invalidateClassesForStudio(studioId);
+   invalidateClassesForStudio(studioId);invalidateClassSearchCache();
    const count=Number(data)||selectedRows.length;
    setClassImportOpen(false);setClassImportRows([]);setClassImportErrors([]);setClassImportUnmapped([]);
    Alert.alert("일괄 등록 완료",count+"개 수업을 등록했습니다.");
@@ -328,7 +329,7 @@ export default function StudioManager(){
    const {error}=await supabase.from("classes").delete().eq("studio_id",studioId).in("id",selectedClassIds);
    if(error)throw error;
    const count=selectedClassIds.length;
-   setSelectedClassIds([]);setClassSelectionMode(false);invalidateClassesForStudio(studioId);
+   setSelectedClassIds([]);setClassSelectionMode(false);invalidateClassesForStudio(studioId);invalidateClassSearchCache();
    Alert.alert("선택 삭제 완료",count+"개 수업을 삭제했습니다.");
    await load();
   }catch(error:any){Alert.alert("일괄 삭제 실패",getUserErrorMessage(error,"선택한 수업을 삭제하지 못했습니다."));}
@@ -343,7 +344,7 @@ export default function StudioManager(){
   try{
    const {error}=await supabase.from("classes").insert({studio_id:studioId,title:classTitle.trim(),audience:classAudience,level:classLevel.trim()||null,class_type:classType.trim()||null,duration_minutes:duration,weekdays:classWeekdays,is_active:true});
    if(error)throw error;
-   invalidateClassesForStudio(studioId);
+   invalidateClassesForStudio(studioId);invalidateClassSearchCache();
    setClassTitle("");setClassLevel("");setClassType("");setClassDuration("60");setClassWeekdays([]);
    Alert.alert("수업 등록 완료","학원 수업 목록에 반영됩니다.");await load();
   }catch(error:any){Alert.alert("수업 등록 실패",getUserErrorMessage(error,"수업을 저장하지 못했습니다."));}
@@ -355,7 +356,7 @@ export default function StudioManager(){
   try{
    const {error}=await supabase.from("classes").delete().eq("id",item.id).eq("studio_id",studioId);
    if(error)throw error;
-   invalidateClassesForStudio(studioId);
+   invalidateClassesForStudio(studioId);invalidateClassSearchCache();
    Alert.alert("수업 삭제 완료","수업 정보를 삭제했습니다.");
    await load();
   }catch(error:any){Alert.alert("수업 삭제 실패",getUserErrorMessage(error,"수업을 삭제하지 못했습니다."));}
@@ -367,7 +368,7 @@ export default function StudioManager(){
   try{
    const {error}=await supabase.from("classes").update({is_active:!item.is_active}).eq("id",item.id).eq("studio_id",studioId);
    if(error)throw error;
-   invalidateClassesForStudio(studioId);
+   invalidateClassesForStudio(studioId);invalidateClassSearchCache();
    await load();
   }catch(error:any){Alert.alert("수업 변경 실패",getUserErrorMessage(error,"수업 상태를 변경하지 못했습니다."));}
   finally{setSaving(false);}
