@@ -5,7 +5,7 @@ import {WebView} from "react-native-webview";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {supabase} from "../lib/supabase";
 import {removePushTokenBeforeLogout} from "../lib/push-token";
-import {clearPendingConsent,readPendingConsent} from "../lib/pending-consent";
+import {clearPendingConsent,readPendingConsent,recordSignupConsent,SIGNUP_TERMS_VERSION as TERMS_VERSION,SIGNUP_PRIVACY_VERSION as PRIVACY_VERSION} from "../lib/pending-consent";
 import {getUserErrorMessage} from "../lib/error-utils";
 import {Stack,useFocusEffect,useLocalSearchParams,useRouter} from "expo-router";
 import {TERMS_SECTIONS} from "./terms";
@@ -14,8 +14,6 @@ import { Ionicons } from "@expo/vector-icons";
 import ScreenHeader from "../components/ScreenHeader";
 
 export const SIGNUP_CONSENT_STORAGE_KEY="balletmate.signupConsent.v1";
-export const TERMS_VERSION="2026-12-27";
-export const PRIVACY_VERSION="2026-12-27";
 const PRIVACY_URL="https://dlehdrb554-netizen.github.io/balletmate/privacy.html";
 const OK_GREEN="#18794E";
 const C={purple:palette.brand,ink:palette.ink,muted:palette.muted,line:palette.line,pale:palette.brandPale};
@@ -68,11 +66,12 @@ export default function SignupConsent(){
    await AsyncStorage.setItem(SIGNUP_CONSENT_STORAGE_KEY,JSON.stringify({termsVersion:TERMS_VERSION,privacyVersion:PRIVACY_VERSION,acceptedAt,age14Confirmed:true}));
    if(postAuth){
     if(!supabase)throw new Error("로그인 정보를 확인할 수 없습니다.");
-    const {data,error}=await supabase.auth.updateUser({data:{legal_terms_version:TERMS_VERSION,privacy_policy_version:PRIVACY_VERSION,legal_accepted_at:acceptedAt,age_14_confirmed:true}});
-    if(error)throw error;
+    const {data:{user},error:sessionError}=await supabase.auth.getUser();
+    if(sessionError||!user)throw sessionError||new Error("로그인 정보를 확인할 수 없습니다.");
+    await recordSignupConsent(supabase);
     const pending=await readPendingConsent();
     await clearPendingConsent();
-    router.replace((pending&&pending.userId===data.user?.id?pending.next:"/onboarding") as any);
+    router.replace((pending&&pending.userId===user.id?pending.next:"/onboarding") as any);
    }else if(params.next==="email")router.replace("/signup");
    else if(params.next==="google"||params.next==="kakao")router.replace({pathname:"/account",params:{consentProvider:params.next}});
    else router.replace("/account");
