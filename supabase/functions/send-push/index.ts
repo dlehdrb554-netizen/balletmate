@@ -113,6 +113,32 @@ Deno.serve(async (req) => {
     }
     const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
+    const queueWorkerSecret = req.headers.get("x-push-queue-worker") ?? "";
+    const isQueueWorker = queueWorkerSecret === expected;
+    let queueJobId: string;
+    if (isQueueWorker) {
+      const suppliedJobId = req.headers.get("x-push-job-id") ?? "";
+      if (!UUID_RE.test(suppliedJobId)) return json({ error: "Invalid queue job ID" }, 400);
+      queueJobId = suppliedJobId;
+    } else {
+      const suppliedKey = typeof payload.idempotency_key === "string" ? payload.idempotency_key.trim() : "";
+      if (suppliedKey.length > 160) return json({ error: "Invalid idempotency key" }, 400);
+      const idempotencyKey = suppliedKey || crypto.randomUUID();
+      const { data: insertedJob, error: enqueueError } = await db.from("push_dispatch_jobs")
+        .upsert({ idempotency_key: idempotencyKey, payload, status: "pending" },
+          { onConflict: "idempotency_key", ignoreDuplicates: true })
+        .select("id").maybeSingle();
+      if (enqueueError) throw enqueueError;
+      let jobId = insertedJob?.id as string | undefined;
+      if (!jobId) {
+        const { data: existingJob, error: lookupError } = await db.from("push_dispatch_jobs")
+          .select("id").eq("idempotency_key", idempotencyKey).maybeSingle();
+        if (lookupError || !existingJob) throw lookupError ?? new Error("Could not resolve queued push job");
+        jobId = String(existingJob.id);
+      }
+      return json({ ok: true, queued: true, job_id: jobId }, 202);
+    }
+
     let userIds: string[] = [];
     if (scope === "favorites") {
       const studioId = String(payload?.studio_id || "");
