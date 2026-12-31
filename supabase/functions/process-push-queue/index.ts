@@ -66,7 +66,7 @@ Deno.serve(async (req) => {
     }
 
     const retryableFailures = Number(result.retryableFailures ?? 0);
-    const ok = response.ok && result.ok === true && Number.isFinite(retryableFailures);
+    const ok = response.ok && result.ok === true && result.queued !== true && Number.isFinite(retryableFailures);
     if (ok && retryableFailures === 0) {
       const { error } = await admin.rpc("complete_push_dispatch_job", { p_job_id: job.id });
       if (error) throw new Error("Queue completion failed: " + error.message);
