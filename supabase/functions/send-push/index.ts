@@ -187,22 +187,46 @@ Deno.serve(async (req) => {
     const tokens = await readAllRows<{ user_id: string; expo_push_token: string }>((from, to) =>
       db.from("user_push_tokens").select("user_id,expo_push_token").in("user_id", userIds).range(from, to));
 
-    // Persist one inbox item per recipient before sending push notifications.
+    // Inbox rows are unique per dispatch job and recipient, so retries never duplicate them.
     const notificationRows = userIds.map(user_id => ({
       user_id,
+      dispatch_job_id: queueJobId,
       title: String(payload.title || "발레메이트 알림").slice(0, 120),
       body: String(payload.body || "").slice(0, 500),
       kind: String(payload?.data?.kind || preference).slice(0, 80),
       data: payload.data && typeof payload.data === "object" ? payload.data : {},
     }));
-    const { data: createdNotifications, error: notificationError } = await db
-      .from("user_notifications").insert(notificationRows).select("id,user_id");
-    if (notificationError) throw notificationError;
+    if (notificationRows.length) {
+      const { error: notificationError } = await db.from("user_notifications")
+        .upsert(notificationRows, { onConflict: "dispatch_job_id,user_id", ignoreDuplicates: true });
+      if (notificationError) throw notificationError;
+    }
+    const { data: createdNotifications, error: createdError } = await db.from("user_notifications")
+      .select("id,user_id").eq("dispatch_job_id", queueJobId).in("user_id", userIds);
+    if (createdError) throw createdError;
     const notificationByUser = new Map<string, string>();
     for (const row of createdNotifications || []) notificationByUser.set(String(row.user_id), String(row.id));
 
-    const messages = (tokens || []).filter((row: any) => /^(?:ExpoPushToken|ExponentPushToken)\[.+\]$/.test(row.expo_push_token))
-      .map((row: any) => ({
+    const validTokens = (tokens || []).filter((row: any) =>
+      row.expo_push_token.startsWith("ExpoPushToken[") || row.expo_push_token.startsWith("ExponentPushToken["));
+    if (validTokens.length) {
+      const deliveryRows = validTokens.map((row: any) => ({
+        job_id: queueJobId,
+        user_id: String(row.user_id),
+        expo_push_token: String(row.expo_push_token),
+      }));
+      const { error: deliveryInsertError } = await db.from("push_dispatch_deliveries")
+        .upsert(deliveryRows, { onConflict: "job_id,expo_push_token", ignoreDuplicates: true });
+      if (deliveryInsertError) throw deliveryInsertError;
+    }
+    const { data: pendingDeliveries, error: pendingError } = await db.from("push_dispatch_deliveries")
+      .select("user_id,expo_push_token").eq("job_id", queueJobId).eq("status", "pending").in("user_id", userIds);
+    if (pendingError) throw pendingError;
+
+    const messages = (pendingDeliveries || []).map((row: any) => ({
+      userId: String(row.user_id),
+      token: String(row.expo_push_token),
+      message: {
         to: row.expo_push_token,
         sound: "default",
         title: String(payload.title || "발레메이트 알림").slice(0, 80),
@@ -212,35 +236,81 @@ Deno.serve(async (req) => {
           notificationId: notificationByUser.get(String(row.user_id)),
         },
         channelId: "default",
-      }));
+      },
+    }));
     let sent = 0;
+    let retryableFailures = 0;
     const invalidTokens: string[] = [];
+    const sentTokens: string[] = [];
+    const permanentlyFailedTokens: string[] = [];
+    const retryableTokens: string[] = [];
     const pushErrors: Array<{ status: string; message?: string; code?: string }> = [];
     for (let i = 0; i < messages.length; i += 100) {
       const batch = messages.slice(i, i + 100);
       const response = await fetch("https://exp.host/--/api/v2/push/send", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(batch),
+        body: JSON.stringify(batch.map((item: any) => item.message)),
       });
       if (!response.ok) throw new Error("Expo Push API returned HTTP " + response.status);
       const result = await response.json();
-      for (let j = 0; j < (result.data || []).length; j++) {
-        const ticket = result.data[j];
-        if (ticket.status === "ok") sent++;
-        else {
-          const code = typeof ticket.details?.error === "string" ? ticket.details.error : undefined;
-          pushErrors.push({
-            status: String(ticket.status || "unknown"),
-            message: typeof ticket.message === "string" ? ticket.message.slice(0, 300) : undefined,
-            code,
-          });
-          if (code === "DeviceNotRegistered") invalidTokens.push(batch[j].to);
+      const tickets = Array.isArray(result.data) ? result.data : [];
+      for (let j = 0; j < batch.length; j++) {
+        const ticket = tickets[j];
+        const token = batch[j].token;
+        if (ticket?.status === "ok") {
+          sent++;
+          sentTokens.push(token);
+          continue;
+        }
+        if (!ticket) {
+          retryableFailures++;
+          retryableTokens.push(token);
+          pushErrors.push({ status: "missing_ticket", message: "Expo 응답 티켓이 누락되었습니다." });
+          continue;
+        }
+        const code = typeof ticket.details?.error === "string" ? ticket.details.error : undefined;
+        pushErrors.push({
+          status: String(ticket.status || "unknown"),
+          message: typeof ticket.message === "string" ? ticket.message.slice(0, 300) : undefined,
+          code,
+        });
+        if (code === "DeviceNotRegistered") {
+          invalidTokens.push(token);
+          permanentlyFailedTokens.push(token);
+        } else {
+          retryableFailures++;
+          retryableTokens.push(token);
         }
       }
     }
-    if (invalidTokens.length) await db.from("user_push_tokens").delete().in("expo_push_token", invalidTokens);
-    return json({ ok: true, recipients: userIds.length, devices: messages.length, sent, failed: pushErrors.length, errors: pushErrors, removedInvalidTokens: invalidTokens.length });
+
+    const deliveryUpdates = [
+      { tokens: sentTokens, values: { status: "sent", last_error: null } },
+      { tokens: permanentlyFailedTokens, values: { status: "failed", last_error: "Expo device token is no longer registered." } },
+      { tokens: retryableTokens, values: { status: "pending", last_error: "Temporary Expo delivery failure; will retry." } },
+    ];
+    for (const update of deliveryUpdates) {
+      if (!update.tokens.length) continue;
+      const { error } = await db.from("push_dispatch_deliveries")
+        .update({ ...update.values, updated_at: new Date().toISOString() })
+        .eq("job_id", queueJobId).in("expo_push_token", update.tokens);
+      if (error) throw error;
+    }
+    if (invalidTokens.length) {
+      const { error } = await db.from("user_push_tokens").delete().in("expo_push_token", invalidTokens);
+      if (error) throw error;
+    }
+    return json({
+      ok: true,
+      recipients: userIds.length,
+      devices: messages.length,
+      sent,
+      failed: pushErrors.length,
+      retryableFailures,
+      errors: pushErrors,
+      removedInvalidTokens: invalidTokens.length,
+    });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Push dispatch failed" }, 500);
   }
