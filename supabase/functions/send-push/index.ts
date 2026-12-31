@@ -3,7 +3,7 @@ import { getSupabaseSecretKey } from "../_shared/api-keys.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-push-secret",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-push-secret, x-push-queue-worker, x-push-job-id",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
@@ -45,6 +45,17 @@ async function readBoundedBody(req: Request, maxBytes: number): Promise<string> 
     offset += chunk.byteLength;
   }
   return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
+async function readAllRows<T>(query: (from: number, to: number) => any): Promise<T[]> {
+  const rows: T[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await query(offset, offset + 999);
+    if (error) throw error;
+    const page = (data || []) as T[];
+    rows.push(...page);
+    if (page.length < 1000) return rows;
+  }
 }
 
 Deno.serve(async (req) => {
