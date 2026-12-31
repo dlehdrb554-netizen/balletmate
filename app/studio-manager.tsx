@@ -121,6 +121,7 @@ export default function StudioManager(){
    else if(ownerRows?.length){
     const ids=ownerRows.map((row:any)=>row.studio_id);
     const {data:studios,error:studioListError}=await supabase.from("studios").select("id,name,district,address").in("id",ids);
+    if(requestId!==loadRequestId.current)return;
     if(studioListError){setOwnedStudios([]);Alert.alert("학원 정보 조회 실패",getUserErrorMessage(studioListError));}
     else setOwnedStudios(studios||[]);
    }else setOwnedStudios([]);

@@ -7,7 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../lib/supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { palette } from "../../lib/tokens";
-import { hasSignupConsent, savePendingConsent } from "../../lib/pending-consent";
+import { clearPendingConsent, hasSignupConsent, savePendingConsent } from "../../lib/pending-consent";
 
 export default function AuthCallback(){
  const isDark=useColorScheme()==="dark";
@@ -36,6 +36,8 @@ export default function AuthCallback(){
    if(error){setFailed(true);setMessage("로그인 인증을 완료하지 못했습니다. 다시 로그인해 주세요.");}
    else {
      if(user){
+      // 아래 조회 중에 앱이 종료돼도 다음 실행 때 동의 화면으로 돌아오도록 먼저 표시해 둔다.
+      if(missingConsent)await savePendingConsent({userId:user.id,next:"/"});
       const [profile,admin]=await Promise.all([
        supabase.from("user_profiles").select("username,display_name").eq("user_id",user.id).maybeSingle(),
        supabase.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle()
@@ -59,6 +61,7 @@ export default function AuthCallback(){
       }
       await AsyncStorage.multiRemove(["balletmate.auth.returnTo","balletmate.auth.returnToPath","balletmate.auth.returnToStudioId","balletmate.auth.returnToStudioName"]);
       if(missingConsent&&!isAdmin){await savePendingConsent({userId:user.id,next});router.replace("/signup-consent?next=post-auth");return;}
+      if(missingConsent)await clearPendingConsent();
       setNextRoute(next);
      }
      setMessage("로그인이 완료되었습니다.");

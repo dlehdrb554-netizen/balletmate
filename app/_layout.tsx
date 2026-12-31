@@ -186,7 +186,9 @@ export default function RootLayout() {
         console.warn("Notification read-state update failed:",error);
       }
       // 필수 동의를 마치기 전에는 알림으로 동의 화면을 벗어나지 않게 한다.
-      if(await readPendingConsent()||!active)return;
+      const pending=await readPendingConsent();
+      const member=pending&&supabase?(await supabase.auth.getSession()).data.session?.user:null;
+      if(!active||(member&&member.id===pending?.userId&&!hasSignupConsent(member)))return;
       try{
         if(data.studioId)router.navigate({pathname:"/",params:{studioId:String(data.studioId)}});
         else if(data.postId)router.push({pathname:"/community",params:{postId:String(data.postId)}});
