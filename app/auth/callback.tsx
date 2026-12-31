@@ -7,7 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../lib/supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { palette } from "../../lib/tokens";
-import { clearPendingConsent, hasSignupConsent, savePendingConsent } from "../../lib/pending-consent";
+import { clearPendingConsent, hasSignupConsent, recordSignupConsent, savePendingConsent, SIGNUP_TERMS_VERSION, SIGNUP_PRIVACY_VERSION } from "../../lib/pending-consent";
 
 export default function AuthCallback(){
  const isDark=useColorScheme()==="dark";
@@ -30,7 +30,22 @@ export default function AuthCallback(){
    handled.current=true;
    if(!supabase){setFailed(true);setMessage("Supabase 설정을 확인할 수 없습니다.");return;}
    const {data:{user},error}=await supabase.auth.exchangeCodeForSession(code);
-   const missingConsent=!!user&&!hasSignupConsent(user);
+   let missingConsent=false;
+   if(user&&!error){
+    try{
+     let accepted=await hasSignupConsent(supabase,user.id);
+     // 이메일 인증 가입은 인증 메일 발송 전 화면에서 선택한 버전을 전달받아 서버 기록으로 확정한다.
+     const metadata=user.user_metadata||{};
+     if(!accepted&&metadata.legal_terms_version===SIGNUP_TERMS_VERSION
+       &&metadata.privacy_policy_version===SIGNUP_PRIVACY_VERSION&&metadata.age_14_confirmed===true){
+      try{await recordSignupConsent(supabase);accepted=await hasSignupConsent(supabase,user.id);}catch(consentError){console.warn("Signup consent migration failed:",consentError);}
+     }
+     missingConsent=!accepted;
+    }catch(consentError){
+     console.warn("Signup consent lookup failed:",consentError);
+     missingConsent=true;
+    }
+   }
    // 처리 중에 다른 화면으로 나가도 동의가 필요한 회원은 끝까지 확인해 동의 화면으로 보낸다.
    if(!active&&!missingConsent)return;
    if(error){setFailed(true);setMessage("로그인 인증을 완료하지 못했습니다. 다시 로그인해 주세요.");}
@@ -60,8 +75,8 @@ export default function AuthCallback(){
        }else if(returnPath&&returnPath.startsWith("/")&&!returnPath.startsWith("//")&&!returnPath.startsWith("/auth/"))next=returnPath;
       }
       await AsyncStorage.multiRemove(["balletmate.auth.returnTo","balletmate.auth.returnToPath","balletmate.auth.returnToStudioId","balletmate.auth.returnToStudioName"]);
-      if(missingConsent&&!isAdmin){await savePendingConsent({userId:user.id,next});router.replace("/signup-consent?next=post-auth");return;}
-      if(missingConsent)await clearPendingConsent();
+      if(missingConsent){await savePendingConsent({userId:user.id,next});router.replace("/signup-consent?next=post-auth");return;}
+      if(!missingConsent)await clearPendingConsent();
       setNextRoute(next);
      }
      setMessage("로그인이 완료되었습니다.");
