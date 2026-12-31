@@ -32,6 +32,7 @@ export default function AuthCallback(){
    const {data:{user},error}=await supabase.auth.exchangeCodeForSession(code);
    // Server acceptance history is authoritative; local pending state only preserves navigation.
    let missingConsent=false;
+   let consentVerificationFailed=false;
    if(user&&!error){
     try{
      let accepted=await hasSignupConsent(supabase,user.id);
@@ -39,13 +40,18 @@ export default function AuthCallback(){
      const metadata=user.user_metadata||{};
      if(!accepted&&user.app_metadata?.provider==="email"&&metadata.legal_terms_version===SIGNUP_TERMS_VERSION
        &&metadata.privacy_policy_version===SIGNUP_PRIVACY_VERSION&&metadata.age_14_confirmed===true){
-      try{await recordSignupConsent(supabase);accepted=await hasSignupConsent(supabase,user.id);}catch(consentError){console.warn("Signup consent migration failed:",consentError);}
+      await recordSignupConsent(supabase);
+      accepted=await hasSignupConsent(supabase,user.id);
      }
      missingConsent=!accepted;
     }catch(consentError){
-     console.warn("Signup consent lookup failed:",consentError);
-     missingConsent=true;
+     console.warn("Signup consent verification failed:",consentError);
+     consentVerificationFailed=true;
     }
+   }
+   if(consentVerificationFailed){
+    if(active){setFailed(true);setMessage("동의 기록을 서버에서 확인하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.");}
+    return;
    }
    // 처리 중에 다른 화면으로 나가도 동의가 필요한 회원은 끝까지 확인해 동의 화면으로 보낸다.
    if(!active&&!missingConsent)return;
