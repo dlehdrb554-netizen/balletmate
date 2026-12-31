@@ -35,6 +35,8 @@ import { fetchClassesForStudio, StudioClass } from "../lib/classes";
 import { searchStudiosByClassFilters, searchStudioIdsByClassName } from "../lib/class-search";
 // Prevent duplicate review prompts across Explore remounts.
 let reviewPromptInFlight = false;
+const GUEST_FAVORITES_KEY = "balletmate.favorites.v1";
+const ACCOUNT_FAVORITES_KEY = "balletmate.accountFavorites.v1";
 import { fetchActiveEventStudioIds, fetchCouponsForStudio, type StudioCoupon } from "../lib/coupons";
 import { fetchStudioPublicPrices, StudioPublicPrice, fetchStudioPublicSchedules, StudioPublicSchedule } from "../lib/studio-public-materials";
 import { supabase, supabaseConfigured } from "../lib/supabase";
@@ -1842,8 +1844,29 @@ export default function Home() {
       if(requestId===locationRequestId.current)setLocationLoading(false);
     }
   };
-  useEffect(()=>{AsyncStorage.getItem("balletmate.favorites.v1").then(ids=>{let savedIds:string[]=[];if(ids){const parsed=JSON.parse(ids);if(Array.isArray(parsed))savedIds=[...new Set(parsed.filter(x=>typeof x==="string"))];}guestFavoritesRef.current={ids:savedIds,studios:[]};setFavoriteIds(savedIds);setFavoriteStudios([]);}).catch(()=>{}).finally(()=>{AsyncStorage.removeItem("balletmate.favoriteStudios.v1").catch(()=>{});setFavoritesReady(true);});},[]);
-  useEffect(()=>{if(favoritesReady){AsyncStorage.setItem("balletmate.favorites.v1",JSON.stringify(favoriteIds)).catch(()=>{});AsyncStorage.removeItem("balletmate.favoriteStudios.v1").catch(()=>{});}},[favoriteIds,favoriteStudios,favoritesReady]);
+  // 화면에 보이는 즐겨찾기의 주인. null이면 로그인하지 않은 상태에서 저장한 목록이다.
+  const favoriteOwner=useRef<string|null>(null);
+  const favoriteSession=useRef<string|null>(null);
+  useEffect(()=>{
+    const parseIds=(value:unknown)=>Array.isArray(value)?[...new Set(value.filter((id):id is string=>typeof id==="string"))]:[];
+    const parseJson=(raw:string|null)=>{try{return JSON.parse(raw||"null");}catch{return null;}};
+    Promise.all([AsyncStorage.getItem(GUEST_FAVORITES_KEY),AsyncStorage.getItem(ACCOUNT_FAVORITES_KEY)]).then(([guestRaw,accountRaw])=>{
+      const guestIds=parseIds(parseJson(guestRaw));
+      const account=parseJson(accountRaw);
+      guestFavoritesRef.current={ids:guestIds,studios:[]};
+      favoriteOwner.current=typeof account?.userId==="string"?account.userId:null;
+      setFavoriteIds(favoriteOwner.current?parseIds(account.ids):guestIds);
+      setFavoriteStudios([]);
+    }).catch(()=>{}).finally(()=>{AsyncStorage.removeItem("balletmate.favoriteStudios.v1").catch(()=>{});setFavoritesReady(true);});
+  },[]);
+  // 계정 즐겨찾기를 비로그인 목록과 따로 저장해, 로그아웃하거나 다른 계정으로 바꿔도 섞이지 않게 한다.
+  useEffect(()=>{
+    if(!favoritesReady)return;
+    const userId=favoriteOwner.current;
+    AsyncStorage.setItem(GUEST_FAVORITES_KEY,JSON.stringify(guestFavoritesRef.current.ids)).catch(()=>{});
+    if(userId)AsyncStorage.setItem(ACCOUNT_FAVORITES_KEY,JSON.stringify({userId,ids:favoriteIds})).catch(()=>{});
+    else AsyncStorage.removeItem(ACCOUNT_FAVORITES_KEY).catch(()=>{});
+  },[favoriteIds,favoritesReady]);
   useEffect(()=>{
     AsyncStorage.getItem("balletmate.compare.v1").then(raw=>{
       if(!raw)return;
@@ -1882,19 +1905,23 @@ export default function Home() {
     const missingIds=favoriteIds.filter(id=>!favoriteStudios.some(studio=>studio.id===id)&&!favoriteStudioLookupAttemptedRef.current.has(id));
     if(!missingIds.length)return;
     missingIds.forEach(id=>favoriteStudioLookupAttemptedRef.current.add(id));
+    const owner=favoriteOwner.current;
+    let settled=false;
     void Promise.all(missingIds.map(async id=>{
       try{const row=await fetchStudioById(id);return row?mapStudioRecord(row):null;}
       catch(error){console.warn("Favorite studio lookup failed:",error);return null;}
     })).then(rows=>{
-      if(!active)return;
+      if(!active||owner!==favoriteOwner.current)return;
+      settled=true;
       setFavoriteStudios(current=>{
         const byId=new Map([...current,...rows.filter((studio):studio is Studio=>!!studio)].map(studio=>[studio.id,studio]));
         const next=favoriteIds.map(id=>byId.get(id)).filter((studio):studio is Studio=>!!studio);
-        if(!favoriteSyncUser.current)guestFavoritesRef.current={ids:favoriteIds,studios:next};
+        if(!owner){const {ids}=guestFavoritesRef.current;guestFavoritesRef.current={ids,studios:next.filter(studio=>ids.includes(studio.id))};}
         return next;
       });
     });
-    return()=>{active=false;};
+    // 조회가 끝나기 전에 목록이 바뀌면 다음 실행에서 다시 조회한다.
+    return()=>{active=false;if(!settled)missingIds.forEach(id=>favoriteStudioLookupAttemptedRef.current.delete(id));};
   },[favoriteIds,favoritesReady,favoriteStudios]);
   useEffect(()=>{
     const client=supabase;
@@ -1902,19 +1929,26 @@ export default function Home() {
     let active=true;
     let syncVersion=0;
     let syncingUid:string|null=null;
+    const showGuestFavorites=()=>{
+      favoriteOwner.current=null;
+      setFavoriteIds([...guestFavoritesRef.current.ids]);
+      setFavoriteStudios(guestFavoritesRef.current.studios);
+    };
     const syncForSession=async(session:any)=>{
       const uid=session?.user?.id||null;
-      const requestVersion=++syncVersion;
+      favoriteSession.current=uid;
       if(!uid){
+        syncVersion++;
         syncingUid=null;
         favoriteSyncUser.current=null;
-        setFavoriteIds(guestFavoritesRef.current.ids);
-        setFavoriteStudios(guestFavoritesRef.current.studios);
+        showGuestFavorites();
         return;
       }
       if(favoriteSyncUser.current===uid||syncingUid===uid)return;
+      const requestVersion=++syncVersion;
       syncingUid=uid;
       favoriteSyncUser.current=null;
+      if(favoriteOwner.current&&favoriteOwner.current!==uid)showGuestFavorites();
       const isCurrent=()=>active&&requestVersion===syncVersion;
       try{
         const {data:memberProfile,error:profileError}=await client.from("user_profiles").select("display_name").eq("user_id",uid).maybeSingle();
@@ -1928,20 +1962,42 @@ export default function Home() {
         const remoteStudios=remoteRows.map((r:any)=>r.studio_snapshot).filter((s:any)=>s&&typeof s.id==="string");
         const remoteIds=[...new Set(remoteRows.map((r:any)=>r.studio_id).filter((id:any)=>typeof id==="string"))];
         const remoteIdSet=new Set(remoteIds);
-        const localStudios=guestFavoritesRef.current.studios;
-        const localIds=guestFavoritesRef.current.ids;
+        const {ids:localIds,studios:localStudios}=guestFavoritesRef.current;
         const mergedIds=[...new Set([...remoteIds,...localIds])];
         const mergedStudios=[...remoteStudios,...localStudios.filter((studio:any)=>!remoteIdSet.has(studio.id))];
         favoriteSyncUser.current=uid;
-        setFavoriteStudios(mergedStudios);
+        favoriteOwner.current=uid;
+        // 이미 조회해 둔 학원 정보는 버리지 않는다. 다시 조회하지 않으므로 버리면 목록에 나타나지 않는다.
+        setFavoriteStudios(current=>{
+          const byId=new Map([...current,...mergedStudios].map(studio=>[studio.id,studio]));
+          return mergedIds.map(id=>byId.get(id)).filter((studio):studio is Studio=>!!studio);
+        });
         setFavoriteIds(mergedIds);
-        const localRows=localStudios.filter((studio:any)=>!remoteIdSet.has(studio.id)).map((studio:any)=>({
-          user_id:uid,studio_id:studio.id,studio_snapshot:studio,updated_at:new Date().toISOString(),
-        }));
-        if(localRows.length){
-          const {error:mergeError}=await client.from("user_favorites").upsert(localRows,{onConflict:"user_id,studio_id"});
-          if(!isCurrent())return;
-          if(mergeError)console.warn("Guest favorite merge skipped:",mergeError);
+        if(localIds.length){
+          try{
+            // 앱을 막 켠 뒤에는 학원 정보가 아직 없을 수 있어, 계정에 옮기기 전에 채운다. 없어진 학원은 건너뛴다.
+            const byId=new Map(localStudios.map(studio=>[studio.id,studio]));
+            const moving=await Promise.all(localIds.filter(id=>!remoteIdSet.has(id)).map(async id=>{
+              const known=byId.get(id);if(known)return known;
+              const row=await fetchStudioById(id);return row?mapStudioRecord(row):null;
+            }));
+            if(!isCurrent())return;
+            // 정보를 불러오는 사이 즐겨찾기를 해제한 학원은 옮기지 않는다.
+            const movingStudios=moving.filter((studio):studio is Studio=>!!studio&&guestFavoritesRef.current.ids.includes(studio.id));
+            setFavoriteStudios(current=>[...current,...movingStudios.filter(studio=>!current.some(item=>item.id===studio.id))]);
+            const localRows=movingStudios.map(studio=>({
+              user_id:uid,studio_id:studio.id,studio_snapshot:studio,updated_at:new Date().toISOString(),
+            }));
+            if(localRows.length){
+              const {error:mergeError}=await client.from("user_favorites").upsert(localRows,{onConflict:"user_id,studio_id"});
+              if(mergeError)throw mergeError;
+            }
+            // 계정으로 옮긴 목록은 이 기기의 비로그인 목록에서 비워, 다음 계정에 합쳐지지 않게 한다.
+            const guest=guestFavoritesRef.current;
+            guestFavoritesRef.current={ids:guest.ids.filter(id=>!localIds.includes(id)),studios:guest.studios.filter(studio=>!localIds.includes(studio.id))};
+            if(!favoriteOwner.current)showGuestFavorites();
+            await AsyncStorage.setItem(GUEST_FAVORITES_KEY,JSON.stringify(guestFavoritesRef.current.ids));
+          }catch(mergeError){console.warn("Guest favorite merge skipped:",mergeError);}
         }
       }catch(e){
         if(isCurrent()){
@@ -2114,7 +2170,10 @@ export default function Home() {
     const nextStudios=removing?favoriteStudios.filter(x=>x.id!==studio.id):[studio,...favoriteStudios.filter(x=>x.id!==studio.id)];
     setFavoriteIds(nextIds);
     setFavoriteStudios(nextStudios);
-    if(!favoriteSyncUser.current)guestFavoritesRef.current={ids:nextIds,studios:nextStudios};
+    // 로그인한 동안 저장한 학원은 동기화 전이라도 계정 것이므로 비로그인 목록에 넣지 않는다.
+    const guest=guestFavoritesRef.current;
+    if(removing)guestFavoritesRef.current={ids:guest.ids.filter(id=>id!==studio.id),studios:guest.studios.filter(item=>item.id!==studio.id)};
+    else if(!favoriteOwner.current&&!favoriteSession.current)guestFavoritesRef.current={ids:nextIds,studios:nextStudios};
     const client=supabase;
     if(client) client.auth.getSession().then(({data})=>{
       const uid=data.session?.user.id;if(!uid)return;

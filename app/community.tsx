@@ -203,7 +203,7 @@ export default function Community(){
    void resolveCommunityAvatars(rows.map(post=>post.author_id),supabase,value=>setAuthorAvatars(current=>({...current,...value}))).catch(error=>console.warn("Community author avatars unavailable:",error));
    // Render the feed as soon as posts arrive; engagement metrics load in the background.
    setLoading(false);
-   if(!rows.length){setPostMetrics({});return;}
+   if(!rows.length)return;
    const ids=rows.map(post=>post.id);
    void (async()=>{
     // One server-side aggregate query prevents transferring every like/comment row to the phone.
@@ -215,7 +215,7 @@ export default function Community(){
      for(const row of metricsResult.data as any[]){
       if(next[row.post_id])next[row.post_id]={likes:Number(row.likes_count)||0,comments:Number(row.comments_count)||0,liked:!!row.liked_by_me};
      }
-     setPostMetrics(next);
+     setPostMetrics(value=>({...value,...next}));
      return;
     }
 
@@ -231,7 +231,7 @@ export default function Community(){
     for(const id of ids)next[id]={likes:0,comments:0,liked:false};
     for(const row of likesResult.data||[])if(next[row.post_id])next[row.post_id].likes++;
     for(const row of commentsResult.data||[])if(next[row.post_id])next[row.post_id].comments++;
-    setPostMetrics(next);
+    setPostMetrics(value=>({...value,...next}));
    })().catch(error=>console.warn("Community post metrics unavailable:",error));
   }catch(error:any){
    if(requestId===postRequestId.current){setLoadError(true);Alert.alert("커뮤니티 불러오기 실패",getUserErrorMessage(error,"잠시 후 다시 시도해 주세요."));}
@@ -336,6 +336,18 @@ export default function Community(){
   finally{if(localUri)void FileSystem.deleteAsync(localUri,{idempotent:true}).catch(()=>{});}
  };
 
+ const refreshPostMetrics=useCallback(async(postId:string)=>{
+  if(!supabase)return;
+  const {data,error}=await supabase.rpc("get_community_post_metrics",{p_post_ids:[postId]});
+  if(error)throw error;
+  const row=(data as any[]|null)?.[0];
+  if(row)setPostMetrics(value=>({...value,[postId]:{likes:Number(row.likes_count)||0,comments:Number(row.comments_count)||0,liked:!!row.liked_by_me}}));
+ },[]);
+ // 알림이나 마이페이지에서 연 글은 목록에 없을 수 있어 좋아요와 댓글 수를 따로 불러온다.
+ const selectedOutsideFeed=selected&&!posts.some(post=>post.id===selected.id)?selected.id:null;
+ useEffect(()=>{
+  if(selectedOutsideFeed)void refreshPostMetrics(selectedOutsideFeed).catch(error=>console.warn("Community post metrics unavailable:",error));
+ },[selectedOutsideFeed,userId,refreshPostMetrics]);
  const openPost=async(post:Post)=>{
   const requestId=++commentRequestId.current;
   selectedPostIdRef.current=post.id;
@@ -353,7 +365,9 @@ export default function Community(){
   setPostMetrics(value=>({...value,[post.id]:{...current,liked:!current.liked,likes:Math.max(0,current.likes+(current.liked?-1:1))}}));
   try{
    const result=current.liked?await supabase.rpc("unlike_community_post",{p_post_id:post.id}):await supabase.from("community_post_likes").insert({post_id:post.id,user_id:userId});
-   if(result.error)throw result.error;
+   // 화면이 최신이 아니어서 이미 누른 좋아요를 다시 누른 경우에는 실제 상태로 맞춘다.
+   if(!current.liked&&result.error?.code==="23505")await refreshPostMetrics(post.id);
+   else if(result.error)throw result.error;
   }catch(error:any){
    setPostMetrics(value=>({...value,[post.id]:current}));
    Alert.alert("좋아요 처리 실패",getUserErrorMessage(error,"좋아요를 변경하지 못했습니다."));
