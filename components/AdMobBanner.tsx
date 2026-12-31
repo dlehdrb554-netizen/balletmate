@@ -95,10 +95,8 @@ export function AdMobBanner({onHeightChange}:{onHeightChange?:(height:number)=>v
   const [loaded, setLoaded] = useState(false);
   if (!ready || Platform.OS !== "android") return null;
 
-  // Keep every build, including closed-testing store builds, on Google's demo
-  // inventory so that testers cannot generate invalid clicks on the real unit.
-  // For the public release, set EXPO_PUBLIC_ADMOB_TEST_MODE=false in the
-  // production profile of eas.json.
+  // Development and preview APKs use Google's demo inventory.
+  // Only the production store profile enables the real AdMob unit.
   const useTestAds =
     __DEV__ || process.env.EXPO_PUBLIC_ADMOB_TEST_MODE !== "false";
   const unitId = useTestAds
