@@ -103,6 +103,7 @@ export function invalidateClassSearchCache() {
   classRowsInFlight = null;
   nameCacheEpoch += 1;
   nameCache.clear();
+  nameInFlight.clear();
 }
 
 /** Every filter combination shares a complete, paginated class snapshot. */
