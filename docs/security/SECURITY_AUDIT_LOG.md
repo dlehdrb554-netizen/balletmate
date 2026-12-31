@@ -726,3 +726,13 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - 변경은 GitHub main에 반영했습니다. CI 및 정적 검사 결과는 별도 기록하며, 실제 OAuth 제공자·네트워크 단절·강제 종료 기기 테스트는 아직 수행하지 않았습니다.
 - 만 14세 이상은 현재 사용자 자기확인 방식입니다. 이는 실제 연령 인증이나 보호자 동의 절차를 대체하지 않습니다.
 - GitHub Actions TypeScript validation run 52897650380: PASS. npm install, `npx tsc --noEmit`, Kakao 검색 데이터 경계 검사, React Native raw text 검사, Expo Doctor, Supabase Edge Function Deno 타입 검사가 모두 성공했습니다. Android APK job은 main push 조건으로 SKIPPED이며 APK/실기기 테스트를 의미하지 않습니다.
+
+
+## 2026-12-31 — 수업 필터·검색 캐시 안정성 보강
+
+- `lib/class-search.ts`: 수업 필터가 활성 수업을 단일 `.limit(1000)`으로 읽던 문제를 확인했습니다. 1,000건 단위 `.range()` 페이지 조회로 변경해 마지막 페이지가 1,000건 미만일 때까지 전체 데이터를 수집합니다.
+- 수업 필터 캐시와 진행 중 조회를 명시적으로 무효화하는 `invalidateClassSearchCache()`를 추가했습니다. 무효화 이전에 시작된 조회는 결과를 캐시에 저장하지 않고 새 조회를 기다리도록 처리했습니다.
+- `app/studio-manager.tsx`: 수업 등록, 일괄 등록, 삭제, 선택 삭제, 활성 상태 변경 후 기존 학원 수업 캐시와 필터/수업명 검색 캐시를 함께 무효화하도록 연결했습니다.
+- 수업명 검색 캐시는 100개 항목으로 제한하고 2분 만료 항목을 정리합니다. 수업 변경 시 검색 캐시와 진행 중 검색 참조도 무효화합니다. 기존 60초 20회 요청 제한은 유지했습니다.
+- 변경 커밋: `03e8ed9c7e8a9ee05dcac448345590dc0fcd1934`, `67da5a16a6cfa085ab7b1a873090e73e6fbd972f`, `0a324853191c5f7ca8dad7d4e7e80aa06062f665`.
+- 아직 GitHub Actions 실행 결과를 확인하지 못했습니다. 실제 1,000건 초과 페이지네이션, 수업 변경 직후 검색 반영, 동시 요청 및 기기 성능 테스트는 미완료입니다.
