@@ -92,21 +92,27 @@ export default function AuthCallback(){
   const codeParam=Array.isArray(params.code)?params.code[0]:params.code;
   const errorParam=Array.isArray(params.error_description)?params.error_description[0]:params.error_description;
   const errorCode=Array.isArray(params.error)?params.error[0]:params.error;
-  if(codeParam)void finish(codeParam);
-  else if(errorParam||errorCode)void finish(undefined,errorParam||errorCode);
+  const runFinish=(code:string|undefined,error?:string)=>{
+   void finish(code,error).catch(finishError=>{
+    console.warn("OAuth callback processing failed:",finishError);
+    if(active){handled.current=true;setFailed(true);setMessage("로그인 정보를 처리하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.");}
+   });
+  };
+  if(codeParam)runFinish(codeParam);
+  else if(errorParam||errorCode)runFinish(undefined,errorParam||errorCode);
   const subscription=Linking.addEventListener("url",({url})=>{
    const parsed=Linking.parse(url);
    const code=typeof parsed.queryParams?.code==="string"?parsed.queryParams.code:undefined;
    const error=typeof parsed.queryParams?.error_description==="string"?parsed.queryParams.error_description:undefined;
-   void finish(code,error);
+   runFinish(code,error);
   });
   Linking.getInitialURL().then(url=>{
    if(!url||handled.current)return;
    const parsed=Linking.parse(url);
    const code=typeof parsed.queryParams?.code==="string"?parsed.queryParams.code:undefined;
    const error=typeof parsed.queryParams?.error_description==="string"?parsed.queryParams.error_description:undefined;
-   void finish(code,error);
-  }).catch(()=>{});
+   runFinish(code,error);
+  }).catch(initialUrlError=>console.warn("Initial OAuth URL lookup failed:",initialUrlError));
   return()=>{active=false;subscription.remove();};
  },[params.code,params.error,params.error_description]);
 
