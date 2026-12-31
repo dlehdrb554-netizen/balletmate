@@ -45,10 +45,15 @@ export default function SignupConsent(){
   if(busy.current)return;
   busy.current=true;
   try{
-   await removePushTokenBeforeLogout();
-   const {error}=await supabase!.auth.signOut({scope:"local"});
-   // 오프라인이면 오류가 나도 이 기기의 세션은 지워지므로, 세션이 남았을 때만 실패로 본다.
-   if(error&&(await supabase!.auth.getSession()).data.session)throw error;
+   // 푸시 토큰 정리는 부가 작업이다. 실패하더라도 필수 동의 거부에 따른 로컬 로그아웃은 진행한다.
+   try{await removePushTokenBeforeLogout();}catch(error){console.warn("Push token cleanup before consent exit failed:",error);}
+   if(supabase){
+    const {error}=await supabase.auth.signOut({scope:"local"});
+    if(error){
+     const {data}=await supabase.auth.getSession();
+     if(data.session)throw error;
+    }
+   }
    await clearPendingConsent();
    router.replace("/account");
   }catch(error:any){busy.current=false;Alert.alert("로그아웃 실패",getUserErrorMessage(error));}
