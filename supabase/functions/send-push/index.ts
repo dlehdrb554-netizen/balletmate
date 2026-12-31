@@ -143,28 +143,27 @@ Deno.serve(async (req) => {
     if (scope === "favorites") {
       const studioId = String(payload?.studio_id || "");
       if (!studioId) return json({ error: "Missing studio_id" }, 400);
-      const { data: favorites, error: favoriteError } = await db.from("user_favorites").select("user_id").eq("studio_id", studioId);
-      if (favoriteError) throw favoriteError;
-      userIds = Array.from(new Set<string>((favorites || []).map((row: any): string => String(row.user_id))));
+      const favorites = await readAllRows<{ user_id: string }>((from, to) =>
+        db.from("user_favorites").select("user_id").eq("studio_id", studioId).range(from, to));
+      userIds = Array.from(new Set<string>(favorites.map((row) => String(row.user_id))));
     } else if (scope === "users") {
       const requested = (Array.isArray(payload?.user_ids) ? payload.user_ids : []) as unknown[];
       const validUserIds: string[] = requested.map((id: unknown) => String(id));
       userIds = [...new Set<string>(validUserIds)];
     } else if (scope === "admins") {
-      const { data: admins, error: adminError } = await db.from("admin_users").select("user_id");
-      if (adminError) throw adminError;
-      userIds = Array.from(new Set<string>((admins || []).map((row: any): string => String(row.user_id))));
+      const admins = await readAllRows<{ user_id: string }>((from, to) =>
+        db.from("admin_users").select("user_id").range(from, to));
+      userIds = Array.from(new Set<string>(admins.map((row) => String(row.user_id))));
     } else {
-      const { data: registered, error: registeredError } = await db.from("user_push_tokens").select("user_id");
-      if (registeredError) throw registeredError;
-      userIds = Array.from(new Set<string>((registered || []).map((row: any): string => String(row.user_id))));
+      const registered = await readAllRows<{ user_id: string }>((from, to) =>
+        db.from("user_push_tokens").select("user_id").range(from, to));
+      userIds = Array.from(new Set<string>(registered.map((row) => String(row.user_id))));
     }
     if (userIds.length > MAX_RECIPIENTS) return json({ error: "Recipient limit exceeded" }, 413);
     if (!userIds.length) return json({ ok: true, recipients: 0, sent: 0 });
 
-    const { data: prefRows, error: prefError } = await db.from("user_notification_preferences")
-      .select("user_id,preferences").in("user_id", userIds);
-    if (prefError) throw prefError;
+    const prefRows = await readAllRows<{ user_id: string; preferences: unknown }>((from, to) =>
+      db.from("user_notification_preferences").select("user_id,preferences").in("user_id", userIds).range(from, to));
     type NotificationPreferences = { pushEnabled?: boolean; [key: string]: unknown };
     const preferenceByUser = new Map<string, NotificationPreferences>();
     for (const row of prefRows || []) {
@@ -185,9 +184,8 @@ Deno.serve(async (req) => {
     });
     if (userIds.length > MAX_RECIPIENTS) return json({ error: "Recipient limit exceeded" }, 413);
     if (!userIds.length) return json({ ok: true, recipients: 0, sent: 0 });
-    const { data: tokens, error: tokenError } = await db.from("user_push_tokens")
-      .select("user_id,expo_push_token").in("user_id", userIds);
-    if (tokenError) throw tokenError;
+    const tokens = await readAllRows<{ user_id: string; expo_push_token: string }>((from, to) =>
+      db.from("user_push_tokens").select("user_id,expo_push_token").in("user_id", userIds).range(from, to));
 
     // Persist one inbox item per recipient before sending push notifications.
     const notificationRows = userIds.map(user_id => ({
