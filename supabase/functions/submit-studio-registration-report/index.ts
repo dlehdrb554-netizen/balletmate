@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { getSupabasePublishableKey, getSupabaseSecretKey } from "../_shared/api-keys.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -58,8 +59,8 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST 요청만 허용됩니다." }, 405);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const anonKey = getSupabasePublishableKey();
+  const serviceRoleKey = getSupabaseSecretKey();
   const turnstileSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
   if (!supabaseUrl || !anonKey || !serviceRoleKey || !turnstileSecret) {
     console.error("Studio report configuration missing:", {
