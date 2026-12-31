@@ -98,9 +98,9 @@
 
 ## 운영 안정성 개선 — 2026-12-31
 
-- [x] 광고 빌드 분리: 개발/미리보기 APK는 테스트 광고, production AAB만 실광고를 사용하도록 설정했습니다. 실기기 광고 노출 및 AdMob 정책 검증은 배포 전 확인이 필요합니다.
+- [x] 광고 빌드 분리: 개발/미리보기 APK는 테스트 광고, production AAB만 실광고를 사용하도록 설정했습니다. Standalone APK GitHub 빌드도 환경변수로 테스트 광고를 강제합니다. 실기기 광고 노출 및 AdMob 정책 검증은 배포 전 확인이 필요합니다.
 - [x] 푸시 발송 대기열 코드 추가: DB 작업 큐, 멱등성 키, 수신자별 발송 기록, 실패 재시도, 1분 주기 작업자를 구현했습니다. 기존 2,000명 제한은 유지하며 조회 페이지네이션을 추가했습니다.
-- [x] 푸시 대기열 SQL을 운영 DB에 적용하고 `process-push-queue` v1, `send-push` v155를 배포했습니다. 1분 cron 작업(job 23)이 실제 HTTP 200으로 호출되는 것을 확인했습니다. DB claim/retry 자가검사와 빈 수신자 테스트 작업의 end-to-end 완료도 확인했습니다(실제 푸시는 발송하지 않음).
+- [x] 푸시 대기열 SQL을 운영 DB에 적용하고 `process-push-queue` v2, `send-push` v155를 배포했습니다. 1분 cron 작업(job 23)이 실제 HTTP 200으로 호출되는 것을 확인했습니다. DB claim/retry 자가검사와 빈 수신자 테스트 작업의 end-to-end 완료도 확인했습니다(실제 푸시는 발송하지 않음).
 - [ ] 실제 수신자 2,001명 제한, 중복 요청, Expo 부분 실패/재시도, 토큰 만료, 다중 기기 발송 부하 테스트 전까지 대량 발송 기능 완료로 보지 않습니다.
 - [x] Supabase 신규 API 키 호환 계층을 추가하고 관련 Edge Function 7개를 배포했습니다. `SUPABASE_SECRET_KEYS.default` / `SUPABASE_PUBLISHABLE_KEYS.default`를 우선 사용하고, 기존 키로 무중단 대체합니다. 모바일 앱도 `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 우선 사용하도록 변경했습니다.
 - [ ] EAS preview/production 환경에 `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` 등록 여부와 Edge Function의 `SUPABASE_SECRET_KEYS` 실제 제공 여부를 확인해야 합니다. 미설정 시 레거시 키 fallback이 동작합니다.
