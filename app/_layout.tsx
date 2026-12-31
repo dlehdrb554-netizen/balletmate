@@ -187,12 +187,14 @@ export default function RootLayout() {
       }
       // 필수 동의를 마치기 전에는 알림으로 동의 화면을 벗어나지 않게 한다.
       const pending=await readPendingConsent();
-      const member=pending&&supabase?(await supabase.auth.getSession()).data.session?.user:null;
+      const sessionResult=supabase?await supabase.auth.getSession():null;
+      const member=sessionResult?.data.session?.user||null;
       if(!active)return;
-      if(member&&member.id===pending?.userId&&supabase){
+      if(member&&supabase){
         let consented=false;
         try{consented=await hasSignupConsent(supabase,member.id);}catch(error){console.warn("Notification consent check failed:",error);}
         if(!consented)return;
+        if(pending?.userId===member.id)await clearPendingConsent();
       }
       try{
         if(data.studioId)router.navigate({pathname:"/",params:{studioId:String(data.studioId)}});
