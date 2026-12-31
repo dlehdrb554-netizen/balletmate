@@ -14,7 +14,7 @@
       "distribution": "internal",
       "environment": "preview",
       "env": {
-        "EXPO_PUBLIC_ADMOB_TEST_MODE": "false"
+        "EXPO_PUBLIC_ADMOB_TEST_MODE": "true"
       },
       "android": {
         "buildType": "apk"
