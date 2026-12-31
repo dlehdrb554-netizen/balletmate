@@ -238,8 +238,14 @@ export default function RootLayout() {
           if(error)throw error;
           const user=data.session?.user;
           if(!user||!active||consentCheckedUserIds.current.has(user.id))return;
+          // 조회 실패는 미동의와 다르다. 오류가 나면 동의 화면으로 오인 이동시키지 않고
+          // 다음 화면 진입/재실행 시 서버 확인을 다시 시도한다.
           let accepted=false;
-          try{accepted=await hasSignupConsent(client,user.id);}catch(consentError){console.warn("Startup consent verification failed:",consentError);}
+          try{accepted=await hasSignupConsent(client,user.id);}
+          catch(consentError){
+            console.warn("Startup consent verification failed:",consentError);
+            return;
+          }
           if(!active)return;
           if(!accepted){
             const pending=await readPendingConsent();
