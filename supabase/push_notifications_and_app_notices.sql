@@ -66,7 +66,7 @@ declare v_url text; v_secret text; v_payload jsonb;
 begin
   v_payload := case
     when p_payload ? 'idempotency_key' then p_payload
-    else p_payload || jsonb_build_object('idempotency_key',gen_random_uuid()::text)
+    else p_payload || jsonb_build_object('idempotency_key',pg_catalog.gen_random_uuid()::text)
   end;
   select decrypted_secret into v_url from vault.decrypted_secrets where name='balletmate_push_function_url' limit 1;
   select decrypted_secret into v_secret from vault.decrypted_secrets where name='balletmate_push_dispatch_secret' limit 1;
