@@ -1,6 +1,6 @@
 export const unstable_settings = { initialRouteName: "index" };
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Stack, useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -134,6 +134,7 @@ export default function RootLayout() {
   const router=useRouter();
   const pathname=usePathname();
   const [showSplash,setShowSplash]=useState(true);
+  const consentCheckedUserIds=useRef(new Set<string>());
   useEffect(()=>{
     void trackScreenView(pathname);
   },[pathname]);
@@ -226,34 +227,37 @@ export default function RootLayout() {
     return()=>subscription.unsubscribe();
   },[router]);
   useEffect(()=>{
-    // 앱 재실행 시 서버 동의 이력을 확인한다. OAuth callback은 콜백 화면이 먼저 처리한다.
+    // OAuth callback이 초기 딥링크를 처리할 시간을 주고, 일반 화면에서만 세션 동의를 확인한다.
     if(!supabase||pathname==="/auth/callback"||pathname==="/signup-consent")return;
     let active=true;
-    void (async()=>{
-      try{
-        const {data,error}=await supabase.auth.getSession();
-        if(error)throw error;
-        const user=data.session?.user;
-        if(!user||!active)return;
-        let accepted=false;
-        try{accepted=await hasSignupConsent(supabase,user.id);}catch(consentError){console.warn("Startup consent verification failed:",consentError);}
-        if(!active)return;
-        if(!accepted){
-          const pending=await readPendingConsent();
-          if(!pending||pending.userId!==user.id){
-            try{await savePendingConsent({userId:user.id,next:"/"});}catch(storageError){console.warn("Pending consent persistence failed:",storageError);}
+    const timer=setTimeout(()=>{
+      void (async()=>{
+        try{
+          const {data,error}=await supabase.auth.getSession();
+          if(error)throw error;
+          const user=data.session?.user;
+          if(!user||!active||consentCheckedUserIds.current.has(user.id))return;
+          let accepted=false;
+          try{accepted=await hasSignupConsent(supabase,user.id);}catch(consentError){console.warn("Startup consent verification failed:",consentError);}
+          if(!active)return;
+          if(!accepted){
+            const pending=await readPendingConsent();
+            if(!pending||pending.userId!==user.id){
+              try{await savePendingConsent({userId:user.id,next:"/"});}catch(storageError){console.warn("Pending consent persistence failed:",storageError);}
+            }
+            router.replace("/signup-consent?next=post-auth");
+          }else{
+            consentCheckedUserIds.current.add(user.id);
+            const pending=await readPendingConsent();
+            if(pending?.userId===user.id)await clearPendingConsent();
           }
-          router.replace("/signup-consent?next=post-auth");
-        }else{
-          const pending=await readPendingConsent();
-          if(pending?.userId===user.id)await clearPendingConsent();
+        }catch(error){
+          console.warn("Startup session verification failed:",error);
         }
-      }catch(error){
-        console.warn("Startup session verification failed:",error);
-      }
-    })();
-    return()=>{active=false;};
-  },[]);
+      })();
+    },500);
+    return()=>{active=false;clearTimeout(timer);};
+  },[pathname,router]);
   useEffect(()=>{
     const channel=supabase?.channel("root-user-notifications").on("postgres_changes",{event:"*",schema:"public",table:"user_notifications"},()=>{
       DeviceEventEmitter.emit("balletmate:user-notifications-changed");
