@@ -715,3 +715,13 @@ The other seven flagged tables have no anon/authenticated table privileges:
 - 검증: 실제 DB에서 테이블 RLS 활성화, anon SELECT 차단, authenticated 본인 SELECT 허용, 직접 테이블 INSERT 권한 제한, anon RPC 실행 차단, authenticated RPC 실행 허용을 확인했습니다. authenticated 역할과 테스트 UID를 설정해 RPC 기록/본인 행 조회를 트랜잭션 안에서 확인한 뒤 ROLLBACK했고, 사후 테스트 잔여 행 0건을 확인했습니다. 클라이언트가 accepted_at/created_at을 INSERT로 지정할 수 없고 함수가 SECURITY INVOKER임을 확인했습니다.
 - Security Advisor에서 신규 함수가 SECURITY DEFINER 경고에 포함되지 않는 것을 확인했습니다. 기존 authenticated SECURITY DEFINER 경고 수는 42건입니다.
 - Android standalone APK 워크플로는 push 트리거 조건상 SKIPPED이며 새 APK/실기기 테스트는 수행하지 않았습니다. TypeScript validation 결과는 별도 확인합니다.
+
+## 2026-12-31 — 동의 흐름 장애 처리 보강
+
+- 계정 로그인 및 복귀 경로에서 서버 동의 조회 실패를 '미동의'로 처리해 동의 화면으로 보내던 동작을 수정했습니다. 조회 실패 시 안내를 표시하고 기존 동의 여부를 임의로 변경하지 않습니다.
+- OAuth 콜백에서 동의 조회 또는 이메일 동의 이력 이전 RPC가 실패하면 미동의로 단정하지 않고 오류 화면을 표시하도록 변경했습니다.
+- OAuth 콜백의 세션 교환·프로필/관리자 조회 등 비동기 예외가 처리되지 않아 로딩 화면에 남을 수 있는 경로에 최종 예외 처리를 추가했습니다.
+- 앱 시작 시 동의 조회 실패를 미동의로 오인해 동의 화면으로 이동시키지 않도록 분리했습니다. 서버 조회 실패 시 해당 시점에는 자동 이동하지 않으며, 다음 화면 진입/재실행에서 재확인합니다.
+- 필수 동의 거부 시 푸시 토큰 정리는 부가 작업으로 취급합니다. 토큰 정리가 실패해도 로컬 로그아웃은 진행하도록 변경했습니다.
+- 변경은 GitHub main에 반영했습니다. CI 및 정적 검사 결과는 별도 기록하며, 실제 OAuth 제공자·네트워크 단절·강제 종료 기기 테스트는 아직 수행하지 않았습니다.
+- 만 14세 이상은 현재 사용자 자기확인 방식입니다. 이는 실제 연령 인증이나 보호자 동의 절차를 대체하지 않습니다.
