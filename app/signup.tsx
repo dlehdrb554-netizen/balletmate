@@ -46,7 +46,7 @@ export default function Signup(){
    const consentRaw=await AsyncStorage.getItem("balletmate.signupConsent.v1");
    if(!consentRaw){router.replace({pathname:"/signup-consent",params:{next:"email"}});return;}
    const consent=JSON.parse(consentRaw);
-   if(consent?.age14Confirmed!==true||consent?.termsVersion!==SIGNUP_TERMS_VERSION||consent?.privacyVersion!==SIGNUP_PRIVACY_VERSION||!consent?.acceptedAt)throw new Error("필수 약관 동의 정보가 최신 버전이 아닙니다. 다시 동의해 주세요.");
+   if(consent?.age14Confirmed!==true||consent?.termsVersion!==SIGNUP_TERMS_VERSION||consent?.privacyVersion!==SIGNUP_PRIVACY_VERSION||!consent?.acceptedAt){router.replace({pathname:"/signup-consent",params:{next:"email"}});return;}
    const result=await supabase.auth.signUp({email:em,password,options:{data:{username:un,display_name:dn,legal_terms_version:consent.termsVersion,privacy_policy_version:consent.privacyVersion,legal_accepted_at:consent.acceptedAt,age_14_confirmed:true},emailRedirectTo:"balletmate://auth/callback"}});
    if(result.error)throw result.error;
    if(result.data.session){
@@ -54,7 +54,7 @@ export default function Signup(){
      await recordSignupConsent(supabase);
      Alert.alert("가입 완료","회원가입이 완료되었습니다.",[{text:"확인",onPress:()=>router.replace("/") }]);
     }catch{
-     if(result.data.user)await savePendingConsent({userId:result.data.user.id,next:"/onboarding"});
+     if(result.data.user){try{await savePendingConsent({userId:result.data.user.id,next:"/onboarding"});}catch(storageError){console.warn("Pending consent persistence failed:",storageError);}}
      router.replace("/signup-consent?next=post-auth");
     }
    }else setSentTo(em);
