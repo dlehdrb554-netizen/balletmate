@@ -36,7 +36,7 @@ export default function AuthCallback(){
      let accepted=await hasSignupConsent(supabase,user.id);
      // 이메일 인증 가입은 인증 메일 발송 전 화면에서 선택한 버전을 전달받아 서버 기록으로 확정한다.
      const metadata=user.user_metadata||{};
-     if(!accepted&&metadata.legal_terms_version===SIGNUP_TERMS_VERSION
+     if(!accepted&&user.app_metadata?.provider==="email"&&metadata.legal_terms_version===SIGNUP_TERMS_VERSION
        &&metadata.privacy_policy_version===SIGNUP_PRIVACY_VERSION&&metadata.age_14_confirmed===true){
       try{await recordSignupConsent(supabase);accepted=await hasSignupConsent(supabase,user.id);}catch(consentError){console.warn("Signup consent migration failed:",consentError);}
      }
@@ -75,7 +75,7 @@ export default function AuthCallback(){
        }else if(returnPath&&returnPath.startsWith("/")&&!returnPath.startsWith("//")&&!returnPath.startsWith("/auth/"))next=returnPath;
       }
       await AsyncStorage.multiRemove(["balletmate.auth.returnTo","balletmate.auth.returnToPath","balletmate.auth.returnToStudioId","balletmate.auth.returnToStudioName"]);
-      if(missingConsent){await savePendingConsent({userId:user.id,next});router.replace("/signup-consent?next=post-auth");return;}
+      if(missingConsent){try{await savePendingConsent({userId:user.id,next});}catch(storageError){console.warn("Pending consent persistence failed:",storageError);}router.replace("/signup-consent?next=post-auth");return;}
       if(!missingConsent)await clearPendingConsent();
       setNextRoute(next);
      }
