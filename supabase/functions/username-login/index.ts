@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { getRateLimitHashSecret, getSupabasePublishableKey, getSupabaseSecretKey } from "../_shared/api-keys.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -112,8 +113,9 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 
   const url = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceKey = getSupabaseSecretKey();
+  const rateLimitSecret = serviceKey ? getRateLimitHashSecret(serviceKey) : null;
+  const anonKey = getSupabasePublishableKey();
   const alertSecret = Deno.env.get("SECURITY_ALERT_SHARED_SECRET") ?? null;
   if (!url || !serviceKey || !anonKey) return json({ error: "Server configuration missing" }, 500);
 
@@ -151,7 +153,7 @@ Deno.serve(async (req) => {
     });
 
     // Rate-limit by a keyed hash so raw IP addresses are never persisted.
-    const clientHash = await hashClientAddress(clientAddress, serviceKey);
+    const clientHash = await hashClientAddress(clientAddress, rateLimitSecret!);
     const { data: limits, error: limitError } = await admin.rpc("consume_username_login_rate_limit", {
       p_client_hash: clientHash,
     });
