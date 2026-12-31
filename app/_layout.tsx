@@ -228,17 +228,18 @@ export default function RootLayout() {
   },[router]);
   useEffect(()=>{
     // OAuth callback이 초기 딥링크를 처리할 시간을 주고, 일반 화면에서만 세션 동의를 확인한다.
-    if(!supabase||pathname==="/auth/callback"||pathname==="/signup-consent")return;
+    const client=supabase;
+    if(!client||pathname==="/auth/callback"||pathname==="/signup-consent")return;
     let active=true;
     const timer=setTimeout(()=>{
       void (async()=>{
         try{
-          const {data,error}=await supabase.auth.getSession();
+          const {data,error}=await client.auth.getSession();
           if(error)throw error;
           const user=data.session?.user;
           if(!user||!active||consentCheckedUserIds.current.has(user.id))return;
           let accepted=false;
-          try{accepted=await hasSignupConsent(supabase,user.id);}catch(consentError){console.warn("Startup consent verification failed:",consentError);}
+          try{accepted=await hasSignupConsent(client,user.id);}catch(consentError){console.warn("Startup consent verification failed:",consentError);}
           if(!active)return;
           if(!accepted){
             const pending=await readPendingConsent();
