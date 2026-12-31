@@ -53,7 +53,26 @@ export default function Account(){
  },[]);
 
  // 이 화면 위에 필수 동의 화면이 떠 있으면 세션이 갱신돼도 이동하지 않는다.
- useEffect(()=>{if(session&&routeParams.returnTo&&pathname!=="/signup-consent"){if(routeParams.returnTo==="studio-manager"&&routeParams.studioId){router.replace({pathname:"/studio-manager",params:{studioId:routeParams.studioId,studioName:routeParams.studioName||"선택한 학원"}});return;}router.replace(routeParams.returnTo==="mypage-settings"?"/mypage?open=settings":"/mypage");}},[session,routeParams.returnTo,routeParams.studioId,routeParams.studioName,router]);
+ useEffect(()=>{
+  if(!session?.user||!routeParams.returnTo||pathname==="/signup-consent"||!supabase)return;
+  let active=true;
+  void (async()=>{
+   let consented=false;
+   try{consented=await hasSignupConsent(supabase,session.user.id);}catch(error){console.warn("Return-route consent check failed:",error);}
+   if(!active)return;
+   if(!consented){
+    try{await savePendingConsent({userId:session.user.id,next:"/"});}catch(error){console.warn("Pending consent persistence failed:",error);}
+    router.replace("/signup-consent?next=post-auth");
+    return;
+   }
+   if(routeParams.returnTo==="studio-manager"&&routeParams.studioId){
+    router.replace({pathname:"/studio-manager",params:{studioId:routeParams.studioId,studioName:routeParams.studioName||"선택한 학원"}});
+    return;
+   }
+   router.replace(routeParams.returnTo==="mypage-settings"?"/mypage?open=settings":"/mypage");
+  })();
+  return()=>{active=false;};
+ },[session,routeParams.returnTo,routeParams.studioId,routeParams.studioName,pathname,router]);
 
  useEffect(()=>{
   let active=true;
