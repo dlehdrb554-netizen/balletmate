@@ -100,9 +100,11 @@
 
 - [x] 광고 빌드 분리: 개발/미리보기 APK는 테스트 광고, production AAB만 실광고를 사용하도록 설정했습니다. 실기기 광고 노출 및 AdMob 정책 검증은 배포 전 확인이 필요합니다.
 - [x] 푸시 발송 대기열 코드 추가: DB 작업 큐, 멱등성 키, 수신자별 발송 기록, 실패 재시도, 1분 주기 작업자를 구현했습니다. 기존 2,000명 제한은 유지하며 조회 페이지네이션을 추가했습니다.
-- [ ] 푸시 대기열 SQL 적용, 작업자 Edge Function 배포 및 cron 동작 확인이 필요합니다. 실제 2,001명 제한, 중복 요청, Expo 부분 실패/재시도, 토큰 만료 테스트 전까지 대량 발송 기능 완료로 보지 않습니다.
-- [x] Supabase 신규 API 키 호환 계층을 추가했습니다. Edge Functions는 `SUPABASE_SECRET_KEYS.default` / `SUPABASE_PUBLISHABLE_KEYS.default`를 우선 사용하고, 기존 `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_ANON_KEY`로 무중단 대체합니다.
+- [x] 푸시 대기열 SQL을 운영 DB에 적용하고 `process-push-queue` v1, `send-push` v155를 배포했습니다. 1분 cron 작업(job 23)이 실제 HTTP 200으로 호출되는 것을 확인했습니다. DB claim/retry 자가검사와 빈 수신자 테스트 작업의 end-to-end 완료도 확인했습니다(실제 푸시는 발송하지 않음).
+- [ ] 실제 수신자 2,001명 제한, 중복 요청, Expo 부분 실패/재시도, 토큰 만료, 다중 기기 발송 부하 테스트 전까지 대량 발송 기능 완료로 보지 않습니다.
+- [x] Supabase 신규 API 키 호환 계층을 추가하고 관련 Edge Function 7개를 배포했습니다. `SUPABASE_SECRET_KEYS.default` / `SUPABASE_PUBLISHABLE_KEYS.default`를 우선 사용하고, 기존 키로 무중단 대체합니다. 모바일 앱도 `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 우선 사용하도록 변경했습니다.
+- [ ] EAS preview/production 환경에 `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` 등록 여부와 Edge Function의 `SUPABASE_SECRET_KEYS` 실제 제공 여부를 확인해야 합니다. 미설정 시 레거시 키 fallback이 동작합니다.
 - [ ] Supabase 프로젝트의 신규 Secret Key 환경변수 실제 제공 여부와 함수별 운영 호출을 확인한 뒤에만 레거시 키를 폐기합니다. IP 제한 해시가 바뀌지 않도록 `RATE_LIMIT_HASH_SECRET`을 레거시 키 제거 전에 고정 등록해야 합니다.
-- [x] 회원 탈퇴의 파일 삭제·학원 공지 정리·학원 관리자 권한 회수·Auth 사용자 삭제 순서를 검사하는 CI 불변 조건 테스트를 추가했습니다.
+- [x] 회원 탈퇴 Edge Function v118에 신규 키 호환을 적용하고, 파일 삭제·학원 공지 정리·학원 관리자 권한 회수·Auth 사용자 삭제 순서를 검사하는 CI 불변 조건 테스트를 추가했습니다.
 - [ ] 실제 테스트 계정으로 탈퇴 HTTP 통합 테스트(실패 단계 재시도, Storage 객체 삭제, 학원 관리자 권한 회수, Auth 계정 삭제)를 수행해야 합니다. 운영 사용자 계정으로는 테스트하지 않습니다.
 - [ ] 계정 삭제 후 이미 발급된 JWT가 만료 전까지 유효할 수 있는 점을 별도 검토합니다. 민감한 RPC/RLS 작업은 사용자 삭제 후에도 토큰을 신뢰하지 않도록 세션 유효성 검증 전략을 검토합니다.
