@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { getSupabasePublishableKey, getSupabaseSecretKey } from "../_shared/api-keys.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -58,8 +59,8 @@ Deno.serve(async (req) => {
   if (!authorization?.startsWith("Bearer ")) return json({ error: "로그인이 필요합니다." }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const anonKey = getSupabasePublishableKey();
+  const serviceRoleKey = getSupabaseSecretKey();
   if (!supabaseUrl || !anonKey || !serviceRoleKey) {
     return json({ error: "계정 삭제 서버 설정이 완료되지 않았습니다." }, 500);
   }
