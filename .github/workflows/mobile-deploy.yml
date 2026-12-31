@@ -44,6 +44,10 @@ jobs:
           deno-version: v2.x
       - name: Type-check Supabase Edge Functions
         run: deno check supabase/functions/*/index.ts
+      - name: Verify account deletion safety invariants
+        run: node scripts/check-account-deletion-invariants.cjs
+      - name: Verify push queue and AdMob invariants
+        run: node scripts/check-push-queue-invariants.cjs
 
   android:
     name: EAS Android build
