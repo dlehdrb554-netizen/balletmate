@@ -199,8 +199,7 @@ as $$
 declare v_studio_id uuid; v_title text; v_body text; v_kind text; v_event_key text;
 begin
   v_studio_id:=new.studio_id;
-  v_event_key:=tg_table_name||':'||coalesce(to_jsonb(new)->>'id','unknown')||':'||
-    coalesce(to_jsonb(new)->>'updated_at',to_jsonb(new)->>'created_at',pg_catalog.clock_timestamp()::text);
+  v_event_key:=tg_table_name||':'||coalesce(to_jsonb(new)->>'id','unknown')||':'||pg_catalog.txid_current()::text;
   if tg_table_name='studio_owner_notices' then
     v_kind:='favoriteNotices'; v_title:='찜한 학원 공지사항 업데이트';
     v_body:=coalesce(new.title,'새 공지사항이 등록되었습니다.');
