@@ -687,10 +687,10 @@ Security Advisor에서 anon 역할에 실행 권한이 있는 SECURITY DEFINER R
  
 ## 2026-12-31 — 광고·푸시 대기열·Supabase API 키·회원 탈퇴 안정성 개선
 
-- 광고 환경을 분리했습니다. development/preview APK는 Google 테스트 광고를 사용하고 production AAB만 실제 AdMob 광고 단위를 사용합니다. 실제 광고 노출 및 AdMob 계정/앱 승인 상태는 새 production AAB의 실기기 검증이 필요합니다.
+- 광고 환경을 분리했습니다. development/preview APK는 Google 테스트 광고를 사용하고 production AAB만 실제 AdMob 광고 단위를 사용합니다. Standalone APK GitHub 빌드에서도 테스트 광고 환경변수를 강제합니다. 실제 광고 노출 및 AdMob 계정/앱 승인 상태는 새 production AAB의 실기기 검증이 필요합니다.
 - 푸시 발송은 DB 대기열 방식으로 전환했습니다. `push_dispatch_jobs`에 작업을 저장하고 1분 cron 작업이 `process-push-queue` Edge Function을 호출합니다. 작업별 멱등성 키, 사용자별 알림 중복 방지, 기기 토큰별 발송 상태, 최대 5회 지수형 재시도 및 최종 실패 상태를 추가했습니다.
 - 기존 수신자 최대 2,000명 제한은 유지했습니다. 수신자·환경설정·토큰·알림 조회는 1,000건 페이지 단위로 읽도록 변경했습니다. 대량 부하 검증 전에는 수신자 제한을 늘리지 않습니다.
-- 운영 DB에 `push_dispatch_queue.sql` 적용을 완료했고, `process-push-queue` v1 및 `send-push` v155를 배포했습니다. cron job 23이 Edge Function을 HTTP 200으로 호출하는 것을 로그에서 확인했습니다.
+- 운영 DB에 `push_dispatch_queue.sql` 적용을 완료했고, `process-push-queue` v2 및 `send-push` v155를 배포했습니다. cron job 23이 Edge Function을 HTTP 200으로 호출하는 것을 로그에서 확인했습니다.
 - DB 큐의 claim/재시도 경로는 테스트 작업을 생성해 검증한 뒤 삭제했습니다. 별도로 빈 수신자 테스트 작업을 대기열에 넣어 cron → worker → send-push → completed까지 완료되는 것을 확인했습니다. 실제 사용자에게 푸시를 발송하지 않았습니다.
 - Supabase API 키 무중단 호환 계층을 추가했습니다. Edge Function 7개가 신규 `SUPABASE_SECRET_KEYS` / `SUPABASE_PUBLISHABLE_KEYS`를 우선 사용하고 레거시 환경변수로 fallback합니다. 앱도 신규 Publishable Key 환경변수를 우선 사용합니다. 실제 신규 Secret Key 환경변수의 존재 여부는 도구에서 확인할 수 없어 레거시 키는 폐기하지 않았습니다.
 - IP 제한 해시가 API 키 교체 시 초기화되지 않도록 `RATE_LIMIT_HASH_SECRET` 우선 사용을 추가했습니다. 레거시 서비스 키 제거 전 이 환경변수를 고정 등록해야 합니다.
