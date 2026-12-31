@@ -58,7 +58,12 @@ export default function Account(){
   let active=true;
   void (async()=>{
    let consented=false;
-   try{consented=await hasSignupConsent(supabase,session.user.id);}catch(error){console.warn("Return-route consent check failed:",error);}
+   try{consented=await hasSignupConsent(supabase,session.user.id);}
+   catch(error){
+    console.warn("Return-route consent check failed:",error);
+    if(active)Alert.alert("동의 확인 지연","서버에서 동의 기록을 확인하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.");
+    return;
+   }
    if(!active)return;
    if(!consented){
     try{await savePendingConsent({userId:session.user.id,next:"/"});}catch(error){console.warn("Pending consent persistence failed:",error);}
@@ -166,7 +171,12 @@ export default function Account(){
    const {data:{user},error:userError}=await supabase.auth.getUser();
    if(userError||!user)throw userError||new Error("로그인 정보를 확인할 수 없습니다.");
    let consented=false;
-   try{consented=await hasSignupConsent(supabase,user.id);}catch(consentError){console.warn("Signup consent verification failed:",consentError);}
+   try{consented=await hasSignupConsent(supabase,user.id);}
+   catch(consentError){
+    console.warn("Signup consent verification failed:",consentError);
+    Alert.alert("동의 확인 지연","로그인은 완료됐지만 동의 기록을 확인하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.");
+    return;
+   }
    if(!consented){
     try{await savePendingConsent({userId:user.id,next:"/"});}catch(storageError){console.warn("Pending consent persistence failed:",storageError);}
     router.replace("/signup-consent?next=post-auth");
