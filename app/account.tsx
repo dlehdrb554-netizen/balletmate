@@ -12,6 +12,7 @@ import { removePushTokenBeforeLogout } from "../lib/push-token";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { palette } from "../lib/tokens";
 import ScreenHeader from "../components/ScreenHeader";
+import {hasSignupConsent,savePendingConsent} from "../lib/pending-consent";
 
 const C={bg:palette.bg,ink:palette.ink,muted:palette.muted,purple:palette.brand,pale:palette.brandPale,line:palette.line,green:"#18875B",yellow:"#FEE500"};
 const OAUTH_REDIRECT_URL="balletmate://auth/callback";
@@ -142,6 +143,14 @@ export default function Account(){
     if(!data?.session?.access_token||!data?.session?.refresh_token)throw new Error(data?.error||"로그인 정보를 확인할 수 없습니다.");
     const {error:setSessionError}=await supabase.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
     if(setSessionError)throw setSessionError;
+   }
+   const {data:{user},error:userError}=await supabase.auth.getUser();
+   if(userError||!user)throw userError||new Error("로그인 정보를 확인할 수 없습니다.");
+   let consented=false;
+   try{consented=await hasSignupConsent(supabase,user.id);}catch(consentError){console.warn("Signup consent verification failed:",consentError);}
+   if(!consented){
+    try{await savePendingConsent({userId:user.id,next:"/"});}catch(storageError){console.warn("Pending consent persistence failed:",storageError);}
+    router.replace("/signup-consent?next=post-auth");
    }
   }catch(error:any){
    Alert.alert("로그인 실패",getUserErrorMessage(error,"아이디와 비밀번호를 확인해 주세요."));
