@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { getSupabaseSecretKey } from "../_shared/api-keys.ts";
 
 type SecurityEvent = {
   event_type: string;
@@ -66,7 +67,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 
   const url = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const serviceKey = getSupabaseSecretKey();
   const sharedSecret = Deno.env.get("SECURITY_ALERT_SHARED_SECRET");
   if (!url || !serviceKey || !sharedSecret) {
     return json({ error: "Server configuration missing" }, 500);
