@@ -13,7 +13,6 @@ import { DeviceEventEmitter } from "react-native";
 import { supabase } from "../lib/supabase";
 import { palette } from "../lib/tokens";
 import ScreenHeader from "../components/ScreenHeader";
-import { useAdPrivacyOptions } from "../components/AdMobBanner";
 
 const MAP_KEY = "balletmate.mapProvider.v1";
 type Provider = "kakao" | "google" | "naver";
@@ -31,7 +30,6 @@ export default function Settings() {
   const [isOwner, setIsOwner] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loggedIn, setLoggedIn] = useState(false);
-  const { privacyOptionsRequired, openPrivacyOptions } = useAdPrivacyOptions();
 
   useEffect(() => {
     AsyncStorage.getItem(MAP_KEY).then(v => { if (v === "kakao" || v === "google" || v === "naver") setProvider(v); }).catch(() => {});
@@ -65,14 +63,6 @@ export default function Settings() {
     }
   };
 
-  const changeAdConsent = async () => {
-    try {
-      await openPrivacyOptions();
-    } catch {
-      Alert.alert("광고 설정 열기 실패", "인터넷 연결을 확인한 뒤 다시 시도해 주세요.");
-    }
-  };
-
   const row = (label: string, onPress: () => void, value?: string) => (
     <Pressable key={label} onPress={onPress} accessibilityRole="button" style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 8 }}>
       <Text style={{ flex: 1, fontSize: 15, color: palette.ink }}>{label}</Text>
@@ -100,7 +90,6 @@ export default function Settings() {
         {group("내 계정", loggedIn
           ? <>{row("알림 설정", () => mypage("notifications"))}{row("계정 · 보안", () => mypage("account"))}</>
           : row("로그인", () => router.push("/account")))}
-        {privacyOptionsRequired && group("광고", row("광고 개인정보 설정", () => { void changeAdConsent(); }))}
         {(isOwner || isAdmin) && group("관리", <>
           {isOwner && row("학원 관리자", () => router.push("/studio-manager"))}
           {isAdmin && row("서비스 관리자", () => router.push("/admin"))}
