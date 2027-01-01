@@ -394,7 +394,10 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
                 renderItem={renderItem}
                 contentContainerStyle={{ paddingBottom: bottomInset + 72 }}
                 initialNumToRender={12}
-                windowSize={7}
+                // Row heights differ (tags wrap in or not). If the order or a row's height changes while the list is scrolled deep,
+                // FlatList's estimated spacer above the window can flip between two sizes forever, so the rows jump up and down
+                // without a touch. Rows are still rendered in batches while scrolling, but never swapped for a spacer.
+                disableVirtualization
               />
             </Animated.View>
         </View>
