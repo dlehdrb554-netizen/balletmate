@@ -39,6 +39,12 @@ export default function StudioManager(){
 
  const [studioSearch,setStudioSearch]=useState("");
  const [studioListSearch,setStudioListSearch]=useState("");
+ const [studioListHasMore,setStudioListHasMore]=useState(false);
+ const [studioListLoadingMore,setStudioListLoadingMore]=useState(false);
+ const [studioListAppliedSearch,setStudioListAppliedSearch]=useState("");
+ const studioListOffset=useRef(0);
+ const studioListRequestId=useRef(0);
+ const STUDIO_ADMIN_PAGE_SIZE=50;
  const [studioSearchResults,setStudioSearchResults]=useState<any[]>([]);
  const [studioSearchBusy,setStudioSearchBusy]=useState(false);
  const [owner,setOwner]=useState(false);
@@ -109,21 +115,19 @@ export default function StudioManager(){
   setIsAdmin(admin);
   if(!studioId){
    if(admin){
-    // Supabase REST 기본 응답 상한(통상 1,000행)에 걸리지 않도록 전체 학원을 500개씩 페이지 조회한다.
-    const allStudios:any[]=[];
-    let allStudiosError:any=null;
-    for(let offset=0;;offset+=500){
-     const {data:page,error}=await supabase.from("studios").select("id,name,district,address")
-      .order("name").order("id").range(offset,offset+499);
-     if(error){allStudiosError=error;break;}
-     const batch=page||[];
-     allStudios.push(...batch);
-     if(batch.length<500)break;
-     if(requestId!==loadRequestId.current)return;
-    }
+    // 관리자 목록은 첫 50개만 먼저 표시하고, 검색/추가 조회로 나머지를 가져온다.
+    const {data:page,error:pageError}=await supabase.from("studios").select("id,name,district,address")
+     .order("name").order("id").range(0,STUDIO_ADMIN_PAGE_SIZE-1);
     if(requestId!==loadRequestId.current)return;
-    if(allStudiosError){setOwnedStudios([]);Alert.alert("전체 학원 조회 실패",getUserErrorMessage(allStudiosError));}
-    else setOwnedStudios(allStudios);
+    if(pageError){setOwnedStudios([]);setStudioListHasMore(false);Alert.alert("전체 학원 조회 실패",getUserErrorMessage(pageError));}
+    else{
+     const rows=page||[];
+     setOwnedStudios(rows);
+     studioListOffset.current=rows.length;
+     setStudioListHasMore(rows.length===STUDIO_ADMIN_PAGE_SIZE);
+     setStudioListAppliedSearch("");
+     setStudioListSearch("");
+    }
     setOwner(true);
     setLoading(false);return;
    }
@@ -203,6 +207,50 @@ export default function StudioManager(){
   const timer=setInterval(()=>{void checkStatus();},15000);
   return()=>{active=false;clearInterval(timer);};
  },[userId,owner,loading,studioId,hasOwnedStudios,load]);
+
+ const searchAdminStudios=async()=>{
+  if(!supabase||!isAdmin)return;
+  const requestId=++studioListRequestId.current;
+  const term=studioListSearch.trim().replace(/[%,()]/g," ").replace(/\\s+/g," ").trim();
+  setStudioListLoadingMore(true);
+  try{
+   let query=supabase.from("studios").select("id,name,district,address");
+   if(term)query=query.or(`name.ilike.%${term}%,district.ilike.%${term}%,address.ilike.%${term}%`);
+   const {data,error}=await query.order("name").order("id").range(0,STUDIO_ADMIN_PAGE_SIZE-1);
+   if(requestId!==studioListRequestId.current)return;
+   if(error)throw error;
+   const rows=data||[];
+   setOwnedStudios(rows);
+   studioListOffset.current=rows.length;
+   setStudioListHasMore(rows.length===STUDIO_ADMIN_PAGE_SIZE);
+   setStudioListAppliedSearch(term);
+  }catch(error:any){
+   if(requestId===studioListRequestId.current)Alert.alert("학원 검색 실패",getUserErrorMessage(error,"전체 학원 검색을 완료하지 못했습니다."));
+  }finally{
+   if(requestId===studioListRequestId.current)setStudioListLoadingMore(false);
+  }
+ };
+ const loadMoreAdminStudios=async()=>{
+  if(!supabase||!isAdmin||!studioListHasMore||studioListLoadingMore)return;
+  const requestId=++studioListRequestId.current;
+  setStudioListLoadingMore(true);
+  try{
+   let query=supabase.from("studios").select("id,name,district,address");
+   if(studioListAppliedSearch)query=query.or(`name.ilike.%${studioListAppliedSearch}%,district.ilike.%${studioListAppliedSearch}%,address.ilike.%${studioListAppliedSearch}%`);
+   const offset=studioListOffset.current;
+   const {data,error}=await query.order("name").order("id").range(offset,offset+STUDIO_ADMIN_PAGE_SIZE-1);
+   if(requestId!==studioListRequestId.current)return;
+   if(error)throw error;
+   const rows=data||[];
+   setOwnedStudios(current=>[...current,...rows]);
+   studioListOffset.current=offset+rows.length;
+   setStudioListHasMore(rows.length===STUDIO_ADMIN_PAGE_SIZE);
+  }catch(error:any){
+   if(requestId===studioListRequestId.current)Alert.alert("목록 조회 실패",getUserErrorMessage(error,"학원 목록을 더 불러오지 못했습니다."));
+  }finally{
+   if(requestId===studioListRequestId.current)setStudioListLoadingMore(false);
+  }
+ };
 
  const searchStudiosForApplication=async()=>{
   const query=studioSearch.trim();
@@ -652,8 +700,8 @@ export default function StudioManager(){
   {loading?<ActivityIndicator color={C.purple} style={{marginTop:28}}/>:!session?
    <View style={s.card}><Text style={s.body}>학원 관리 권한을 신청하거나 관리 기능을 사용하려면 먼저 로그인해 주세요.</Text>{button("로그인하기",()=>router.push({pathname:"/account",params:{returnTo:"studio-manager",studioId,studioName}}))}</View>
   :!studioId?
-   ownedStudios.length?
-    <View style={s.card}><Text style={s.cardTitle}>{isAdmin?"전체 학원 관리":"승인된 학원 관리"}</Text><Text style={s.body}>{isAdmin?"서비스 관리자 권한으로 모든 학원을 관리할 수 있습니다. 학원명이나 지역을 검색해 바로 진입하세요.":"승인된 학원 관리자 계정입니다. 관리할 학원을 선택하세요."}</Text>{isAdmin&&<TextInput value={studioListSearch} onChangeText={setStudioListSearch} placeholder="학원명 또는 지역 검색" placeholderTextColor={C.muted} style={[s.input,{marginTop:12}]} returnKeyType="search" autoCorrect={false}/>}<Text style={[s.body,{marginTop:8}]}>{ownedStudios.filter(item=>{const q=studioListSearch.trim().toLocaleLowerCase();return !q||[item.name,item.district,item.address].some(value=>String(value||"").toLocaleLowerCase().includes(q));}).length}개 학원</Text>{ownedStudios.filter(item=>{const q=studioListSearch.trim().toLocaleLowerCase();return !q||[item.name,item.district,item.address].some(value=>String(value||"").toLocaleLowerCase().includes(q));}).map(item=><View key={item.id} style={s.item}><Text style={s.itemTitle}>{item.name}</Text><Text style={s.body}>{[item.district,item.address].filter(Boolean).join(" · ")||"주소 정보 없음"}</Text>{button("학원 관리 열기",()=>router.push({pathname:"/studio-manager",params:{studioId:item.id,studioName:item.name}}))}</View>)}{isAdmin&&ownedStudios.length>0&&!ownedStudios.some(item=>{const q=studioListSearch.trim().toLocaleLowerCase();return !q||[item.name,item.district,item.address].some(value=>String(value||"").toLocaleLowerCase().includes(q));})&&<Text style={s.body}>검색 결과가 없습니다.</Text>}</View>
+   (isAdmin||ownedStudios.length)?
+    <View style={s.card}><Text style={s.cardTitle}>{isAdmin?"전체 학원 관리":"승인된 학원 관리"}</Text><Text style={s.body}>{isAdmin?"전체 학원을 DB에서 검색할 수 있습니다. 목록은 50개씩 나누어 표시합니다.":"승인된 학원 관리자 계정입니다. 관리할 학원을 선택하세요."}</Text>{isAdmin&&<View style={{marginTop:12}}><TextInput value={studioListSearch} onChangeText={setStudioListSearch} onSubmitEditing={()=>void searchAdminStudios()} placeholder="학원명, 지역 또는 주소 검색" placeholderTextColor={C.muted} style={s.input} returnKeyType="search" autoCorrect={false}/>{button(studioListLoadingMore?"조회 중…":"전체 학원 검색",searchAdminStudios,studioListLoadingMore)}</View>}<Text style={[s.body,{marginTop:8}]}>{isAdmin?(studioListAppliedSearch?'"'+studioListAppliedSearch+'" 검색 결과 · ':'')+ownedStudios.length+"개 표시":ownedStudios.length+"개 학원"}</Text>{ownedStudios.map(item=><View key={item.id} style={s.item}><Text style={s.itemTitle}>{item.name}</Text><Text style={s.body}>{[item.district,item.address].filter(Boolean).join(" · ")||"주소 정보 없음"}</Text>{button("학원 관리 열기",()=>router.push({pathname:"/studio-manager",params:{studioId:item.id,studioName:item.name}}))}</View>)}{isAdmin&&ownedStudios.length===0&&<Text style={s.body}>{studioListAppliedSearch?"검색 결과가 없습니다.":"등록된 학원이 없습니다."}</Text>}{isAdmin&&studioListHasMore&&button(studioListLoadingMore?"불러오는 중…":"더 불러오기",loadMoreAdminStudios,studioListLoadingMore)}</View>
     :<View style={s.card}>
      <Text style={s.cardTitle}>관리할 학원 검색</Text>
      <Text style={s.body}>학원명을 검색한 뒤 해당 학원을 선택하면 관리자 권한 신청서를 작성할 수 있습니다.</Text>
