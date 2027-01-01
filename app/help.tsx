@@ -22,11 +22,13 @@ export default function Help(){
  const isDark=useColorScheme()==="dark";
  const [expanded,setExpanded]=useState<number|null>(null);
  const scrollRef=useRef<React.ElementRef<typeof ScrollView>>(null);
+ const scrollY=useRef(0);
+ const viewportHeight=useRef(0);
  const s=useMemo(()=>createS(isDark),[isDark]);const router=useRouter();
  // 도움말 (Figma "알림함 · 최근 검색 · 기타 화면" ⑤, node 180:3168)
  return <SafeAreaView style={s.safe} edges={["top","bottom"]}><ScreenHeader title="도움말" onBack={()=>router.back()}/>
-  <ScrollView ref={scrollRef} onContentSizeChange={()=>{if(expanded!==null)scrollRef.current?.scrollToEnd({animated:true});}} contentContainerStyle={s.body}>
-   {rows.map(([a,b],index)=>{const open=expanded===index;return <Pressable key={a} style={s.item} onPress={()=>setExpanded(current=>current===index?null:index)} accessibilityRole="button" accessibilityState={{expanded:open}}>
+  <ScrollView ref={scrollRef} onLayout={event=>{viewportHeight.current=event.nativeEvent.layout.height;}} onScroll={event=>{scrollY.current=event.nativeEvent.contentOffset.y;}} scrollEventThrottle={16} contentContainerStyle={s.body}>
+   {rows.map(([a,b],index)=>{const open=expanded===index;return <Pressable key={a} onLayout={event=>{if(!open||viewportHeight.current<=0)return;const {y,height}=event.nativeEvent.layout;const bottom=y+height;const visibleBottom=scrollY.current+viewportHeight.current;if(bottom>visibleBottom)scrollRef.current?.scrollTo({y:Math.max(0,bottom-viewportHeight.current+12),animated:true});}} style={s.item} onPress={()=>setExpanded(current=>current===index?null:index)} accessibilityRole="button" accessibilityState={{expanded:open}}>
     <View style={s.questionRow}><Text style={[s.q,open&&{fontWeight:"700"}]}>{a}</Text><Ionicons name={open?"chevron-up":"chevron-down"} size={18} color={palette.sub}/></View>
     {open&&<Text style={s.a}>{b}</Text>}
    </Pressable>;})}
