@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from "react";
+import React, {useMemo, useRef, useState} from "react";
 import {themeStyles } from "../lib/theme";
 import {Pressable, ScrollView, StyleSheet, Text, View, Linking, useColorScheme} from "react-native";
 import {SafeAreaView} from "react-native-safe-area-context";
@@ -20,14 +20,14 @@ const rows=[
 ];
 export default function Help(){
  const isDark=useColorScheme()==="dark";
- const [expanded,setExpanded]=useState<number|null>(null);
+ const [expanded,setExpanded]=useState<number|null>(null);\n const scrollRef=useRef<ScrollView>(null);\n const scrollHeight=useRef(0);
  const s=useMemo(()=>createS(isDark),[isDark]);const router=useRouter();
  // 도움말 (Figma "알림함 · 최근 검색 · 기타 화면" ⑤, node 180:3168)
  return <SafeAreaView style={s.safe} edges={["top","bottom"]}><ScreenHeader title="도움말" onBack={()=>router.back()}/>
-  <ScrollView contentContainerStyle={s.body}>
+  <ScrollView ref={scrollRef} onLayout={event=>{scrollHeight.current=event.nativeEvent.layout.height;}} contentContainerStyle={s.body}>
    {rows.map(([a,b],index)=>{const open=expanded===index;return <Pressable key={a} style={s.item} onPress={()=>setExpanded(current=>current===index?null:index)} accessibilityRole="button" accessibilityState={{expanded:open}}>
     <View style={s.questionRow}><Text style={[s.q,open&&{fontWeight:"700"}]}>{a}</Text><Ionicons name={open?"chevron-up":"chevron-down"} size={18} color={palette.sub}/></View>
-    {open&&<Text style={s.a}>{b}</Text>}
+    {open&&<View onLayout={event=>{const {y,height}=event.nativeEvent.layout;const target=Math.max(0,y+height-scrollHeight.current+20);scrollRef.current?.scrollTo({y:target,animated:true});}}><Text style={s.a}>{b}</Text></View>}
    </Pressable>;})}
   </ScrollView>
   <View style={s.footer}>
