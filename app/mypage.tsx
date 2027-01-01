@@ -15,6 +15,7 @@ import {registerPushToken,removePushTokenBeforeLogout} from "../lib/push-token";
 import {themeStyles} from "../lib/theme";
 import * as Notifications from "expo-notifications";
 import { palette } from "../lib/tokens";
+import { readStudioManagerHint, saveStudioManagerHint } from "../lib/studio-manager-hint";
 import ScreenHeader from "../components/ScreenHeader";
 const C={bg:palette.bg,ink:palette.ink,muted:palette.muted,purple:palette.brand,pale:palette.brandPale,line:palette.line};
 const displayCommunityContent=(value:string)=>String(value||"").replace(/\uFFFCBM_IMAGE_\d+\uFFFC/g,"").replace(/\n{3,}/g,"\n\n").trim();
@@ -26,7 +27,7 @@ const decodeBase64=(input:string):Uint8Array=>{
  return output.subarray(0,index);
 };
 export default function MyPage(){
- const router=useRouter();const routeParams=useLocalSearchParams<{open?:string;returnTo?:string;noticeId?:string;from?:string}>();const [authChecked,setAuthChecked]=useState(false);const [isAdmin,setIsAdmin]=useState(false);const [user,setUser]=useState<any>(null),[display,setDisplay]=useState("회원"),[username,setUsername]=useState(""),[providers,setProviders]=useState<string[]>([]);const [avatarUrl,setAvatarUrl]=useState<string|null>(null),[avatarUploading,setAvatarUploading]=useState(false),[profileOpen,setProfileOpen]=useState(false),[editDisplay,setEditDisplay]=useState(""),[profileSaving,setProfileSaving]=useState(false),[nicknameCheck,setNicknameCheck]=useState<"idle"|"checking"|"available"|"taken"|"error">("idle"),[checkedNickname,setCheckedNickname]=useState(""),[nicknameCheckMessage,setNicknameCheckMessage]=useState("");
+ const router=useRouter();const routeParams=useLocalSearchParams<{open?:string;returnTo?:string;noticeId?:string;from?:string}>();const [authChecked,setAuthChecked]=useState(false);const [studioManager,setStudioManager]=useState<boolean|null>(null);const [user,setUser]=useState<any>(null),[display,setDisplay]=useState("회원"),[username,setUsername]=useState(""),[providers,setProviders]=useState<string[]>([]);const [avatarUrl,setAvatarUrl]=useState<string|null>(null),[avatarUploading,setAvatarUploading]=useState(false),[profileOpen,setProfileOpen]=useState(false),[editDisplay,setEditDisplay]=useState(""),[profileSaving,setProfileSaving]=useState(false),[nicknameCheck,setNicknameCheck]=useState<"idle"|"checking"|"available"|"taken"|"error">("idle"),[checkedNickname,setCheckedNickname]=useState(""),[nicknameCheckMessage,setNicknameCheckMessage]=useState("");
  const [menu,setMenu]=useState<"activity"|"bookmarks"|"account"|"notifications"|"notices"|"noticeDetail"|null>(routeParams.open==="notices"?(routeParams.noticeId?"noticeDetail":"notices"):routeParams.open==="settings"||routeParams.open==="notifications"?"notifications":routeParams.open==="account"?"account":null),[activity,setActivity]=useState<"posts"|"comments"|"reviews">("posts"),[items,setItems]=useState<any[]>([]);const [notificationFromSettings,setNotificationFromSettings]=useState(false);
  const [locked,setLocked]=useState(false);
  const isDark=useColorScheme()==="dark";
@@ -47,11 +48,11 @@ export default function MyPage(){
     if(sessionError)throw sessionError;
     if(!alive)return;
     const currentUser=data.session?.user||null;
-    if(!currentUser){setIsAdmin(false);setAuthChecked(true);router.replace(loginPath);return;}
+    if(!currentUser){setAuthChecked(true);router.replace(loginPath);return;}
 
     // Show the last known profile immediately, then refresh it from Supabase.
     const cacheKey="balletmate.profile."+currentUser.id;
-    const cachedRaw=await AsyncStorage.getItem(cacheKey).catch(()=>null);
+    const [cachedRaw,cachedManager]=await Promise.all([AsyncStorage.getItem(cacheKey).catch(()=>null),readStudioManagerHint(currentUser.id)]);
     if(!alive)return;
     if(cachedRaw){
      try{
@@ -61,6 +62,7 @@ export default function MyPage(){
       setAvatarUrl(cached.avatar_url||null);
      }catch{}
     }
+    setStudioManager(cachedManager);
     setUser(currentUser);
     setProviders(Array.from(new Set((currentUser.identities||[]).map((x:any)=>String(x.provider||"").toLowerCase()).filter((provider:string)=>provider==="kakao"||provider==="google"))));
     setAuthChecked(true);
@@ -72,10 +74,22 @@ export default function MyPage(){
      }
      return result;
     })();
-    const adminPromise=supabase.rpc("is_balletmate_admin");
+    const client=supabase;
+    const adminPromise=(async()=>await client.rpc("is_balletmate_admin"))();
+    // 프로필 조회를 기다리지 않고 학원 관리자 여부를 먼저 반영한다. 조회에 실패하면 지난 표시를 그대로 둔다.
+    void (async()=>{
+     try{
+      const [adminCheck,owner]=await Promise.all([adminPromise,client.from("studio_owners").select("studio_id").eq("user_id",currentUser.id).limit(1)]);
+      if(!alive)return;
+      const manager=(!adminCheck.error&&adminCheck.data===true)||(!owner.error&&!!owner.data?.length);
+      if(!manager&&(adminCheck.error||owner.error))return;
+      setStudioManager(manager);
+      await saveStudioManagerHint(currentUser.id,manager);
+     }catch(error){console.warn("Studio manager check failed:",error);}
+    })();
     const [profile,adminResult]=await Promise.all([profilePromise,adminPromise]);
     if(!alive)return;
-    const adminAccess=!adminResult.error&&adminResult.data===true;setIsAdmin(adminAccess);
+    const adminAccess=!adminResult.error&&adminResult.data===true;
     if(profile.error&&!adminAccess){Alert.alert("회원 정보 확인 실패",getUserErrorMessage(profile.error)||"회원 정보를 불러오지 못했습니다.");return;}
     if(!profile.data?.display_name&&!adminAccess){router.replace("/onboarding");return;}
     const nextProfile={
@@ -163,8 +177,9 @@ export default function MyPage(){
   <View style={{flexDirection:"row",alignItems:"center",gap:6}}><View style={{flex:1,minWidth:0}}>{head}</View>{!!date&&<Text style={s.itemDate}>{date}</Text>}</View>
   {!!body&&<Text style={s.itemBody} numberOfLines={2}>{body}</Text>}
  </Pressable>;
- if(!authChecked||!user)return <SafeAreaView style={s.safe}><View style={{flex:1,alignItems:"center",justifyContent:"center",gap:8}}><ActivityIndicator color={C.purple}/><Text style={s.rowDesc}>로그인 확인 중…</Text></View></SafeAreaView>;
- return <SafeAreaView style={s.safe}><ScreenHeader title={menu?title:"마이페이지"} onBack={goBack}/>
+ if(!authChecked||!user)return <SafeAreaView style={s.safe} edges={["top","left","right"]}><View style={{flex:1,alignItems:"center",justifyContent:"center",gap:8}}><ActivityIndicator color={C.purple}/><Text style={s.rowDesc}>로그인 확인 중…</Text></View></SafeAreaView>;
+ // 아래 탭 막대가 이미 시스템 하단 여백을 차지하므로 여기서 또 비우지 않는다.
+ return <SafeAreaView style={s.safe} edges={["top","left","right"]}><ScreenHeader title={menu?title:"마이페이지"} onBack={goBack}/>
   {!menu?<ScrollView contentContainerStyle={s.scroll}>
   <View style={s.profile}>
    <View style={{flexDirection:"row",alignItems:"center",gap:14}}>
@@ -180,7 +195,8 @@ export default function MyPage(){
   {band}
   {group("내 활동",row("북마크한 글",()=>setMenu("bookmarks")))}
   {band}
-  {group("학원",isAdmin?row("학원 관리자",()=>router.push("/studio-manager")):row("학원 관리자 등록",()=>router.push("/studio-manager"),{desc:"원장님이라면 학원 정보를 직접 관리할 수 있어요"}))}
+  {/* 확인 전에는 "등록"을 단정하지 않고, 어느 경우든 줄 높이를 같게 두어 아래 메뉴가 밀리지 않게 한다. */}
+  {group("학원",row(studioManager===false?"학원 관리자 등록":"학원 관리자",()=>router.push("/studio-manager"),{desc:studioManager===null?" ":studioManager?"학원 정보와 수업을 관리해요":"원장님이라면 학원 정보를 직접 관리할 수 있어요"}))}
   {band}
   {group("설정",<>{row("알림 설정",()=>{setNotificationFromSettings(true);setMenu("notifications");})}{row("계정 · 보안",()=>setMenu("account"))}</>)}
   {band}

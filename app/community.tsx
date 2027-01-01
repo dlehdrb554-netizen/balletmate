@@ -758,7 +758,8 @@ export default function Community(){
 
  const visibleComments=comments.filter(comment=>!blockedUserIds.includes(comment.author_id));
 
- return <SafeAreaView style={s.safe}>
+ // 목록에서는 아래 탭 막대가 시스템 하단 여백을 차지한다. 글을 열면 탭 막대가 숨으므로 이 화면이 비운다.
+ return <SafeAreaView style={s.safe} edges={selected?["top","left","right","bottom"]:["top","left","right"]}>
   <View style={[s.header,!selected&&{borderBottomWidth:0}]}>
    {selected&&<Pressable onPress={()=>{if(params.returnTo==="mypage"){router.back();return;}commentRequestId.current++;selectedPostIdRef.current=null;setSelected(null);setComments([]);}} hitSlop={6} style={s.headerIcon} accessibilityRole="button" accessibilityLabel="뒤로"><Ionicons name="chevron-back" size={24} color={isDark?"#FFFFFF":palette.ink}/></Pressable>}
    <Text style={[s.heading,!selected&&{paddingLeft:12}]} numberOfLines={1}>{selected?selected.category:"커뮤니티"}</Text>

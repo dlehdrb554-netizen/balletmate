@@ -14,7 +14,7 @@ export default function Licenses(){
  const dark=useColorScheme()==="dark";
  const s=useMemo(()=>createS(dark),[dark]);
  const router=useRouter();
- return <SafeAreaView style={s.safe}>
+ return <SafeAreaView edges={["top","left","right"]} style={s.safe}>
   <ScreenHeader title="오픈소스 라이선스" onBack={()=>router.back()}/>
   <View style={s.header}><Text style={s.title}>오픈소스 라이선스</Text><Text style={s.subtitle}>앱에 포함된 오픈소스 구성요소의 버전, 저작권 및 라이선스 전문입니다.</Text></View>
   <WebView

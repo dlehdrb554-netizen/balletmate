@@ -94,7 +94,7 @@ export default function NotificationsScreen(){
   // 알림함 (Figma "알림함 · 최근 검색 · 기타 화면" ①~③, node 180:3168). 종류는 누르면 가는 곳(data)으로만 나눠 보여 준다.
   const kindOf=(item:NotificationItem):{icon:keyof typeof Ionicons.glyphMap;label:string}=>{const d=item.data||{};if(d.studioId)return {icon:"megaphone-outline",label:"학원 소식"};if(d.postId)return {icon:"chatbox-outline",label:"커뮤니티"};if(d.noticeId)return {icon:"information-circle-outline",label:"공지"};return {icon:"notifications-outline",label:"알림"};};
   const timeLabel=(value:string)=>{const date=new Date(value);const t=date.getTime();if(Number.isNaN(t))return "";const diff=Date.now()-t;if(diff<60000)return "방금";if(diff<3600000)return Math.floor(diff/60000)+"분 전";if(diff<86400000)return Math.floor(diff/3600000)+"시간 전";if(diff<172800000)return "어제";return formatDate(value);};
-  return <SafeAreaView edges={["top","bottom"]} style={[s.safe,{backgroundColor:palette.surface}]}>
+  return <SafeAreaView edges={["top"]} style={[s.safe,{backgroundColor:palette.surface}]}>
     <ScreenHeader title="알림" onBack={()=>router.back()} right={<Pressable onPress={clearAll} disabled={busy||items.length===0} hitSlop={8} accessibilityRole="button"><Text style={[s.readAll,{color:items.length?palette.brand:palette.sub}]}>모두 지우기</Text></Pressable>}/>
     {loading?<View style={s.center}><ActivityIndicator color={palette.brand}/></View>
     :loadError?<View style={s.center}><View style={s.emptyIcon}><Ionicons name="alert-circle-outline" size={28} color={palette.sub}/></View><Text style={s.emptyTitle}>알림을 불러오지 못했어요</Text><Text style={s.emptyText}>{loadError}</Text><Pressable onPress={()=>void load()} hitSlop={8} accessibilityRole="button"><Text style={s.retry}>다시 시도</Text></Pressable></View>

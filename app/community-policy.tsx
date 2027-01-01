@@ -20,7 +20,7 @@ export default function CommunityPolicy(){
  const s=useMemo(()=>createStyles(dark),[dark]);
  const router=useRouter();
  const [expanded,setExpanded]=useState<number|null>(0);
- return <SafeAreaView style={s.safe}>
+ return <SafeAreaView edges={["top","left","right"]} style={s.safe}>
   <ScreenHeader title="커뮤니티 운영정책" onBack={()=>router.back()}/>
   <View style={s.header}><Text style={s.title}>커뮤니티 운영정책</Text><Text style={s.subtitle}>모두가 편안하게 발레 이야기를 나누기 위한 약속입니다.</Text></View>
   <ScrollView contentContainerStyle={s.content}>

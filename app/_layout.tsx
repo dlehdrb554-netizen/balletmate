@@ -11,6 +11,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "../lib/supabase";
 import { registerPushToken } from "../lib/push-token";
 import { clearPendingConsent, hasSignupConsent, readPendingConsent, savePendingConsent } from "../lib/pending-consent";
+import { clearStudioManagerHint } from "../lib/studio-manager-hint";
 import * as Notifications from "expo-notifications";
 import { trackEvent, trackScreenView } from "../lib/analytics";
 import { FLOATING_NAV_SIDE, FLOATING_NAV_HEIGHT, floatingNavBottom } from "../lib/layout";
@@ -217,7 +218,7 @@ export default function RootLayout() {
     if(!supabase)return;
     let registeredUserId:string|null=null;
     const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
-      if(event==="SIGNED_OUT")void clearPendingConsent();
+      if(event==="SIGNED_OUT"){void clearPendingConsent();void clearStudioManagerHint();}
       const userId=session?.user?.id||null;
       if(userId===registeredUserId)return;
       registeredUserId=userId;
