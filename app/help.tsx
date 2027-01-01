@@ -20,7 +20,9 @@ const rows=[
 ];
 export default function Help(){
  const isDark=useColorScheme()==="dark";
- const [expanded,setExpanded]=useState<number|null>(null);\n const scrollRef=useRef<ScrollView>(null);\n const scrollHeight=useRef(0);
+ const [expanded,setExpanded]=useState<number|null>(null);
+ const scrollRef=useRef<ScrollView>(null);
+ const scrollHeight=useRef(0);
  const s=useMemo(()=>createS(isDark),[isDark]);const router=useRouter();
  // 도움말 (Figma "알림함 · 최근 검색 · 기타 화면" ⑤, node 180:3168)
  return <SafeAreaView style={s.safe} edges={["top","bottom"]}><ScreenHeader title="도움말" onBack={()=>router.back()}/>
