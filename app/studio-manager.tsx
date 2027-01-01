@@ -109,10 +109,21 @@ export default function StudioManager(){
   setIsAdmin(admin);
   if(!studioId){
    if(admin){
-    const {data:allStudios,error:allStudiosError}=await supabase.from("studios").select("id,name,district,address").order("name");
+    // Supabase REST 기본 응답 상한(통상 1,000행)에 걸리지 않도록 전체 학원을 500개씩 페이지 조회한다.
+    const allStudios:any[]=[];
+    let allStudiosError:any=null;
+    for(let offset=0;;offset+=500){
+     const {data:page,error}=await supabase.from("studios").select("id,name,district,address")
+      .order("name").order("id").range(offset,offset+499);
+     if(error){allStudiosError=error;break;}
+     const batch=page||[];
+     allStudios.push(...batch);
+     if(batch.length<500)break;
+     if(requestId!==loadRequestId.current)return;
+    }
     if(requestId!==loadRequestId.current)return;
     if(allStudiosError){setOwnedStudios([]);Alert.alert("전체 학원 조회 실패",getUserErrorMessage(allStudiosError));}
-    else setOwnedStudios(allStudios||[]);
+    else setOwnedStudios(allStudios);
     setOwner(true);
     setLoading(false);return;
    }
