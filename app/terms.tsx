@@ -30,7 +30,7 @@ export default function Terms(){
  const isDark=useColorScheme()==="dark";
  const s=useMemo(()=>createS(isDark),[isDark]);
  const router=useRouter();
- return <SafeAreaView style={s.safe}>
+ return <SafeAreaView style={s.safe} edges={["top","left","right"]}>
   <ScreenHeader title="서비스 이용약관" onBack={()=>router.back()}/>
   <View style={s.header}><Text style={s.title}>서비스 이용약관</Text><Text style={s.subtitle}>발레메이트를 이용하기 전에 알아둘 내용을 안내합니다.</Text></View>
   <ScrollView contentContainerStyle={s.body}>

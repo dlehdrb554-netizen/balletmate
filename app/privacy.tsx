@@ -11,7 +11,7 @@ export default function Privacy(){
  const dark=useColorScheme()==="dark";
  const router=useRouter();
  const openPolicy=async()=>{try{await Linking.openURL(POLICY_URL);}catch{Alert.alert("페이지 열기 실패","개인정보처리방침 페이지를 열 수 없습니다. 잠시 후 다시 시도해 주세요.");}};
- return <SafeAreaView style={[s.safe,dark&&s.dark]}>
+ return <SafeAreaView edges={["top","left","right"]} style={[s.safe,dark&&s.dark]}>
   <ScreenHeader title="개인정보처리방침" onBack={()=>router.back()}/>
   <View style={s.body}>
    <Text style={[s.description,dark&&s.mutedDark]}>발레메이트의 최신 개인정보처리방침은 공식 공개 페이지에서 확인할 수 있습니다.</Text>

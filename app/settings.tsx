@@ -82,7 +82,7 @@ export default function Settings() {
   const mypage = (open: "notifications" | "account") => router.push({ pathname: "/mypage", params: { open, from: "settings" } });
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: palette.surface }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: palette.surface }}>
       <ScreenHeader title="설정" onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
       <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
         {group("찾기", row("학원 목록 · 지역별 순위", () => router.navigate({ pathname: "/", params: { view: "list" } })), true)}
