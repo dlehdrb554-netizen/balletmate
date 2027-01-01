@@ -266,13 +266,28 @@ export default function StudioManager(){
 
  const saveProfile=async()=>{
   if(!supabase||!owner)return;
-  if(profileWebsite.trim()&&!/^https:\/\//i.test(profileWebsite.trim())){Alert.alert("대표 홈페이지 주소","HTTPS 주소를 입력해 주세요.");return;}
-  try{const host=new URL(profileWebsite.trim()).hostname.toLowerCase().replace("www.","");if(["neis.go.kr","schoolinfo.go.kr","place.map.kakao.com","kakao.com"].some(domain=>host===domain||host.endsWith("."+domain))){Alert.alert("대표 홈페이지 주소","일반 홈페이지, 네이버 블로그 또는 인스타그램 주소만 등록할 수 있습니다. 공식 등록정보 및 카카오 장소 주소는 대표 홈페이지로 사용할 수 없습니다.");return;}}catch{if(profileWebsite.trim()){Alert.alert("대표 홈페이지 주소","올바른 HTTPS URL을 입력해 주세요.");return;}}
+  const rawWebsite=profileWebsite.trim();
+  let normalizedWebsite="";
+  if(rawWebsite){
+   normalizedWebsite=/^https?:\\/\\//i.test(rawWebsite)?rawWebsite:"https://"+rawWebsite;
+   try{
+    const parsedWebsite=new URL(normalizedWebsite);
+    const host=parsedWebsite.hostname.toLowerCase().replace(/^www\\./,"");
+    if(parsedWebsite.protocol!=="https:"||!host.includes(".")||!parsedWebsite.hostname){
+     Alert.alert("대표 홈페이지 주소","올바른 HTTPS 홈페이지 주소를 입력해 주세요.");return;
+    }
+    if(["neis.go.kr","schoolinfo.go.kr","place.map.kakao.com","kakao.com"].some(domain=>host===domain||host.endsWith("."+domain))){
+     Alert.alert("대표 홈페이지 주소","일반 홈페이지, 네이버 블로그 또는 인스타그램 주소만 등록할 수 있습니다. 공식 등록정보 및 카카오 장소 주소는 대표 홈페이지로 사용할 수 없습니다.");return;
+    }
+   }catch{
+    Alert.alert("대표 홈페이지 주소","주소를 확인해 주세요. 예: www.example.com");return;
+   }
+  }
   setSaving(true);
   try{
    const {error}=await supabase.rpc("owner_update_studio_profile_v2",{
     p_studio_id:studioId,p_name:profileName,p_district:profileDistrict,p_address:profileAddress,
-    p_phone:profilePhone,p_website_url:profileWebsite,p_description:profileDescription,p_coupon_available:profileCouponAvailable,
+    p_phone:profilePhone,p_website_url:normalizedWebsite,p_description:profileDescription,p_coupon_available:profileCouponAvailable,
      p_adult_classes:profileAdultClasses,p_kids_classes:profileKidsClasses
    });
    if(error)throw error;
