@@ -269,10 +269,10 @@ export default function StudioManager(){
   const rawWebsite=profileWebsite.trim();
   let normalizedWebsite="";
   if(rawWebsite){
-   normalizedWebsite=/^https?:\\/\\//i.test(rawWebsite)?rawWebsite:"https://"+rawWebsite;
+   normalizedWebsite=/^https?:\/\//i.test(rawWebsite)?rawWebsite:"https://"+rawWebsite;
    try{
     const parsedWebsite=new URL(normalizedWebsite);
-    const host=parsedWebsite.hostname.toLowerCase().replace(/^www\\./,"");
+    const host=parsedWebsite.hostname.toLowerCase().replace(/^www\./,"");
     if(parsedWebsite.protocol!=="https:"||!host.includes(".")||!parsedWebsite.hostname){
      Alert.alert("대표 홈페이지 주소","올바른 HTTPS 홈페이지 주소를 입력해 주세요.");return;
     }
