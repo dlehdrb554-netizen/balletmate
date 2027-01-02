@@ -45,15 +45,6 @@ function Find({ l, v, set }) { // 돋보기가 있는 검색 칸
     </div>
   );
 }
-function Add({ v }) { // 출석 화면에서 그날 수업에만 수강생 넣기
-  return (
-    <>
-      <label className="f">{v.adL}<select value={v.adKey} onChange={v.adSet}><option value="">{v.adP}</option>{v.adOpts.map((o) => <option key={o.v} value={o.v} disabled={o.no}>{o.t}</option>)}</select></label>
-      {v.adCur && <Find l="이름으로 검색하기" v={v.adQ} set={v.adSetQ} />}
-      {v.adCur && (v.adNone ? <p style={{ padding: '20px 0', textAlign: 'center', color: '#66636E' }}>추가할 수강생이 없습니다.</p> : <div className="rl">{v.adFind.map((x, i) => <button key={i} onClick={x.go}><strong>{x.t}</strong><span style={gray}>{x.h}</span><span style={{ marginLeft: 'auto', color: '#6530C4', fontWeight: '700' }}>추가하기</span></button>)}</div>)}
-    </>
-  );
-}
 function Roster({ v }) { // 하루 수업의 수강생 전체
   return (
     <>
@@ -62,8 +53,8 @@ function Roster({ v }) { // 하루 수업의 수강생 전체
         {v.rsFind.length > 0 && <div className="rl">{v.rsFind.map((x, i) => <button key={i} onClick={x.go}><strong>{x.t}</strong><span style={gray}>{x.h}</span><span style={{ marginLeft: 'auto', color: '#6530C4', fontWeight: '700' }}>추가하기</span></button>)}</div>}
       </div>}
       <div>
-        {!v.rsNone && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><button role="checkbox" aria-checked={v.rsAllX} onClick={v.rsAll} style={{ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '44px', padding: '0 15px', border: '0', background: 'none', fontWeight: '700' }}><Box on={v.rsAllX === 'true'} />{v.rsN}</button>{v.rsSome && <button onClick={v.rsClr} style={{ minHeight: '44px', padding: '0 15px', border: '0', background: 'none', color: '#66636E', fontSize: '14px', fontWeight: '700' }}>해제하기</button>}</div>}
-        {v.rsNone ? <p style={{ padding: '24px 0', borderTop: '1px solid #E5E4E9', textAlign: 'center', color: '#66636E' }}>수강생이 없습니다.</p> : <div className="rl" role="group" aria-label="수강생">{v.rsList.map((x, i) => <div key={i} className="rw" style={{ background: x.bg }}><button role="checkbox" aria-checked={x.on} onClick={x.go}><Box on={x.on} /><strong>{x.t}</strong>{x.chip && <span className="chip" style={x.reg ? { background: '#EDE4FF', color: '#5323A8' } : { background: '#F0EEF3', color: '#55525D' }}>{x.chip}</span>}</button><button className="dl" aria-label={x.dL} onClick={x.del}>삭제하기</button></div>)}</div>}
+        {!v.rsNone && v.rsPick && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><button role="checkbox" aria-checked={v.rsAllX} onClick={v.rsAll} style={{ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '44px', padding: '0 15px', border: '0', background: 'none', fontWeight: '700' }}><Box on={v.rsAllX === 'true'} />{v.rsN}</button>{v.rsSome && <button onClick={v.rsClr} style={{ minHeight: '44px', padding: '0 15px', border: '0', background: 'none', color: '#66636E', fontSize: '14px', fontWeight: '700' }}>해제하기</button>}</div>}
+        {v.rsNone ? <p style={{ padding: '24px 0', borderTop: '1px solid #E5E4E9', textAlign: 'center', color: '#66636E' }}>수강생이 없습니다.</p> : <div className="rl" role="group" aria-label="수강생">{v.rsList.map((x, i) => <div key={i} className="rw" style={{ background: x.bg }}><button role={v.rsPick ? 'checkbox' : undefined} aria-checked={v.rsPick ? x.on : undefined} disabled={!v.rsPick} onClick={x.go}>{v.rsPick && <Box on={x.on} />}<strong>{x.t}</strong>{x.chip && <span className="chip" style={x.reg ? { background: '#EDE4FF', color: '#5323A8' } : { background: '#F0EEF3', color: '#55525D' }}>{x.chip}</span>}</button>{x.dOn && <button className="dl" aria-label={x.dL} onClick={x.del}>삭제하기</button>}</div>)}</div>}
       </div>
       {v.rsSome && <div className="ft" style={{ flexDirection: 'column', alignItems: 'stretch' }}><div style={row}><Sel l="이동할 수업" v={v.rsTo} set={v.rsSet} opts={v.rsOpts} /><button className="b p" disabled={v.rsNo} onClick={v.rsGo}>{v.rsMvT}</button></div></div>}
     </>
@@ -438,7 +429,6 @@ export default function View({ v }) {
                           등록하기
                         </button>
                     )}
-                    {v.vAtt && v.adOn && <button className="b p" onClick={v.adOpen}>수강생 관리하기</button>}
                     {v.vPrice && (
                       <button className="b p" onClick={v.addP}>
                           등록하기
@@ -1032,6 +1022,7 @@ export default function View({ v }) {
                               </div>
                               {c.on && (
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                                    {c.mg && <button className="b" aria-label={c.mgL} onClick={c.mgGo}>수강생 관리하기</button>}
                                     <button className="b p" aria-label={c.allL} onClick={c.all} disabled={!!c.allNo}>
                                       전체 출석하기
                                     </button>
@@ -1088,13 +1079,7 @@ export default function View({ v }) {
                                           수강생
                                         </th>
                                         {(v.roHd || []).map((d, dI) => (<Fragment key={dI}>
-                                          <th scope="col">
-                                              {d.t}
-                                              <br />
-                                              <span style={{ fontWeight: '400' }}>
-                                                {d.w}
-                                              </span>
-                                            </th>
+                                          <th scope="col">{d.go ? <button className="hd" aria-label={d.l} onClick={d.go}>{d.t}<span>{d.w}</span></button> : <>{d.t}<br /><span style={{ fontWeight: '400' }}>{d.w}</span></>}</th>
                                         </Fragment>))}
                                         <th scope="col">
                                           출석
@@ -1388,7 +1373,6 @@ export default function View({ v }) {
                 </div>
                 <div className="pb" data-pb="1">
                   {v.mRs && <Roster v={v} />}
-                  {v.mAd && <Add v={v} />}
                   {v.mMv && <Moves v={v} />}
                   {v.mMq && <Ask v={v} />}
                   {v.mClass && (<>

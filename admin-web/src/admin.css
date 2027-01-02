@@ -152,3 +152,4 @@ a{color:#6530C4}a:hover{color:#5323A8}
 .bm .rl button{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:8px 14px;border:0;background:#FFFFFF;text-align:left}
 .bm .rl button+button{border-top:1px solid #EDECF0}
 .bm .rl .rw{display:flex}.bm .rl .rw+.rw{border-top:1px solid #EDECF0}.bm .rl .rw button{background:none;border:0}.bm .rl .rw .dl{flex:none;width:auto;font-size:14px;font-weight:700;color:#B02A35}
+.bm .hd{min-width:44px;min-height:44px;padding:4px 6px;border:0;border-radius:9px;background:none;font:inherit;color:#5323A8}.bm .hd span{display:block;font-weight:400}.bm .hd:hover{background:#F1EAFD}
