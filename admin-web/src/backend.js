@@ -2,6 +2,9 @@
 const env = import.meta.env;
 
 export async function connect() {
+  if (env.MODE === 'try') { // 눌러 보는 체험판. 아무것도 저장하거나 보내지 않는다
+    const { sample } = await import('./sample.js'); return { media: '', students: true, sample, rpc: async (name) => name === 'web_invite' ? 'HR7K2M' : name === 'web_find_studios' ? [] : null, upload: async (path, blob) => URL.createObjectURL(blob), signOut: async () => {}, signIn: async () => {} };
+  }
   if (env.MODE === 'demo') {
     const go = async (path, init) => { const r = await fetch('/__demo/' + path, { ...init, headers: { 'x-user': localStorage.demo || '', ...(init || {}).headers } }), j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.message), { code: j.code }); return j.r; };
     return { media: location.origin + '/__demo/file/', students: true, demo: true, user: async () => localStorage.demo ? { id: localStorage.demo } : null, signIn: async (who) => { localStorage.demo = typeof who === 'string' ? who : 'own'; location.reload(); }, signOut: async () => { localStorage.removeItem('demo'); },

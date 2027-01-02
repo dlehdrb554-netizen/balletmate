@@ -174,6 +174,8 @@ create table if not exists public.studio_rosters ( -- 매주 나오는 수강생
   studio_id uuid not null,
   slot_id text not null check (char_length(slot_id) between 1 and 64),
   student_id uuid not null,
+  starts_on date, -- 이날부터 이날까지 이 수업을 듣는다. 비어 있으면 제한 없음. 다른 수업으로 옮겨도 지난 명단이 남는다
+  ends_on date,
   primary key (studio_id, slot_id, student_id),
   foreign key (studio_id, student_id) references public.studio_students(studio_id, id) on delete cascade
 );
@@ -266,7 +268,7 @@ begin
           || case when v_boss then jsonb_build_object('price', k.price_krw, 'by', k.paid_by, 'paid', k.paid_on, 'memo', k.memo) else '{}' end order by k.created_at), '[]') from studio_student_passes k where k.student_id = t.id))
         order by t.created_at desc, t.name), '[]')
       from studio_students t where t.studio_id = p_studio and (v_boss or t.id = any(v_ids))),
-    'rosters', (select coalesce(jsonb_agg(jsonb_build_array(slot_id, student_id)), '[]') from studio_rosters where studio_id = p_studio and (v_boss or slot_id = any(v_slots))),
+    'rosters', (select coalesce(jsonb_agg(jsonb_build_array(slot_id, student_id, starts_on, ends_on)), '[]') from studio_rosters where studio_id = p_studio and (v_boss or slot_id = any(v_slots))),
     'attendance', (select coalesce(jsonb_agg(jsonb_build_array(a.slot_id, a.lesson_date, a.student_id, a.status, a.added, a.pass_id)), '[]') from studio_attendance a
       where a.studio_id = p_studio and (v_boss or exists (select 1 from studio_lessons l where l.studio_id = a.studio_id and l.slot_id = a.slot_id and l.lesson_date = a.lesson_date and l.instructor_id = v_me))),
     'requests', case when v_boss then (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'role', role) order by created_at), '[]') from studio_link_requests where studio_id = p_studio and status = 'pending' and (role = 'instructor' or v_role = 'owner')) else '[]' end);
@@ -420,7 +422,8 @@ begin
     elsif k = 'roster' then -- id는 '수업|수강생'
       v_p := string_to_array(i, '|'); n := 1;
       if v is null then delete from studio_rosters where studio_id = p_studio and slot_id = v_p[1] and student_id = v_p[2]::uuid;
-      else insert into studio_rosters(studio_id, slot_id, student_id) values (p_studio, v_p[1], v_p[2]::uuid) on conflict do nothing; end if;
+      else insert into studio_rosters(studio_id, slot_id, student_id, starts_on, ends_on) values (p_studio, v_p[1], v_p[2]::uuid, (v->>'from')::date, (v->>'to')::date)
+        on conflict (studio_id, slot_id, student_id) do update set starts_on = excluded.starts_on, ends_on = excluded.ends_on; end if;
 
     elsif k = 'attendance' then -- id는 '날짜|수업|수강생'
       v_p := string_to_array(i, '|'); n := 1;

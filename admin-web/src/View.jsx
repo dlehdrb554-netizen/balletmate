@@ -1,5 +1,57 @@
 import { Fragment } from 'react';
 
+// 정기 수강권을 지급할 때 매주 들을 수업을 고르는 칸
+function Slots({ v }) {
+  if (!v.slOn) return null;
+  return (
+    <div className="f" style={{ gap: '8px' }}>
+      <span style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}><span>{v.slT}</span><span style={{ fontWeight: '400', color: '#66636E' }}>{v.slM}</span></span>
+      {v.slNone && <p style={{ fontWeight: '400', color: '#66636E' }}>고를 수 있는 수업이 없습니다. 시간표에 수업을 등록하면 나중에 정할 수 있습니다.</p>}
+      <Picks L={v.slList} l="매주 들을 수업" />
+    </div>
+  );
+}
+function Picks({ L, l }) {
+  return (
+    <div role="group" aria-label={l} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      {L.map((x, i) => (
+        <button key={i} type="button" role="checkbox" aria-checked={x.on} disabled={!!x.no} onClick={x.go} style={{ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '52px', padding: '8px 12px', border: '1px solid ' + (x.on ? '#7A3FE0' : '#DAD8E0'), borderRadius: '9px', background: x.bg, color: '#201E26', fontFamily: 'inherit', fontSize: '15px', textAlign: 'left', cursor: x.no ? 'default' : 'pointer', opacity: x.no ? 0.5 : 1 }}>
+          <span aria-hidden="true" style={{ width: '22px', height: '22px', lineHeight: '20px', flex: 'none', borderRadius: '6px', border: '1px solid ' + (x.on ? '#7A3FE0' : '#A7A3B0'), background: x.on ? '#7A3FE0' : '#FFFFFF', color: '#FFFFFF', fontSize: '14px', fontWeight: '700', textAlign: 'center' }}>{x.on ? '✓' : ''}</span>
+          <span style={{ flex: '1 1 0', minWidth: '0' }}><strong style={{ display: 'block' }}>{x.t}</strong><span style={{ display: 'block', fontSize: '14px', fontWeight: '400', color: x.fc || x.co }}>{x.h}</span></span>
+        </button>
+      ))}
+    </div>
+  );
+}
+const Sel = ({ l, v, set, opts }) => <label className="f" style={{ flex: '1 1 260px', minWidth: '0' }}><select aria-label={l} value={v} onChange={set}><option value="">옮길 수업 고르기</option>{opts.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select></label>;
+const gray = { fontSize: '14px', color: '#66636E' }, row = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' };
+function Roster({ v }) { // 수업 하나의 정기 수강생
+  return (
+    <>
+      {v.rsDays.length > 0 && <div className="sg" role="group" aria-label="요일" style={{ alignSelf: 'flex-start' }}>{v.rsDays.map((d, i) => <button key={i} aria-pressed={d.on} onClick={d.go}>{d.t}</button>)}</div>}
+      <div style={{ ...row, justifyContent: 'space-between' }}><div><strong style={{ fontSize: '17px' }}>{v.rsT}</strong><p style={gray}>{v.rsD}</p></div>{!v.rsNone && <button className="b" onClick={v.rsAll}>{v.rsAllT}</button>}</div>
+      {v.rsNone && <p style={{ padding: '12px 0', textAlign: 'center', color: '#66636E' }}>정기 수강생이 없습니다.</p>}
+      <Picks L={v.rsList} l="정기 수강생" />
+      {v.rsSome && <div style={{ border: '1px solid #DAD8E0', borderRadius: '10px', background: '#FAFAFC', padding: '14px', ...row }}><Sel l="옮길 수업" v={v.rsTo} set={v.rsSet} opts={v.rsOpts} /><button className="b p" disabled={v.rsNo} onClick={v.rsGo}>{v.rsMvT}</button><button className="b" style={{ color: '#B02A35' }} onClick={v.rsOut}>{v.rsOutT}</button></div>}
+      <label className="f">수강생 추가하기<input type="search" value={v.rsQ} onChange={v.rsSetQ} placeholder="이름이나 전화번호로 찾기" /></label>
+      {v.rsFind.map((x, i) => <button key={i} className="b" style={{ justifyContent: 'space-between', textAlign: 'left' }} onClick={x.go}>{x.t} · {x.h}</button>)}
+    </>
+  );
+}
+function Moves({ v }) { // 다음 달에 수업이 바뀌거나 없어진 정기 수강생
+  return (
+    <>
+      {v.mvDone && <p style={{ padding: '20px 0', textAlign: 'center', color: '#66636E' }}>모두 옮겼습니다.</p>}
+      {v.mvG.map((g, i) => (
+        <section key={i} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div><strong style={{ fontSize: '17px' }}>{g.t}</strong><p style={gray}>{g.d}</p></div>
+          {g.bulk ? <><p>{g.names}</p><div style={row}><Sel l={g.l} v={g.to} set={g.set} opts={g.opts} /><button className="b p" disabled={g.no} onClick={g.go}>{g.bt}</button></div></> : <div style={row}>{g.one.map((x, k) => <button key={k} className="b" onClick={x.go}>{x.t} 수업 정하기</button>)}</div>}
+        </section>
+      ))}
+    </>
+  );
+}
+
 // 화면 모양만 담는다. 값과 동작은 Admin.jsx의 renderVals()가 만든다.
 export default function View({ v }) {
   return (
@@ -776,6 +828,16 @@ export default function View({ v }) {
                       </div>
                   )}
                   {v.vStu && (<>
+                    {v.mvN > 0 && (
+                      <section className="card" style={{ background: '#F6F1FE', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '14px' }}>
+                          <h2 style={{ flex: '1 1 280px' }}>
+                            {v.mvT}
+                          </h2>
+                          <button className="b p" onClick={v.mvOpen}>
+                            수업 옮기기
+                          </button>
+                        </section>
+                    )}
                     {v.lkOn && (
                         <section className="card" style={{ background: '#F6F1FE', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '14px' }}>
                             <div style={{ flex: '1 1 280px' }}>
@@ -857,6 +919,11 @@ export default function View({ v }) {
                                       <span style={{ display: 'block', fontSize: '14px', color: '#55525D' }}>
                                         {k.d}
                                       </span>
+                                      {k.sl && (
+                                        <span style={{ display: 'block', fontSize: '14px', color: '#5323A8' }}>
+                                            {k.sl}
+                                          </span>
+                                      )}
                                     </span>
                                     <span style={{ flex: 'none', textAlign: 'right' }}>
                                       <strong style={{ display: 'block' }}>
@@ -1297,6 +1364,8 @@ export default function View({ v }) {
                   </button>
                 </div>
                 <div className="pb" data-pb="1">
+                  {v.mRs && <Roster v={v} />}
+                  {v.mMv && <Moves v={v} />}
                   {v.mClass && (<>
                     {v.isNew && (
                         <div role="radiogroup" aria-label="추가 방법" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
@@ -1420,6 +1489,16 @@ export default function View({ v }) {
                             <input value={v.f.nr} onChange={v.fNr} placeholder="예: 본관 2층" />
                           </label>
                       )}
+                    {v.rcOn && (
+                      <button className="b" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }} onClick={v.rcGo}>
+                          <span>
+                            {v.rcT}
+                          </span>
+                          <span style={{ color: '#5323A8' }}>
+                            보기
+                          </span>
+                        </button>
+                    )}
                     <div className="ft">
                         <p role="alert" style={{ color: '#B02A35', fontWeight: '700' }}>
                           {v.err}
@@ -2220,6 +2299,7 @@ export default function View({ v }) {
                                     <input type="date" value={v.f.dt} onChange={v.gvDt} />
                                   </label>
                               )}
+                            <Slots v={v} />
                           </>)}
                       </>)}
                     {v.acOn && (
@@ -2414,6 +2494,7 @@ export default function View({ v }) {
                                 <input type="date" value={v.f.dt} onChange={v.gvDt} />
                               </label>
                           )}
+                            <Slots v={v} />
                         <label className="f">
                             메모 (선택)
                             <input value={v.f.memo} onChange={v.suMemo} />

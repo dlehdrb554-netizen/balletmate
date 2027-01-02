@@ -7,6 +7,8 @@ const plain = (t, go, b) => (
   </div>
 );
 
+export function Try({ be }) { const [v, set] = useState('time'); return <Admin key={v} be={be} user={{}} studio="s1" studios={[{ id: 's1', n: '온화발레 (예시)' }]} sample={be.sample()} view={v} onOpen={() => set('time')} onOut={() => set('login')} onLogin={() => set('time')} />; }
+
 // 로그인 → 연결된 학원 찾기 → 불러오기. 연결된 학원이 없으면 가입 화면을 보여 준다
 export default function App({ be }) {
   const [z, set] = useState({ on: 'load' });

@@ -52,7 +52,7 @@ test('공지: 공개할 때만 알림', async () => {
   expect((await load()).notices.find((x) => x.id === u(5))).toMatchObject({ category: 'cancelled', extra: { offs: ['x'] }, rev: 2 }); await save([{ k: 'notice', id: u(5), rev: 2, v: null }]);
 });
 test('수강생, 수강권, 출석: 온 횟수만큼 세고 삭제하면 함께 지워진다', async () => {
-  await save([{ k: 'attendance', id: `${T}|a|${u(20)}`, v: { status: 'present', added: false, pass: u(30) } }, { k: 'roster', id: 'a|' + u(20), v: 1 }, { k: 'pass', id: u(30), rev: 0, v: pass }, { k: 'student', id: u(20), rev: 0, v: { name: '김하늘', phone: '010-1', memo: '' } }]);
+  await save([{ k: 'attendance', id: `${T}|a|${u(20)}`, v: { status: 'present', added: false, pass: u(30) } }, { k: 'roster', id: 'a|' + u(20), v: { from: null, to: null } }, { k: 'pass', id: u(30), rev: 0, v: pass }, { k: 'student', id: u(20), rev: 0, v: { name: '김하늘', phone: '010-1', memo: '' } }]);
   expect((await load()).students[0].passes[0]).toMatchObject({ total: 10, adjusted: 2, used: 1 });
   await save([{ k: 'attendance', id: `${T}|a|${u(20)}`, v: { status: 'absent', added: false, pass: u(30) } }]); expect((await load()).students[0].passes[0].used).toBe(0);
   await expect(save([{ k: 'attendance', id: `${day(1)}|a|${u(20)}`, v: { status: 'present' } }])).rejects.toThrow('앞으로');

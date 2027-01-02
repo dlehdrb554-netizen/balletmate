@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:try": "vite build --mode try --base ./ --outDir dist-try",
     "demo": "vite --mode demo",
     "test": "vitest run"
   },

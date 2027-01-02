@@ -29,7 +29,7 @@ export function toDocs({ s, info, links, rooms, pics, live, gone, base }) {
     D['attendance|' + day + '|' + slot + '|' + u] = { status: z.v === 'o' ? 'present' : z.v === 'x' ? 'absent' : null, added: !!z.add, pass: k };
   }));
   if (s.as) return D; // 강사는 출석만 저장한다
-  Object.entries(s.roll).forEach(([slot, L]) => L.forEach((u) => { if (ids.has(u)) D['roster|' + slot + '|' + u] = 1; }));
+  Object.entries(s.roll).forEach(([slot, L]) => Object.entries(L).forEach(([u, r]) => { if (ids.has(u)) D['roster|' + slot + '|' + u] = { from: r.s || null, to: r.e || null }; }));
   const tid = (n) => { const t = s.teachers.find((x) => x.n === n) || gone.find((x) => x.n === n); return t && t.id; }, pack = swap((n) => !n ? '' : tid(n) || '~' + n), R = [...rooms.filter((x) => !(s.rooms.find((y) => y.id === x.id) || {}).end), ...s.rooms.filter((x) => x.end)].filter((x) => x.t.trim()).map((x) => ({ id: x.id, t: x.t.trim(), ...(x.end ? { end: true } : {}) }));
   D['info|'] = { name: info.name.trim(), addr: info.addr.trim(), tel: info.tel.trim(), aud: AUD[info.aud], intro: info.intro, links: links.filter((x) => x.u.trim()).map((x) => ({ k: x.k, u: url(x.u.trim()) })), rooms: R };
   D['pics|'] = pics.map((x) => path(x.src)).filter(Boolean);
@@ -61,7 +61,7 @@ export function fromData(d, m, base) {
   rev('instructor', all); rev('product', d.products); rev('notice', d.notices); rev('student', d.students); d.students.forEach((x) => rev('pass', x.passes)); d.months.forEach((x) => { revs['month:' + x.month] = x.rev; });
   const live = {}, store = {}; d.months.forEach((x) => { const k = mNum(x.month), g = (v) => ({ cls: v.cls.map(open), off: v.off || {} }); store[k] = { ...g(x.v), changes: x.v.changes || [], hist: [], pub: !!x.pub, pubAt: x.at ? stamp(new Date(x.at)) : '' }; if (x.pub) live[k] = g(x.pub); });
   const L = d.info.links.length ? d.info.links : d.info.homepage ? [{ k: '홈페이지', u: d.info.homepage }] : [{ k: '홈페이지', u: '' }, { k: '인스타그램', u: '' }], marks = {}, roll = {};
-  d.attendance.forEach(([slot, day, u, v, add, k]) => { (marks[day + '|' + slot] = marks[day + '|' + slot] || {})[u] = { ...(add ? { add: true } : {}), ...(v ? { v: v === 'present' ? 'o' : 'x', k: k || '' } : {}) }; }); d.rosters.forEach(([slot, u]) => { (roll[slot] = roll[slot] || []).push(u); });
+  d.attendance.forEach(([slot, day, u, v, add, k]) => { (marks[day + '|' + slot] = marks[day + '|' + slot] || {})[u] = { ...(add ? { add: true } : {}), ...(v ? { v: v === 'present' ? 'o' : 'x', k: k || '' } : {}) }; }); d.rosters.forEach(([slot, u, a, z]) => { (roll[slot] = roll[slot] || {})[u] = { s: a || '', e: z || '' }; });
   const state = {
     as: d.role === 'instructor' ? name(d.me) : '', role1: d.role, ...(store[m] || { cls: null, hist: [], changes: [], pub: false, pubAt: '', off: {} }), store, marks, roll,
     info: { name: d.info.name, addr: d.info.addr, tel: d.info.tel, aud: AUD1[d.info.aud], intro: d.info.intro, links: L.map((x, i) => ({ id: 'l' + i, ...x })) }, rooms: d.info.rooms, pics: d.pics.map((p) => ({ id: p, src: src(p) })), members: d.members, reqs: d.requests,
