@@ -34,6 +34,9 @@ export default function MyPage(){
  const isDark=useColorScheme()==="dark";
  const insets=useSafeAreaInsets();
  // 탭 막대가 내용 위에 떠 있으므로 마지막 줄이 막대 위까지 올라오게 한다.
+ // 수강생 연결 기능이 데이터베이스에 준비되기 전에는 "내 학원" 메뉴를 보이지 않는다
+ const [myStudio,setMyStudio]=useState(false);const userId=user?.id;
+ useEffect(()=>{if(!userId||!supabase)return;let active=true;void supabase.rpc("app_my_classes").then(({error})=>{if(active)setMyStudio(!error);});return()=>{active=false;};},[userId]);
  const scrollPad={paddingBottom:floatingNavClearance(insets.bottom)+8};
  const [counts,setCounts]=useState<{posts:number|null;comments:number|null;reviews:number|null}>({posts:null,comments:null,reviews:null});
  const s=useMemo(()=>createS(isDark),[isDark]);
@@ -207,6 +210,7 @@ export default function MyPage(){
    <View style={s.stats}>{(["posts","comments","reviews"] as const).map((v,i)=><Pressable key={v} onPress={()=>{setActivity(v);setMenu("activity");}} accessibilityRole="button" style={[s.stat,i<2&&s.statDivider]}><Text style={s.statNum}>{counts[v]===null?"-":String(counts[v])}</Text><Text style={s.statLabel}>{["작성 글","댓글","리뷰"][i]}</Text></Pressable>)}</View>
   </View>
   {band}
+  {myStudio&&<>{group("학원",row("내 학원",()=>router.push("/my-studio"),{desc:"내 수업을 보고 결석과 보강을 신청해요"}))}{band}</>}
   {group("내 활동",row("북마크한 글",()=>setMenu("bookmarks")))}
   {/* 일반 회원에게는 학원 관리자 메뉴를 아예 보이지 않는다. 승인 원장·운영자·신청 중인 계정만 보인다. */}
   {(studioManager===true||ownerApplying)&&<>

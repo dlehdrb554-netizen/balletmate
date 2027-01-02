@@ -4,7 +4,7 @@ import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { readFileSync } from 'node:fs';
 
 export const ID = { own: '00000000-0000-4000-8000-000000000001', other: '00000000-0000-4000-8000-000000000002', ins: '00000000-0000-4000-8000-000000000003', mgr: '00000000-0000-4000-8000-000000000004', s1: '10000000-0000-4000-8000-000000000001', s2: '10000000-0000-4000-8000-000000000002' };
-const sql = readFileSync(new URL('../../supabase/migrations/20270103000000_studio_admin_web.sql', import.meta.url), 'utf8');
+const sql = ['20270103000000_studio_admin_web', '20270104000000_student_makeup'].map((f) => readFileSync(new URL('../../supabase/migrations/' + f + '.sql', import.meta.url), 'utf8')).join('\n');
 
 export async function makeDb() {
   const db = new PGlite({ extensions: { pgcrypto } });

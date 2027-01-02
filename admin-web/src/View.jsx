@@ -2368,30 +2368,6 @@ export default function View({ v }) {
                       </div>
                   </>)}
                   {v.mInv && (<>
-                    <div role="radiogroup" aria-label="연결 방법" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px', padding: '4px', borderRadius: '10px', background: '#F0EFF4' }}>
-                        {(v.ivTabs || []).map((k, kI) => (<Fragment key={kI}>
-                          <button className="pby" role="radio" aria-checked={k.on} onClick={k.go}>
-                              {k.t}
-                            </button>
-                        </Fragment>))}
-                      </div>
-                    {v.ivById && (<>
-                        <label className="f">
-                            {v.ivIdL}
-                            <input value={v.f.aid} onChange={v.ivSetId} type="email" inputMode="email" autoCapitalize="none" placeholder="수강생이 앱에 가입한 이메일" />
-                          </label>
-                        <p style={{ fontSize: '14px', color: '#66636E' }}>
-                            수강생이 앱에서 수락하면 연결됩니다.
-                          </p>
-                        <div className="ft">
-                            <div className="two">
-                              <button className="b p" onClick={v.ivAsk} disabled={!!v.ivIdNo}>
-                                연결 요청하기
-                              </button>
-                            </div>
-                          </div>
-                      </>)}
-                    {v.ivByCode && (<>
                         <div style={{ background: '#F6F1FE', borderRadius: '10px', padding: '22px 16px', textAlign: 'center' }}>
                             <p style={{ fontSize: '14px', color: '#55525D' }}>
                               {v.ivWho}
@@ -2413,15 +2389,11 @@ export default function View({ v }) {
                           </div>
                         <div className="ft">
                             <div className="two">
-                              <button className="b" onClick={v.ivCopy}>
+                              <button className="b p" onClick={v.ivCopy}>
                                 복사하기
-                              </button>
-                              <button className="b kk" style={{ minHeight: '44px' }} onClick={v.ivKakao}>
-                                카카오톡으로 보내기
                               </button>
                             </div>
                           </div>
-                      </>)}
                   </>)}
                   {v.mGive && (<>
                     <div style={{ background: '#F6F1FE', borderRadius: '10px', padding: '14px 16px' }}>
