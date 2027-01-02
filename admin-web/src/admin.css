@@ -110,7 +110,6 @@ a{color:#6530C4}a:hover{color:#5323A8}
 .bm .ic{width:42px;height:42px;padding:0;border:1px solid #DAD8E0;border-radius:999px;background:#FFFFFF;display:inline-flex;align-items:center;justify-content:center}
 .bm .ic:hover{background:#F7F6F9}
 .bm .xb,.bm .xb:hover{width:48px;height:48px;margin-top:-3px;margin-bottom:-3px;border:0;background:none;color:#918C9C}
-.bm .xb:hover{color:#7A3FE0}
 .bm .ic:disabled{color:#B5AEC0;background:#F3F2F5;cursor:default}
 .bm .ys{min-height:44px;border:0;border-radius:10px;padding:0 2px;background:transparent;font-size:24px;font-weight:700;letter-spacing:-.02em;cursor:pointer}
 .bm .ys.sm{font-size:16px;margin-left:-4px}

@@ -7,7 +7,7 @@ function Slots({ v }) {
     <div className="f" style={{ gap: '8px' }}>
       <span style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}><span>{v.slT}</span><span style={{ fontWeight: '400', color: '#66636E' }}>{v.slM}</span></span>
       {v.slNone && <p style={{ fontWeight: '400', color: '#66636E' }}>고를 수 있는 수업이 없습니다. 시간표에 수업을 등록하면 나중에 정할 수 있습니다.</p>}
-      <Picks L={v.slList} l="매주 들을 수업" />
+      {(v.slDays || []).map((d) => <div key={d.w} style={{ display: 'flex', gap: '10px' }}><strong style={{ flex: 'none', width: '20px', paddingTop: '14px' }}>{d.w}</strong><div style={{ flex: '1', minWidth: '0' }}><Picks L={d.L} l={d.w + '요일 수업'} /></div></div>)}
     </div>
   );
 }
@@ -23,7 +23,7 @@ function Picks({ L, l }) {
     </div>
   );
 }
-const Sel = ({ l, v, set, opts }) => <label className="f" style={{ flex: '1 1 260px', minWidth: '0' }}><select aria-label={l} value={v} onChange={set}><option value="">옮길 수업 고르기</option>{opts.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select></label>;
+const Sel = ({ l, v, set, opts, no }) => <label className="f" style={{ flex: '1 1 260px', minWidth: '0' }}><select aria-label={l} value={v} onChange={set}><option value="">{no || '옮길 수업 고르기'}</option>{opts.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select></label>;
 const gray = { fontSize: '14px', color: '#66636E' }, row = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' };
 function Roster({ v }) { // 수업 하나의 정기 수강생
   return (
@@ -48,6 +48,21 @@ function Moves({ v }) { // 다음 달에 수업이 바뀌거나 없어진 정기
           {g.bulk ? <><p>{g.names}</p><div style={row}><Sel l={g.l} v={g.to} set={g.set} opts={g.opts} /><button className="b p" disabled={g.no} onClick={g.go}>{g.bt}</button></div></> : <div style={row}>{g.one.map((x, k) => <button key={k} className="b" onClick={x.go}>{x.t} 수업 정하기</button>)}</div>}
         </section>
       ))}
+    </>
+  );
+}
+function Ask({ v }) { // 수업을 바꾸거나 지운 뒤 그 수업의 정기 수강생을 어떻게 할지 묻기
+  return (
+    <>
+      <p style={gray}>{v.mqD}</p>
+      {v.mqG.map((g, i) => (
+        <section key={i} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div><div style={row}><strong style={{ fontSize: '17px' }}>{g.t}</strong><span className="chip" style={{ background: '#F0EEF3', color: '#55525D' }}>{g.c}</span></div><p style={gray}>{g.d}</p></div>
+          <p>{g.names}</p>
+          <div style={row}><Sel l={g.l} v={g.to} set={g.set} opts={g.opts} no={g.no} /></div>
+        </section>
+      ))}
+      <button className="b p" style={{ alignSelf: 'flex-end' }} onClick={v.mqGo}>저장하기</button>
     </>
   );
 }
@@ -903,7 +918,7 @@ export default function View({ v }) {
                                   </button>
                                 </div>
                               </div>
-                              {(x.ps || []).map((k, kI) => (<Fragment key={kI}>
+                              {[...(x.ps || []), ...(x.olds || [])].map((k, kI) => (<Fragment key={kI}>
                                 <button className="dl" aria-label={k.l} onClick={k.go} style={{ borderLeftColor: k.bd, background: k.bg }}>
                                     <span style={{ flex: '1 1 0', minWidth: '0' }}>
                                       <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
@@ -935,6 +950,7 @@ export default function View({ v }) {
                                     </span>
                                   </button>
                               </Fragment>))}
+                              {x.old && <button className="b" aria-label={x.oldL} aria-expanded={x.oldX} onClick={x.oldGo} style={{ alignSelf: 'flex-start' }}>{x.oldT}</button>}
                             </div>
                         </Fragment>))}
                         {v.suNone && (
@@ -988,7 +1004,6 @@ export default function View({ v }) {
                               </div>
                               {c.on && (
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                                    {c.rcOn && <button className="b" aria-label={c.rcL} onClick={c.rcGo}>정기 수강생 보기</button>}
                                     {c.mg && (
                                       <button className="b" aria-label={c.addL} aria-expanded={c.addX} onClick={c.add}>
                                           수강생 추가하기
@@ -1025,9 +1040,7 @@ export default function View({ v }) {
                             {(c.rows || []).map((k, kI) => (<Fragment key={kI}>
                               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', borderTop: '1px solid #EDECF0', paddingTop: '12px' }}>
                                   <div style={{ flex: '1 1 180px', minWidth: '0' }}>
-                                    <strong style={{ fontSize: '16px' }}>
-                                      {k.n}
-                                    </strong>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}><strong style={{ fontSize: '16px' }}>{k.n}</strong>{k.reg && <span className="chip" style={{ background: '#EDE4FF', color: '#5323A8' }}>정기 수강생</span>}</div>
                                     <p style={{ fontSize: '14px', color: k.co }}>
                                       {k.p}
                                     </p>
@@ -1367,6 +1380,7 @@ export default function View({ v }) {
                 <div className="pb" data-pb="1">
                   {v.mRs && <Roster v={v} />}
                   {v.mMv && <Moves v={v} />}
+                  {v.mMq && <Ask v={v} />}
                   {v.mClass && (<>
                     {v.isNew && (
                         <div role="radiogroup" aria-label="추가 방법" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
