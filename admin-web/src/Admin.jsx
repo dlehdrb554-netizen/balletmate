@@ -530,6 +530,7 @@ e.target.value = ''; this.send(file, 'instructors').then((u) => u && done(u));
   }
   passFor(x, day) { // 그날 쓸 수 있는 수강권 중 먼저 끝나는 것
     return x.ps.filter((k) => k.s <= day && (!k.e || k.e >= day) && (!k.counted || +k.left > 0)).sort((a, b) => (a.e || '9') < (b.e || '9') ? -1 : 1)[0]; }
+  passOf(x, z, day) { const id = z.k || z.add && z.mu; return id && x.ps.find((k) => k.id === id) || this.passFor(x, day); } // 그날 명단에서 쓴 수강권. 보강이면 보강이 생긴 수강권
   mark(key, list, v) { // 출석하면 횟수권에서 1회를 빼고, 취소하거나 결석으로 바꾸면 돌려준다
     const s = this.state, day = key.split('|')[0], row = { ...(s.marks[key] || {}) }; let studs = s.studs;
     list.forEach((id) => {
@@ -607,7 +608,7 @@ e.target.value = ''; this.send(file, 'instructors').then((u) => u && done(u));
       mMq: m === 'mq', mqD: m === 'mq' ? +f.day.slice(5, 7) + '월 ' + +f.day.slice(8) + '일부터 바뀝니다.' : '', mqG: m === 'mq' ? f.g.map(({ o, n, us }) => ({ t: o.t, d: n ? '바뀐 수업: ' + [n.t, n.h !== o.h && (n.h || '강사 미정')].filter(Boolean).join(' · ') : '삭제한 수업', c: us.length + '명', names: us.map((x) => x.n).join(', '), l: o.t + ' 정기 수강생이 들을 수업', no: n ? '바뀐 수업 계속 듣기' : '나중에 정하기', to: f.to[o.id] || '', set: (e) => up({ to: { ...f.to, [o.id]: e.target.value } }), opts: this.slots(f.m).filter((x) => !n || x.id !== n.id).map((x) => ({ v: x.id, t: opt(x, f.day) })) })) : [],
       mqGo: () => { let roll = s.roll; f.g.forEach(({ o, n, us }) => { if (f.to[o.id]) roll = this.mvRoll(roll, us.map((x) => x.id), n ? n.id : o.id, f.to[o.id], f.day); }); this.setState({ roll, modal: null, err: '' }); this.say('저장되었습니다.'); },
       mRs: rs, rsN: '전체 선택 (' + pk.length + '/' + R.length + ')', rsAllX: R.length && pk.length === R.length ? 'true' : 'false', rsNone: rs && !R.length,
-      rsAllT: R.length && pk.length === R.length ? '전체 해제' : '전체 선택', rsAll: () => up({ pk: pk.length === R.length ? [] : R.map((x) => x.id) }), rsList: R.map((x) => { const y = pk.includes(x.id), r = reg(x.id), k = (mk[x.id] || {}).k ? x.ps.find((z) => z.id === mk[x.id].k) : this.passFor(x, f.on); return { t: x.n, chip: (mk[x.id] || {}).add && mk[x.id].mu ? '보강' : k ? k.kind : '', reg: r, dL: x.n + ' 삭제하기', dOn: r ? !old : !!mk[x.id],
+      rsAllT: R.length && pk.length === R.length ? '전체 해제' : '전체 선택', rsAll: () => up({ pk: pk.length === R.length ? [] : R.map((x) => x.id) }), rsList: R.map((x) => { const y = pk.includes(x.id), r = reg(x.id), k = this.passOf(x, mk[x.id] || {}, f.on); return { t: x.n, chip: k ? k.kind : '', mu: !!((mk[x.id] || {}).add && mk[x.id].mu), reg: r, dL: x.n + ' 삭제하기', dOn: r ? !old : !!mk[x.id],
         // 매주 오는 사람은 이 날부터 계속, 나머지는 이 날 명단에서만 빠진다. 출석을 표시한 사람은 횟수가 걸려 있어 남긴다
         del: () => { if (r) { this.moveAll([x.id], f.slot, '', f.day); return this.say(x.n + ' 님을 ' + md1(f.day) + ' 수업부터 삭제했습니다.'); } if ((mk[x.id] || {}).v) return this.say('출석이나 결석 표시를 먼저 취소해 주세요.'); this.setState({ marks: { ...s.marks, [key]: Object.fromEntries(Object.entries(mk).filter(([u]) => u !== x.id)) } }); this.say(x.n + ' 님을 이 날 명단에서 삭제했습니다.'); },
         on: y, bg: y ? '#F6F1FE' : '#FFFFFF', go: () => up({ pk: y ? pk.filter((i) => i !== x.id) : [...pk, x.id] }) }; }),
@@ -640,7 +641,7 @@ e.target.value = ''; this.send(file, 'instructors').then((u) => u && done(u));
     return { ...out, roT: mn(s.m) + '월 ' + dt.getDate() + '일 ' + DAY[s.day] + '요일', roDay: L.map((b) => {
       const R = this.rosterOf(b.key, b.id), row = s.marks[b.key] || {}, left = R.filter((x) => !(row[x.id] || {}).v), came = R.filter((x) => (row[x.id] || {}).v === 'o').length;
       return { t: b.title, d: b.full + ' · ' + b.sub.replace(/(\d+명)$/, '정원 $1'), bd: b.bd, n: '출석 ' + came + ' / ' + R.length, mg: !s.as, mgL: b.title + ' 수강생 관리하기', mgGo: () => open(b), on: true, allL: b.title + ' 전체 출석하기', allNo: later || !left.length, all: () => { this.mark(b.key, left.map((x) => x.id), 'o'); this.say(left.length + '명을 출석으로 표시했습니다.'); },
-        none: !R.length, noneT: '명단에 수강생이 없습니다.', rows: R.map((x) => { const z = row[x.id] || {}, k = z.k ? x.ps.find((y) => y.id === z.k) : this.passFor(x, day); const reg = this.onRoll((s.roll[b.id] || {})[x.id], day); return { mg: !s.as && !reg, reg, chip: z.add && z.mu ? '보강' : k ? k.kind : '', n: x.n, y: z.v === 'o' ? 'true' : 'false', x: z.v === 'x' ? 'true' : 'false', no: later, yL: x.n + ' 출석', xL: x.n + ' 결석', dL: x.n + ' 명단에서 빼기', yGo: () => this.mark(b.key, [x.id], 'o'), xGo: () => this.mark(b.key, [x.id], 'x'),
+        none: !R.length, noneT: '명단에 수강생이 없습니다.', rows: R.map((x) => { const z = row[x.id] || {}, k = this.passOf(x, z, day); const reg = this.onRoll((s.roll[b.id] || {})[x.id], day); return { mg: !s.as && !reg, reg, chip: k ? k.kind : '', mu: !!(z.add && z.mu), n: x.n, y: z.v === 'o' ? 'true' : 'false', x: z.v === 'x' ? 'true' : 'false', no: later, yL: x.n + ' 출석', xL: x.n + ' 결석', dL: x.n + ' 명단에서 빼기', yGo: () => this.mark(b.key, [x.id], 'o'), xGo: () => this.mark(b.key, [x.id], 'x'),
           del: () => { if (z.v) return this.say('출석이나 결석 표시를 먼저 취소해 주세요.'); this.setState({ marks: { ...s.marks, [b.key]: Object.fromEntries(Object.entries(row).filter(([u]) => u !== x.id)) } }); } }; }) };
     }) };
   }
