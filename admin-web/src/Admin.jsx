@@ -547,7 +547,7 @@ e.target.value = ''; this.send(file, 'instructors').then((u) => u && done(u));
   grid1(m) { const s = this.state; return m === s.m ? s : s.store[m]; }
   slots(m) { // 그 달에 매주 하는 수업
     const g = this.grid1(m); if (!g || !g.cls) return [];
-    return g.cls.filter((c) => !c.gone && c.rev.length && !c.rev[c.rev.length - 1].v).map((c) => { const t = c.rev[c.rev.length - 1]; return { id: c.id, title: c.title, lv: c.lv, cap: +c.cap || 0, d: t.d, s: t.s, h: who(c, t) || '', w: DAY[t.d] + ' ' + hm(t.s), t: c.title + ' · ' + DAY[t.d] + '요일 ' + hm(t.s) }; }).sort((a, b) => a.d - b.d || a.s - b.s);
+    return g.cls.filter((c) => !c.gone && c.rev.length && !c.rev[c.rev.length - 1].v).map((c) => { const t = c.rev[c.rev.length - 1]; return { id: c.id, title: c.title, lv: c.lv, cap: +c.cap || 0, d: t.d, s: t.s, h: who(c, t) || '', w: DAY[t.d] + ' ' + hm(t.s), t: '[' + DAY[t.d] + '] ' + hm(t.s) + ' ' + c.title }; }).sort((a, b) => a.d - b.d || a.s - b.s);
   }
   slotM(day) { // 시작일에 맞는 달. 그 달 시간표가 아직 없으면 가장 가까운 지난 달, 그것도 없으면 다음 달
     const a = day > today ? day : today, m = +a.slice(0, 4) * 12 + +a.slice(5, 7) - 1, has = (x) => this.slots(x).length; for (let i = m; i >= NOW; i--) if (has(i)) return i; for (let i = m; i <= MAX; i++) if (has(i)) return i; return -1;
@@ -566,7 +566,7 @@ e.target.value = ''; this.send(file, 'instructors').then((u) => u && done(u));
     }
     return out;
   }
-  slotT(id, m) { for (let i = m; i >= MIN; i--) { const g = this.grid1(i), c = g && g.cls && g.cls.find((y) => y.id === id && y.rev.length), t = c && [...c.rev].reverse().find((y) => !y.v); if (t) return { title: c.title, d: t.d, s: t.s, t: c.title + ' · ' + DAY[t.d] + '요일 ' + hm(t.s) }; } return null; }
+  slotT(id, m) { for (let i = m; i >= MIN; i--) { const g = this.grid1(i), c = g && g.cls && g.cls.find((y) => y.id === id && y.rev.length), t = c && [...c.rev].reverse().find((y) => !y.v); if (t) return { title: c.title, d: t.d, s: t.s, t: '[' + DAY[t.d] + '] ' + hm(t.s) + ' ' + c.title }; } return null; }
   mvRoll(roll, us, from, to, day) { us.forEach((u) => { roll = this.cutRoll(roll, from, u, day); if (to) roll = this.addRoll(roll, to, u, day); }); return roll; }
   moveAll(us, from, to, day) { this.setState({ roll: this.mvRoll(this.state.roll, us, from, to, day) }); }
   endDay(id, m) { // 그 달에 수업이 중간에 끝나면 마지막 수업 다음 날. 그 전까지는 원래 수업을 듣는다
@@ -594,7 +594,7 @@ e.target.value = ''; this.send(file, 'instructors').then((u) => u && done(u));
     return {
       slOn: on, slT: need > 1 || /^주/.test(f.rule || '') ? '매주 들을 수업 ' + sl.length + '/' + need : '매주 들을 수업', slM: sm >= 0 ? mn(sm) + '월 시간표' : '', slNone: on && !L.length, ...(() => { const ds = [...new Set(L.map((x) => x.d))], pick = L.filter((x) => sl.includes(x.id)), d0 = ds.includes(f.sd) ? f.sd : pick.length ? pick[0].d : ds[0];
         return { slDays: ds.map((d) => { const c = pick.filter((x) => x.d === d).length; return { t: DAY[d], l: DAY[d] + '요일' + (c ? ', ' + c + '개 선택함' : ''), on: d === d0 ? 'true' : 'false', go: () => up({ sd: d }) }; }), slPick: pick.map((x) => ({ t: x.t, del: () => up({ sd: d0, sl: sl.filter((i) => i !== x.id) }) })),
-          slList: L.filter((x) => x.d === d0).map((x) => { const y = sl.includes(x.id); return { t: x.title + ' · ' + hm(x.s), h: [x.h || '강사 미정', this.countOf(x.id, day0) + (x.cap ? '/' + x.cap : '') + '명'].join(' · '), fc: x.cap && this.countOf(x.id, day0) >= x.cap && !y ? '#B02A35' : '#66636E', on: y, no: !y && full && need > 1, bg: y ? '#F6F1FE' : '#FFFFFF', go: () => up({ sd: d0, sl: y ? sl.filter((i) => i !== x.id) : need === 1 ? [x.id] : [...sl, x.id] }) }; }) }; })(),
+          slList: L.filter((x) => x.d === d0).map((x) => { const y = sl.includes(x.id); return { t: hm(x.s) + ' ' + x.title, h: [x.h || '강사 미정', this.countOf(x.id, day0) + (x.cap ? '/' + x.cap : '') + '명'].join(' · '), fc: x.cap && this.countOf(x.id, day0) >= x.cap && !y ? '#B02A35' : '#66636E', on: y, no: !y && full && need > 1, bg: y ? '#F6F1FE' : '#FFFFFF', go: () => up({ sd: d0, sl: y ? sl.filter((i) => i !== x.id) : need === 1 ? [x.id] : [...sl, x.id] }) }; }) }; })(),
       slLack: on && L.length > 0 && !sl.length,
       mvN: new Set(A.map((q) => q.x.id)).size, mvT: (() => { const c = A.filter((q) => q.old.length).length, n = A.length - c; return [c && '수업이 바뀌거나 없어진 수강생 ' + c + '명', n && '수업을 정하지 않은 수강생 ' + n + '명'].filter(Boolean).join(', '); })(), mvOpen: () => this.setState({ modal: 'mv', err: '', f: { to: {} } }), mMv: m === 'mv',
       mvG: m === 'mv' ? Object.values(G).sort((a, b) => a.m - b.m || !a.id - !b.id).map((g) => { const o = this.slotT(g.id, g.m), to = (f.to || {})[g.k] === undefined ? near(g) : f.to[g.k], c = this.slots(g.m); return { t: o ? o.t : '수업을 정하지 않음', d: mn(g.m) + '월' + (o ? '에 없는 수업 · ' : ' · ') + g.L.length + '명', names: g.L.map((z) => z.x.n).join(', '), to, l: (o ? o.t : '수업 미정') + ' 대신 들을 수업', opts: c.map((x) => ({ v: x.id, t: opt(x, g.day) })), no: !to, bt: g.L.length + '명 옮기기', bulk: !!o,
