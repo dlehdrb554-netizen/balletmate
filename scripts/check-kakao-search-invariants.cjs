@@ -199,8 +199,8 @@ assert.ok(exploreSource.includes("if(searchOverlayCardBackRef.current){") && exp
 assert.ok(exploreSource.includes('view==="map"&&searchSubmitting&&<View pointerEvents="none"'), "Remote search must show visible progress on the map.");
 
 const communitySource = fs.readFileSync(path.join(__dirname, "..", "app", "community.tsx"), "utf8");
-assert.ok(communitySource.includes("style={[s.fab,{bottom:bannerHeight+12}]}"), "Community write button must sit directly above the measured adaptive banner.");
-assert.ok(communitySource.includes("<AdMobBanner onHeightChange={handleBannerHeightChange}/>"), "Community must measure the actual banner height.");
+assert.ok(communitySource.includes("style={[s.fab,{bottom:navSpace+bannerHeight+12}]}"), "Community write button must sit directly above the measured adaptive banner.");
+assert.ok(communitySource.includes("<AdMobBanner onHeightChange={handleBannerHeightChange} bottom={navSpace+4}/>"), "Community must measure the actual banner height and keep it above the floating tab bar.");
 const adSource = fs.readFileSync(path.join(__dirname, "..", "components", "AdMobBanner.tsx"), "utf8");
 assert.ok(adSource.includes("onLayout={event=>onHeightChange?.(Math.ceil(event.nativeEvent.layout.height))}"), "Adaptive banner must report its actual rendered height.");
 

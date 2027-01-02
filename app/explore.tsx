@@ -5,8 +5,9 @@ import * as Clipboard from "expo-clipboard";
 import {Gesture, GestureDetector, GestureHandlerRootView} from "react-native-gesture-handler";
 import ReanimatedAnimated, {runOnJS,useSharedValue,useAnimatedStyle,withSpring} from "react-native-reanimated";
 import {themeStyles } from "../lib/theme";
-import { floatingNavClearance, mapSheetCollapsedHeight } from "../lib/layout";
+import { floatingNavClearance, mapSheetCollapsedHeight, studioCollapsedHeight, studioPeekEstimate } from "../lib/layout";
 import StudioListSheet, { StudioRow, rowColors, distanceKm as rowDistanceKm, type StudioListSheetHandle } from "../components/StudioListSheet";
+import CompareToast from "../components/CompareToast";
 
 const UI_ICONS={
   wordmark:require("../assets/ui/wordmark.png"),
@@ -244,9 +245,15 @@ export default function Home() {
   const { height: windowHeight, fontScale } = useWindowDimensions();
   // 학원 목록 바텀시트: 접힘 높이 = 하단 탭이 가리는 영역 + 헤더(손잡이 + "주변 학원 N곳", 글자 크기에 따라 커짐). 지도 위 버튼·카드는 그 위에 놓인다.
   const mapListSheetCollapsedHeight=mapSheetCollapsedHeight(insets.bottom,fontScale);
-  const mapSheetOverlayBottom=mapListSheetCollapsedHeight+12;
+  // 학원을 고른 시트의 가장 낮은 단계: 손잡이부터 주소 줄까지. 글자 크기와 이름 길이에 따라 달라 실제 높이를 잰다.
+  const [studioPeekMeasured,setStudioPeekMeasured]=useState<{key:string;height:number}|null>(null);
   const listSheetRef=useRef<StudioListSheetHandle|null>(null);
   const [mapListSheetRaised,setMapListSheetRaised]=useState(false);
+  const [compareResultOpen,setCompareResultOpen]=useState(false);
+  // 비교 화면에서 연 상세인지 (지도 시트가 아니라 비교 화면 위의 창으로 보여준다)
+  const [detailOverCompare,setDetailOverCompare]=useState(false);
+  const detailInSheetRef=useRef(true);
+  const [compareToast,setCompareToast]=useState<{name:string;count:number}|null>(null);
   const [mapWrapHeight,setMapWrapHeight]=useState(0);
   const openDetailRef=useRef<((studio:Studio)=>void)|null>(null);
   // Closing a detail that was shown in the map sheet (×, back button) also clears the highlighted pin.
@@ -331,7 +338,7 @@ export default function Home() {
   const view: "map"|"list"|"favorites" = routeParams.view==="favorites" ? "favorites" : routeParams.view==="list" ? "list" : "map";
   useEffect(()=>{traceSearch("route-view-committed",{view,overlayOpen:searchOverlayOpenRef.current,activeRequest:searchSubmitRequestId.current});},[view]);
   // While the list sheet is raised it covers the floating tab bar (Figma ②·③); tell the root layout to hide it.
-  const mapListSheetCovering=view==="map"&&mapListSheetRaised;
+  const mapListSheetCovering=view==="map"&&mapListSheetRaised&&!compareResultOpen;
   useEffect(()=>{
     const show=Keyboard.addListener("keyboardDidShow",()=>{traceSearch("keyboard-shown");});
     const hide=Keyboard.addListener("keyboardDidHide",()=>{traceSearch("keyboard-hidden");});
@@ -351,6 +358,12 @@ export default function Home() {
     DeviceEventEmitter.emit("balletmate:map-sheet-raised",mapListSheetCovering);
     return()=>{DeviceEventEmitter.emit("balletmate:map-sheet-raised",false);};
   },[mapListSheetCovering]));
+  // 하단 탭 막대에 비교 화면이 열려 있는지 알리고, 다른 탭을 누르면 비교 화면을 닫는다.
+  useFocusEffect(useCallback(()=>{
+    DeviceEventEmitter.emit("balletmate:compare-open",compareResultOpen);
+    return()=>{DeviceEventEmitter.emit("balletmate:compare-open",false);};
+  },[compareResultOpen]));
+  useEffect(()=>{const sub=DeviceEventEmitter.addListener("balletmate:close-compare",()=>setCompareResultOpen(false));return()=>sub.remove();},[]);
   const setView = useCallback((next: "map"|"list"|"favorites")=>{
     router.setParams({view:next,openCompare:undefined});
   },[router]);
@@ -515,7 +528,7 @@ export default function Home() {
     .maxPointers(1)
     .onEnd(event=>{if(event.translationY < -45)runOnJS(openSelectedStudioFromCard)();}),[openSelectedStudioFromCard]);
   const detailSheetRef=useRef<BottomSheet|null>(null);
-  useEffect(()=>{if(detailStudio)detailSheetRef.current?.snapToIndex(0);},[detailStudio?.id]);
+  useEffect(()=>{if(detailStudio)detailSheetRef.current?.snapToIndex(detailExpanded?1:0);},[detailStudio?.id]);
   useEffect(()=>{
     if(!detailStudio)return;
     const trace=detailTrace.current;
@@ -528,7 +541,7 @@ export default function Home() {
     });
     return()=>{cancelAnimationFrame(firstFrame);if(secondFrame)cancelAnimationFrame(secondFrame);};
   },[detailStudio?.id]);
-   useEffect(()=>{if(!reviewComposerOpen)return;if(view==="map"&&!compareResultOpen)listSheetRef.current?.expand();else detailSheetRef.current?.snapToIndex(1);},[reviewComposerOpen]);
+   useEffect(()=>{if(!reviewComposerOpen)return;if(view==="map"&&!detailOverCompare)listSheetRef.current?.expand();else detailSheetRef.current?.snapToIndex(1);},[reviewComposerOpen]);
   useEffect(()=>{setDetailShowTop(false);detailScrollRef.current?.scrollTo({y:0,animated:false});},[detailTab,detailStudio?.id]);
   useEffect(()=>{detailScrollRef.current?.scrollTo({y:0,animated:false});},[reviewComposerOpen]);
   useEffect(()=>{AsyncStorage.getItem("balletmate.mapProvider.v1").then(value=>{if(value==="google"||value==="kakao"||value==="naver")setMapProvider(value);}).catch(()=>{});
@@ -698,7 +711,6 @@ export default function Home() {
     }catch(error){console.warn("Older studio notices could not be loaded:",error);}
     finally{studioOwnerNoticesLoadingRef.current=false;setStudioOwnerNoticesLoading(false);}
   };
-  const [compareResultOpen,setCompareResultOpen]=useState(false);
   useEffect(()=>{if(compareResultOpen)void trackEvent("comparison_view");},[compareResultOpen]);
   useEffect(()=>{
     // Wait until Expo Router has mounted the root navigator before consuming URL actions.
@@ -751,6 +763,8 @@ export default function Home() {
       }
       if(detailStudio){detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);setDetailTab("home");setDetailShowTop(false);return true;}
       if(selected){setSelected(null);return true;}
+      // 전체 높이의 시트는 검색바까지 덮으므로 먼저 시트를 내린다.
+      if(mapListSheetCovering){listSheetRef.current?.collapse();return true;}
       if(view!=="map"){traceSearch("hardware-back-enter-map",{fromView:view});enterMap();return true;}
       if(Platform.OS==="android"){
         const now=Date.now();
@@ -762,7 +776,7 @@ export default function Home() {
       return false;
     });
     return()=>subscription.remove();
-  },[attendanceCodeOpen,reportOpen,reviewReportTarget,mapSettingsOpen,menuOpen,compareResultOpen,regionPickerOpen,expandedProvince,expandedCity,filterOpen,detailStudio,searchFocused,selected,view,enterMap]));
+  },[attendanceCodeOpen,reportOpen,reviewReportTarget,mapSettingsOpen,menuOpen,compareResultOpen,regionPickerOpen,expandedProvince,expandedCity,filterOpen,detailStudio,searchFocused,selected,view,enterMap,mapListSheetCovering]));
   useEffect(()=>{
     if(!compareResultOpen||compareIds.length<2){setCompareMaterialError(null);setCompareClassLoading(false);return;}
     let active=true;
@@ -2157,10 +2171,18 @@ export default function Home() {
     setCompareCouponStates(current=>{const next={...current};delete next[studioId];return next;});
     router.setParams({compareCount:String(nextIds.length)});
   },[router]);
+  const closeCompareToast=useCallback(()=>setCompareToast(null),[]);
+  // 비교 화면은 이 화면 위에 열린다. 지도 시트에 없는 상세 창은 비교 화면을 가리므로 닫는다.
+  const openComparePage=useCallback(()=>{
+    setCompareToast(null);
+    if(!detailInSheetRef.current){detailRequestId.current++;setDetailStudio(null);setClassesLoading(false);setDetailExpanded(false);}
+    setCompareResultOpen(true);
+  },[]);
   const toggleCompare=useCallback((studio:Studio)=>{
     const currentIds=compareIdsRef.current;
     if(currentIds.includes(studio.id)){
       void trackEvent("comparison_remove");
+      setCompareToast(null);
       const nextIds=currentIds.filter(id=>id!==studio.id);
       compareIdsRef.current=nextIds;
       setCompareIds(nextIds);
@@ -2173,7 +2195,7 @@ export default function Home() {
       return;
     }
     if(currentIds.length>=3){
-      Alert.alert("비교 제한","학원은 최대 3곳까지 비교할 수 있어요. 먼저 비교 목록에서 한 곳을 제외해 주세요.");
+      Alert.alert("비교 제한","학원은 최대 3곳까지 비교할 수 있어요. 먼저 비교 목록에서 한 곳을 제외해 주세요.",compareResultOpen?undefined:[{text:"닫기",style:"cancel"},{text:"비교 페이지로 가기",onPress:openComparePage}]);
       return;
     }
     void trackEvent("comparison_add");
@@ -2182,7 +2204,8 @@ export default function Home() {
     setCompareIds(nextIds);
     setCompareCache(list=>[studio,...list.filter(item=>item.id!==studio.id)]);
     router.setParams({compareCount:String(nextIds.length)});
-  },[router]);
+    if(!compareResultOpen)setCompareToast({name:studio.name,count:nextIds.length});
+  },[router,compareResultOpen,openComparePage]);
   const toggleFavorite=useCallback((studio:Studio)=>{
     const removing=favoriteIds.includes(studio.id);
     void trackEvent(removing?"favorite_remove":"favorite_add");
@@ -2341,7 +2364,7 @@ export default function Home() {
     retryDetailRequest(()=>fetchStudioPublicSchedules(studioId)).then(rows=>{if(isCurrent())setStudioPublicSchedules(rows);})
       .catch(error=>markFailed("시간표",error));
   };
-  const openDetail=async(s:Studio)=>{
+  const openDetail=async(s:Studio,options?:{full?:boolean})=>{
     const detailStartedAt=Date.now();
     const requestId=++detailRequestId.current;
     detailTrace.current={requestId,studioId:s.id,startedAt:detailStartedAt,surface:view==="map"&&!compareResultOpen?"map-list-sheet":"detail-modal",layoutLogged:false};
@@ -2349,7 +2372,8 @@ export default function Home() {
     void trackEvent("academy_detail_view");
     if(supabase)supabase.rpc("record_studio_detail_view",{p_studio_id:s.id}).then(({error})=>{if(error)console.warn("Studio view metric unavailable:",error.message);});
     setDetailTab("home");
-    setDetailExpanded(false);
+    setDetailExpanded(!!options?.full);
+    setDetailOverCompare(compareResultOpen);
     setDetailStudio(s);
     setReviewsFailed(false);
     setDetailCanonicalError(null);
@@ -2409,7 +2433,10 @@ export default function Home() {
     }
     if(pending.timer)clearTimeout(pending.timer);
     studioCardTapRef.current={id:studio.id,timer:setTimeout(()=>{
-      studioCardTapRef.current={id:"",timer:null};setSelected(studio);enterMap();void openDetail(studio);
+      studioCardTapRef.current={id:"",timer:null};
+      // 저장 목록에서는 목록을 떠나지 않고 상세를 끝까지 올려 보여준다. 닫으면 보던 목록으로 돌아온다.
+      if(view==="favorites"){void openDetail(studio,{full:true});return;}
+      setSelected(studio);enterMap();void openDetail(studio);
     },260)};
   };
   const studioCard=useCallback((s:Studio,compact=false)=><Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`${s.name} 학원 상세 보기`} onPress={()=>handleStudioCardPress(s)} style={[styles.studioCard,compact&&styles.compactCard,{backgroundColor:isDark?"#24242A":"#FFFFFF",borderColor:isDark?"#3A3A42":"#E8E6ED"},selected?.id===s.id&&{backgroundColor:isDark?"#2B2B32":"#EAEAEF",borderColor:isDark?"#4A4A53":"#D5D5DC"},searchMatches.some(item=>item.id===s.id)&&{backgroundColor:isDark?"#292930":"#EEEEF1"},compareIds.includes(s.id)&&{backgroundColor:isDark?"#292930":"#EEEEF1"}]}>
@@ -2451,8 +2478,19 @@ export default function Home() {
 
 
   // 학원 상세: 지도에서는 목록 시트 안에(같은 시트), 다른 화면(찜 목록 등)에서는 기존 상세 창에 보여준다.
-  const detailInSheet=view==="map"&&!compareResultOpen;
+  // 비교 화면을 열어도 지도 시트의 상세는 그대로 아래에 남아, 비교를 닫으면 보던 학원으로 돌아온다.
+  const detailInSheet=view==="map"&&!detailOverCompare;
+  detailInSheetRef.current=detailInSheet;
   if(detailStudio&&detailInSheet)detailWasOpenOnMap.current=true;
+  const studioPeekKey=(detailStudio?.id||"")+":"+fontScale;
+  const studioPeekHeight=studioPeekMeasured?.key===studioPeekKey?studioPeekMeasured.height:studioPeekEstimate(fontScale);
+  const studioLowestHeight=studioCollapsedHeight(insets.bottom,studioPeekHeight);
+  const mapSheetOverlayBottom=(detailInSheet&&detailStudio?studioLowestHeight:mapListSheetCollapsedHeight)+12;
+  // 시트를 내리면 학원명과 주소가 보이도록 상세를 맨 위로 올린다.
+  const handleMapSheetRaised=(raised:boolean)=>{
+    setMapListSheetRaised(raised);
+    if(!raised&&detailStudio&&!reviewComposerOpen)detailScrollRef.current?.scrollTo({y:0,animated:false});
+  };
   // Changing filters means a new search: when the filter window closes with different conditions,
   // close a detail shown in the map sheet and raise the list to the middle to show the filtered results.
   const filterSignature=JSON.stringify([adult,kids,coupon,eventOnly,level,dayFilters,timeFilter,durationFilter,classTypeFilter,maxDistance]);
@@ -2565,16 +2603,25 @@ export default function Home() {
     </View>;
   };
   const detailFooterComponent=(props:any)=><BottomSheetFooter {...props}>{renderDetailFooter(0)}</BottomSheetFooter>;
+  const detailAddressLine=!!(detailStudio?.address||detailStudio?.area)&&<Text numberOfLines={2} style={{fontSize:14,lineHeight:20,color:dMuted,marginTop:4}}>{detailStudio?.address||detailStudio?.area}</Text>;
+  // 손잡이(32)를 더한 값이 시트 1단계에서 보이는 높이다.
+  const measureStudioPeek=(event:{nativeEvent:{layout:{height:number}}})=>{
+    const height=32+Math.ceil(event.nativeEvent.layout.height);
+    setStudioPeekMeasured(current=>current?.key===studioPeekKey&&current.height===height?current:{key:studioPeekKey,height});
+  };
   const detailBody=detailStudio?(
  <BottomSheetScrollView ref={detailScrollRef} removeClippedSubviews={false} onLayout={event=>{const trace=detailTrace.current;if(trace&&trace.studioId===detailStudio?.id&&!trace.layoutLogged){trace.layoutLogged=true;console.info("[BalletmateDetailTrace]",{stage:"detail-content-layout",requestId:trace.requestId,studioId:trace.studioId,surface:trace.surface,elapsedMs:Date.now()-trace.startedAt,width:event.nativeEvent.layout.width,height:event.nativeEvent.layout.height,at:Date.now()});}}} onScroll={event=>{if(!reviewComposerOpen){handleDetailScroll(event);if(detailTab==="notices"){const {layoutMeasurement,contentOffset,contentSize}=event.nativeEvent;if(contentSize.height-layoutMeasurement.height-contentOffset.y<220)void loadMoreStudioOwnerNotices();}}}} nestedScrollEnabled={Platform.OS==="android"} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{flex:1,minHeight:0}} contentContainerStyle={{paddingHorizontal:0,paddingTop:0,paddingBottom:reviewComposerOpen?Math.max(140,insets.bottom+140):Math.max(10,insets.bottom)+10+48+16}}>{reviewComposerOpen ? <>
   <StudioReviewComposer isDark={isDark} studioName={detailStudio?.name||"학원"} editing={!!editingReviewId} verified={reviewVerified} rating={reviewRating} setRating={setReviewRating} ageGroup={reviewAgeGroup} setAgeGroup={setReviewAgeGroup} level={reviewLevel} setLevel={setReviewLevel} weekdays={reviewWeekdays} toggleWeekday={day=>setReviewWeekdays(current=>current.includes(day)?current.filter(value=>value!==day):[...current,day])} timeBand={reviewTimeBand} setTimeBand={value=>setReviewTimeBand(value as any)} duration={reviewDuration} setDuration={setReviewDuration} handsOn={reviewHandsOn} setHandsOn={value=>setReviewHandsOn(value as any)} pros={reviewPros} setPros={setReviewPros} cons={reviewCons} setCons={setReviewCons} onBack={()=>setReviewComposerOpen(false)} onOpenCode={()=>setAttendanceCodeOpen(true)}/>
  </> : <>
 
 <View>
-{detailTab==="home"?<View style={{paddingHorizontal:16,paddingTop:4,paddingBottom:16}}>
-  <View style={{flexDirection:"row",alignItems:"flex-start",gap:8}}>
-    <Text numberOfLines={2} style={{flex:1,minWidth:0,fontSize:22,lineHeight:30,fontWeight:"700",color:dInk}}>{detailStudio.name}</Text>
-    {detailCloseButton}
+{detailTab==="home"?<View style={{paddingHorizontal:16,paddingBottom:16}}>
+  <View onLayout={measureStudioPeek} style={{paddingTop:4}}>
+    <View style={{flexDirection:"row",alignItems:"flex-start",gap:8}}>
+      <Text numberOfLines={2} style={{flex:1,minWidth:0,fontSize:22,lineHeight:30,fontWeight:"700",color:dInk}}>{detailStudio.name}</Text>
+      {detailCloseButton}
+    </View>
+    {detailAddressLine}
   </View>
   <View style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:4,marginTop:4}}>
     {!!detailPlaceLabel&&<Text style={{fontSize:13,color:dMuted}}>{detailPlaceLabel}</Text>}
@@ -2594,9 +2641,12 @@ export default function Home() {
       {index===detailPhotoUrls.length-1&&detailPhotoMore>0&&<View style={{position:"absolute",left:0,right:0,top:0,bottom:0,backgroundColor:"rgba(20,16,32,0.45)",alignItems:"center",justifyContent:"center"}}><Text style={{fontSize:15,fontWeight:"700",color:"#FFFFFF"}}>+{detailPhotoMore}</Text></View>}
     </View>)}
   </Pressable>}
-</View>:<View style={{flexDirection:"row",alignItems:"center",gap:8,paddingLeft:16,paddingRight:12,paddingTop:6,paddingBottom:6}}>
-  <Text numberOfLines={1} style={{flex:1,minWidth:0,fontSize:17,fontWeight:"700",color:dInk}}>{detailStudio.name}</Text>
-  {detailCloseButton}
+</View>:<View onLayout={detailInSheet&&!mapListSheetRaised?measureStudioPeek:undefined} style={{paddingLeft:16,paddingRight:12,paddingTop:6,paddingBottom:6}}>
+  <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
+    <Text numberOfLines={1} style={{flex:1,minWidth:0,fontSize:17,fontWeight:"700",color:dInk}}>{detailStudio.name}</Text>
+    {detailCloseButton}
+  </View>
+  {detailInSheet&&!mapListSheetRaised&&detailAddressLine}
 </View>}
 {!(detailTab==="home"&&detailIsSparse)&&<View style={{flexDirection:"row",paddingHorizontal:8,borderBottomWidth:1,borderBottomColor:dLine,marginBottom:0}}>{([{id:"home",label:"홈"},{id:"price",label:"수강료"},{id:"schedule",label:"시간표"},{id:"reviews",label:studioReviews.length?"리뷰 "+studioReviews.length:"리뷰"},{id:"photos",label:"사진"},{id:"notices",label:"소식"}] as const).map(tab=><Pressable key={tab.id} onPress={()=>{setDetailShowTop(false);detailScrollRef.current?.scrollTo({y:0,animated:false});setDetailTab(tab.id);}} accessibilityRole="tab" accessibilityState={{selected:detailTab===tab.id}} style={{flex:1,minWidth:0,alignItems:"center",paddingTop:12}}><Text numberOfLines={1} style={{fontSize:14,fontWeight:detailTab===tab.id?"700":"500",color:detailTab===tab.id?dInk:dSub}}>{tab.label}</Text><View style={{alignSelf:"stretch",height:2,marginTop:10,borderRadius:1,backgroundColor:detailTab===tab.id?dInk:"transparent"}}/></Pressable>)}</View>}
 </View>
@@ -2738,6 +2788,7 @@ export default function Home() {
 {detailTab==="notices"&&<NoticesTab key={detailStudio.id} c={detailTabColors} notices={studioOwnerNotices} loading={studioOwnerNoticesLoading} hasMore={studioOwnerNoticesHasMore} events={detailEvents} description={detailDescriptionText} websiteUrl={detailStudio.websiteUrl} sourceUrl={detailStudio.sourceUrl} cleanText={value=>cleanPublicText(value)||""} onReport={()=>{void openStudioInfoReport();}}/>}</>}</>}
 </BottomSheetScrollView>
   ):null;
+  const compareToastView=compareToast&&!compareResultOpen?<CompareToast key={compareToast.name+compareToast.count} name={compareToast.name} count={compareToast.count} bottom={floatingNavClearance(insets.bottom)} onGo={openComparePage} onClose={closeCompareToast}/>:null;
   return <SafeAreaView edges={["top","left","right"]} style={styles.safe}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":undefined}>
     {/* 저장 화면에서는 검색·필터 머리를 숨기고 저장 머리만 보여준다 (Figma 157:2766) */}
     <View style={[styles.topBar,view==="favorites"&&{display:"none"}]}>
@@ -2769,29 +2820,6 @@ export default function Home() {
         {(!hasMapSearchRequested||mapMoved)&&<Pressable style={styles.areaSearch} disabled={areaSearchSubmitting||mapGesturePending} onPress={searchArea} accessibilityRole="button"><Image source={UI_ICONS.refresh} style={[{width:16,height:16},isDark&&{tintColor:"#E4E4E7"}]}/><Text style={styles.areaSearchText}>{areaSearchSubmitting?"검색 중…":mapGesturePending?"지도 이동 중…":"현 지도에서 검색"}</Text></Pressable>}
         {backendState==="error"&&<View style={{position:"absolute",top:12,left:16,right:16,zIndex:5,alignItems:"center",padding:12,borderRadius:12,backgroundColor:isDark?"#302323":"#FFF1F0",borderWidth:1,borderColor:isDark?"#68403D":"#F0C8C4"}}><Text style={{fontSize:12,color:isDark?"#FFDAD6":"#9B302A",textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:8,borderRadius:9,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"700",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></View>}
         <View style={[styles.locateButton,{bottom:mapSheetOverlayBottom}]}><Pressable style={{width:40,height:40,alignItems:"center",justifyContent:"center"}} hitSlop={4} accessibilityRole="button" accessibilityLabel="현재 위치로 이동" onPress={()=>{void trackEvent("gps_locate_tap");void locate();}}>{locationLoading?<ActivityIndicator size="small" color={COLORS.purple}/>:<Image source={UI_ICONS.locate} style={[{width:20,height:20},isDark&&{tintColor:"#F4F4F5"}]}/>}</Pressable></View>
-        <StudioListSheet
-          ref={listSheetRef}
-          studios={results}
-          selected={detailInSheet&&detailStudio?detailStudio:null}
-          studioContent={detailInSheet?detailBody:null}
-          studioBackground={isDark?"#1D1D22":"#FFFFFF"}
-          studioFooter={detailInSheet?renderDetailFooter(insets.bottom):null}
-          onSelectStudio={selectStudioOnMap}
-          onClearSelected={clearSelectedStudio}
-          onOpenDetail={openStudioDetailFromSheet}
-          titlePrefix={search.trim()?"검색 결과":"주변 학원"}
-          statusText={results.length?null:classFilterFailed?"필터를 적용하지 못했어요":backendState==="loading"?"불러오는 중":backendState==="error"?"연결 오류":hasMapSearchRequested?null:"현 지도에서 검색해 주세요"}
-          origin={locationGranted&&currentLocation?currentLocation:{latitude:region.latitude,longitude:region.longitude}}
-          favoriteIds={favoriteIds}
-          compareIds={compareIds}
-          eventStudioIds={eventStudioIds}
-          collapsedHeight={mapListSheetCollapsedHeight}
-          bottomInset={insets.bottom}
-          isDark={isDark}
-          onToggleFavorite={toggleFavorite}
-          onToggleCompare={toggleCompare}
-          onRaisedChange={setMapListSheetRaised}
-        />
         </>}
       </View>
       {view==="favorites"&&<View style={[StyleSheet.absoluteFill,{backgroundColor:isDark?"#17151D":"#FFFFFF",zIndex:2,elevation:2}]}>
@@ -2803,7 +2831,7 @@ export default function Home() {
         {savedRows.length>0?<FlatList data={savedRows} keyExtractor={item=>item.studio.id}
           ListHeaderComponent={<View style={{flexDirection:"row",gap:6,paddingHorizontal:16,paddingTop:12,paddingBottom:4}}>{([{key:"distance",label:"가까운 순"},{key:"recent",label:"최근 저장 순"}] as const).map(opt=>{const on=savedSort===opt.key;return <Pressable key={opt.key} onPress={()=>setSavedSort(opt.key)} accessibilityRole="button" accessibilityState={{selected:on}} style={{height:34,paddingHorizontal:12,borderRadius:999,justifyContent:"center",borderWidth:1,borderColor:on?palette.brand:palette.stroke,backgroundColor:on?palette.brandPale:"transparent"}}><Text style={{fontSize:13,fontWeight:on?"700":"500",color:on?palette.brand:palette.muted}}>{opt.label}</Text></Pressable>;})}</View>}
           renderItem={({item})=><StudioRow studio={item.studio} km={item.km} saved compareOrder={compareIds.indexOf(item.studio.id)+1} hasEvent={eventStudioIds.has(item.studio.id)} colors={rowColors(isDark)} isDark={isDark} bordered onPress={handleStudioCardPress} onToggleFavorite={toggleFavorite} onToggleCompare={toggleCompare}/>}
-          contentContainerStyle={{paddingBottom:Math.max(120,insets.bottom+110)}}/>
+          contentContainerStyle={{paddingBottom:floatingNavClearance(insets.bottom)+8}}/>
         :<View style={{alignItems:"center",paddingTop:120,paddingHorizontal:32,gap:16}}>
           <View style={{width:56,height:56,borderRadius:28,alignItems:"center",justifyContent:"center",backgroundColor:palette.brandPale}}><Ionicons name="heart-outline" size={24} color={palette.brand}/></View>
           <View style={{alignItems:"center",gap:6}}>
@@ -2833,8 +2861,37 @@ export default function Home() {
       <View style={{flexDirection:"row",alignItems:"center",justifyContent:"flex-end",marginTop:7}}><Text style={{fontSize:11,fontWeight:"700",color:COLORS.purple}}>지도에서 위치 확인  ›</Text></View>
     </Pressable>}
   </View>
-</View>}<FlatList data={visibleListRows} keyExtractor={i=>i.id} renderItem={renderStudioListItem} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled" initialNumToRender={25} maxToRenderPerBatch={25} windowSize={7} onEndReached={loadMoreListRows} onEndReachedThreshold={0.45} ListFooterComponent={listRows.length>visibleListRows.length?<Pressable onPress={loadMoreListRows} style={{padding:16,alignItems:"center"}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>학원 더 불러오기 · {visibleListRows.length}/{listRows.length}</Text></Pressable>:listRows.length>0?<Text style={{padding:16,textAlign:"center",fontSize:11,color:COLORS.muted}}>모든 학원을 확인했습니다.</Text>:undefined} ListEmptyComponent={<View style={{alignItems:"center",paddingHorizontal:24,paddingVertical:30,gap:9}}><Ionicons name="search-outline" size={28} color={COLORS.muted}/><Text style={styles.empty}>{backendState==="error"?"학원 정보를 불러올 수 없습니다.":classFilterFailed?"필터를 적용하지 못했어요.":"조건에 맞는 학원이 없어요."}</Text>{view==="list"&&<>{backendState==="error"?<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"700",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></>:classFilterFailed?<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>네트워크 연결을 확인한 뒤 다시 시도해 주세요.</Text><Pressable onPress={()=>setClassFilterRetry(value=>value+1)} style={{marginTop:8,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"700",color:"#FFFFFF"}}>다시 시도</Text></Pressable></>:<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>지역이나 수업 필터 때문에 결과가 없을 수 있어요.</Text><Pressable onPress={resetListFilters} style={{marginTop:4,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.pale}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>지역·검색·필터 초기화</Text></Pressable></>}</>}</View>}/></View>}
+</View>}<FlatList data={visibleListRows} keyExtractor={i=>i.id} renderItem={renderStudioListItem} contentContainerStyle={[styles.listContent,{paddingBottom:floatingNavClearance(insets.bottom)+8}]} keyboardShouldPersistTaps="handled" initialNumToRender={25} maxToRenderPerBatch={25} windowSize={7} onEndReached={loadMoreListRows} onEndReachedThreshold={0.45} ListFooterComponent={listRows.length>visibleListRows.length?<Pressable onPress={loadMoreListRows} style={{padding:16,alignItems:"center"}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>학원 더 불러오기 · {visibleListRows.length}/{listRows.length}</Text></Pressable>:listRows.length>0?<Text style={{padding:16,textAlign:"center",fontSize:11,color:COLORS.muted}}>모든 학원을 확인했습니다.</Text>:undefined} ListEmptyComponent={<View style={{alignItems:"center",paddingHorizontal:24,paddingVertical:30,gap:9}}><Ionicons name="search-outline" size={28} color={COLORS.muted}/><Text style={styles.empty}>{backendState==="error"?"학원 정보를 불러올 수 없습니다.":classFilterFailed?"필터를 적용하지 못했어요.":"조건에 맞는 학원이 없어요."}</Text>{view==="list"&&<>{backendState==="error"?<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>{backendErrorMessage}</Text><Pressable onPress={()=>void loadAcademyDirectory()} style={{marginTop:8,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"700",color:"#FFFFFF"}}>다시 불러오기</Text></Pressable></>:classFilterFailed?<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>네트워크 연결을 확인한 뒤 다시 시도해 주세요.</Text><Pressable onPress={()=>setClassFilterRetry(value=>value+1)} style={{marginTop:8,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"700",color:"#FFFFFF"}}>다시 시도</Text></Pressable></>:<><Text style={{fontSize:11,color:COLORS.muted,textAlign:"center"}}>지역이나 수업 필터 때문에 결과가 없을 수 있어요.</Text><Pressable onPress={resetListFilters} style={{marginTop:4,paddingHorizontal:16,paddingVertical:9,borderRadius:10,backgroundColor:COLORS.pale}}><Text style={{fontSize:12,fontWeight:"700",color:COLORS.purple}}>지역·검색·필터 초기화</Text></Pressable></>}</>}</View>}/></View>}
     </View>
+    {/* 지도 영역이 아니라 화면 전체를 기준으로 두어, 끝까지 올리면 검색바와 필터도 덮는다. */}
+    {view==="map"&&<View pointerEvents="box-none" style={[StyleSheet.absoluteFill,{zIndex:20,elevation:20}]}>
+      <StudioListSheet
+        ref={listSheetRef}
+        studios={results}
+        selected={detailInSheet&&detailStudio?detailStudio:null}
+        studioContent={detailInSheet?detailBody:null}
+        studioBackground={isDark?"#1D1D22":"#FFFFFF"}
+        studioFooter={detailInSheet?renderDetailFooter(insets.bottom):null}
+        onSelectStudio={selectStudioOnMap}
+        onClearSelected={clearSelectedStudio}
+        onOpenDetail={openStudioDetailFromSheet}
+        titlePrefix={search.trim()?"검색 결과":"주변 학원"}
+        statusText={results.length?null:classFilterFailed?"필터를 적용하지 못했어요":backendState==="loading"?"불러오는 중":backendState==="error"?"연결 오류":hasMapSearchRequested?null:"현 지도에서 검색해 주세요"}
+        origin={locationGranted&&currentLocation?currentLocation:{latitude:region.latitude,longitude:region.longitude}}
+        favoriteIds={favoriteIds}
+        compareIds={compareIds}
+        eventStudioIds={eventStudioIds}
+        collapsedHeight={mapListSheetCollapsedHeight}
+        studioCollapsedHeight={studioLowestHeight}
+        studioPeekHeight={studioPeekHeight}
+        mapHeight={mapWrapHeight}
+        bottomInset={insets.bottom}
+        isDark={isDark}
+        onToggleFavorite={toggleFavorite}
+        onToggleCompare={toggleCompare}
+        onRaisedChange={handleMapSheetRaised}
+      />
+    </View>}
     
     <Modal visible={locationDisclosureOpen} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setLocationDisclosureOpen(false)}>
       <View style={[styles.modalShade,{justifyContent:"center",paddingHorizontal:18,paddingBottom:bottomInsetPadding}]}>
@@ -2900,8 +2957,8 @@ export default function Home() {
         <Pressable style={[styles.mapProviderOption,mapProvider==="naver"&&styles.mapProviderSelected]} onPress={()=>selectMapProvider("naver")}><Ionicons name="location-outline" size={22} color={COLORS.purple}/><View style={{flex:1}}><Text style={styles.mapProviderTitle}>네이버 지도</Text><Text style={styles.mapProviderSub}>네이버 지도 앱으로 길찾기, 미설치 시 설치 안내</Text></View><Text style={styles.mapProviderCheck}>{mapProvider==="naver"?"기본":"선택"}</Text></Pressable>
       </View></View>
     </Modal>
-    <Modal visible={compareResultOpen} animationType="slide" onRequestClose={()=>setCompareResultOpen(false)}>
-      <SafeAreaView edges={["top","bottom"]} style={{flex:1,backgroundColor:isDark?"#17151D":palette.bg}}>
+    {/* 비교: 하단 탭 막대가 다른 탭처럼 보이도록 별도 창(Modal)이 아니라 이 화면 위에 띄운다. */}
+    {compareResultOpen&&<View accessibilityViewIsModal style={[StyleSheet.absoluteFill,{top:-insets.top,zIndex:30,elevation:30,paddingTop:insets.top,backgroundColor:isDark?"#17151D":palette.bg}]}>
         <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingHorizontal:18,paddingVertical:12,borderBottomWidth:1,borderBottomColor:isDark?"#393342":COLORS.line}}>
           <View style={{flex:1,minWidth:0}}>
             <Text style={{fontSize:20,fontWeight:"700",color:isDark?"#F3EFFA":COLORS.ink}}>학원 비교 결과</Text>
@@ -2912,7 +2969,7 @@ export default function Home() {
           </Pressable>
         </View>
         {!!compareMaterialError&&<View style={{marginHorizontal:16,marginTop:10,padding:10,borderRadius:9,backgroundColor:isDark?"#2A1C1C":"#FFF1F0"}}><Text style={{fontSize:11,color:"#A53A35"}}>{compareMaterialError}</Text></View>}
-        <ScrollView style={{flex:1,minHeight:0}} contentContainerStyle={{paddingHorizontal:12,paddingVertical:14,paddingBottom:20}} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
+        <ScrollView style={{flex:1,minHeight:0}} contentContainerStyle={{paddingHorizontal:12,paddingTop:14,paddingBottom:floatingNavClearance(insets.bottom)+8}} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
           {compareIds.length===0?<View style={{paddingVertical:34,alignItems:"center",gap:8}}>
             <Ionicons name="alert-circle-outline" size={30} color={COLORS.muted}/>
             <Text style={{fontSize:13,fontWeight:"700",color:isDark?"#F3EFFA":COLORS.ink}}>비교할 학원이 없습니다.</Text>
@@ -2964,19 +3021,17 @@ export default function Home() {
               })}
             </View>
           </>}
-        </ScrollView>
-        <View style={{paddingHorizontal:16,paddingTop:10,paddingBottom:12,gap:8,borderTopWidth:1,borderTopColor:isDark?"#393342":COLORS.line,backgroundColor:isDark?"#17151D":palette.bg}}>
+          {/* 아래에 고정하지 않고 목록 끝에 둔다. 탭 막대와 겹치지 않고 내용이 화면 맨 아래까지 이어진다. */}
+          <View style={{marginTop:14}}>
           {compareIds.length<3?<Pressable accessibilityRole="button" onPress={()=>{setCompareResultOpen(false);enterMap();}} style={{minHeight:52,borderRadius:13,alignItems:"center",justifyContent:"center",backgroundColor:COLORS.purple}}>
             <Text style={{fontSize:14,fontWeight:"700",color:"#FFFFFF"}}>{compareIds.length>0?"학원 추가하기 ("+compareIds.length+"/3)":"학원 선택하기"}</Text>
           </Pressable>:<View accessibilityRole="text" style={{minHeight:42,borderRadius:12,alignItems:"center",justifyContent:"center",backgroundColor:isDark?"#302B38":"#EFECF3"}}>
             <Text style={{fontSize:12,fontWeight:"700",color:isDark?"#C9C1D3":COLORS.muted}}>최대 3곳을 선택했어요 · 추가하려면 먼저 삭제해 주세요</Text>
           </View>}
-          <Pressable onPress={()=>setCompareResultOpen(false)} style={{minHeight:46,borderRadius:12,alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:isDark?"#51485E":COLORS.line}}>
-            <Text style={{fontSize:13,fontWeight:"700",color:isDark?"#D8D2E0":COLORS.ink}}>확인</Text>
-          </Pressable>
-        </View>
-      </SafeAreaView>
-    </Modal>
+          </View>
+        </ScrollView>
+    </View>}
+    {!(detailStudio&&!detailInSheet)&&compareToastView}
     <Modal visible={regionPickerOpen} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={handleRegionPickerBack}>
       <View style={[styles.modalShade,{paddingTop:insets.top}]}>
         <View style={[styles.modal,modalSheetStyle]}>
@@ -3029,7 +3084,7 @@ export default function Home() {
   ref={detailSheetRef}
   style={{width:"100%",alignSelf:"center"}}
   index={detailExpanded?1:0}
-  snapPoints={["65%","92%"]}
+  snapPoints={["65%","100%"]}
   enableDynamicSizing={false}
   enablePanDownToClose
   // Keep BottomSheet scrollable gestures enabled so every detail tab can scroll to its full content.
@@ -3049,7 +3104,7 @@ export default function Home() {
 >
 {detailBody}
 {detailShowTop&&!reviewComposerOpen&&<Pressable onPress={()=>detailScrollRef.current?.scrollTo({y:0,animated:true})} accessibilityRole="button" accessibilityLabel="학원 상세정보 맨 위로 이동" style={{position:"absolute",right:18,bottom:Math.max(22,insets.bottom+12)+72,width:46,height:46,borderRadius:23,backgroundColor:isDark?"#3A2D50":"#FFFFFF",borderWidth:1,borderColor:isDark?"#66518B":"#DED7EB",alignItems:"center",justifyContent:"center",elevation:5,shadowColor:"#000000",shadowOpacity:0.16,shadowRadius:8,shadowOffset:{width:0,height:3},zIndex:30}}><Ionicons name="arrow-up" size={21} color={isDark?"#E0D5F7":COLORS.purple}/></Pressable>}
-</BottomSheet></View></View></GestureHandlerRootView></Modal>
+</BottomSheet></View>{compareToastView}</View></GestureHandlerRootView></Modal>
 
     <AttendanceCodeSheet visible={attendanceCodeOpen} isDark={isDark} onClose={()=>setAttendanceCodeOpen(false)} onVerified={claim=>{if(claim.studioId===detailStudio?.id){setReviewVerified(true);const verifiedAt=claim.verifiedAt||new Date().toISOString();setStudioReviews(current=>current.map((row:any)=>row.user_id&&row.user_id===reviewUserId?{...row,verified_at:verifiedAt}:row));}}}/>
     <StudioInfoReportSheet visible={reportOpen&&!!detailStudio} studioId={detailStudio?.id} studioName={detailStudio?.name} isDark={isDark} onClose={()=>setReportOpen(false)}/>
