@@ -1040,9 +1040,7 @@ export default function View({ v }) {
                               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', borderTop: '1px solid #EDECF0', paddingTop: '12px' }}>
                                   <div style={{ flex: '1 1 180px', minWidth: '0' }}>
                                     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}><strong style={{ fontSize: '16px' }}>{k.n}</strong>{k.reg && <span className="chip" style={{ background: '#EDE4FF', color: '#5323A8' }}>정기 수강생</span>}</div>
-                                    <p style={{ fontSize: '14px', color: k.co }}>
-                                      {k.p}
-                                    </p>
+                                    {k.p && <p style={{ fontSize: '14px', color: k.co }}>{k.p}</p>}
                                   </div>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                     <button className="ab" aria-label={k.yL} aria-pressed={k.y} onClick={k.yGo} disabled={!!k.no}>
