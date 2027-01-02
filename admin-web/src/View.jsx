@@ -894,8 +894,11 @@ export default function View({ v }) {
                             </div>
                           </section>
                       )}
-                    <section className="card" style={{ display: 'flex', flexDirection: 'column' }}>
-                        <input type="search" aria-label="이름이나 전화번호로 찾기" placeholder="이름이나 전화번호로 찾기" value={v.suQ} onChange={v.suSetQ} style={{ width: '100%', minHeight: '46px', padding: '10px 12px', border: '1px solid #CBC8D3', borderRadius: '9px', background: '#FFFFFF', fontSize: '16px' }} />
+                    <div style={{ position: 'relative' }}>
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7A3FE0" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ position: 'absolute', left: '18px', top: '50%', marginTop: '-11px', pointerEvents: 'none' }}><circle cx="11" cy="11" r="6.5" /><path d="M16 16L20.5 20.5" /></svg>
+                      <input type="search" aria-label="이름이나 전화번호로 찾기" placeholder="이름이나 전화번호로 찾기" value={v.suQ} onChange={v.suSetQ} style={{ width: '100%', minHeight: '52px', padding: '12px 18px 12px 50px', border: '1px solid #CBC8D3', borderRadius: '999px', background: '#FFFFFF', fontSize: '16px' }} />
+                    </div>
+                    <section className="card" style={{ display: 'flex', flexDirection: 'column', paddingTop: '4px' }}>
                         {(v.suRows || []).map((x, xI) => (<Fragment key={xI}>
                           <div style={{ borderBottom: '1px solid #E5E4E9', padding: '18px 0', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
