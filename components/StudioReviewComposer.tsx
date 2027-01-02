@@ -150,7 +150,7 @@ export function StudioReviewComposer(p: ReviewComposerProps) {
 export function ReviewComposerFooter(p: { isDark: boolean; editing: boolean; submitting: boolean; disabled: boolean; bottomPad: number; onSubmit: () => void; onCancelEdit?: () => void }) {
   const c = colors(p.isDark);
   return (
-    <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: Math.max(16, p.bottomPad), gap: 4, backgroundColor: p.isDark ? "#1D1D22" : "#FFFFFF", borderTopWidth: 1, borderTopColor: c.line }}>
+    <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: Math.max(16, p.bottomPad + 10), gap: 4, backgroundColor: p.isDark ? "#1D1D22" : "#FFFFFF", borderTopWidth: 1, borderTopColor: c.line }}>
       <Pressable onPress={p.onSubmit} disabled={p.disabled || p.submitting} accessibilityRole="button" accessibilityState={{ disabled: p.disabled || p.submitting }}
         style={{ height: 48, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: palette.brand, opacity: p.disabled || p.submitting ? 0.4 : 1 }}>
         <Text style={{ fontSize: 15, fontWeight: "700", color: "#FFFFFF" }}>{p.submitting ? (p.editing ? "수정 중…" : "등록 중…") : (p.editing ? "수정 완료" : "리뷰 등록")}</Text>
