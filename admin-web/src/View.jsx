@@ -49,7 +49,6 @@ function Roster({ v }) { // 수업 하나의 정기 수강생
   return (
     <>
       {v.rsDays.length > 0 && <div className="sg" role="group" aria-label="요일" style={{ display: 'flex' }}>{v.rsDays.map((d, i) => <button key={i} aria-label={d.l} aria-pressed={d.on} onClick={d.go} style={{ flex: '1 1 0', minWidth: '0', padding: '0' }}>{d.t}</button>)}</div>}
-      <div style={{ padding: '14px 16px', borderRadius: '10px', background: '#F6F1FE' }}><strong style={{ fontSize: '17px' }}>{v.rsT}</strong><p style={{ fontSize: '14px', color: '#55525D' }}>{v.rsD}</p></div>
       {!v.rsFull && <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         <Find l="추가할 수강생 찾기" v={v.rsQ} set={v.rsSetQ} />
         {v.rsFind.length > 0 && <div className="rl">{v.rsFind.map((x, i) => <button key={i} onClick={x.go}><strong>{x.t}</strong><span style={gray}>{x.h}</span><span style={{ marginLeft: 'auto', color: '#6530C4', fontWeight: '700' }}>추가하기</span></button>)}</div>}
