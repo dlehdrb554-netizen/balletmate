@@ -4,7 +4,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -12,6 +12,7 @@ import ScreenHeader from "../components/ScreenHeader";
 import { rowColors } from "../components/StudioListSheet";
 import { trackEvent } from "../lib/analytics";
 import { fetchBalletShops, type BalletShop } from "../lib/shops";
+import { floatingNavClearance } from "../lib/layout";
 import { palette, radius, space } from "../lib/tokens";
 
 type Filter = "all" | "online" | "store";
@@ -39,6 +40,7 @@ const openDirections = async (address: string) => {
 };
 
 export default function BalletShops() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [shops, setShops] = useState<BalletShop[]>([]);
   const [filter, setFilter] = useState<Filter>("all");
@@ -131,7 +133,7 @@ export default function BalletShops() {
             data={visible}
             keyExtractor={item => item.id}
             renderItem={renderShop}
-            contentContainerStyle={s.list}
+            contentContainerStyle={{ paddingBottom: floatingNavClearance(insets.bottom) + 8 }}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} tintColor={palette.brand} />}
             ListEmptyComponent={
               <View style={s.emptyBox}>
@@ -157,7 +159,6 @@ const s = StyleSheet.create({
   chipOn: { backgroundColor: palette.brandPale, borderColor: palette.brand },
   chipText: { fontSize: 13, fontWeight: "500", color: palette.muted },
   chipTextOn: { color: palette.brand, fontWeight: "700" },
-  list: { paddingBottom: 24 },
   row: { justifyContent: "center", minHeight: 96, marginLeft: space.screenX, paddingRight: space.screenX, paddingVertical: 28, borderBottomWidth: 1, borderBottomColor: list.line },
   pressed: { opacity: 0.6 },
   head: { flexDirection: "row", alignItems: "center", gap: 12 },

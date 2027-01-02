@@ -1,4 +1,5 @@
 import { AdMobBanner } from "../components/AdMobBanner";
+import { floatingNavTop } from "../lib/layout";
 import React, {useCallback, useEffect, useRef, useState, useMemo} from "react";
 import * as Clipboard from "expo-clipboard";
 import { getUserErrorMessage } from "../lib/error-utils";
@@ -98,6 +99,8 @@ export default function Community(){
  const [bannerHeight,setBannerHeight]=useState(0);
  const handleBannerHeightChange=useCallback((height:number)=>setBannerHeight(current=>current===height?current:height),[]);
   const insets=useSafeAreaInsets();
+ // 글 목록 위에 떠 있는 탭 막대: 광고, 글쓰기 버튼, 마지막 글을 막대 위로 둔다.
+ const navSpace=floatingNavTop(insets.bottom)+8;
  const {width:windowWidth}=useWindowDimensions();
  const s=useMemo(()=>createS(isDark),[isDark]);
  const router=useRouter();
@@ -828,7 +831,7 @@ export default function Community(){
      </View>
     </View>
     {loading?<ActivityIndicator color={C.purple} style={{marginTop:40}}/>:
-     <FlatList data={visiblePosts} keyExtractor={item=>item.id} contentContainerStyle={s.list} initialNumToRender={8} maxToRenderPerBatch={8} windowSize={5} updateCellsBatchingPeriod={50} removeClippedSubviews={Platform.OS==="android"} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={()=>{setRefreshing(true);loadPosts();}} tintColor={C.purple}/>} renderItem={({item})=><Pressable style={s.postRow} onPress={()=>openPost(item)} accessibilityRole="button">
+     <FlatList data={visiblePosts} keyExtractor={item=>item.id} contentContainerStyle={[s.list,{paddingBottom:navSpace+bannerHeight+12+40+20}]} initialNumToRender={8} maxToRenderPerBatch={8} windowSize={5} updateCellsBatchingPeriod={50} removeClippedSubviews={Platform.OS==="android"} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={()=>{setRefreshing(true);loadPosts();}} tintColor={C.purple}/>} renderItem={({item})=><Pressable style={s.postRow} onPress={()=>openPost(item)} accessibilityRole="button">
       <View style={{flex:1,minWidth:0,gap:4}}>
        <Text style={s.rowCategory}>{item.category}</Text>
        <Text style={s.cardTitle} numberOfLines={1}>{item.title}</Text>
@@ -838,8 +841,8 @@ export default function Community(){
       {!!item.image_urls?.length&&<ExpoImage source={{uri:item.image_urls[0]}} cachePolicy="memory-disk" contentFit="cover" style={s.rowThumb}/>}
      </Pressable>} ListEmptyComponent={loadError?<View><Text style={s.empty}>게시글을 불러오지 못했습니다.</Text><Pressable onPress={()=>{setLoading(true);loadPosts();}}><Text style={s.openLabel}>다시 시도</Text></Pressable></View>:<Text style={s.empty}>아직 게시글이 없습니다. 첫 추천을 남겨보세요!</Text>}/>
     }
-    <Pressable onPress={openComposer} style={[s.fab,{bottom:bannerHeight+12}]} accessibilityRole="button" accessibilityLabel="글쓰기"><Ionicons name="pencil-outline" size={16} color="#FFFFFF"/><Text style={s.fabText}>글쓰기</Text></Pressable>
-    {!selected&&<AdMobBanner onHeightChange={handleBannerHeightChange}/> }
+    <Pressable onPress={openComposer} style={[s.fab,{bottom:navSpace+bannerHeight+12}]} accessibilityRole="button" accessibilityLabel="글쓰기"><Ionicons name="pencil-outline" size={16} color="#FFFFFF"/><Text style={s.fabText}>글쓰기</Text></Pressable>
+    {!selected&&<AdMobBanner onHeightChange={handleBannerHeightChange} bottom={navSpace+4}/> }
    </>
   }
 
