@@ -45,6 +45,15 @@ function Find({ l, v, set }) { // 돋보기가 있는 검색 칸
     </div>
   );
 }
+function Add({ v }) { // 출석 화면에서 그날 수업에만 수강생 넣기
+  return (
+    <>
+      <label className="f">수업<select value={v.adKey} onChange={v.adSet}><option value="">수업 선택하기</option>{v.adOpts.map((o) => <option key={o.v} value={o.v} disabled={o.no}>{o.t}</option>)}</select></label>
+      {v.adCur && <Find l="이름으로 검색하기" v={v.adQ} set={v.adSetQ} />}
+      {v.adCur && (v.adNone ? <p style={{ padding: '20px 0', textAlign: 'center', color: '#66636E' }}>추가할 수강생이 없습니다.</p> : <div className="rl">{v.adFind.map((x, i) => <button key={i} onClick={x.go}><strong>{x.t}</strong><span style={gray}>{x.h}</span><span style={{ marginLeft: 'auto', color: '#6530C4', fontWeight: '700' }}>추가하기</span></button>)}</div>)}
+    </>
+  );
+}
 function Roster({ v }) { // 하루 수업의 수강생 전체
   return (
     <>
@@ -429,6 +438,7 @@ export default function View({ v }) {
                           등록하기
                         </button>
                     )}
+                    {v.vAtt && v.adOn && <button className="b p" onClick={v.adOpen}>수강생 추가하기</button>}
                     {v.vPrice && (
                       <button className="b p" onClick={v.addP}>
                           등록하기
@@ -1022,39 +1032,12 @@ export default function View({ v }) {
                               </div>
                               {c.on && (
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                                    {c.mg && (
-                                      <button className="b" aria-label={c.addL} aria-expanded={c.addX} onClick={c.add}>
-                                          수강생 추가하기
-                                        </button>
-                                    )}
                                     <button className="b p" aria-label={c.allL} onClick={c.all} disabled={!!c.allNo}>
                                       전체 출석하기
                                     </button>
                                   </div>
                               )}
                             </div>
-                            {c.open && (
-                              <div className="pp">
-                                  <Find l="이름으로 검색하기" v={v.roQ} set={v.roSetQ} />
-                                  <div className="pl">
-                                    {(c.find || []).map((k, kI) => (<Fragment key={kI}>
-                                      <button className="pr" onClick={k.go}>
-                                          <strong style={{ flex: '1', minWidth: '0' }}>
-                                            {k.t}
-                                          </strong>
-                                          <span style={{ color: '#66636E' }}>
-                                            {k.h}
-                                          </span>
-                                        </button>
-                                    </Fragment>))}
-                                    {c.findNo && (
-                                      <p style={{ padding: '16px', textAlign: 'center', color: '#66636E' }}>
-                                          추가할 수강생이 없습니다.
-                                        </p>
-                                    )}
-                                  </div>
-                                </div>
-                            )}
                             {(c.rows || []).map((k, kI) => (<Fragment key={kI}>
                               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', borderTop: '1px solid #EDECF0', paddingTop: '12px' }}>
                                   <div style={{ flex: '1 1 180px', minWidth: '0' }}>
@@ -1405,6 +1388,7 @@ export default function View({ v }) {
                 </div>
                 <div className="pb" data-pb="1">
                   {v.mRs && <Roster v={v} />}
+                  {v.mAd && <Add v={v} />}
                   {v.mMv && <Moves v={v} />}
                   {v.mMq && <Ask v={v} />}
                   {v.mClass && (<>
