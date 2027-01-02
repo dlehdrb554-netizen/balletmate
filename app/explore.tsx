@@ -2612,7 +2612,8 @@ export default function Home() {
       <Text numberOfLines={2} style={{flex:1,minWidth:0,fontSize:22,lineHeight:30,fontWeight:"700",color:dInk}}>{detailStudio.name}</Text>
       {detailCloseButton}
     </View>
-    {detailAddressLine}
+    {/* 펼친 화면은 아래 "위치"에 주소가 있어, 지도에 작게 떠 있을 때만 보여준다. */}
+    {detailInSheet&&!mapListSheetRaised&&detailAddressLine}
   </View>
   <View style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:4,marginTop:4}}>
     {!!detailPlaceLabel&&<Text style={{fontSize:13,color:dMuted}}>{detailPlaceLabel}</Text>}
