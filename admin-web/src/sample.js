@@ -29,7 +29,8 @@ export function sample() {
         { id: 'u2', app: 2, n: '이도윤 (예시)', tel: '010-0000-3480', memo: '', ps: [{ id: 'k2', pn: '10회 수강권', rule: '', counted: true, cnt: '10', left: '4', s: plus(today, -40), e: until(plus(today, -40), 3, '개월'), price: '225000', by: '카드', dt: plus(today, -40) }] },
         { id: 'u3', app: 1, n: '박서아 (예시)', tel: '010-0000-7755', memo: '오전 수업 선호', ps: [{ id: 'k3', pn: '1개월 자유 수강', rule: '횟수 무제한', s: plus(today, -26), e: plus(today, 4), price: '280000', by: '계좌이체', dt: plus(today, -26) }] },
         { id: 'u4', n: '정유나 (예시)', tel: '010-0000-9024', memo: '', ps: [{ id: 'k4', pn: '주 1회 정기 수강', rule: '주 1회', s: today, e: until(today, 1, '개월'), price: '110000', by: '미결제', dt: '' }] },
-        { id: 'u5', n: '최민서 (예시)', tel: '010-0000-5512', memo: '', ps: [] }],
+        { id: 'u5', n: '최민서 (예시)', tel: '010-0000-5512', memo: '', ps: [] },
+        { id: 'u6', n: '노은서 (예시)', tel: '010-0000-6643', memo: '', ps: [{ id: 'k6', pn: '1회 쿠폰', rule: '', counted: true, cnt: '1', left: '1', s: today, e: until(today, 1, '개월'), price: '30000', by: '현금', dt: today }] }],
       posts: [
         { n: '수업 전 준비 안내', kind: '안내', bio: '수업 10분 전까지 도착해 몸을 풀어 주세요.', pin: true, ok: true, at: (TODAY.getFullYear() - 1) + '.12.20 10:30' },
         { n: '첫 수업 무료 체험', kind: '이벤트', s: iso(NOW, 4), e: iso(NOW, 28), bio: '발레가 처음이신 분은 퇴근 후 입문 수업을 한 번 무료로 들을 수 있습니다. 10명까지 받습니다.', ok: true, at: (TODAY.getFullYear() - 1) + '.12.28 14:30' },
@@ -44,6 +45,6 @@ export function sample() {
   z.roll = { a1: { u1: r }, a2: { u1: r }, c1: W(0, 8), c2: W(0, 8), g1: { u4: r, ...W(8, 12) } }; z.marks = {};
   const next = [...z.cls.filter((c) => !['c', 'g'].includes(c.id[0])), mk('x1', '퇴근 후 입문', '김서연', 1, '20:00', '21:20', 14, '입문', 'A홀'), mk('x2', '퇴근 후 입문', '김서연', 4, '20:00', '21:20', 14, '입문', 'A홀'), mk('x3', '토요 입문', '박지우', 5, '14:00', '15:20', 14, '입문', 'A홀')];
   z.store = { [NOW - 1]: grid(z.cls.filter((c) => c.id[0] !== 'd'), 2), [NOW + 1]: { ...grid(next, 0), pub: false, pubAt: '', changes: ['다음 달 시간표 작성'] } };
-  for (const c of z.cls) for (let w = 0; w < mi(NOW).weeks; w++) { const t = at(c, w); if (!t || !inM(NOW, w, t.d)) continue; const day = iso(NOW, dayOf(NOW, w, t.d).getDate()); if (day >= today && c.id === 'c1') z.marks[day + '|c1'] = { u2: { add: true }, ...(day <= plus(today, 4) ? { u3: { add: true } } : {}) }; if (day < today) Object.keys(z.roll[c.id] || {}).forEach((u, i) => { const k = z.studs.find((x) => x.id === u).ps[0]; if (day >= k.s) (z.marks[day + '|' + c.id] = z.marks[day + '|' + c.id] || {})[u] = { v: (w + i) % 4 === 1 ? 'x' : 'o', k: k.id }; }); }
+  for (const c of z.cls) for (let w = 0; w < mi(NOW).weeks; w++) { const t = at(c, w); if (!t || !inM(NOW, w, t.d)) continue; const day = iso(NOW, dayOf(NOW, w, t.d).getDate()); if (day >= today && c.id === 'c1') z.marks[day + '|c1'] = { u2: { add: true }, u5: { add: true }, u6: { add: true }, ...(day <= plus(today, 4) ? { u3: { add: true } } : {}) }; if (day < today) Object.keys(z.roll[c.id] || {}).forEach((u, i) => { const k = z.studs.find((x) => x.id === u).ps[0]; if (day >= k.s) (z.marks[day + '|' + c.id] = z.marks[day + '|' + c.id] || {})[u] = { v: (w + i) % 4 === 1 ? 'x' : 'o', k: k.id }; }); }
   return { ...z, ...grid(z.cls, 1), role1: 'owner', as: '' };
 }
