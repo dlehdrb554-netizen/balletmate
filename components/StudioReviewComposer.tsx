@@ -114,7 +114,7 @@ export function StudioReviewComposer(p: ReviewComposerProps) {
           <Text style={{ fontSize: 17, fontWeight: "700", color: c.ink }}>어떤 수업을 들으셨나요?</Text>
           <Text style={{ fontSize: 12, color: c.sub }}>선택 사항이에요. 다른 분들이 시간·반을 고를 때 도움이 돼요.</Text>
         </View>
-        {group("연령", single(["유아", "초등", "청소년", "성인"], p.ageGroup, p.setAgeGroup))}
+        {group("연령", single(["키즈", "청소년", "성인"], p.ageGroup, p.setAgeGroup))}
         {group("레벨", single(["입문", "초급", "중급", "고급"], p.level, p.setLevel))}
         {group("요일", [{ l: "월", v: 1 }, { l: "화", v: 2 }, { l: "수", v: 3 }, { l: "목", v: 4 }, { l: "금", v: 5 }, { l: "토", v: 6 }, { l: "일", v: 0 }].map(d =>
           <Chip key={d.l} label={d.l} on={p.weekdays.includes(d.v)} onPress={() => p.toggleWeekday(d.v)} c={c} />), "여러 개 선택")}

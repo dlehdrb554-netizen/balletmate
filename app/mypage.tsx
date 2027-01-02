@@ -172,7 +172,9 @@ export default function MyPage(){
  const saveProfile=async()=>{const next=editDisplay.trim();if(!user||!supabase||profileSaving)return;if(next.length<2||next.length>20){Alert.alert("닉네임 확인","닉네임은 2~20자로 입력해 주세요.");return;}if(nicknameCheck!=="available"||checkedNickname!==next){Alert.alert("중복확인 필요","닉네임을 입력한 뒤 중복확인을 먼저 해주세요.");return;}setProfileSaving(true);try{const {error}=await supabase.rpc("update_member_display_name",{p_display_name:next});if(error)throw error;setDisplay(next);setProfileOpen(false);Alert.alert("프로필 저장 완료","닉네임이 변경되었습니다.");}catch(error:any){const message=String(getUserErrorMessage(error,""));const cooldown=message.includes("24시간");Alert.alert(cooldown?"닉네임 변경 제한":"저장 실패",cooldown?"닉네임은 변경 후 24시간이 지나야 다시 변경할 수 있습니다.":message.toLowerCase().includes("duplicate")||message.includes("이미 사용")?"이미 사용 중인 닉네임입니다. 다시 중복확인해 주세요.":message||"프로필을 저장하지 못했습니다.");}finally{setProfileSaving(false);}};
  const openPrivacyPolicy=async()=>{try{await Linking.openURL("https://dlehdrb554-netizen.github.io/balletmate/privacy.html");}catch{Alert.alert("페이지 열기 실패","개인정보처리방침 페이지를 열 수 없습니다. 잠시 후 다시 시도해 주세요.");}};
  const title=menu==="activity"?"내 활동":menu==="bookmarks"?"북마크한 글":menu==="account"?"계정 · 보안":menu==="notifications"?"알림 설정":menu==="noticeDetail"?"공지사항":"공지사항";
- const loginMethod=providers.includes("kakao")?"카카오":providers.includes("google")?"구글":username?"아이디":"이메일";
+ // social_ 로 시작하는 값은 서버가 자동으로 넣은 내부 아이디라 보여주지 않는다.
+ const loginId=username.startsWith("social_")?"":username;
+ const loginMethod=providers.includes("kakao")?"카카오":providers.includes("google")?"구글":loginId?"아이디":"이메일";
  const leave=()=>router.dismissTo({pathname:"/",params:{view:"map"}});
  const goBack=()=>{if(routeParams.from==="settings"&&(menu==="notifications"||menu==="account")){if(router.canGoBack())router.back();else router.replace("/settings");return;}if(menu==="noticeDetail")setMenu("notices");else if(menu==="notifications"){if(notificationFromSettings){setMenu(null);setNotificationFromSettings(false);}else{if(routeParams.open==="settings")setMenu(null);leave();}}else if(menu)setMenu(null);else leave();};
  const fmtDate=(v?:string)=>{const d=v?new Date(v):null;return d&&Number.isFinite(d.getTime())?`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`:"";};
@@ -199,7 +201,7 @@ export default function MyPage(){
      {avatarUrl?<Image source={{uri:avatarUrl}} style={s.avatar}/>:<View style={[s.avatar,{alignItems:"center",justifyContent:"center"}]}><Ionicons name="person" size={24} color={C.purple}/></View>}
      {avatarUploading&&<View style={[s.avatar,{position:"absolute",alignItems:"center",justifyContent:"center",backgroundColor:"rgba(255,255,255,0.7)"}]}><ActivityIndicator color={C.purple}/></View>}
     </Pressable>
-    <View style={{flex:1,minWidth:0,gap:2}}><Text style={s.name} numberOfLines={1}>{display}</Text><Text style={s.rowDesc} numberOfLines={1}>{loginMethod}로 로그인{username&&!providers.length?" · "+username:""}</Text></View>
+    <View style={{flex:1,minWidth:0,gap:2}}><Text style={s.name} numberOfLines={1}>{display}</Text><Text style={s.rowDesc} numberOfLines={1}>{loginMethod}로 로그인{loginId&&!providers.length?" · "+loginId:""}</Text></View>
     <Pressable onPress={openProfileEditor} accessibilityRole="button" style={s.smallButton}><Text style={s.smallButtonText}>프로필 수정</Text></Pressable>
    </View>
    <View style={s.stats}>{(["posts","comments","reviews"] as const).map((v,i)=><Pressable key={v} onPress={()=>{setActivity(v);setMenu("activity");}} accessibilityRole="button" style={[s.stat,i<2&&s.statDivider]}><Text style={s.statNum}>{counts[v]===null?"-":String(counts[v])}</Text><Text style={s.statLabel}>{["작성 글","댓글","리뷰"][i]}</Text></Pressable>)}</View>
@@ -236,7 +238,7 @@ export default function MyPage(){
   </>}
  </ScrollView>
  :menu==="account"?<ScrollView contentContainerStyle={scrollPad}>
-  {group("로그인",<>{row("로그인 방식 · 계정 연결",()=>router.push("/account"),{value:loginMethod})}{row(providers.length&&!username?"비밀번호 설정":"비밀번호 변경",()=>router.push("/password"))}</>)}
+  {group("로그인",<>{row("로그인 방식 · 계정 연결",()=>router.push("/account"),{value:loginMethod})}{row(providers.length&&!loginId?"비밀번호 설정":"비밀번호 변경",()=>router.push("/password"))}</>)}
   {band}
   {group("보안",row("앱을 열 때마다 다시 로그인",undefined,{desc:"켜면 지금 로그아웃되고, 다음부터 앱을 열 때마다 로그인해야 해요",right:toggle(locked,()=>toggleLock(),"앱을 열 때마다 다시 로그인")}))}
   {band}

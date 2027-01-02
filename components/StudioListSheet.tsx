@@ -102,7 +102,7 @@ const formatDistance = (km: number) => (km < 1 ? `${Math.max(10, Math.round((km 
 
 /** 태그: 연령 · 레벨 · 수업 길이 (최대 3개) */
 const tagsFor = (s: StudioListItem) =>
-  [s.adult ? "성인" : null, s.kids ? "유아·초등" : null, s.level[0] || null, s.duration > 0 ? `${s.duration}분` : null]
+  [s.adult ? "성인" : null, s.kids ? "키즈" : null, s.level[0] || null, s.duration > 0 ? `${s.duration}분` : null]
     .filter((tag): tag is string => !!tag)
     .slice(0, 3);
 
