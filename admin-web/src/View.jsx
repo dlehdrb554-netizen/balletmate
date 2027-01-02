@@ -988,6 +988,7 @@ export default function View({ v }) {
                               </div>
                               {c.on && (
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                                    {c.rcOn && <button className="b" aria-label={c.rcL} onClick={c.rcGo}>정기 수강생 보기</button>}
                                     {c.mg && (
                                       <button className="b" aria-label={c.addL} aria-expanded={c.addX} onClick={c.add}>
                                           수강생 추가하기
