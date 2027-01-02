@@ -1,13 +1,14 @@
 import { Fragment } from 'react';
 
 // 정기 수강권을 지급할 때 매주 들을 수업을 고르는 칸
+const Chips = ({ L }) => L.length > 0 && <span style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>{L.map((t) => <span key={t} className="chip" style={{ background: '#7A3FE0', color: '#FFFFFF', fontSize: '14px', padding: '4px 10px', whiteSpace: 'normal' }}>{t}</span>)}</span>;
 function Slots({ v }) {
   if (!v.slOn) return null;
   return (
     <div className="f" style={{ gap: '8px' }}>
       <span style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}><span>{v.slT}</span><span style={{ fontWeight: '400', color: '#66636E' }}>{v.slM}</span></span>
       {v.slNone && <p style={{ fontWeight: '400', color: '#66636E' }}>고를 수 있는 수업이 없습니다. 시간표에 수업을 등록하면 나중에 정할 수 있습니다.</p>}
-      {v.slPick && <p style={{ fontWeight: '400', color: '#5323A8' }}>{v.slPick}</p>}
+      {v.slPick && <Chips L={v.slPick} />}
       {v.slDays.length > 0 && <div className="sg" role="group" aria-label="요일" style={{ display: 'flex' }}>{v.slDays.map((d, i) => <button key={i} type="button" style={{ flex: '1 1 0', minWidth: '0', padding: '0' }} aria-label={d.l} aria-pressed={d.on} onClick={d.go}>{d.t}</button>)}</div>}
       <Picks L={v.slList} l="매주 들을 수업" />
     </div>
@@ -936,11 +937,7 @@ export default function View({ v }) {
                                       <span style={{ display: 'block', fontSize: '14px', color: '#55525D' }}>
                                         {k.d}
                                       </span>
-                                      {k.sl && (
-                                        <span style={{ display: 'block', fontSize: '14px', color: '#5323A8' }}>
-                                            {k.sl}
-                                          </span>
-                                      )}
+                                      {k.sl && <span style={{ display: 'block', marginTop: '6px', fontSize: '14px', color: '#5323A8' }}>{k.sl.length ? <Chips L={k.sl} /> : '수업을 정해 주세요'}</span>}
                                     </span>
                                     <span style={{ flex: 'none', textAlign: 'right' }}>
                                       <strong style={{ display: 'block' }}>
