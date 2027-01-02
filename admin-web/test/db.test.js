@@ -6,7 +6,7 @@ const save = (ops, who = ID.own, s = S) => rpc(db, who, 'web_save', { p_studio: 
 const day = (n) => new Date(Date.now() + 9 * 36e5 + n * 864e5).toISOString().slice(0, 10), T = day(0), M = T.slice(0, 7);
 const teacher = (name, public_ = true) => ({ name, bio: '', photo: '', color: 0, public: public_, sort: 0 });
 const lesson = (slot, date, o = {}) => ({ slot, date, title: '성인 기초', level: '초급', room: 'A홀', instructor: u(1), instructor_name: '김서연', start: '10:30', end: '11:50', capacity: 12, off: false, makeup_for: null, ...o });
-const pass = { student: u(20), name: '10회권', rule: '', total: 10, adjusted: 2, from: day(-30), to: null, price: 1000, by: 'card', paid: day(-30), memo: '비밀 메모' };
+const pass = { student: u(20), kind: 'pass', name: '10회권', rule: '', total: 10, adjusted: 2, from: day(-30), to: null, price: 1000, by: 'card', paid: day(-30), memo: '비밀 메모' };
 beforeAll(async () => { db = await makeDb(); });
 
 test('마이그레이션은 기존 공지로 알림을 보내지 않고, 두 번 적용해도 된다', async () => {

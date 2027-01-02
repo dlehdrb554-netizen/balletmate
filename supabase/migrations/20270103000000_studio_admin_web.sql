@@ -152,6 +152,7 @@ create table if not exists public.studio_student_passes ( -- 지급할 때의 �
   id uuid primary key,
   studio_id uuid not null,
   student_id uuid not null,
+  kind text not null check (kind in ('single', 'monthly', 'pass', 'other')),
   name text not null check (char_length(trim(name)) between 1 and 100),
   rule text not null default '',
   total integer check (total > 0),        -- 횟수권의 횟수. 비어 있으면 횟수를 세지 않는다
@@ -263,7 +264,7 @@ begin
     'months', (select coalesce(jsonb_agg(jsonb_build_object('month', to_char(month, 'YYYY-MM'), 'v', case when v_boss then draft else published end, 'pub', published, 'at', published_at, 'rev', rev)), '[]')
       from studio_timetables where studio_id = p_studio and (v_boss or published is not null)),
     'students', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'linked', t.user_id is not null, 'rev', t.rev) || case when v_boss then jsonb_build_object('phone', t.phone, 'memo', t.memo) else '{}' end
-        || jsonb_build_object('passes', (select coalesce(jsonb_agg(jsonb_build_object('id', k.id, 'name', k.name, 'rule', k.rule, 'total', k.total, 'adjusted', k.adjusted, 'from', k.starts_on, 'to', k.ends_on, 'rev', k.rev,
+        || jsonb_build_object('passes', (select coalesce(jsonb_agg(jsonb_build_object('id', k.id, 'kind', k.kind, 'name', k.name, 'rule', k.rule, 'total', k.total, 'adjusted', k.adjusted, 'from', k.starts_on, 'to', k.ends_on, 'rev', k.rev,
             'used', (select count(*) from studio_attendance a where a.pass_id = k.id and a.status = 'present'))
           || case when v_boss then jsonb_build_object('price', k.price_krw, 'by', k.paid_by, 'paid', k.paid_on, 'memo', k.memo) else '{}' end order by k.created_at), '[]') from studio_student_passes k where k.student_id = t.id))
         order by t.created_at desc, t.name), '[]')
@@ -383,8 +384,8 @@ begin
         delete from studio_student_passes where id = i::uuid and studio_id = p_studio and rev = r returning rev into n;
         if n is null and not exists (select 1 from studio_student_passes where id = i::uuid) then n := r; end if; -- 수강생과 함께 이미 지워진 것
       elsif r = 0 then
-        insert into studio_student_passes(id, studio_id, student_id, name, rule, total, adjusted, starts_on, ends_on, price_krw, paid_by, paid_on, memo, created_by)
-          values (i::uuid, p_studio, (v->>'student')::uuid, trim(v->>'name'), coalesce(v->>'rule', ''), (v->>'total')::integer, coalesce((v->>'adjusted')::integer, 0), (v->>'from')::date, (v->>'to')::date,
+        insert into studio_student_passes(id, studio_id, student_id, kind, name, rule, total, adjusted, starts_on, ends_on, price_krw, paid_by, paid_on, memo, created_by)
+          values (i::uuid, p_studio, (v->>'student')::uuid, v->>'kind', trim(v->>'name'), coalesce(v->>'rule', ''), (v->>'total')::integer, coalesce((v->>'adjusted')::integer, 0), (v->>'from')::date, (v->>'to')::date,
             (v->>'price')::integer, v->>'by', (v->>'paid')::date, coalesce(v->>'memo', ''), auth.uid())
           on conflict (id) do nothing returning rev into n;
       else

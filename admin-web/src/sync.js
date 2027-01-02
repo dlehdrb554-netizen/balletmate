@@ -39,7 +39,7 @@ export function toDocs({ s, info, links, rooms, pics, live, gone, base }) {
   s.posts.forEach((e) => { if (!e.id) return; const ev = e.kind === '이벤트', x = {}; ['on', 'day', 'offs', 'subs', 'tch'].forEach((k) => { if (e[k] && (typeof e[k] === 'string' || Object.keys(e[k]).length)) x[k] = e[k]; });
     D['notice|' + e.id] = { title: e.n, body: e.bio, public: !!e.ok, category: CAT[e.kind], pinned: !!e.pin, from: ev && e.s || null, to: ev && e.e || null, extra: x }; });
   s.studs.forEach((x) => { D['student|' + x.id] = { name: x.n, phone: x.tel, memo: x.memo || '' };
-    x.ps.forEach((k) => { const total = k.counted ? num(k.cnt) : null; D['pass|' + k.id] = { student: x.id, name: k.pn, rule: k.rule || '', total, adjusted: total ? total - n0(k.left) - (used[k.id] || 0) : 0, from: k.s, to: k.e || null, price: n0(k.price), by: BY[k.by], paid: k.dt || null, memo: k.memo || '' }; }); });
+    x.ps.forEach((k) => { const total = k.counted ? num(k.cnt) : null; D['pass|' + k.id] = { student: x.id, kind: KIND[k.kind] || 'other', name: k.pn, rule: k.rule || '', total, adjusted: total ? total - n0(k.left) - (used[k.id] || 0) : 0, from: k.s, to: k.e || null, price: n0(k.price), by: BY[k.by], paid: k.dt || null, memo: k.memo || '' }; }); });
   const room = (i) => (R.find((x) => x.id === i) || {}).t;
   grids(s).forEach(([m, g]) => { if (m < NOW || m > MAX) return; const L = g.pub && live[m];
     D['month|' + mKey(m)] = { v: { cls: g.cls.map(pack), off: g.off || {}, changes: g.changes }, ...(L ? { pub: { cls: L.cls.map(pack), off: L.off }, lessons: lessonsOf(m, L, tid, room) } : {}) }; });
@@ -68,7 +68,7 @@ export function fromData(d, m, base) {
     teachers: all.filter((x) => !x.ended).map((x) => ({ id: x.id, n: x.name, k: x.color, bio: x.bio || '', ok: !!x.public, photo: src(x.photo), acc: x.linked ? 2 : x.invited ? 1 : 0 })),
     prices: d.products.map((x) => ({ id: x.id, n: x.name, kind: KIND1[x.kind], price: String(x.price_krw), cnt: x.session_count ? String(x.session_count) : '', free: x.unlimited, days: x.valid_count ? String(x.valid_count) : '', du: x.valid_unit === 'month' ? '개월' : '일', lvs: x.levels, cls: x.class_titles, bio: x.note, ok: x.is_public, ...(x.discount_kind ? { dk: x.discount_kind === 'rate' ? '비율로 할인' : '금액으로 할인', dv: String(x.discount_value), dn: x.discount_name || '', de: x.discount_until || '' } : {}) })),
     posts: d.notices.map((x) => ({ ...x.extra, id: x.id, n: x.title, bio: x.body, ok: x.public, kind: CAT1[x.category], pin: x.pinned, s: x.from || '', e: x.to || '', at: stamp(new Date(x.at)) })),
-    studs: d.students.map((x) => ({ id: x.id, n: x.name, tel: x.phone || '', memo: x.memo || '', app: x.linked ? 2 : 0, ps: x.passes.map((k) => ({ id: k.id, pn: k.name, rule: k.rule, counted: !!k.total, cnt: k.total ? String(k.total) : '', left: k.total ? String(k.total - k.adjusted - k.used) : '', s: k.from, e: k.to || '', price: String(k.price || 0), by: BY1[k.by] || '', dt: k.paid || '', memo: k.memo || '' })) }))
+    studs: d.students.map((x) => ({ id: x.id, n: x.name, tel: x.phone || '', memo: x.memo || '', app: x.linked ? 2 : 0, ps: x.passes.map((k) => ({ id: k.id, kind: KIND1[k.kind], pn: k.name, rule: k.rule, counted: !!k.total, cnt: k.total ? String(k.total) : '', left: k.total ? String(k.total - k.adjusted - k.used) : '', s: k.from, e: k.to || '', price: String(k.price || 0), by: BY1[k.by] || '', dt: k.paid || '', memo: k.memo || '' })) }))
   };
   return { state, revs, live, gone: all.filter((x) => x.ended).map((x) => ({ id: x.id, n: x.name })) };
 }
