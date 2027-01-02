@@ -147,3 +147,7 @@ a{color:#6530C4}a:hover{color:#5323A8}
 .bm h1,.bm h2,.bm h3,.bm p{margin:0}
 .bm h1{font-size:24px;line-height:1.25;letter-spacing:-.02em}
 .bm h2{font-size:19px;line-height:1.35}
+.bm .bx{flex:none;display:flex;align-items:center;justify-content:center;width:22px;height:22px;border:1.5px solid;border-radius:6px}
+.bm .rl{border:1px solid #E5E4E9;border-radius:10px;overflow:hidden}
+.bm .rl button{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:8px 14px;border:0;background:#FFFFFF;text-align:left}
+.bm .rl button+button{border-top:1px solid #EDECF0}

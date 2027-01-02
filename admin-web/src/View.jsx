@@ -36,16 +36,29 @@ function Picks({ L, l }) {
 }
 const Sel = ({ l, v, set, opts, no }) => <label className="f" style={{ flex: '1 1 260px', minWidth: '0' }}><select aria-label={l} value={v} onChange={set}><option value="">{no || '옮길 수업 고르기'}</option>{opts.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select></label>;
 const gray = { fontSize: '14px', color: '#66636E' }, row = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' };
+const Box = ({ on }) => <span className="bx" aria-hidden="true" style={{ background: on ? '#7A3FE0' : '#FFFFFF', borderColor: on ? '#7A3FE0' : '#B9B5C4' }}>{on && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5.5 12.5L10 17L18.5 7.5" /></svg>}</span>;
+function Find({ l, v, set }) { // 돋보기가 있는 검색 칸
+  return (
+    <div style={{ position: 'relative' }}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7A3FE0" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ position: 'absolute', left: '18px', top: '50%', marginTop: '-11px', pointerEvents: 'none' }}><circle cx="11" cy="11" r="6.5" /><path d="M16 16L20.5 20.5" /></svg>
+      <input type="search" aria-label={l} placeholder={l} value={v} onChange={set} style={{ width: '100%', minHeight: '52px', padding: '12px 18px 12px 50px', border: '1px solid #CBC8D3', borderRadius: '999px', background: '#FFFFFF', fontSize: '16px' }} />
+    </div>
+  );
+}
 function Roster({ v }) { // 수업 하나의 정기 수강생
   return (
     <>
-      {v.rsDays.length > 0 && <div className="sg" role="group" aria-label="요일" style={{ alignSelf: 'flex-start' }}>{v.rsDays.map((d, i) => <button key={i} aria-pressed={d.on} onClick={d.go}>{d.t}</button>)}</div>}
-      <div style={{ ...row, justifyContent: 'space-between' }}><div><strong style={{ fontSize: '17px' }}>{v.rsT}</strong><p style={gray}>{v.rsD}</p></div>{!v.rsNone && <button className="b" onClick={v.rsAll}>{v.rsAllT}</button>}</div>
-      {v.rsNone && <p style={{ padding: '12px 0', textAlign: 'center', color: '#66636E' }}>정기 수강생이 없습니다.</p>}
-      <Picks L={v.rsList} l="정기 수강생" />
-      {v.rsSome && <div style={{ border: '1px solid #DAD8E0', borderRadius: '10px', background: '#FAFAFC', padding: '14px', ...row }}><Sel l="옮길 수업" v={v.rsTo} set={v.rsSet} opts={v.rsOpts} /><button className="b p" disabled={v.rsNo} onClick={v.rsGo}>{v.rsMvT}</button><button className="b" style={{ color: '#B02A35' }} onClick={v.rsOut}>{v.rsOutT}</button></div>}
-      {!v.rsFull && <label className="f">수강생 추가하기<input type="search" value={v.rsQ} onChange={v.rsSetQ} placeholder="이름이나 전화번호로 찾기" /></label>}
-      {v.rsFind.map((x, i) => <button key={i} className="b" style={{ justifyContent: 'space-between', textAlign: 'left' }} onClick={x.go}>{x.t} · {x.h}</button>)}
+      {v.rsDays.length > 0 && <div className="sg" role="group" aria-label="요일" style={{ display: 'flex' }}>{v.rsDays.map((d, i) => <button key={i} aria-label={d.l} aria-pressed={d.on} onClick={d.go} style={{ flex: '1 1 0', minWidth: '0', padding: '0' }}>{d.t}</button>)}</div>}
+      <div style={{ padding: '14px 16px', borderRadius: '10px', background: '#F6F1FE' }}><strong style={{ fontSize: '17px' }}>{v.rsT}</strong><p style={{ fontSize: '14px', color: '#55525D' }}>{v.rsD}</p></div>
+      {!v.rsFull && <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <Find l="추가할 수강생 찾기" v={v.rsQ} set={v.rsSetQ} />
+        {v.rsFind.length > 0 && <div className="rl">{v.rsFind.map((x, i) => <button key={i} onClick={x.go}><strong>{x.t}</strong><span style={gray}>{x.h}</span><span style={{ marginLeft: 'auto', color: '#6530C4', fontWeight: '700' }}>추가하기</span></button>)}</div>}
+      </div>}
+      <div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: '44px' }}><strong>{v.rsN}</strong>{!v.rsNone && <button role="checkbox" aria-checked={v.rsAllX} onClick={v.rsAll} style={{ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '44px', padding: '0 14px 0 0', border: '0', background: 'none', fontSize: '14px', fontWeight: '500' }}>전체 선택<Box on={v.rsAllX === 'true'} /></button>}</div>
+        {v.rsNone ? <p style={{ padding: '24px 0', borderTop: '1px solid #E5E4E9', textAlign: 'center', color: '#66636E' }}>정기 수강생이 없습니다.</p> : <div className="rl" role="group" aria-label="정기 수강생">{v.rsList.map((x, i) => <button key={i} role="checkbox" aria-checked={x.on} onClick={x.go} style={{ background: x.bg }}><strong>{x.t}</strong><span style={{ marginLeft: 'auto', fontSize: '14px', color: x.co }}>{x.h}</span><Box on={x.on} /></button>)}</div>}
+      </div>
+      {v.rsSome && <div className="ft" style={{ flexDirection: 'column', alignItems: 'stretch' }}><p style={gray}>{v.rsWhen}</p><div style={row}><Sel l="옮길 수업" v={v.rsTo} set={v.rsSet} opts={v.rsOpts} /><button className="b" style={{ color: '#B02A35' }} onClick={v.rsOut}>{v.rsOutT}</button><button className="b p" disabled={v.rsNo} onClick={v.rsGo}>{v.rsMvT}</button></div></div>}
     </>
   );
 }
@@ -73,7 +86,7 @@ function Ask({ v }) { // 수업을 바꾸거나 지운 뒤 그 수업의 정기 
           <div style={row}><Sel l={g.l} v={g.to} set={g.set} opts={g.opts} no={g.no} /></div>
         </section>
       ))}
-      <button className="b p" style={{ alignSelf: 'flex-end' }} onClick={v.mqGo}>저장하기</button>
+      <div className="ft"><button className="b p" onClick={v.mqGo}>저장하기</button></div>
     </>
   );
 }
@@ -894,10 +907,7 @@ export default function View({ v }) {
                             </div>
                           </section>
                       )}
-                    <div style={{ position: 'relative' }}>
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7A3FE0" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ position: 'absolute', left: '18px', top: '50%', marginTop: '-11px', pointerEvents: 'none' }}><circle cx="11" cy="11" r="6.5" /><path d="M16 16L20.5 20.5" /></svg>
-                      <input type="search" aria-label="이름이나 전화번호로 찾기" placeholder="이름이나 전화번호로 찾기" value={v.suQ} onChange={v.suSetQ} style={{ width: '100%', minHeight: '52px', padding: '12px 18px 12px 50px', border: '1px solid #CBC8D3', borderRadius: '999px', background: '#FFFFFF', fontSize: '16px' }} />
-                    </div>
+                    <Find l="이름이나 전화번호로 찾기" v={v.suQ} set={v.suSetQ} />
                     <section className="card" style={{ display: 'flex', flexDirection: 'column', paddingTop: '4px' }}>
                         {(v.suRows || []).map((x, xI) => (<Fragment key={xI}>
                           <div style={{ borderBottom: '1px solid #E5E4E9', padding: '18px 0', display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -1027,7 +1037,7 @@ export default function View({ v }) {
                             </div>
                             {c.open && (
                               <div className="pp">
-                                  <input type="search" aria-label="추가할 수강생 찾기" placeholder="이름이나 전화번호로 찾기" value={v.roQ} onChange={v.roSetQ} style={{ minHeight: '46px', padding: '10px 12px', border: '1px solid #CBC8D3', borderRadius: '9px', background: '#FFFFFF', fontSize: '16px' }} />
+                                  <Find l="추가할 수강생 찾기" v={v.roQ} set={v.roSetQ} />
                                   <div className="pl">
                                     {(c.find || []).map((k, kI) => (<Fragment key={kI}>
                                       <button className="pr" onClick={k.go}>
