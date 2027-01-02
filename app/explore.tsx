@@ -938,7 +938,8 @@ export default function Home() {
     return()=>{active=false;};
   },[]);
 
-  const hasClassLevelFilters=!!(adult||kids||classTypeFilter||level||dayFilters.length||timeFilter||durationFilter!==null);
+  // 성인·키즈만 고르면 학원의 대상 표시(adult_classes·kids_classes)로 거른다. 수업 데이터가 없는 학원도 나와야 한다.
+  const hasClassLevelFilters=!!(classTypeFilter||level||dayFilters.length||timeFilter||durationFilter!==null);
   useEffect(()=>{
     if(!supabase||!hasClassLevelFilters){setClassFilterIds([]);setClassFilterLoading(false);setClassFilterFailed(false);return;}
     let active=true;
@@ -994,9 +995,7 @@ export default function Home() {
     if(coupon&&!s.coupon)return false;
     if(eventOnly&&!eventStudioIds.has(s.id))return false;
     if(hasClassLevelFilters&&!classFilterIdSet.has(s.id))return false;
-    if(level&&!s.level.includes(level))return false;
 
-    if(durationFilter!==null&&!(s.classDurations?.length?s.classDurations.includes(durationFilter):s.duration===durationFilter))return false;
     if(maxDistance!==null&&(!Number.isFinite(s.lat)||!Number.isFinite(s.lng)||distanceKm(region.latitude,region.longitude,s.lat,s.lng)>maxDistance))return false;
     if(areaLocked){
       if(!Number.isFinite(s.lat)||!Number.isFinite(s.lng))return false;
@@ -1134,8 +1133,6 @@ export default function Home() {
     if(coupon&&!s.coupon)return false;
     if(eventOnly&&!eventStudioIds.has(s.id))return false;
     if(hasClassLevelFilters&&!classFilterIdSet.has(s.id))return false;
-    if(level&&!s.level.includes(level))return false;
-    if(durationFilter!==null&&!(s.classDurations?.length?s.classDurations.includes(durationFilter):s.duration===durationFilter))return false;
     if(maxDistance!==null&&distanceKm(region.latitude,region.longitude,s.lat,s.lng)>maxDistance)return false;
     return true;
   }),[view,directoryStudios,globalSearchStudios,normalizedSearch,classSearchIdSet,adult,kids,coupon,eventOnly,eventStudioIds,hasClassLevelFilters,classFilterIdSet,level,dayFilters,timeFilter,durationFilter,maxDistance,region]);
