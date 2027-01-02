@@ -14,16 +14,13 @@ import { palette } from "../lib/tokens";
 import ScreenHeader from "../components/ScreenHeader";
 import {hasSignupConsent,savePendingConsent} from "../lib/pending-consent";
 import {clearOwnerIntent} from "../lib/owner-intent";
+import KakaoSymbol from "../components/KakaoSymbol";
 
 const C={bg:palette.bg,ink:palette.ink,muted:palette.muted,purple:palette.brand,pale:palette.brandPale,line:palette.line,green:"#18875B",yellow:"#FEE500"};
 const OAUTH_REDIRECT_URL="balletmate://auth/callback";
 const SAVED_ID_KEY="balletmate.saved_login_id";
 // 마이페이지의 "앱을 열 때마다 다시 로그인"과 같은 설정. "1"이면 자동 로그인을 쓰지 않는다.
 const RELOGIN_KEY="balletmate.screen_lock";
-
-function KakaoSymbol(){
- return <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M12 4C7 4 3 7.1 3 11c0 2.5 1.7 4.7 4.2 6l-.9 3.4c-.1.3.3.6.6.4l4-2.7c.4 0 .7.1 1.1.1 5 0 9-3.1 9-7S17 4 12 4z" fill="#000000" fillOpacity={0.85}/></Svg>;
-}
 
 function GoogleMark(){
  return <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">

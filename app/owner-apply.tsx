@@ -8,6 +8,7 @@ import * as ImageManipulator from "expo-image-manipulator";
 import * as FileSystem from "expo-file-system/legacy";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import ScreenHeader from "../components/ScreenHeader";
+import KakaoSymbol from "../components/KakaoSymbol";
 import { supabase } from "../lib/supabase";
 import { searchStudiosByName } from "../lib/studios";
 import { decodeBase64 } from "../lib/base64";
@@ -199,7 +200,9 @@ export default function OwnerApply() {
       <Text style={s.body}>{phase === "needsKakao"
         ? "지금 계정은 카카오 로그인이 아니에요. 원장 신청은 카카오 계정으로 로그인해야 할 수 있어요."
         : "원장 신청은 카카오 로그인으로만 할 수 있어요. 로그인한 뒤 사업자 정보와 사업자등록증 사진으로 신청해요."}</Text>
-      <Pressable style={[s.primary, { backgroundColor: "#FEE500" }, busy && { opacity: 0.6 }]} onPress={login} disabled={busy} accessibilityRole="button"><Text style={[s.primaryText, { color: "rgba(0,0,0,0.85)" }]}>카카오로 시작하기</Text></Pressable>
+      <Pressable style={[s.kakaoButton, busy && { opacity: 0.6 }]} onPress={login} disabled={busy} accessibilityRole="button" accessibilityLabel="카카오로 계속하기">
+        <KakaoSymbol/><Text style={s.kakaoText}>{busy ? "카카오 로그인 중…" : "카카오로 계속하기"}</Text>
+      </Pressable>
     </View>
   );
   else if (!showForm && application) content = (
@@ -286,6 +289,8 @@ const s = StyleSheet.create({
   result: { borderTopWidth: 1, borderTopColor: palette.line, paddingTop: 10 },
   resultTitle: { fontSize: 14, fontWeight: "700", color: palette.ink },
   consent: { flexDirection: "row", gap: 10, alignItems: "flex-start", paddingVertical: 8 },
+  kakaoButton: { height: 48, borderRadius: 12, backgroundColor: "#FEE500", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 4 },
+  kakaoText: { fontSize: 15, fontWeight: "700", color: "rgba(0,0,0,0.85)" },
   primary: { minHeight: 48, borderRadius: 12, backgroundColor: palette.brand, alignItems: "center", justifyContent: "center", marginTop: 4 },
   primaryText: { color: "#FFFFFF", fontSize: 15, fontWeight: "700" },
   secondary: { minHeight: 48, borderRadius: 12, backgroundColor: palette.brandPale, alignItems: "center", justifyContent: "center" },
