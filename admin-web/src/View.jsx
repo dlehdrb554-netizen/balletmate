@@ -1028,7 +1028,6 @@ export default function View({ v }) {
                                     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}><strong style={{ fontSize: '16px' }}>{k.n}</strong>{k.chip && <span className="chip" style={k.reg ? { background: '#EDE4FF', color: '#5323A8' } : { background: '#F0EEF3', color: '#55525D' }}>{k.chip}</span>}</div>
                                   </div>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    {k.mu && <button className="ab mu" aria-label={k.muL} aria-pressed={k.muOn} onClick={k.muGo}>{k.muT}</button>}
                                     <button className="ab" aria-label={k.yL} aria-pressed={k.y} onClick={k.yGo} disabled={!!k.no}>
                                       출석
                                     </button>
