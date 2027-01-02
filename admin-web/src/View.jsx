@@ -54,10 +54,10 @@ function Roster({ v }) { // 수업 하나의 정기 수강생
         {v.rsFind.length > 0 && <div className="rl">{v.rsFind.map((x, i) => <button key={i} onClick={x.go}><strong>{x.t}</strong><span style={gray}>{x.h}</span><span style={{ marginLeft: 'auto', color: '#6530C4', fontWeight: '700' }}>추가하기</span></button>)}</div>}
       </div>}
       <div>
-        {!v.rsNone && <button role="checkbox" aria-checked={v.rsAllX} onClick={v.rsAll} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', minHeight: '44px', padding: '0 15px', border: '0', background: 'none', fontWeight: '700' }}>{v.rsN}<Box on={v.rsAllX === 'true'} /></button>}
-        {v.rsNone ? <p style={{ padding: '24px 0', borderTop: '1px solid #E5E4E9', textAlign: 'center', color: '#66636E' }}>정기 수강생이 없습니다.</p> : <div className="rl" role="group" aria-label="정기 수강생">{v.rsList.map((x, i) => <button key={i} role="checkbox" aria-checked={x.on} onClick={x.go} style={{ background: x.bg }}><strong>{x.t}</strong><span style={{ marginLeft: 'auto', fontSize: '14px', color: x.co }}>{x.h}</span><Box on={x.on} /></button>)}</div>}
+        {!v.rsNone && <button role="checkbox" aria-checked={v.rsAllX} onClick={v.rsAll} style={{ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '44px', padding: '0 15px', border: '0', background: 'none', fontWeight: '700' }}><Box on={v.rsAllX === 'true'} />{v.rsN}</button>}
+        {v.rsNone ? <p style={{ padding: '24px 0', borderTop: '1px solid #E5E4E9', textAlign: 'center', color: '#66636E' }}>정기 수강생이 없습니다.</p> : <div className="rl" role="group" aria-label="정기 수강생">{v.rsList.map((x, i) => <button key={i} role="checkbox" aria-checked={x.on} onClick={x.go} style={{ background: x.bg }}><Box on={x.on} /><strong>{x.t}</strong><span style={{ marginLeft: 'auto', fontSize: '14px', color: x.co }}>{x.h}</span></button>)}</div>}
       </div>
-      {v.rsSome && <div className="ft" style={{ flexDirection: 'column', alignItems: 'stretch' }}><p style={gray}>{v.rsWhen}</p><div style={row}><Sel l="이동할 수업" v={v.rsTo} set={v.rsSet} opts={v.rsOpts} /><button className="b" style={{ color: '#B02A35' }} onClick={v.rsOut}>{v.rsOutT}</button><button className="b p" disabled={v.rsNo} onClick={v.rsGo}>{v.rsMvT}</button></div></div>}
+      {v.rsSome && <div className="ft" style={{ flexDirection: 'column', alignItems: 'stretch' }}><div style={row}><Sel l="이동할 수업" v={v.rsTo} set={v.rsSet} opts={v.rsOpts} /><button className="b" style={{ color: '#B02A35' }} onClick={v.rsOut}>{v.rsOutT}</button><button className="b p" disabled={v.rsNo} onClick={v.rsGo}>{v.rsMvT}</button></div></div>}
     </>
   );
 }
