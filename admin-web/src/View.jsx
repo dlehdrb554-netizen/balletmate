@@ -1,7 +1,15 @@
 import { Fragment } from 'react';
 
 // 정기 수강권을 지급할 때 매주 들을 수업을 고르는 칸
-const Chips = ({ L }) => L.length > 0 && <span style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>{L.map((t) => <span key={t} className="chip" style={{ background: '#7A3FE0', color: '#FFFFFF', fontSize: '14px', padding: '4px 10px', whiteSpace: 'normal' }}>{t}</span>)}</span>;
+const Chips = ({ L }) => L.length > 0 && (
+  <span style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+    {L.map((x, i) => (
+      <span key={i} className="chip" style={{ display: 'inline-flex', alignItems: 'center', background: '#7A3FE0', color: '#FFFFFF', fontSize: '14px', padding: x.del ? '0 0 0 10px' : '4px 10px', whiteSpace: 'normal' }}>{x.t}
+        {x.del && <button type="button" aria-label={x.t + ' 빼기'} title="빼기" onClick={x.del} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '34px', height: '34px', padding: '0', border: '0', background: 'none', color: '#FFFFFF', cursor: 'pointer' }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5" /></svg></button>}
+      </span>
+    ))}
+  </span>
+);
 function Slots({ v }) {
   if (!v.slOn) return null;
   return (
