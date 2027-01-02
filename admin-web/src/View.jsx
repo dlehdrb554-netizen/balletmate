@@ -50,13 +50,16 @@ function Roster({ v }) { // 하루 수업의 수강생 전체
     <>
       {!v.rsFull && <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         <Find l="이름으로 검색하기" v={v.rsQ} set={v.rsSetQ} />
-        {v.rsFind.length > 0 && <div className="rl">{v.rsFind.map((x, i) => <button key={i} onClick={x.go}><strong>{x.t}</strong><span style={gray}>{x.h}</span><span style={{ marginLeft: 'auto', color: '#6530C4', fontWeight: '700' }}>추가하기</span></button>)}</div>}
       </div>}
-      <div>
+      {v.rsOnQ && <section aria-label="검색 결과">
+        <p style={{ display: 'flex', alignItems: 'center', minHeight: '44px', fontWeight: '700' }}>검색 결과</p>
+        {v.rsFind.length ? <div className="rl">{v.rsFind.map((x, i) => <button key={i} disabled={x.have} onClick={x.go}><strong>{x.t}</strong><span style={gray}>{x.h}</span><span style={{ marginLeft: 'auto', color: x.have ? '#66636E' : '#6530C4', fontWeight: x.have ? '400' : '700' }}>{x.have ? '이미 있음' : '추가하기'}</span></button>)}</div> : <p style={{ padding: '24px 0', borderTop: '1px solid #E5E4E9', textAlign: 'center', color: '#66636E' }}>검색한 수강생이 없습니다.</p>}
+      </section>}
+      {!v.rsOnQ && <div>
         {!v.rsNone && v.rsPick && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><button role="checkbox" aria-checked={v.rsAllX} onClick={v.rsAll} style={{ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '44px', padding: '0 15px', border: '0', background: 'none', fontWeight: '700' }}><Box on={v.rsAllX === 'true'} />{v.rsN}</button>{v.rsSome && <button onClick={v.rsClr} style={{ minHeight: '44px', padding: '0 15px', border: '0', background: 'none', color: '#66636E', fontSize: '14px', fontWeight: '700' }}>해제하기</button>}</div>}
         {v.rsNone ? <p style={{ padding: '24px 0', borderTop: '1px solid #E5E4E9', textAlign: 'center', color: '#66636E' }}>수강생이 없습니다.</p> : <div className="rl" role="group" aria-label="수강생">{v.rsList.map((x, i) => <div key={i} className="rw" style={{ background: x.bg }}><button role={v.rsPick ? 'checkbox' : undefined} aria-checked={v.rsPick ? x.on : undefined} disabled={!v.rsPick} onClick={x.go}>{v.rsPick && <Box on={x.on} />}<strong>{x.t}</strong>{x.chip && <span className="chip" style={x.reg ? { background: '#EDE4FF', color: '#5323A8' } : { background: '#F0EEF3', color: '#55525D' }}>{x.chip}</span>}</button>{x.dOn && <button className="dl" aria-label={x.dL} onClick={x.del}>삭제하기</button>}</div>)}</div>}
-      </div>
-      {v.rsSome && <div className="ft" style={{ flexDirection: 'column', alignItems: 'stretch' }}><div style={row}><Sel l="이동할 수업" v={v.rsTo} set={v.rsSet} opts={v.rsOpts} /><button className="b p" disabled={v.rsNo} onClick={v.rsGo}>{v.rsMvT}</button></div></div>}
+      </div>}
+      {v.rsSome && !v.rsOnQ && <div className="ft" style={{ flexDirection: 'column', alignItems: 'stretch' }}><div style={row}><Sel l="이동할 수업" v={v.rsTo} set={v.rsSet} opts={v.rsOpts} /><button className="b p" disabled={v.rsNo} onClick={v.rsGo}>{v.rsMvT}</button></div></div>}
     </>
   );
 }
