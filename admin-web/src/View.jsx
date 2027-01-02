@@ -1522,7 +1522,7 @@ export default function View({ v }) {
                       )}
                     {v.rcOn && (
                       <button className="b" aria-label="수강생 리스트 보기" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }} onClick={v.rcGo}>
-                          <span>수강생 리스트</span>
+                          <span>{v.rcT}</span>
                           <span style={{ color: '#5323A8' }}>보기</span>
                         </button>
                     )}
