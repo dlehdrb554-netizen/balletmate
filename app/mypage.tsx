@@ -5,6 +5,7 @@ import Constants from "expo-constants";
 import {Ionicons} from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {SafeAreaView,useSafeAreaInsets} from "react-native-safe-area-context";
+import {floatingNavClearance} from "../lib/layout";
 import {useFocusEffect,useLocalSearchParams,useRouter} from "expo-router";
 import * as Linking from "expo-linking";
 import * as ImagePicker from "expo-image-picker";
@@ -32,6 +33,8 @@ export default function MyPage(){
  const [locked,setLocked]=useState(false);
  const isDark=useColorScheme()==="dark";
  const insets=useSafeAreaInsets();
+ // 탭 막대가 내용 위에 떠 있으므로 마지막 줄이 막대 위까지 올라오게 한다.
+ const scrollPad={paddingBottom:floatingNavClearance(insets.bottom)+8};
  const [counts,setCounts]=useState<{posts:number|null;comments:number|null;reviews:number|null}>({posts:null,comments:null,reviews:null});
  const s=useMemo(()=>createS(isDark),[isDark]);
  const [alerts,setAlerts]=useState({announcements:true,favoriteNotices:true,favoritePrices:true,favoriteSchedules:true,postComments:true,bookmarkComments:true});
@@ -178,9 +181,9 @@ export default function MyPage(){
   {!!body&&<Text style={s.itemBody} numberOfLines={2}>{body}</Text>}
  </Pressable>;
  if(!authChecked||!user)return <SafeAreaView style={s.safe} edges={["top","left","right"]}><View style={{flex:1,alignItems:"center",justifyContent:"center",gap:8}}><ActivityIndicator color={C.purple}/><Text style={s.rowDesc}>로그인 확인 중…</Text></View></SafeAreaView>;
- // 아래 탭 막대가 이미 시스템 하단 여백을 차지하므로 여기서 또 비우지 않는다.
+ // 아래쪽은 비우지 않는다. 내용이 떠 있는 탭 막대 뒤로 이어진다.
  return <SafeAreaView style={s.safe} edges={["top","left","right"]}><ScreenHeader title={menu?title:"마이페이지"} onBack={goBack}/>
-  {!menu?<ScrollView contentContainerStyle={s.scroll}>
+  {!menu?<ScrollView contentContainerStyle={scrollPad}>
   <View style={s.profile}>
    <View style={{flexDirection:"row",alignItems:"center",gap:14}}>
     <Pressable onPress={changeProfilePhoto} disabled={avatarUploading} accessibilityRole="button" accessibilityLabel="프로필 사진 바꾸기">
@@ -202,7 +205,7 @@ export default function MyPage(){
   {band}
   {group("안내",<>{row("공지사항",()=>setMenu("notices"))}{row("도움말",()=>router.push("/help"))}{row("약관 및 정책",()=>router.push("/service-terms"))}{row("버전",undefined,{value:Constants.expoConfig?.version||"확인되지 않음"})}</>)}
  </ScrollView>
- :menu==="notifications"?<ScrollView contentContainerStyle={s.scroll}>
+ :menu==="notifications"?<ScrollView contentContainerStyle={scrollPad}>
   {notificationPermission!=="granted"&&<View style={s.banner}>
    <View style={{flex:1,minWidth:0,gap:2}}><Text style={s.bannerTitle}>{notificationPermission==="denied"?"휴대폰 알림이 꺼져 있어요":"휴대폰 알림을 허용해 주세요"}</Text><Text style={s.rowDesc}>켜야 아래 알림을 받을 수 있어요</Text></View>
    <Pressable onPress={configureNotificationPermission} accessibilityRole="button" style={[s.smallButton,{backgroundColor:"#FFFFFF"}]}><Text style={s.smallButtonText}>{notificationPermission==="denied"?"설정 열기":"허용하기"}</Text></Pressable>
@@ -215,18 +218,18 @@ export default function MyPage(){
    {group("찜한 학원 소식",([{k:"favoriteNotices",t:"학원 공지·소식"},{k:"favoritePrices",t:"수강료가 바뀌었을 때"},{k:"favoriteSchedules",t:"시간표가 바뀌었을 때"}] as const).map(x=>row(x.t,undefined,{right:toggle(alerts[x.k],v=>{void updateAlert(x.k,v);},x.t)})))}
   </>}
  </ScrollView>
- :menu==="account"?<ScrollView contentContainerStyle={s.scroll}>
+ :menu==="account"?<ScrollView contentContainerStyle={scrollPad}>
   {group("로그인",<>{row("로그인 방식 · 계정 연결",()=>router.push("/account"),{value:loginMethod})}{row(providers.length&&!username?"비밀번호 설정":"비밀번호 변경",()=>router.push("/password"))}</>)}
   {band}
   {group("보안",row("앱을 열 때마다 다시 로그인",undefined,{desc:"켜면 지금 로그아웃되고, 다음부터 앱을 열 때마다 로그인해야 해요",right:toggle(locked,()=>toggleLock(),"앱을 열 때마다 다시 로그인")}))}
   {band}
   {group(null,<>{row("로그아웃",()=>Alert.alert("로그아웃","이 폰에서 로그아웃할까요?",[{text:"취소",style:"cancel"},{text:"로그아웃",style:"destructive",onPress:async()=>{if(supabase){await removePushTokenBeforeLogout();const {error}=await supabase.auth.signOut({scope:"local"});if(error)Alert.alert("로그아웃 실패",getUserErrorMessage(error));else router.replace("/account");}}}]),{chevron:false})}{row("회원 탈퇴",()=>router.push("/account"),{danger:true})}</>)}
  </ScrollView>
- :menu==="notices"?<ScrollView contentContainerStyle={s.scroll}><View style={s.list}>{!items.length?<View style={s.empty}><Text style={s.emptyText}>등록된 공지사항이 없어요.</Text></View>:items.map((x,i)=>listItem(String(x.id||i),()=>Alert.alert(x.title,x.body),<Text style={s.itemTitle} numberOfLines={1}>{x.title}</Text>,x.body,fmtDate(x.created_at)))}</View></ScrollView>
- :menu==="noticeDetail"?<ScrollView contentContainerStyle={s.scroll}><View style={s.list}>{items[0]?<View style={{paddingVertical:24,gap:12}}><Text style={[s.itemTitle,{fontSize:19}]}>{items[0].title}</Text><Text style={s.itemDate}>{fmtDate(items[0].created_at)}</Text><Text style={[s.itemBody,{fontSize:15,lineHeight:24}]}>{items[0].body}</Text></View>:<View style={s.empty}><Text style={s.emptyText}>해당 공지사항을 찾을 수 없어요.</Text></View>}</View></ScrollView>
+ :menu==="notices"?<ScrollView contentContainerStyle={scrollPad}><View style={s.list}>{!items.length?<View style={s.empty}><Text style={s.emptyText}>등록된 공지사항이 없어요.</Text></View>:items.map((x,i)=>listItem(String(x.id||i),()=>Alert.alert(x.title,x.body),<Text style={s.itemTitle} numberOfLines={1}>{x.title}</Text>,x.body,fmtDate(x.created_at)))}</View></ScrollView>
+ :menu==="noticeDetail"?<ScrollView contentContainerStyle={scrollPad}><View style={s.list}>{items[0]?<View style={{paddingVertical:24,gap:12}}><Text style={[s.itemTitle,{fontSize:19}]}>{items[0].title}</Text><Text style={s.itemDate}>{fmtDate(items[0].created_at)}</Text><Text style={[s.itemBody,{fontSize:15,lineHeight:24}]}>{items[0].body}</Text></View>:<View style={s.empty}><Text style={s.emptyText}>해당 공지사항을 찾을 수 없어요.</Text></View>}</View></ScrollView>
  :<View style={{flex:1}}>
   {menu==="activity"&&<View style={s.tabs}>{(["posts","comments","reviews"] as const).map((v,i)=>{const on=activity===v;return <Pressable key={v} accessibilityRole="tab" accessibilityState={{selected:on}} onPress={()=>setActivity(v)} style={s.tab}><Text style={[s.tabText,on&&s.tabTextOn]}>{["작성 글","댓글","리뷰"][i]}{counts[v]!==null?" "+counts[v]:""}</Text><View style={[s.tabLine,on&&{backgroundColor:palette.ink}]}/></Pressable>;})}</View>}
-  <ScrollView contentContainerStyle={s.scroll}><View style={s.list}>
+  <ScrollView contentContainerStyle={scrollPad}><View style={s.list}>
    {!items.length?<View style={s.empty}><Text style={s.emptyText}>{menu==="bookmarks"?"북마크한 글이 없어요.":activity==="posts"?"작성한 글이 없어요.":activity==="comments"?"작성한 댓글이 없어요.":"작성한 리뷰가 없어요."}</Text></View>
    :items.map((x,i)=>menu==="activity"&&activity==="reviews"
     ?listItem(String(x.id||i),()=>router.push({pathname:"/",params:{studioId:x.studio_id}}),<View style={{gap:4}}><Text style={s.itemTitle} numberOfLines={1}>{x.studios?.name||"학원 리뷰"}</Text><Text style={{fontSize:12,color:"#F2B544"}}>{"★".repeat(Math.max(0,Math.min(5,Number(x.rating)||0)))}{"☆".repeat(5-Math.max(0,Math.min(5,Number(x.rating)||0)))}</Text></View>,displayCommunityContent(x.content),fmtDate(x.created_at))
@@ -260,7 +263,6 @@ export default function MyPage(){
 }
 const createS=(dark:boolean)=>StyleSheet.create(themeStyles({
  safe:{flex:1,backgroundColor:palette.surface},
- scroll:{paddingBottom:120},
  profile:{paddingHorizontal:16,paddingTop:24,paddingBottom:24,gap:20},
  avatar:{width:56,height:56,borderRadius:28,backgroundColor:palette.brandPale},
  avatarLarge:{width:80,height:80,borderRadius:40,backgroundColor:palette.brandPale},

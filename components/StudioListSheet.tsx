@@ -1,18 +1,20 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { Alert, Image, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
+import { Alert, Image, Modal, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import BottomSheet, { BottomSheetFlatList, BottomSheetFooter, type BottomSheetBackgroundProps, type BottomSheetFooterProps, type BottomSheetHandleProps } from "@gorhom/bottom-sheet";
 import Animated, { Extrapolation, FadeIn, interpolate, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { fetchStudioSortCounts, type StudioSortCounts } from "../lib/studioSortCounts";
+import { mapSheetSnapPoints } from "../lib/layout";
 import { palette } from "../lib/tokens";
 
 /**
  * 지도 위 학원 목록 바텀시트 (Figma `mian` › "학원 목록 — 지도 위 바텀시트로 통합").
  * 목록 모드
  *  ① 접힘: 하단 탭 위로 "주변 학원 N · 거리순" 헤더만 보임
- *  ② 중간 / ③ 펼침: 하단 탭을 덮고 올라옴. 펼침은 손잡이·둥근 모서리 없이 전체 화면, "지도보기"로 접힘
+ *  ② 중간 / ③ 펼침: 하단 탭을 덮고 올라옴. 펼침은 검색바·필터까지 덮는 전체 화면. 손잡이를 내리거나 "지도보기"로 접힘
  *  ④ 정렬: "거리순 ⌄"을 누르면 정렬 선택 시트
  * 학원 모드: 핀이나 목록의 학원을 누르면 같은 시트(다시 띄우지 않음)에 그 학원만 보임. 시트가 접혀 있거나 끝까지 올라가 있으면 중간으로.
  *  상세 내용(studioContent)이 오면 그 자리에서 바로 보여줌. "‹ 목록"으로 돌아가면 시트 높이는 그대로, 목록은 보던 스크롤 위치 그대로
+ *  학원 모드의 가장 낮은 단계에서는 학원명과 주소까지 보임
  * 행(`List / 학원 행`): 학원명, 지역 · 거리, 태그, 쿠폰·이벤트 배지, 저장(하트)·비교(순번 배지) 버튼.
  */
 
@@ -65,6 +67,11 @@ type Props<T extends StudioListItem> = {
   eventStudioIds: Set<string>;
   /** Height of the collapsed sheet: the header plus the space the floating tab bar covers. */
   collapsedHeight: number;
+  /** Lowest step while a studio's detail is shown, and how much of it is the studio (the rest lies behind the tab bar). */
+  studioCollapsedHeight: number;
+  studioPeekHeight: number;
+  /** Height of the map area; the sheet itself may also cover the search bar above it. */
+  mapHeight: number;
   bottomInset: number;
   isDark: boolean;
   onSelectStudio: (studio: T) => void;
@@ -101,15 +108,12 @@ const tagsFor = (s: StudioListItem) =>
 
 export type Palette = { bg: string; ink: string; muted: string; line: string; tagBg: string; tagInk: string; icon: string; handle: string };
 
-/** Handle that fades out as the list reaches full height (Figma ③ has no handle). */
-function FadingHandle({ animatedIndex, style: handleStyle, color }: BottomSheetHandleProps & { color: string; style?: StyleProp<ViewStyle> }) {
-  const fadeStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(animatedIndex.value, [1.6, 2], [1, 0], Extrapolation.CLAMP),
-  }));
+/** Stays visible at full height too: the sheet then covers the search bar, so the handle shows it can be pulled back down. */
+function SheetHandle({ style: handleStyle, color }: BottomSheetHandleProps & { color: string; style?: StyleProp<ViewStyle> }) {
   return (
-    <Animated.View style={[handleStyle, styles.handleWrap, fadeStyle]}>
+    <View style={[handleStyle, styles.handleWrap]}>
       <View style={[styles.handleBar, { backgroundColor: color }]} />
-    </Animated.View>
+    </View>
   );
 }
 
@@ -200,22 +204,21 @@ export const rowColors = (isDark: boolean): Palette => isDark
 function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: React.Ref<StudioListSheetHandle>) {
   const {
     studios, titlePrefix, statusText, origin, selected, studioContent, studioBackground, studioFooter, favoriteIds, compareIds, eventStudioIds,
-    collapsedHeight, bottomInset, isDark,
+    collapsedHeight, studioCollapsedHeight, studioPeekHeight, mapHeight, bottomInset, isDark,
     onSelectStudio, onClearSelected, onOpenDetail, onToggleFavorite, onToggleCompare, onRaisedChange,
   } = props;
   const sheetRef = useRef<BottomSheet>(null);
-  const { fontScale } = useWindowDimensions();
   const [index, setIndex] = useState(selected ? 1 : 0);
   const [sortKey, setSortKey] = useState<SortKey>("distance");
   const [sortOpen, setSortOpen] = useState(false);
   const [sortCounts, setSortCounts] = useState<Record<string, StudioSortCounts>>({});
   const mode: "list" | "studio" = selected ? "studio" : "list";
-  // At the lowest step the tab bar is back, so the detail shows only its first title line (handle 32 + padding 4 + line 30)
+  // At the lowest step the tab bar is back, so the detail shows only the studio's name and address
   // and the rest, including the action footer, gives way to a plain fill behind the tab bar.
-  const collapsedDetailHeight = Math.max(70, 36 + Math.ceil(30 * fontScale));
-  const collapsedFill = <View pointerEvents="none" style={{ height: Math.max(0, collapsedHeight - collapsedDetailHeight), backgroundColor: studioBackground ?? palette.bg }} />;
+  const collapsedFill = <View pointerEvents="none" style={{ height: Math.max(0, studioCollapsedHeight - studioPeekHeight), backgroundColor: studioBackground ?? palette.bg }} />;
   // One sheet for both the list and a picked studio: collapsed / half / full.
-  const snapPoints = useMemo(() => [collapsedHeight, "50%", "100%"], [collapsedHeight]);
+  const lowestStep = mode === "studio" && studioContent ? studioCollapsedHeight : collapsedHeight;
+  const snapPoints = useMemo(() => mapSheetSnapPoints(lowestStep, mapHeight), [lowestStep, mapHeight]);
   useImperativeHandle(ref, () => ({
     collapse: () => sheetRef.current?.snapToIndex(0),
     raise: () => sheetRef.current?.snapToIndex(1),
@@ -329,7 +332,7 @@ function StudioListSheetInner<T extends StudioListItem>(props: Props<T>, ref: Re
         onChange={handleChange}
         onAnimate={(fromIndex,toIndex,fromPosition,toPosition)=>console.info("[BalletmateDetailTrace]",{stage:"map-sheet-animate",studioId:selected?.id??null,fromIndex,toIndex,fromPosition,toPosition,elapsedMs:sheetTraceStartedAt.current?Date.now()-sheetTraceStartedAt.current:null,at:Date.now()})}
         animatedIndex={animatedIndex}
-        handleComponent={handleProps => <FadingHandle {...handleProps} color={colors.handle} />}
+        handleComponent={handleProps => <SheetHandle {...handleProps} color={colors.handle} />}
         backgroundComponent={backgroundProps => <SheetBackground {...backgroundProps} color={mode === "studio" && studioContent ? (studioBackground ?? colors.bg) : colors.bg} />}
         footerComponent={mode === "studio" && selected && studioContent && studioFooter ? (footerProps: BottomSheetFooterProps) => <BottomSheetFooter {...footerProps}>{index === 0 ? collapsedFill : studioFooter}</BottomSheetFooter> : undefined}
         keyboardBehavior="interactive"

@@ -89,7 +89,7 @@ export function AdMobProvider({
   );
 }
 
-export function AdMobBanner({onHeightChange}:{onHeightChange?:(height:number)=>void}={}) {
+export function AdMobBanner({onHeightChange,bottom=4}:{onHeightChange?:(height:number)=>void;bottom?:number}={}) {
   const ready = useContext(AdMobReadyContext);
   const { width: screenWidth } = useWindowDimensions();
   const [loaded, setLoaded] = useState(false);
@@ -104,7 +104,7 @@ export function AdMobBanner({onHeightChange}:{onHeightChange?:(height:number)=>v
     : "ca-app-pub-3260761655971004/7800824030";
 
   return (
-    <View pointerEvents="box-none" onLayout={event=>onHeightChange?.(Math.ceil(event.nativeEvent.layout.height))} style={{position:"absolute",left:0,right:0,bottom:4,alignItems:"center",justifyContent:"center"}}>
+    <View pointerEvents="box-none" onLayout={event=>onHeightChange?.(Math.ceil(event.nativeEvent.layout.height))} style={{position:"absolute",left:0,right:0,bottom,alignItems:"center",justifyContent:"center"}}>
       <View style={loaded?undefined:{position:"absolute",opacity:0}}>
         <BannerAd
           unitId={unitId}

@@ -14,6 +14,7 @@ import { clearPendingConsent, hasSignupConsent, readPendingConsent, savePendingC
 import { clearStudioManagerHint } from "../lib/studio-manager-hint";
 import * as Notifications from "expo-notifications";
 import { trackEvent, trackScreenView } from "../lib/analytics";
+import { NavBackdrop, NavBlurTarget, navBlurSupported } from "../components/NavBackdrop";
 import { FLOATING_NAV_SIDE, FLOATING_NAV_HEIGHT, floatingNavBottom } from "../lib/layout";
 import { palette } from "../lib/tokens";
 import { AdMobProvider } from "../components/AdMobBanner";
@@ -37,6 +38,9 @@ function BottomNavigation(){
     const listener=DeviceEventEmitter.addListener("balletmate:map-sheet-raised",(raised:boolean)=>setMapSheetRaised(!!raised));
     return()=>listener.remove();
   },[]);
+  // 비교 화면은 지도 화면(/) 위에 열리므로 주소만으로는 알 수 없다.
+  const [compareOpen,setCompareOpen]=useState(false);
+  useEffect(()=>{const sub=DeviceEventEmitter.addListener("balletmate:compare-open",(open:boolean)=>setCompareOpen(!!open));return()=>sub.remove();},[]);
   const [avatarUrl,setAvatarUrl]=useState<string|null>(null);
   const [avatarUserId,setAvatarUserId]=useState<string|null>(null);
   useEffect(()=>{
@@ -81,40 +85,45 @@ function BottomNavigation(){
     if(Number.isFinite(count)&&count>=0)setCompareCount(Math.min(3,count));
   },[params.compareCount]);
   const isMapHome=pathname==="/"&&params.view!=="favorites"&&params.view!=="list";
+  const onCompare=pathname==="/"&&compareOpen;
+  // 이 화면들은 내용이 화면 맨 아래까지 이어지고 탭 막대가 그 위에 뜬다. 입력 화면 등 나머지는 막대 자리를 따로 비워 버튼이 가리지 않게 한다.
+  const floating=pathname==="/"||pathname==="/community"||pathname==="/ballet-shops"||pathname==="/mypage";
   // 지도·저장·비교 탭은 항상 기존 Explore 화면으로 복귀해 WebView 상태를 보존한다.
   const openExploreTab=(next:{view:"map"|"favorites";openCompare?:string})=>{
+    if(!next.openCompare)DeviceEventEmitter.emit("balletmate:close-compare");
     const target={pathname:"/" as const,params:{...next,openCompare:next.openCompare}};
     if(pathname==="/")router.setParams(target.params);
     else router.dismissTo(target);
   };
   const items=[
-    {key:"map",label:"홈",icon:TAB_ICONS.home,activeIcon:TAB_ICONS.homeActive,active:pathname==="/"&&params.view!=="favorites",onPress:()=>openExploreTab({view:"map"})},
-    {key:"favorites",label:"저장",icon:TAB_ICONS.saved,activeIcon:TAB_ICONS.savedActive,active:pathname==="/"&&params.view==="favorites",onPress:()=>openExploreTab({view:"favorites"})},
-    {key:"compare",label:"비교",icon:TAB_ICONS.compare,active:false,onPress:()=>openExploreTab({view:"map",openCompare:"1"})},
+    {key:"map",label:"홈",icon:TAB_ICONS.home,activeIcon:TAB_ICONS.homeActive,active:pathname==="/"&&!onCompare&&params.view!=="favorites",onPress:()=>openExploreTab({view:"map"})},
+    {key:"favorites",label:"저장",icon:TAB_ICONS.saved,activeIcon:TAB_ICONS.savedActive,active:pathname==="/"&&!onCompare&&params.view==="favorites",onPress:()=>openExploreTab({view:"favorites"})},
+    {key:"compare",label:"비교",icon:TAB_ICONS.compare,active:onCompare,onPress:()=>{if(!onCompare)openExploreTab({view:params.view==="favorites"&&pathname==="/"?"favorites":"map",openCompare:"1"});}},
     {key:"community",label:"커뮤니티",icon:TAB_ICONS.community,activeIcon:TAB_ICONS.communityActive,active:pathname==="/community"||pathname==="/ballet-shops",onPress:()=>router.navigate("/community")},
     {key:"mypage",label:"마이",icon:TAB_ICONS.my,activeIcon:TAB_ICONS.myActive,active:pathname==="/mypage"||pathname==="/account" /* 비로그인 시 마이 → 로그인 화면 */,onPress:()=>router.navigate("/mypage")},
   ] as {key:string;label:string;icon:ImageSourcePropType;activeIcon?:ImageSourcePropType;active:boolean;onPress:()=>void}[];
   const activeColor=palette.brand;
   const inactiveLabel=dark?"#AAA3B5":"#747678";
   const bottom=floatingNavBottom(insets.bottom);
-  const pill=<View style={[styles.navPill,isMapHome?{backgroundColor:dark?"rgba(36,33,44,0.9)":"rgba(255,255,255,0.9)",borderWidth:StyleSheet.hairlineWidth,borderColor:dark?"rgba(255,255,255,0.14)":"rgba(17,17,17,0.08)",elevation:0 /* frosted look without a native blur view; Android draws elevation through translucent fills */}:{backgroundColor:dark?"#24212C":"#FFFFFF"}]}>
+  const pill=<View style={[styles.navPill,floating?{backgroundColor:navBlurSupported?"transparent":dark?"rgba(36,33,44,0.96)":"rgba(255,255,255,0.96)",borderWidth:StyleSheet.hairlineWidth,borderColor:dark?"rgba(255,255,255,0.14)":"rgba(17,17,17,0.08)",elevation:0 /* Android draws elevation through translucent fills */}:{backgroundColor:dark?"#24212C":"#FFFFFF"}]}>
+    {floating&&<NavBackdrop dark={dark}/>}
     {items.map(item=>{
       const iconSource=item.active&&item.activeIcon?item.activeIcon:item.icon;
-      // Active: Figma's filled "active" variant in brand purple. Inactive: outline asset as exported (tinted in dark mode).
-      const tint=item.active?activeColor:dark?"#AAA3B5":undefined;
+      // Active: Figma's filled "active" variant in brand purple. Inactive: one grey for every tab (the exported 홈 icon is lighter than the rest).
+      const tint=item.active?activeColor:dark?"#AAA3B5":"#ABABAB";
       return <Pressable key={item.key} accessibilityRole="button" accessibilityLabel={item.label} accessibilityState={{selected:item.active}} onPress={()=>{void trackEvent("tab_open",{tab_name:item.key});item.onPress();}} style={styles.navItem}>
         <View style={styles.navIconWrap}>
-          {item.key==="mypage"&&avatarUserId&&avatarUrl?<Image source={{uri:avatarUrl}} style={[styles.navAvatar,item.active&&{borderColor:activeColor}]} onError={()=>setAvatarUrl(null)}/>:<Image source={iconSource} style={[styles.navIcon,tint?{tintColor:tint}:null]}/>}
+          {item.key==="mypage"&&avatarUserId&&avatarUrl?<Image source={{uri:avatarUrl}} style={[styles.navAvatar,item.active&&{borderColor:activeColor}]} onError={()=>setAvatarUrl(null)}/>:<Image source={iconSource} style={[styles.navIcon,{tintColor:tint}]}/>}
           {item.key==="compare"&&compareCount>0&&<View style={styles.navBadge}><Text style={styles.navBadgeText}>{compareCount}</Text></View>}
         </View>
-        <Text style={[styles.navLabel,{color:item.active?activeColor:inactiveLabel}]}>{item.label}</Text>
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.2 /* 막대 높이가 고정이라 큰 글자 설정에서 줄이 바뀌지 않게 한다 */} style={[styles.navLabel,{color:item.active?activeColor:inactiveLabel}]}>{item.label}</Text>
       </Pressable>;
     })}
   </View>;
   if(isMapHome&&mapSheetRaised)return null;
   if(pathname==="/community"&&communityPostOpen)return null;
   if(pathname==="/signup-consent"&&params.next==="post-auth")return null;
-  if(isMapHome)return <View pointerEvents="box-none" style={{position:"absolute",left:FLOATING_NAV_SIDE,right:FLOATING_NAV_SIDE,bottom}}>{pill}</View>;
+  if(floating)return <View pointerEvents="box-none" style={{position:"absolute",left:FLOATING_NAV_SIDE,right:FLOATING_NAV_SIDE,bottom}}>{pill}</View>;
   return <View style={{backgroundColor:dark?"#101010":palette.bg,paddingHorizontal:FLOATING_NAV_SIDE,paddingTop:8,paddingBottom:bottom}}>{pill}</View>;
 }
 
@@ -286,7 +295,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{flex:1}}>
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <StatusBar style={showSplash||colorScheme==="dark"?"light":"dark"}/>
-      <View style={{flex:1}}><Stack screenOptions={{headerShown:false,animation:"none",freezeOnBlur:false,contentStyle:{backgroundColor:colorScheme==="dark"?"#101010":palette.bg}}}><Stack.Screen name="studio-manager" options={{animation:"none",presentation:"modal",contentStyle:{backgroundColor:colorScheme==="dark"?"#101010":palette.bg}}}/></Stack><BottomNavigation/></View>
+      <View style={{flex:1}}><NavBlurTarget><Stack screenOptions={{headerShown:false,animation:"none",freezeOnBlur:false,contentStyle:{backgroundColor:colorScheme==="dark"?"#101010":palette.bg}}}><Stack.Screen name="studio-manager" options={{animation:"none",presentation:"modal",contentStyle:{backgroundColor:colorScheme==="dark"?"#101010":palette.bg}}}/></Stack></NavBlurTarget><BottomNavigation/></View>
       {showSplash&&<View style={styles.splash}><Image source={require("../assets/splash-mark.png")} style={styles.splashLogo} resizeMode="contain"/><Text style={styles.splashBrand}>Balletmate</Text><Text style={styles.splashTagline}>발레 생활을 더 편리하게</Text></View>}
     </SafeAreaProvider>
     </GestureHandlerRootView>
