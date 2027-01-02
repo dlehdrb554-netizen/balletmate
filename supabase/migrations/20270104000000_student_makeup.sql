@@ -1,4 +1,4 @@
--- 수강생 앱: 학원 명단과 앱 계정 연결, 결석 알리기, 보강 신청
+-- 수강생 앱: 학원 명단과 앱 계정 연결, 보강 신청. 출석과 결석은 학원만 표시하고, 수강생은 결석으로 생긴 보강만 신청한다
 -- 20270103000000_studio_admin_web.sql 다음에 적용한다. 두 번 적용해도 된다.
 begin;
 
@@ -123,41 +123,16 @@ begin
   insert into studio_attendance(studio_id, slot_id, lesson_date, student_id, added, makeup_pass_id, marked_by) values (t.studio_id, p_slot, p_date, t.id, true, v_pass, auth.uid());
 end $$;
 
-create or replace function public.app_cancel_lesson(p_student uuid, p_slot text, p_date date) returns void -- 매주 듣는 수업은 결석으로, 보강은 신청 취소로
+create or replace function public.app_cancel_makeup(p_student uuid, p_slot text, p_date date) returns void -- 내가 신청한 보강만 취소한다
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
-declare t studio_students := public.my_student(p_student); l studio_lessons; a studio_attendance; v_pass uuid;
+declare t studio_students := public.my_student(p_student); l studio_lessons;
 begin
   select * into l from studio_lessons where studio_id = t.studio_id and slot_id = p_slot and lesson_date = p_date;
   if l.slot_id is null or l.status <> 'scheduled' then raise exception '취소할 수 없는 수업입니다.'; end if;
   if now() at time zone 'Asia/Seoul' > l.lesson_date + l.start_time - make_interval(mins => coalesce((select cancel_minutes from studio_profiles where studio_id = t.studio_id), 0))
     then raise exception '취소할 수 있는 시간이 지났습니다. 학원에 문의해 주세요.'; end if;
-  select * into a from studio_attendance where studio_id = t.studio_id and slot_id = p_slot and lesson_date = p_date and student_id = t.id;
-  if a.status is not null then raise exception '이미 출석이나 결석으로 표시된 수업입니다.'; end if;
-  if a.added then
-    if a.makeup_pass_id is null then raise exception '학원에서 넣은 수업입니다. 학원에 문의해 주세요.'; end if;
-    delete from studio_attendance where studio_id = t.studio_id and slot_id = p_slot and lesson_date = p_date and student_id = t.id; return;
-  end if;
-  if not exists (select 1 from studio_rosters where studio_id = t.studio_id and slot_id = p_slot and student_id = t.id and (starts_on is null or starts_on <= p_date) and (ends_on is null or ends_on >= p_date))
-    then raise exception '명단에 없는 수업입니다.'; end if;
-  select id into v_pass from studio_student_passes where student_id = t.id and makeup_count > 0 and starts_on <= p_date and (ends_on is null or ends_on >= p_date) order by created_at limit 1;
-  insert into studio_attendance(studio_id, slot_id, lesson_date, student_id, status, makeup_pass_id, marked_by) values (t.studio_id, p_slot, p_date, t.id, 'absent', v_pass, auth.uid())
-    on conflict (studio_id, slot_id, lesson_date, student_id) do update set status = 'absent', pass_id = null, makeup_pass_id = excluded.makeup_pass_id, marked_by = excluded.marked_by, updated_at = now();
-end $$;
-
-create or replace function public.app_undo_absence(p_student uuid, p_slot text, p_date date) returns void -- 결석을 알렸다가 다시 가기로 할 때
-language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
-declare t studio_students := public.my_student(p_student); l studio_lessons; a studio_attendance; v_used integer;
-begin
-  select * into l from studio_lessons where studio_id = t.studio_id and slot_id = p_slot and lesson_date = p_date;
-  if l.slot_id is null or l.status <> 'scheduled' or l.lesson_date + l.start_time <= now() at time zone 'Asia/Seoul' then raise exception '되돌릴 수 없는 수업입니다.'; end if;
-  if l.capacity is not null and public.lesson_people(t.studio_id, p_slot, p_date) >= l.capacity then raise exception '그사이 자리가 다 찼습니다.'; end if;
-  delete from studio_attendance where studio_id = t.studio_id and slot_id = p_slot and lesson_date = p_date and student_id = t.id and status = 'absent' and not added returning * into a;
-  if a.student_id is null then raise exception '결석으로 표시된 수업이 아닙니다.'; end if;
-  if a.makeup_pass_id is not null then
-    select count(*) into v_used from studio_attendance where student_id = t.id and makeup_pass_id = a.makeup_pass_id and added;
-    if v_used > (select count(*) from studio_attendance where student_id = t.id and makeup_pass_id = a.makeup_pass_id and not added and status = 'absent')
-      then raise exception '이 결석으로 생긴 보강을 이미 신청했습니다. 보강을 먼저 취소해 주세요.'; end if;
-  end if;
+  delete from studio_attendance where studio_id = t.studio_id and slot_id = p_slot and lesson_date = p_date and student_id = t.id and added and makeup_pass_id is not null and status is null;
+  if not found then raise exception '취소할 수 있는 보강이 아닙니다.'; end if;
 end $$;
 
 do $$ declare f text; begin
@@ -165,7 +140,7 @@ do $$ declare f text; begin
     execute 'revoke all on function public.' || f || ' from public, anon, authenticated';
   end loop;
   foreach f in array array['web_invite_student(uuid, uuid)', 'web_unlink_student(uuid, uuid)', 'app_join_studio(text)', 'app_my_classes()', 'app_makeup_lessons(uuid)', 'app_book_makeup(uuid, text, date)',
-    'app_cancel_lesson(uuid, text, date)', 'app_undo_absence(uuid, text, date)'] loop
+    'app_cancel_makeup(uuid, text, date)'] loop
     execute 'revoke all on function public.' || f || ' from public, anon';
     execute 'grant execute on function public.' || f || ' to authenticated';
   end loop;

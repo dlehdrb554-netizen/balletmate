@@ -8,7 +8,7 @@ import {supabase} from "../lib/supabase";
 import {themeStyles} from "../lib/theme";
 import {palette,radius,size} from "../lib/tokens";
 
-// 내 학원: 학원이 준 코드로 연결하고, 매주 듣는 수업의 결석을 알리고, 생긴 보강으로 다른 수업을 신청한다.
+// 내 학원: 학원이 준 코드로 연결하고, 학원이 결석으로 표시해 생긴 보강으로 다른 수업을 신청한다. 출석과 결석은 수강생이 바꿀 수 없다.
 type Pass={id:string;name:string;from:string;to:string|null;makeup:number;left:number;total:number|null;remain:number|null};
 type Lesson={slot:string;date:string;title:string;teacher:string|null;room:string|null;start:string;end:string;off:boolean;makeup:boolean;added:boolean;absent:boolean;open:boolean};
 type Student={id:string;name:string;studio:string;cut:number;passes:Pass[];lessons:Lesson[]};
@@ -61,11 +61,8 @@ export default function MyStudioScreen(){
   setOpen((data||[]) as Open[]);
  };
  const args=(x:Student,l:{slot:string;date:string})=>({p_student:x.id,p_slot:l.slot,p_date:l.date});
- const passOn=(x:Student,date:string)=>x.passes.find(k=>k.makeup>0&&k.from<=date&&(!k.to||k.to>=date));
- const absent=(x:Student,l:Lesson)=>Alert.alert("결석할까요?",`${dayText(l.date)} ${l.start} ${l.title}${passOn(x,l.date)?"\n보강 가능 횟수 안에서 보강이 생겨요.":""}`,[
-  {text:"닫기",style:"cancel"},{text:"결석하기",onPress:()=>void call("app_cancel_lesson",args(x,l))}]);
  const cancelMakeup=(x:Student,l:Lesson)=>Alert.alert("보강 신청을 취소할까요?",`${dayText(l.date)} ${l.start} ${l.title}\n보강 횟수는 돌아와요.`,[
-  {text:"닫기",style:"cancel"},{text:"취소하기",onPress:()=>void call("app_cancel_lesson",args(x,l))}]);
+  {text:"닫기",style:"cancel"},{text:"취소하기",onPress:()=>void call("app_cancel_makeup",args(x,l))}]);
  const book=(x:Student,l:Open)=>Alert.alert("보강으로 신청할까요?",`${dayText(l.date)} ${l.start} ${l.title}\n보강 1회를 사용해요.`,[
   {text:"닫기",style:"cancel"},{text:"신청하기",onPress:async()=>{if(await call("app_book_makeup",args(x,l)))setBookFor(null);else void openBooking(x);}}]);
 
@@ -76,7 +73,7 @@ export default function MyStudioScreen(){
 
  const codeForm=<View style={s.form}>
   <Text style={s.title}>학원에서 받은 코드를 넣어 주세요</Text>
-  <Text style={s.desc}>연결하면 내 수업과 수강권을 보고, 결석과 보강 신청을 직접 할 수 있어요.</Text>
+  <Text style={s.desc}>연결하면 내 수업과 수강권을 보고, 결석한 수업의 보강을 신청할 수 있어요.</Text>
   <TextInput style={s.input} value={code} onChangeText={v=>setCode(v.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6))} placeholder="코드 6자리" placeholderTextColor={palette.sub} autoCapitalize="characters" autoCorrect={false} maxLength={6} accessibilityLabel="연결 코드" onSubmitEditing={()=>void connect()}/>
   <Pressable onPress={()=>void connect()} disabled={busy||code.length!==6} accessibilityRole="button" style={[s.primary,(busy||code.length!==6)&&{opacity:0.4}]}><Text style={s.primaryText}>연결하기</Text></Pressable>
  </View>;
@@ -87,9 +84,7 @@ export default function MyStudioScreen(){
    <View style={s.nameRow}><Text style={[s.lessonTitle,(l.absent||l.off)&&{color:palette.sub}]} numberOfLines={1}>{l.title}</Text>{l.off?chip("휴강"):l.absent?chip("결석"):l.makeup?chip("보강",true):null}</View>
    <Text style={s.desc} numberOfLines={1}>{join(l.teacher,l.room,`${l.start}~${l.end}`)}</Text>
   </View>
-  {l.off?null:l.absent?button("되돌리기",()=>void call("app_undo_absence",args(x,l)),`${l.title} 결석 되돌리기`)
-   :!l.open||l.added&&!l.makeup?null
-   :l.makeup?button("취소하기",()=>cancelMakeup(x,l),`${l.title} 보강 취소하기`):button("결석하기",()=>absent(x,l),`${l.title} 결석하기`)}
+  {!l.off&&!l.absent&&l.makeup&&l.open&&button("취소하기",()=>cancelMakeup(x,l),`${l.title} 보강 취소하기`)}
  </View>;
 
  const student=(x:Student)=>{const left=x.passes.reduce((n,k)=>n+k.left,0);return <View key={x.id} style={s.block}>

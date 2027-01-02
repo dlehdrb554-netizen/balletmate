@@ -1,4 +1,4 @@
-// 수강생 앱: 코드로 연결, 결석 알리기, 보강 신청
+// 수강생 앱: 코드로 연결, 학원이 표시한 결석으로 생긴 보강 신청
 import { beforeAll, expect, test } from 'vitest';
 import { ID, makeDb, rpc } from './db.js';
 
@@ -23,26 +23,29 @@ test('코드로 한 번만 연결된다. 연결 전에는 아무것도 보이지
   const m = await mine(); expect(m).toMatchObject({ name: '수강생1', passes: [{ makeup: 1, left: 0 }] }); expect(m.lessons.map((x) => x.date)).toEqual([A, day(9)]); expect(JSON.stringify(m)).not.toContain('비밀');
   await expect(app('book_makeup', at('b', B), OTHER)).rejects.toThrow('연결된 학원'); expect(await app('makeup_lessons', { p_student: u(1) }, OTHER)).toEqual([]);
 });
-test('결석을 알리면 보강이 생기고, 직접 신청하고 취소한다', async () => {
+const mark = (slot, date, v, st = u(1)) => save([{ k: 'attendance', id: `${date}|${slot}|${st}`, v }]), absent = { status: 'absent', added: false, pass: null, makeup: u(11) };
+test('학원이 결석을 누르면 보강이 생기고, 수강생이 직접 신청하고 취소한다', async () => {
   expect(await app('makeup_lessons', { p_student: u(1) })).toEqual([]); await expect(app('book_makeup', at('b', B))).rejects.toThrow('보강이 없습니다');
-  await app('cancel_lesson', at('a', A)); expect((await mine()).passes[0].left).toBe(1); await expect(app('cancel_lesson', at('a', A))).rejects.toThrow('이미');
+  await expect(app('cancel_makeup', at('a', A))).rejects.toThrow('보강이 아닙니다'); // 매주 듣는 수업은 수강생이 결석으로 바꿀 수 없다
+  await mark('a', A, absent); expect((await mine()).passes[0].left).toBe(1); await expect(app('cancel_makeup', at('a', A))).rejects.toThrow('보강이 아닙니다');
   // 쉬는 수업, 수강권 기간 뒤의 수업, 지난 수업, 내가 듣는 수업은 나오지 않는다
   expect((await app('makeup_lessons', { p_student: u(1) })).map((x) => [x.slot, x.seats])).toEqual([['b', 1], ['c', 2]]);
   for (const [s, d] of [['off', B], ['late', day(25)], ['b', day(-1)], ['a', day(9)]]) await expect(app('book_makeup', at(s, d))).rejects.toThrow();
-  await app('book_makeup', at('b', B)); let m = await mine(); expect(m.passes[0].left).toBe(0); expect(m.lessons.find((x) => x.slot === 'b')).toMatchObject({ makeup: true, open: true });
-  await expect(app('book_makeup', at('c', B))).rejects.toThrow('보강이 없습니다'); await expect(app('undo_absence', at('a', A))).rejects.toThrow('먼저 취소');
+  await app('book_makeup', at('b', B)); const m = await mine(); expect(m.passes[0].left).toBe(0); expect(m.lessons.find((x) => x.slot === 'b')).toMatchObject({ makeup: true, open: true });
+  await expect(app('book_makeup', at('c', B))).rejects.toThrow('보강이 없습니다');
   // 원장 화면에도 보강으로 보인다
   expect((await rpc(db, ID.own, 'web_load', { p_studio: S })).attendance.find((x) => x[0] === 'b')).toEqual(['b', B, u(1), null, true, null, u(11)]);
   // 한도는 1회. 한 번 더 결석해도 늘지 않는다
-  await app('cancel_lesson', at('a', day(9))); expect((await mine()).passes[0].left).toBe(0); await app('undo_absence', at('a', day(9)));
-  await app('cancel_lesson', at('b', B)); expect((await mine()).passes[0].left).toBe(1); await app('undo_absence', at('a', A)); m = await mine(); expect(m.passes[0].left).toBe(0); expect(m.lessons).toHaveLength(2);
+  await mark('a', day(9), absent); expect((await mine()).passes[0].left).toBe(0); await mark('a', day(9), null);
+  await app('cancel_makeup', at('b', B)); expect((await mine()).passes[0].left).toBe(1);
+  // 학원이 결석을 취소하면 보강도 사라진다
+  await mark('a', A, null); expect((await mine()).passes[0].left).toBe(0); expect(await app('makeup_lessons', { p_student: u(1) })).toEqual([]);
 });
-test('자리가 차면 신청도, 결석 되돌리기도 막는다', async () => {
-  await db.query("update studio_lessons set capacity = 1 where slot_id in ('a', 'b')"); await app('cancel_lesson', at('a', A)); await expect(app('book_makeup', at('b', B))).rejects.toThrow('자리가');
-  await save([{ k: 'attendance', id: `${A}|a|${u(3)}`, v: { status: null, added: true, pass: null, makeup: null } }]); await expect(app('undo_absence', at('a', A))).rejects.toThrow('자리가');
+test('자리가 차면 신청을 막는다', async () => {
+  await db.query("update studio_lessons set capacity = 1 where slot_id = 'b'"); await mark('a', A, absent); await expect(app('book_makeup', at('b', B))).rejects.toThrow('자리가');
 });
-test('학원이 정한 취소 마감이 지나면 결석을 알릴 수 없다', async () => {
-  await save([{ k: 'info', id: '', v: { name: '온화발레', aud: 'adult', cut: 10080, links: [], rooms: [] } }]); expect((await mine()).lessons.map((x) => x.open)).toEqual([false, true]);
-  const m = new Date(Date.now() + 9 * 36e5 + 864e5).toISOString().slice(0, 10); await put('a', m); await expect(app('cancel_lesson', at('a', m))).rejects.toThrow('시간이 지났습니다');
+test('학원이 정한 취소 마감이 지나면 보강 신청을 취소할 수 없다', async () => {
+  await app('book_makeup', at('c', B)); await save([{ k: 'info', id: '', v: { name: '온화발레', aud: 'adult', cut: 10080, links: [], rooms: [] } }]);
+  expect((await mine()).lessons.find((x) => x.slot === 'c').open).toBe(false); await expect(app('cancel_makeup', at('c', B))).rejects.toThrow('시간이 지났습니다');
 });
 test('연결을 해제하면 바로 보이지 않는다', async () => { await rpc(db, ID.own, 'web_unlink_student', { p_studio: S, p_student: u(1) }); expect(await app('my_classes')).toEqual([]); });

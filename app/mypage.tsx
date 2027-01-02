@@ -210,7 +210,7 @@ export default function MyPage(){
    <View style={s.stats}>{(["posts","comments","reviews"] as const).map((v,i)=><Pressable key={v} onPress={()=>{setActivity(v);setMenu("activity");}} accessibilityRole="button" style={[s.stat,i<2&&s.statDivider]}><Text style={s.statNum}>{counts[v]===null?"-":String(counts[v])}</Text><Text style={s.statLabel}>{["작성 글","댓글","리뷰"][i]}</Text></Pressable>)}</View>
   </View>
   {band}
-  {myStudio&&<>{group("학원",row("내 학원",()=>router.push("/my-studio"),{desc:"내 수업을 보고 결석과 보강을 신청해요"}))}{band}</>}
+  {myStudio&&<>{group("학원",row("내 학원",()=>router.push("/my-studio"),{desc:"내 수업을 보고 보강을 신청해요"}))}{band}</>}
   {group("내 활동",row("북마크한 글",()=>setMenu("bookmarks")))}
   {/* 일반 회원에게는 학원 관리자 메뉴를 아예 보이지 않는다. 승인 원장·운영자·신청 중인 계정만 보인다. */}
   {(studioManager===true||ownerApplying)&&<>
