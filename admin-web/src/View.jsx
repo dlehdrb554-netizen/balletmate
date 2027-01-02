@@ -48,7 +48,7 @@ function Find({ l, v, set }) { // 돋보기가 있는 검색 칸
 function Add({ v }) { // 출석 화면에서 그날 수업에만 수강생 넣기
   return (
     <>
-      <label className="f">수업<select value={v.adKey} onChange={v.adSet}><option value="">수업 선택하기</option>{v.adOpts.map((o) => <option key={o.v} value={o.v} disabled={o.no}>{o.t}</option>)}</select></label>
+      <label className="f">{v.adL}<select value={v.adKey} onChange={v.adSet}><option value="">{v.adP}</option>{v.adOpts.map((o) => <option key={o.v} value={o.v} disabled={o.no}>{o.t}</option>)}</select></label>
       {v.adCur && <Find l="이름으로 검색하기" v={v.adQ} set={v.adSetQ} />}
       {v.adCur && (v.adNone ? <p style={{ padding: '20px 0', textAlign: 'center', color: '#66636E' }}>추가할 수강생이 없습니다.</p> : <div className="rl">{v.adFind.map((x, i) => <button key={i} onClick={x.go}><strong>{x.t}</strong><span style={gray}>{x.h}</span><span style={{ marginLeft: 'auto', color: '#6530C4', fontWeight: '700' }}>추가하기</span></button>)}</div>)}
     </>
@@ -438,7 +438,7 @@ export default function View({ v }) {
                           등록하기
                         </button>
                     )}
-                    {v.vAtt && v.adOn && <button className="b p" onClick={v.adOpen}>수강생 추가하기</button>}
+                    {v.vAtt && v.adOn && <button className="b p" onClick={v.adOpen}>수강생 관리하기</button>}
                     {v.vPrice && (
                       <button className="b p" onClick={v.addP}>
                           등록하기
