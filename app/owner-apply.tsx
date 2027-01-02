@@ -1,7 +1,8 @@
 import React, { useCallback, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as FileSystem from "expo-file-system/legacy";
@@ -14,6 +15,7 @@ import { clearOwnerIntent, setOwnerIntent } from "../lib/owner-intent";
 import { getUserErrorMessage } from "../lib/error-utils";
 import { palette } from "../lib/tokens";
 
+const OAUTH_REDIRECT_URL = "balletmate://auth/callback";
 const BUCKET = "studio-business-documents";
 type Application = { id: string; studio_id: string; status: string; review_note: string | null; created_at: string; document_path: string | null };
 type Studio = { id: string; name: string; district?: string | null; address?: string | null };
@@ -34,7 +36,7 @@ const validDate = (value: string) => {
 
 export default function OwnerApply() {
   const router = useRouter();
-  const [phase, setPhase] = useState<"loading" | "signedOut" | "ready" | "error">("loading");
+  const [phase, setPhase] = useState<"loading" | "signedOut" | "needsKakao" | "ready" | "error">("loading");
   const [userId, setUserId] = useState("");
   const [application, setApplication] = useState<Application | null>(null);
   const [studio, setStudio] = useState<Studio | null>(null);
@@ -69,6 +71,9 @@ export default function OwnerApply() {
       if (apps.error) throw apps.error;
       if (owned.data?.length) { router.replace("/studio-manager"); return; }
       const latest = (apps.data?.[0] as Application | undefined) || null;
+      // 이미 접수한 신청은 상태를 계속 볼 수 있고, 새 신청만 카카오 계정을 요구한다.
+      const providers = (session.user.app_metadata?.providers || []) as string[];
+      if (!latest && !providers.includes("kakao")) { setPhase("needsKakao"); return; }
       setUserId(uid);
       setApplication(latest && latest.status !== "approved" ? latest : null);
       if (latest && latest.status !== "approved") {
@@ -85,9 +90,23 @@ export default function OwnerApply() {
 
   useFocusEffect(useCallback(() => { void load(); return () => { requestId.current++; }; }, [load]));
 
+  // 원장 신청은 카카오 로그인만 허용한다. 계정 화면을 거치지 않고 여기서 바로 카카오를 연다.
   const login = async () => {
-    await setOwnerIntent();
-    router.push({ pathname: "/account", params: { returnTo: "owner-apply" } });
+    if (!supabase || busy) return;
+    setBusy(true);
+    try {
+      await setOwnerIntent();
+      await AsyncStorage.setItem("balletmate.auth.returnTo", "owner-apply");
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "kakao",
+        options: { redirectTo: OAUTH_REDIRECT_URL, skipBrowserRedirect: true },
+      });
+      if (error) throw error;
+      if (!data.url) throw new Error("로그인 주소를 만들지 못했습니다.");
+      await Linking.openURL(data.url);
+    } catch (error) {
+      Alert.alert("카카오 로그인 실패", getUserErrorMessage(error as any, "잠시 후 다시 시도해 주세요."));
+    } finally { setBusy(false); }
   };
 
   const search = async () => {
@@ -174,11 +193,13 @@ export default function OwnerApply() {
       <Pressable style={s.primary} onPress={() => { setPhase("loading"); void load(); }}><Text style={s.primaryText}>다시 시도</Text></Pressable>
     </View>
   );
-  else if (phase === "signedOut") content = (
+  else if (phase === "signedOut" || phase === "needsKakao") content = (
     <View style={s.card}>
       <Text style={s.cardTitle}>학원 관리자 인증</Text>
-      <Text style={s.body}>로그인하거나 가입한 뒤 사업자 정보와 사업자등록증 사진으로 신청해요.</Text>
-      <Pressable style={s.primary} onPress={login} accessibilityRole="button"><Text style={s.primaryText}>로그인 · 회원가입</Text></Pressable>
+      <Text style={s.body}>{phase === "needsKakao"
+        ? "지금 계정은 카카오 로그인이 아니에요. 원장 신청은 카카오 계정으로 로그인해야 할 수 있어요."
+        : "원장 신청은 카카오 로그인으로만 할 수 있어요. 로그인한 뒤 사업자 정보와 사업자등록증 사진으로 신청해요."}</Text>
+      <Pressable style={[s.primary, { backgroundColor: "#FEE500" }, busy && { opacity: 0.6 }]} onPress={login} disabled={busy} accessibilityRole="button"><Text style={[s.primaryText, { color: "rgba(0,0,0,0.85)" }]}>카카오로 시작하기</Text></Pressable>
     </View>
   );
   else if (!showForm && application) content = (
