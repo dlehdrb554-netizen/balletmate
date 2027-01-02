@@ -1,57 +1,51 @@
 import { Component } from 'react';
 import View from './View.jsx';
-import { BASE, BYS, CHIP, DAY, DOT, EKIND, EYE, HUE, ICO, KEEP, MAX, MIN, MODES, NAV, NOLV, NOT, NOW, PKIND, PX, QRS, SKIND, SPAN, T0, TINT, TODAY, badD, cutOf, dayOf, firstWeek, freeK, hm, inM, iso, mi, mk, mm, mn, n0, passAt, plus, qrPath, sig, sortOf, spot, stamp, stuAt, telOf, terms, today, until, who, won, ym } from './util.js';
+import { BASE, BYS, CHIP, DAY, DOT, EKIND, EYE, HUE, ICO, MAX, MIN, MODES, NAV, NOLV, NOT, NOW, PKIND, PX, SKIND, SPAN, T0, TINT, TODAY, badD, cutOf, dayOf, firstWeek, freeK, hm, inM, iso, mi, mm, mn, n0, passAt, plus, sig, sortOf, spot, stamp, stuAt, telOf, terms, today, until, who, won, ym } from './util.js';
+import { at as atOf, diff, freeze, fromData, toDocs, track, uid } from './sync.js';
 
 export default class Admin extends Component {
   constructor(p) {
     super(p);
     this.state = {
-      view: 'time', step: 0, week: spot(NOW).week, role: 'own', unm: '', jErr: '', code: '', req: true, reqTo: '', hT: {}, hC: {}, hL: {}, hI: {}, hP: {}, hE: {}, hS: {}, sq: '', ask: true, askTo: '', aq: null, ac1: '', roll: { a1: ['u1'], a2: ['u1', 'u3'], f1: ['u3'], g1: ['u4'] }, marks: {}, lvs: BASE.map((t) => ({ id: t, t, b: t })), rmv: null, rooms: ['A홀', 'B홀'].map((t) => ({ id: t, t })), side: typeof window === 'undefined' || !(window.innerWidth < 900), day: spot(NOW).day, q: '', wait: false, modal: null, f: {}, err: '', drag: null, toast: '', hist: [], changes: [], m: NOW, mode: 'month', pub: true, pubAt: stamp(new Date(Math.floor((NOW - 1) / 12), (NOW - 1) % 12, 28, 14, 30)), off: {}, store: {}, pImg: '', pics: [], pd: null, tm: null,
-      info: { name: '온화발레 (예시)', addr: '서울 마포구 예시로 12, 3층', tel: '02-000-0000', aud: '전체', intro: '', links: [{ id: 'l1', k: '홈페이지', u: '' }, { id: 'l2', k: '인스타그램', u: '' }] },
-      teachers: [
-        { n: '김서연', bio: '발레단 활동 8년\n성인 취미 발레 지도 6년', ok: true, acc: 2, k: 7 },
-        { n: '박지우', bio: '무용학과 졸업\n키즈 발레 지도 4년', ok: true, k: 0 },
-        { n: '이하린', bio: '바 워크아웃 지도 3년', ok: false, k: 5 }],
-      cls: [
-        mk('a1', '성인 기초 발레', '김서연', 0, '10:30', '11:50', 12, '초급', 'A홀'), mk('a2', '성인 기초 발레', '김서연', 2, '10:30', '11:50', 12, '초급', 'A홀'),
-        mk('b1', '키즈 발레', '박지우', 0, '16:00', '17:00', 10, '입문', 'B홀'), mk('b2', '키즈 발레', '박지우', 2, '16:00', '17:00', 10, '입문', 'B홀'), mk('b3', '키즈 발레', '박지우', 4, '16:00', '17:00', 10, '입문', 'B홀'),
-        mk('c1', '퇴근 후 입문', '김서연', 1, '19:30', '20:50', 14, '입문', 'A홀'), mk('c2', '퇴근 후 입문', '김서연', 3, '19:30', '20:50', 14, '입문', 'A홀'),
-        mk('d1', '바 스트레칭', '이하린', 1, '12:00', '12:50', 12, '입문', 'B홀'), mk('d2', '바 스트레칭', '이하린', 3, '12:00', '12:50', 12, '입문', 'B홀'),
-        mk('e1', '초급 센터', '김서연', 0, '19:30', '21:00', 12, '초급', 'A홀'), mk('e2', '저녁 바 워크', '이하린', 0, '20:00', '20:50', 10, '초급', 'B홀'),
-        mk('f1', '중급 포인트', '김서연', 5, '11:00', '12:30', 8, '중급', 'A홀'), mk('g1', '토요 입문', '박지우', 5, '13:30', '14:50', 14, '입문', 'A홀')],
-      prices: [
-        { n: '1회 쿠폰', kind: '1회 쿠폰', price: '30000', cnt: '1', days: '30', du: '일', cls: [], bio: '', ok: true },
-        { n: '주 1회 정기 수강', kind: '월 정기 수강', price: '110000', cnt: '1', days: '1', du: '개월', cls: [], bio: '', ok: true },
-        { n: '주 2회 정기 수강', kind: '월 정기 수강', price: '180000', cnt: '2', days: '1', du: '개월', cls: [], bio: '', ok: true },
-        { n: '1개월 자유 수강', kind: '횟수·기간권', price: '280000', cnt: '', free: true, days: '1', du: '개월', cls: [], bio: '', ok: true },
-        { n: '10회 수강권', kind: '횟수·기간권', price: '250000', cnt: '10', days: '3', du: '개월', cls: [], bio: '', dk: '비율로 할인', dv: '10', de: '', dn: '신규 등록 할인', ok: true },
-        { n: '키즈 정기 수강', kind: '월 정기 수강', price: '150000', cnt: '2', days: '1', du: '개월', cls: ['키즈 발레'], bio: '', ok: false }],
-      studs: [
-        { id: 'u1', app: 2, n: '김하늘 (예시)', tel: '010-0000-1201', memo: '', ps: [{ id: 'k1', pn: '주 2회 정기 수강', rule: '주 2회', s: plus(today, -12), e: until(plus(today, -12), 1, '개월'), price: '180000', by: '카드', dt: plus(today, -12) }] },
-        { id: 'u2', app: 2, n: '이도윤 (예시)', tel: '010-0000-3480', memo: '', ps: [{ id: 'k2', pn: '10회 수강권', rule: '', counted: true, cnt: '10', left: '4', s: plus(today, -40), e: until(plus(today, -40), 3, '개월'), price: '225000', by: '카드', dt: plus(today, -40) }] },
-        { id: 'u3', app: 1, n: '박서아 (예시)', tel: '010-0000-7755', memo: '오전 수업 선호', ps: [{ id: 'k3', pn: '1개월 자유 수강', rule: '횟수 무제한', s: plus(today, -26), e: plus(today, 4), price: '280000', by: '계좌이체', dt: plus(today, -26) }] },
-        { id: 'u4', n: '정유나 (예시)', tel: '010-0000-9024', memo: '', ps: [{ id: 'k4', pn: '주 1회 정기 수강', rule: '주 1회', s: today, e: until(today, 1, '개월'), price: '110000', by: '미결제', dt: '' }] },
-        { id: 'u5', n: '최민서 (예시)', tel: '010-0000-5512', memo: '', ps: [] }],
-      posts: [
-        { n: '수업 전 준비 안내', kind: '안내', bio: '수업 10분 전까지 도착해 몸을 풀어 주세요.', pin: true, ok: true, at: (TODAY.getFullYear() - 1) + '.12.20 10:30' },
-        { n: '첫 수업 무료 체험', kind: '이벤트', s: iso(NOW, 4), e: iso(NOW, 28), bio: '발레가 처음이신 분은 퇴근 후 입문 수업을 한 번 무료로 들을 수 있습니다. 10명까지 받습니다.', ok: true, at: (TODAY.getFullYear() - 1) + '.12.28 14:30' },
-        { n: '토요 입문 체험', kind: '이벤트', s: iso(NOW, 9), e: iso(NOW, 28), bio: '토요 입문 수업을 10,000원에 한 번 들어 보세요. 6명까지 받습니다.', ok: true, at: (TODAY.getFullYear() - 1) + '.12.28 14:30' }]
+      view: p.view || 'time', step: p.step || 0, week: spot(NOW).week, role: p.role || 'own', unm: p.unm || '', jErr: '', code: '', hT: {}, hC: {}, hL: {}, hI: {}, hP: {}, hE: {}, hS: {}, sq: '', aq: null, ac1: '', lvs: BASE.map((t) => ({ id: t, t, b: t })), rmv: null,
+      side: typeof window === 'undefined' || !(window.innerWidth < 900), day: spot(NOW).day, q: '', hits: [], modal: null, f: {}, err: '', drag: null, toast: '', mode: 'month', pd: null, tm: null, st: false, own: p.studios || [], cur: p.studio || '', as: '', ...this.blankS()
     };
-    const old = (drop, back) => ({ cls: this.state.cls.filter((c) => !drop.includes(c.id[0])).map((c) => ({ ...c })), hist: [], changes: [], pub: true, pubAt: stamp(new Date(Math.floor((NOW - back) / 12), (NOW - back) % 12, 28, 14, 30)), off: {} });
-    this.state.store = { [NOW - 1]: old(['d'], 2), [NOW - 2]: old(['d', 'e', 'g'], 3) };
-    this.state.own = [{ id: 's1', n: this.state.info.name }, { id: 's2', n: '온화발레 2호점 (예시)' }]; this.state.cur = 's1'; this.state.st = false; this.state.qr = null;
-    const z = this.state, mine = (c) => ['b', 'd'].includes(c.id[0]);
-    this.bag = { s2: { s: { ...this.blankS(), info: { ...z.info, name: '온화발레 2호점 (예시)', addr: '서울 서대문구 예시로 5, 2층', links: [] }, teachers: z.teachers.filter((x) => x.n !== '김서연'), cls: z.cls.filter(mine).map((c) => ({ ...c })), prices: z.prices.filter((x) => x.kind === '1회 쿠폰'), pub: true, pubAt: z.pubAt } } };
-    for (const m of [NOW - 1, NOW]) for (const c of (m === NOW ? this.state.cls : this.state.store[m].cls)) for (let w = 0; w < mi(m).weeks; w++) { // 예시 출석 기록
-      const o = this.at(c, w); if (!o || !inM(m, w, o.d)) continue; const day = iso(m, dayOf(m, w, o.d).getDate()); if (day >= today) continue;
-      (this.state.roll[c.id] || []).forEach((u, i) => { const k = this.state.studs.find((x) => x.id === u).ps[0]; if (day >= k.s) (this.state.marks[day + '|' + c.id] = this.state.marks[day + '|' + c.id] || {})[u] = { v: (w + i) % 4 === 1 ? 'x' : 'o', k: k.id }; });
-    }
+    this.live = {}; this.gone = []; this.revs = {}; this.saved = {};
+    if (p.data) this.take(p.data, true);
     this.grid = null; this.root = null; this.rootRef = (el) => { this.root = el; }; this.gridRef = (el) => { this.grid = el; };
   }
-  componentDidUpdate(p, o) { if (o && o.modal !== this.state.modal && this.root && this.root.querySelector) { const b = this.root.querySelector('[data-pb]'); if (b) b.scrollTop = 0; } if (o && (o.view !== this.state.view || o.step !== this.state.step) && this.root) this.root.scrollIntoView({ block: 'start' }); }
-  componentDidMount() { this.ck = setInterval(() => { const t = new Date(), k = t.getHours() * 60 + t.getMinutes(); if (k !== this.state.ck) this.setState({ ck: k }); }, 5000); } // 현재 시각 선을 1분마다 옮긴다
-  componentWillUnmount() { clearInterval(this.ck); clearTimeout(this.tt); if (this.off) this.off(); }
-  say(t) { clearTimeout(this.tt); this.setState({ toast: t }); this.tt = setTimeout(() => this.setState({ toast: '' }), 3000); }
+  // ---- 저장 ----
+  take(data, first) { // 불러온 내용으로 바꾸고, 여기까지를 저장된 것으로 본다
+    const z = fromData(data, this.state.m, this.props.be.media); this.live = z.live; this.gone = z.gone; this.revs = z.revs;
+    [this.i0, this.l0, this.r0, this.p0] = [z.state.info, z.state.info.links, z.state.rooms, z.state.pics];
+    const o = { ...z.state, reqTo: '', ...(z.state.as && first ? { hT: Object.fromEntries([...z.state.teachers.map((x) => x.n).filter((n) => n !== z.state.as), NOT].map((n) => [n, true])) } : {}) }, now = { ...this.state, ...o };
+    this.saved = freeze(this.docs(now)); this.dirty = false; if (first) this.state = now; else this.setState({ ...o, modal: null, f: {}, err: '', drag: null, down: false });
+  }
+  docs(s) { const i = this.i0 || s.info; track(s, this.live); return toDocs({ s, info: i, links: this.l0 || i.links, rooms: this.r0 || s.rooms, pics: this.p0 || s.pics, live: this.live, gone: this.gone, base: this.props.be.media }); }
+  async reload(note) { try { this.take(await this.props.be.rpc('web_load', { p_studio: this.state.cur })); if (note) this.toast(note, 6000); } catch (e) { if (e.code === '42501') return this.props.onLost(); this.setState({ down: true }); } }
+  async flush() { // 바뀐 것만 모아 한 번에 저장한다. 저장 중에 또 바뀌면 끝난 뒤 이어서 저장한다
+    if (!this.props.data) return true; if (this.busy) { await this.busy; return this.flush(); }
+    clearTimeout(this.ft); const now = this.docs(this.state), ops = diff(this.saved, now, this.revs); this.dirty = ops.length > 0; if (!ops.length) return true;
+    const keep = freeze(now); let ok = false; this.busy = (async () => {
+      try { Object.assign(this.revs, await this.props.be.rpc('web_save', { p_studio: this.state.cur, p_ops: ops })); this.saved = keep; this.dirty = false; ok = true; if (this.state.down) this.setState({ down: false }); } catch (e) {
+        if (!e.code) { this.setState({ down: true }); this.ft = setTimeout(() => this.flush(), 8000); return; } // 연결이 끊긴 것. 내용은 그대로 두고 다시 시도한다
+        await this.reload(e.code === 'PT409' ? '다른 곳에서 먼저 바뀌어 새 내용을 불러왔습니다. 방금 고친 것은 저장되지 않았으니 다시 입력해 주세요.' : '저장하지 못했습니다. ' + (['P0001', '42501'].includes(e.code) ? e.message : '입력한 내용을 확인해 주세요.'));
+      }
+    })(); await this.busy; this.busy = null; return ok;
+  }
+  ids() { // 새로 만든 강사, 수강권, 공지에 번호를 붙인다
+    const s = this.state, o = {}; ['teachers', 'prices', 'posts'].forEach((k) => { if (s[k].some((x) => !x.id)) o[k] = s[k].map((x) => x.id ? x : { ...x, id: uid() }); }); if (Object.keys(o).length) this.setState(o);
+  }
+  call(name, args) { return this.props.be.rpc(name, args).catch((e) => { this.toast(e.code ? e.message : '인터넷 연결을 확인하고 다시 시도해 주세요.', 5000); return undefined; }); }
+  componentDidUpdate(p, o) { if (this.props.data) { this.ids(); if (o && ['teachers', 'prices', 'posts', 'studs', 'marks', 'roll', 'cls', 'store', 'off', 'changes', 'pub'].some((k) => o[k] !== this.state[k])) { track(this.state, this.live); this.dirty = true; clearTimeout(this.ft); this.ft = setTimeout(() => this.flush(), 500); } }
+     if (o && o.modal !== this.state.modal && this.root && this.root.querySelector) { const b = this.root.querySelector('[data-pb]'); if (b) b.scrollTop = 0; } if (o && (o.view !== this.state.view || o.step !== this.state.step) && this.root) this.root.scrollIntoView({ block: 'start' }); }
+  componentDidMount() {
+    this.leave = (e) => { if (this.dirty || this.busy) e.preventDefault(); }; window.addEventListener('beforeunload', this.leave); this.seen = Date.now();
+    this.look = () => { if (document.visibilityState !== 'visible' || !this.props.data || this.dirty || this.busy || this.state.modal || Date.now() - this.seen < 60000) return; if (new Date().toDateString() !== TODAY.toDateString()) return location.reload(); const r = this.renderVals(); if (!r.reqSame || !r.optSame || !r.rmSame) return; this.seen = Date.now(); this.reload(); }; document.addEventListener('visibilitychange', this.look); // 다시 돌아오면 다른 사람이 고친 것을 불러온다
+    this.ck = setInterval(() => { const t = new Date(), k = t.getHours() * 60 + t.getMinutes(); if (k !== this.state.ck) this.setState({ ck: k }); }, 5000); } // 현재 시각 선을 1분마다 옮긴다
+  componentWillUnmount() { window.removeEventListener('beforeunload', this.leave); document.removeEventListener('visibilitychange', this.look); clearTimeout(this.ft); clearTimeout(this.sy); clearInterval(this.ck); clearTimeout(this.tt); if (this.off) this.off(); }
+  toast(t, ms) { clearTimeout(this.tt); this.setState({ toast: t }); this.tt = setTimeout(() => this.setState({ toast: '' }), ms || 3000); }
+  say(t) { clearTimeout(this.sy); this.sy = setTimeout(async () => { if (await this.flush()) this.toast(t); }, 0); } // 실제로 저장된 뒤에만 '저장되었습니다'를 보여 준다
   dt(w, d) { const x = dayOf(this.state.m, w, d); return (x.getMonth() + 1) + '/' + x.getDate(); }
   go(m) {
     const s = this.state; if (m === s.m || !(m >= MIN && m <= MAX)) return;
@@ -68,14 +62,9 @@ export default class Admin extends Component {
   }
   show(mode) { const s = this.state, o = { mode, drag: null }; if (mode === 'day') { if (s.mode !== 'week') Object.assign(o, spot(s.m)); else { let d = s.day; if (!inM(s.m, s.week, d)) d = [0, 1, 2, 3, 4, 5, 6].find((x) => inM(s.m, s.week, x)); if (d === undefined) Object.assign(o, spot(s.m)); else o.day = d; } } this.setState(o); }
   yearOf() { const s = this.state, y = Math.floor(s.m / 12); return Array.from({ length: 12 }, (_, i) => y * 12 + i).map((m) => ({ m, g: m === s.m ? s : s.store[m] })); }
-  blankS() { return { info: { name: '', addr: '', tel: '', aud: '전체', intro: '', links: [] }, teachers: [], cls: null, prices: [], studs: [], roll: {}, marks: {}, ask: false, askTo: '', posts: [], rooms: [], pics: [], pImg: '', store: {}, hist: [], changes: [], m: NOW, week: spot(NOW).week, day: spot(NOW).day, pub: false, pubAt: '', off: {}, wait: false, req: false, reqTo: '', qr: null }; }
-  toStudio(id, more) { // 학원마다 시간표·강사·공지를 따로 보관하고 바꿔 보여 준다
-    const s = this.state, b = this.bag[id] || { s: this.blankS() };
-    if (s.own.some((x) => x.id === s.cur)) this.bag[s.cur] = { s: Object.fromEntries(KEEP.map((k) => [k, s[k]])), b: [this.i0, this.l0, this.r0, this.p0] };
-    [this.i0, this.l0, this.r0, this.p0] = b.b || [null];
-    this.setState({ ...b.s, cur: id, st: false, modal: null, f: {}, err: '', tm: null, hT: {}, hC: {}, hL: {}, hI: {}, hP: {}, hE: {}, hS: {}, sq: '', aq: null, ac1: '', ...(s.view === 'att' && more && more.view !== 'att' ? { mode: s.tmode || 'month' } : {}), ...more });
-  }
-  async file(cv, name) { // 저장 위치를 고르는 창을 연다. 시안처럼 막힌 곳에서는 저장될 그림을 보여 준다
+  blankS() { return { info: { name: '', addr: '', tel: '', aud: '전체', intro: '', links: [] }, teachers: [], cls: null, prices: [], studs: [], roll: {}, marks: {}, ask: false, askTo: '', posts: [], rooms: [], pics: [], store: {}, hist: [], changes: [], m: NOW, week: spot(NOW).week, day: spot(NOW).day, pub: false, pubAt: '', off: {}, reqs: [], reqTo: '', members: [], mCode: '', mOut: '' }; }
+  async toStudio(id) { if (await this.flush()) this.props.onOpen(id); }
+  async file(cv, name) { // 저장 위치를 고르는 창을 연다. 막힌 곳에서는 저장될 그림을 보여 준다
     const shot = cv.toDataURL('image/png');
     try {
       const h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: '이미지', accept: { 'image/png': ['.png'] } }] }), w = await h.createWritable();
@@ -86,7 +75,7 @@ export default class Admin extends Component {
       this.setState({ shot, shotT: name, shotS: false });
     }
   }
-  async share(cv, name) { // 기기의 공유 창을 연다. 공유를 지원하지 않는 곳에서는 이미지를 복사하고, 시안처럼 둘 다 막힌 곳에서는 그림만 보여 준다
+  async share(cv, name) { // 기기의 공유 창을 연다. 공유를 지원하지 않는 곳에서는 이미지를 복사하고, 둘 다 막힌 곳에서는 그림만 보여 준다
     const shot = cv.toDataURL('image/png'), blob = new Promise((ok) => cv.toBlob(ok, 'image/png'));
     try {
       const d = { files: [new File([await blob], name, { type: 'image/png' })] };
@@ -95,11 +84,6 @@ export default class Admin extends Component {
     } catch (e) { if (!e || e.name !== 'AbortError') this.setState({ shot, shotT: name, shotS: true }); }
   }
   sheet(w, h) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, w, h); g.textBaseline = 'middle'; return [cv, g, (px, b) => { g.font = (b ? 700 : 400) + ' ' + px + "px 'Pretendard Variable', Pretendard, sans-serif"; }]; }
-  drawQr(q, a, b) {
-    const [cv, g, ft] = this.sheet(1000, b ? 1220 : 1140), u = 24, o = (1000 - 33 * u) / 2; g.fillStyle = '#201E26';
-    q.forEach((l, y) => [...l].forEach((c, x) => { if (c === '1') g.fillRect(o + x * u, o + y * u, u, u); }));
-    g.textAlign = 'center'; ft(52, true); g.fillText(a, 500, 1000, 900); if (b) { ft(64, true); g.fillText(b, 500, 1100, 900); } return cv;
-  }
   drawMonth(cells, title) {
     const W = 1680, cw = 228, x0 = 42, rows = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7)), hs = rows.map((r) => Math.max(120, 56 + Math.max(...r.map((c) => c.in ? c.list.length : 0)) * 40)), [cv, g, ft] = this.sheet(W, 190 + hs.reduce((a, b) => a + b, 0) + 42);
     const cut = (s, w) => { if (g.measureText(s).width <= w) return s; while (s && g.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; };
@@ -160,7 +144,7 @@ export default class Admin extends Component {
     if (cut && !this.offs().some((x) => x.key === day + c.id)) return this.setState({ err: '이미 보강을 잡은 수업입니다. 보강 수업은 시간표에서 고치거나 삭제할 수 있습니다.' });
     if (!cut && day < today || !inM(s.m, s.f.w, t.d)) return this.setState({ err: '지난 수업에는 휴강이나 강사 변경 공지를 쓸 수 없습니다.' });
     this.setState({ view: 'event', modal: 'event', err: '' });
-    this.pick({ i: -1, n: '', kind: cut ? '보강' : '휴강', quick: { key: day + c.id, id: c.id, day, title: c.title, h: who(c, t), s: hm(t.s), u: String(t.e - t.s), d: this.dt(s.f.w, t.d) + ' ' + DAY[t.d] + ' ' + hm(t.s) + '~' + hm(t.e) + ' · ' + (who(c, t) || '강사 미정') + ' · ' + this.rmT(c.room) + (c.cap ? ' · ' + c.cap + '명' : '') }, s: '', e: '', bio: '', pin: false, on: [], picks: [], q: '', act: {}, tch: '', mk: '', mH: '', mDay: '', mS: '', mU: '', dayE: '', day, talk: false, ok: true, at: stamp(new Date()) }, cut ? { mk: day + c.id, mH: who(c, t), mS: hm(t.s), mU: String(t.e - t.s) } : { picks: [day + c.id], tch: who(c, t) });
+    this.pick({ i: -1, n: '', kind: cut ? '보강' : '휴강', quick: { key: day + c.id, id: c.id, day, title: c.title, h: who(c, t), s: hm(t.s), u: String(t.e - t.s), d: this.dt(s.f.w, t.d) + ' ' + DAY[t.d] + ' ' + hm(t.s) + '~' + hm(t.e) + ' · ' + (who(c, t) || '강사 미정') + ' · ' + this.rmT(c.room) + (c.cap ? ' · ' + c.cap + '명' : '') }, s: '', e: '', bio: '', pin: false, on: [], picks: [], q: '', act: {}, tch: '', mk: '', mH: '', mDay: '', mS: '', mU: '', dayE: '', day, ok: true, at: stamp(new Date()) }, cut ? { mk: day + c.id, mH: who(c, t), mS: hm(t.s), mU: String(t.e - t.s) } : { picks: [day + c.id], tch: who(c, t) });
   }
   copyTo() {
     const s = this.state, { c, t, picks } = s.f; if (!picks.length) return this.setState({ err: '복사할 날짜를 눌러 주세요.' });
@@ -182,7 +166,13 @@ export default class Admin extends Component {
   photo(e, done) {
     const file = e.target.files && e.target.files[0]; if (!file) return;
     if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 10485760) { e.target.value = ''; return this.say('10MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.'); }
-    const rd = new FileReader(); rd.onload = () => done(String(rd.result)); rd.onerror = () => this.say('사진을 읽지 못했습니다. 다시 선택해 주세요.'); rd.readAsDataURL(file);
+e.target.value = ''; this.send(file, 'instructors').then((u) => u && done(u));
+  }
+  async send(file, dir) { // 긴 쪽을 1600px로 줄여 올리고 주소를 돌려준다
+    try {
+      const b = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(b.width, b.height)), cv = document.createElement('canvas'); cv.width = Math.round(b.width * k); cv.height = Math.round(b.height * k); const g = cv.getContext('2d'); g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(b, 0, 0, cv.width, cv.height);
+      const path = this.state.cur + '/' + dir + '/' + uid() + '.jpg'; await this.props.be.upload(path, await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.85))); return this.props.be.media + path;
+    } catch (e) { this.toast('사진을 올리지 못했습니다. 다시 시도해 주세요.'); return ''; }
   }
   putPic(id, to) { this.setState((t) => { const a = t.pics.filter((x) => x.id !== id), x = t.pics.find((y) => y.id === id); if (!x || to < 0 || to > a.length || t.pics[to] === x) return null; a.splice(to, 0, x); return { pics: a }; }); }
   dragPic(e, id) { // 끄는 동안 지나가는 자리로 바로 옮겨 보여 준다. 맨 앞이 대표 사진
@@ -201,9 +191,8 @@ export default class Admin extends Component {
     const all = [...(e.target.files || [])], ok = all.filter((f) => /^image\/(png|jpeg|webp)$/.test(f.type) && f.size <= 10485760), room = 10 - this.state.pics.length, use = ok.slice(0, room); e.target.value = '';
     if (!all.length) return;
     const why = ok.length < all.length ? '10MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.' : ok.length > room ? '사진은 최대 10장까지 올릴 수 있습니다.' : '';
-    Promise.all(use.map((f) => new Promise((done) => { const rd = new FileReader(); rd.onload = () => done({ id: 'p' + (this.pn = (this.pn || 0) + 1), src: String(rd.result) }); rd.onerror = () => done(null); rd.readAsDataURL(f); }))).then((L) => {
-      const got = L.filter(Boolean); if (got.length) this.setState((t) => ({ pics: [...t.pics, ...got].slice(0, 10) }));
-      if (why || got.length < L.length) this.say(why || '사진을 읽지 못했습니다. 다시 선택해 주세요.');
+    Promise.all(use.map((f) => this.send(f, 'gallery'))).then((L) => {
+      const got = L.filter(Boolean).map((src) => ({ id: src, src })); if (got.length) this.setState((t) => ({ pics: [...t.pics, ...got].slice(0, 10) })); if (why) this.toast(why);
     });
   }
   lessons(a, b, off) { // off: 이미 휴강인 수업도 넣는다
@@ -232,13 +221,14 @@ export default class Admin extends Component {
     const src = this.offs().find((x) => x.key === f.mk), a = mm(f.mS), u = +f.mU; if (!src || !f.mDay || !(a >= 0) || !(u > 0)) return { no: !src ? '휴강한 수업을 선택해 주세요.' : '보강 날짜, 시작 시간, 수업 시간을 모두 입력해 주세요.' };
     const [y, mo, n] = f.mDay.split('-').map(Number), m = y * 12 + mo - 1, wd = new Date(y, mo - 1, n).getDay(), g = m === this.state.m ? this.state : this.state.store[m];
     if (f.mDay < today) return { no: '오늘이나 그 뒤의 날짜를 선택해 주세요.' };
-    if (a < T0 || a + u > T0 + SPAN) return { no: '시안에서는 10시부터 22시 사이만 넣을 수 있습니다.' };
+    if (a < T0 || a + u > T0 + SPAN) return { no: '오전 7시부터 밤 12시 사이로 입력해 주세요.' };
     if (!g || !g.cls || !g.pub) return { no: ym(m) + ' 시간표를 먼저 공개해 주세요.' };
     const d = (wd + 6) % 7, w = Math.floor((mi(m).back + n - 1) / 7), t = { d, s: a, e: a + u, h: f.mH || '' }, hit = this.lessons(f.mDay, '').find((x) => x.t.s < t.e && t.s < x.t.e && (t.h && x.h === t.h || x.room && x.room === src.c.room));
     return { m, w, t, c: src.c, day: f.mDay, mk: src.key, on0: src.on, title: src.title, when: mo + '/' + n + ' ' + DAY[d] + ' ' + hm(a) + '~' + hm(a + u), warn: hit ? (t.h && hit.h === t.h ? t.h + ' 강사는' : this.rmT(src.c.room) + '에서') + ' 같은 시간에 ' + hit.title + ' 수업이 있습니다.' : '' };
   }
   addOnce(q) {
     const s = this.state, c = { ...q.c, id: 'v' + Date.now(), teacher: q.t.h, mk: q.mk, gone: false, rev: [], ov: { [q.w]: q.t } }, put = (g) => ({ ...g, cls: [...g.cls, c], hist: g.hist.map((h) => h.cls ? { ...h, cls: [...h.cls, c] } : h) });
+    if (this.live[q.m]) this.live[q.m] = { ...this.live[q.m], cls: [...this.live[q.m].cls, c] };
     if (q.m !== s.m) return { store: { ...s.store, [q.m]: put(s.store[q.m]) } }; const { cls, hist } = put({ cls: s.cls, hist: s.hist }); return { cls, hist };
   }
   found(f) { const q = (f.q || '').trim(), a = f.day || (q ? today : ''); if (!a) return []; const d = new Date(today + 'T12:00:00'); d.setDate(d.getDate() + 30); const z = f.day ? f.dayE : iso(d.getFullYear() * 12 + d.getMonth(), d.getDate()); return this.lessons(a, z, true).filter((x) => !q || x.h.includes(q)); }
@@ -248,7 +238,7 @@ export default class Admin extends Component {
     const e = this.state.posts[i], all = this.lessons(today, iso(MAX, 31), true), off = e.kind === '휴강', sub = e.kind === '강사 변경' && !!e.subs;
     const line = (x) => (e.bio || '').split('\n').some((l) => l.includes(x.title) && new RegExp('(^|[^0-9/])' + x.when.split(' ')[0] + '([^0-9]|$)').test(l));
     const had = off ? all.filter((x) => x.x && (e.offs ? e.offs.includes(x.key) : line(x))) : [], ch = sub ? all.filter((x) => !x.x && e.subs[x.key] && e.subs[x.key] === x.h) : [], on = [...had, ...ch];
-    this.pick({ s: '', e: '', pin: false, on: [], talk: false, q: '', mk: '', mH: '', mDay: '', mS: '', mU: '', tch: '', ...e, i, k0: e.kind, day: on.length ? on[0].day : off || !e.day || e.day.includes('~') ? (all.find((x) => !x.x) || { day: today }).day : e.day, dayE: on.length && on[on.length - 1].day > on[0].day ? on[on.length - 1].day : '',
+    this.pick({ s: '', e: '', pin: false, on: [], q: '', mk: '', mH: '', mDay: '', mS: '', mU: '', tch: '', ...e, i, k0: e.kind, day: on.length ? on[0].day : off || !e.day || e.day.includes('~') ? (all.find((x) => !x.x) || { day: today }).day : e.day, dayE: on.length && on[on.length - 1].day > on[0].day ? on[on.length - 1].day : '',
       had: had.map((x) => x.key), picks: had.map((x) => x.key), hadS: Object.fromEntries(ch.map((x) => [x.key, x.h])), act: Object.fromEntries(ch.map((x) => [x.key, '?' + x.h])), tch0: e.tch || '', past: (e.offs || Object.keys(e.subs || {})).filter((k) => k.slice(0, 10) < today) }, {});
     this.setState({ modal: 'event' });
   }
@@ -280,6 +270,7 @@ export default class Admin extends Component {
       const keep = {}; if (+m === NOW) for (let w = 0; w < mi(m).weeks; w++) { const t = this.at(c, w); if (t && who(c, t) === name && inM(m, w, t.d) && iso(m, dayOf(m, w, t.d).getDate()) < today) keep[w] = { ...t, h: name }; }
       return { ...c, teacher: c.teacher === name ? to : c.teacher, rev: c.rev.map(rh), ov: { ...Object.fromEntries(Object.entries(c.ov).map(([k, x]) => [k, rh(x)])), ...keep } };
     });
+    this.gone = [...this.gone, { id: (s.teachers.find((x) => x.n === name) || {}).id, n: name }];
     const note = name + ' 강사 수업 오늘부터 이 달 끝까지 강사 변경: ' + name + ' → ' + (to || '미정');
     this.setState({ modal: null, err: '', hT: {}, teachers: s.teachers.filter((x) => x.n !== name), cls: fix(s.m, s.cls), hist: [], store: Object.fromEntries(Object.entries(s.store).map(([m, g]) => [m, { ...g, cls: fix(m, g.cls), hist: [] }])), changes: n.some((x) => x.m === s.m) ? [...s.changes, note] : s.changes });
     this.say(name + ' 강사를 삭제했습니다.' + (n.length ? ' 시간표에서 변경을 공개해 주세요.' : ''));
@@ -326,6 +317,7 @@ export default class Admin extends Component {
   cancelMany(P) {
     const s = this.state, fix = (m, cls) => cls && cls.map((c) => { const q = P.filter((x) => x.m === m && x.id === c.id); return q.length ? { ...c, ov: { ...c.ov, ...Object.fromEntries(q.map((x) => [x.w, x.to === 'x' ? { ...x.t, x: true } : x.to === 'o' ? { ...x.t, x: false } : { ...x.t, h: x.to }])) } } : c; }).map((c) => { const q = P.filter((x) => x.back && x.m === m && x.id === c.id && c.ov[x.w]).filter((x) => { const b = this.base(c, x.w), o = c.ov[x.w]; return b && !o.x && b.d === o.d && b.s === o.s && b.e === o.e && who(c, b) === who(c, o); }); return q.length ? { ...c, ov: Object.fromEntries(Object.entries(c.ov).filter(([k]) => !q.some((x) => String(x.w) === k))) } : c; });
     const all = (m, g) => ({ ...g, cls: fix(m, g.cls), hist: g.hist.map((h) => ({ ...h, cls: fix(m, h.cls) })) });
+    Object.entries(this.live).forEach(([m, g]) => { const q = P.filter((x) => x.m === +m); if (q.length) this.live[m] = { ...g, cls: g.cls.map((c) => { const L = q.filter((x) => x.id === c.id && atOf(c, x.w)); return L.length ? { ...c, ov: { ...c.ov, ...Object.fromEntries(L.map((x) => { const t = atOf(c, x.w); return [x.w, x.to === 'x' ? { ...t, x: true } : x.to === 'o' ? { ...t, x: false } : { ...t, h: x.to }]; })) } } : c; }) }; }); // 아직 공개하지 않은 다른 변경은 함께 공개되지 않게 한다
     const now = all(s.m, { cls: s.cls, hist: s.hist });
     return { cls: now.cls, hist: now.hist, store: Object.fromEntries(Object.entries(s.store).map(([m, g]) => [m, all(+m, g)])) };
   }
@@ -365,7 +357,7 @@ export default class Admin extends Component {
     if (!inM(this.state.m, w2, d2)) return this.say('이 달에 없는 날짜입니다');
     if (w2 === w) return this.dropAsk({ id: c.id, w, t: { d: d2, s: o.s, e: o.e, ...(o.x ? { x: true } : {}) } });
     const t = { ...o, d: d2, h: who(c, o) }, one = { ...c, id: c.id[0] + 'v' + Date.now(), rev: [], ov: { [w2]: t } };
-    this.commit([...this.state.cls.map((x) => x.id === c.id ? { ...x, ov: { ...x.ov, [w]: { ...o, v: true } } } : x), one], c.title + ' ' + this.dt(w, o.d) + ' 수업을 ' + this.dt(w2, d2) + ' ' + DAY[d2] + ' ' + hm(t.s) + '~' + hm(t.e) + '으로 옮김');
+    this.commit([...this.state.cls.map((x) => x.id === c.id ? { ...x, ov: { ...x.ov, [w]: { ...o, v: true } } } : x), one], c.title + ' ' + this.dt(w, o.d) + ' 수업을 ' + this.dt(w2, d2) + ' ' + DAY[d2] + ' ' + hm(t.s) + '~' + hm(t.e) + '으로 옮김', this.state.roll[c.id] ? { roll: { ...this.state.roll, [one.id]: this.state.roll[c.id] } } : undefined);
     this.say('저장되었습니다.');
   }
   grab(ev, c, size) { if (this.state.as) return;
@@ -424,7 +416,7 @@ export default class Admin extends Component {
   }
   read(any, g) { // 창에 입력한 내용을 확인해 수업 값으로 만든다
     const { teachers } = this.state, f = g || this.state.f, s = mm(f.s), e = mm(f.e);
-    const fail = !f.title.trim() ? '클래스 이름을 입력해 주세요.' : !any && !f.days.length ? '요일을 선택해 주세요.' : !f.s ? '시작 시간을 입력해 주세요.' : !f.e ? '수업 시간이나 종료 시간을 입력해 주세요.' : !(e > s) ? '종료 시간을 시작 시간보다 늦게 입력해 주세요.' : s < T0 || e > T0 + SPAN ? '시안에서는 10시부터 22시 사이만 넣을 수 있습니다.' : f.teacher === '+' && !f.nt.trim() ? '강사 이름을 입력해 주세요.' : '';
+    const fail = !f.title.trim() ? '클래스 이름을 입력해 주세요.' : !any && !f.days.length ? '요일을 선택해 주세요.' : !f.s ? '시작 시간을 입력해 주세요.' : !f.e ? '수업 시간이나 종료 시간을 입력해 주세요.' : !(e > s) ? '종료 시간을 시작 시간보다 늦게 입력해 주세요.' : s < T0 || e > T0 + SPAN ? '오전 7시부터 밤 12시 사이로 입력해 주세요.' : f.teacher === '+' && !f.nt.trim() ? '강사 이름을 입력해 주세요.' : '';
     if (fail) return { fail };
     const made = (v, L, name, x) => { if (v !== '+') return [v, null]; const t = (name || '').trim(), old = L.find((y) => y.t.trim() === t); return old ? [old.id, old.end ? L.map((y) => y === old ? { ...y, end: false } : y) : null] : [x.id, [...L, { ...x, t }]]; };
     if (f.room === '+' && !(f.nr || '').trim()) return { fail: '홀 이름을 입력해 주세요.' };
@@ -469,6 +461,7 @@ export default class Admin extends Component {
       if (far !== undefined) return this.setState({ modal: 'class', f, err: '그 주의 ' + DAY[far] + '요일은 이 달이 아닙니다.' });
       const cur = this.at(c, wk) || t, val = { d: d1, s, e, h: teacher, ...(cur.x && d1 === cur.d ? { x: true } : {}) };
       const out = cls.map((x) => { const b = B.includes(x) && (this.base(x, wk) || this.at(x, wk)); if (x.id === c.id) return { ...x, ov: { ...x.ov, [wk]: d1 === undefined || !same ? { ...cur, v: true } : val } }; return b && gone.includes(b.d) ? { ...x, ov: { ...x.ov, [wk]: { ...b, v: true } } } : x; });
+      if (!same && d1 !== undefined && this.state.roll[c.id]) more.roll = { ...this.state.roll, ['n' + stamp]: this.state.roll[c.id] };
       if (!same && d1 !== undefined) out.push({ ...set, id: 'n' + stamp, gone: false, rev: [], ov: { [wk]: val } });
       rest.forEach((d, i) => out.push({ ...set, id: 'm' + stamp + i, gone: false, rev: [], ov: { [wk]: { d, s, e, h: teacher } } }));
       const a = DAY[t.d] + ' ' + hm(t.s) + '~' + hm(t.e), b = D.length ? [d1, ...rest].filter((d) => d !== undefined).map((d) => DAY[d]).join('·') + ' ' + hm(s) + '~' + hm(e) : a;
@@ -483,6 +476,7 @@ export default class Admin extends Component {
       if (same || !q.t || !past) return out.push({ ...x, ...(q.t ? d0 : {}), ...n });
       const old = ([k]) => +k < q.w, cut = Object.entries(n.ov); // 지난 수업의 이름과 레벨은 남기고 이후 수업만 새로 만든다
       out.push({ ...x, rev: [...x.rev.filter((v) => v.w < q.w), { ...q.o, w: q.w, v: true }], ov: Object.fromEntries(cut.filter(old)) });
+      if (this.state.roll[x.id]) more.roll = { ...this.state.roll, ...more.roll, ['n' + stamp + apart.length]: this.state.roll[x.id] };
       apart.push({ ...x, ...d0, id: 'n' + stamp + apart.length, rev: [{ ...q.t, w: q.w }], ov: Object.fromEntries(cut.filter((z) => !old(z))) });
     });
     P.filter((q) => !q.id).forEach((q, i) => out.push({ ...set, id: 'm' + stamp + i, gone: false, rev: [{ w: q.w, ...q.t }], ov: {} }));
@@ -571,10 +565,10 @@ export default class Admin extends Component {
     const give = (x) => this.setState({ modal: 'give', err: '', f: { who: x.id, pi: '', pn: '', s: today, e: '', by: '', dt: today, price: '', memo: '' } });
     const gv = m === 'give', st = m === 'stu', iv = m === 'inv', who = gv || iv ? s.studs.find((x) => x.id === f.who) : null, ed = (gv || st) && !!f.id, ask = ed && !!f.rm, gf = gv || st && !f.id;
     return {
-      lkOn: !!s.ask, lkTo: s.askTo || '', lkNo: !s.askTo, lkSet: (e) => this.setState({ askTo: e.target.value }), lkList: s.studs.filter((x) => x.app !== 2).map((x) => ({ v: x.id, t: x.n + ' · ' + x.tel.slice(-4) })), lkX: () => { this.setState({ ask: false, askTo: '' }); this.say('요청을 거절했습니다.'); },
+      lkOn: false, lkTo: s.askTo || '', lkNo: !s.askTo, lkSet: (e) => this.setState({ askTo: e.target.value }), lkList: s.studs.filter((x) => x.app !== 2).map((x) => ({ v: x.id, t: x.n + ' · ' + x.tel.slice(-4) })), lkX: () => { this.setState({ ask: false, askTo: '' }); this.say('요청을 거절했습니다.'); },
       lkOk: () => { this.setState({ ask: false, askTo: '', studs: put(s.askTo, (x) => ({ ...x, app: 2 })) }); this.say('앱 회원과 연결했습니다.'); }, ...(() => { // 해제는 바로 저장하고, 그 자리에 다시 연결하는 버튼을 보여 준다
         const x = st && f.id ? s.studs.find((y) => y.id === f.id) : null, a = x ? x.app || 0 : 0, cut = a === 2 && !!f.cut;
-        return { acOn: !!x, acYes: a === 2 && !cut, acNo: !!x && a !== 2, acCutOn: cut, acC: cut ? '#B02A35' : '#55525D', acT: cut ? '해제하면 수강생 앱에서 수강권이 보이지 않습니다.' : ['연결되지 않았습니다.', '코드를 보냈습니다.', '연결되었습니다.', '수강생의 수락을 기다리고 있습니다.'][a], acAsk: () => up({ cut: true }), acBack: () => up({ cut: false }),
+        return { acOn: false, acYes: a === 2 && !cut, acNo: !!x && a !== 2, acCutOn: cut, acC: cut ? '#B02A35' : '#55525D', acT: cut ? '해제하면 수강생 앱에서 수강권이 보이지 않습니다.' : ['연결되지 않았습니다.', '코드를 보냈습니다.', '연결되었습니다.', '수강생의 수락을 기다리고 있습니다.'][a], acAsk: () => up({ cut: true }), acBack: () => up({ cut: false }),
           acCut: () => { this.setState({ f: { ...f, cut: false }, studs: put(f.id, (y) => ({ ...y, app: 0 })) }); this.say('앱 연결을 해제했습니다.'); }, acLink: () => invite(f.id) };
       })(),
       mStu: st, mGive: gv, mInv: iv, ...(() => {
@@ -584,19 +578,19 @@ export default class Admin extends Component {
         return { ivTabs: [['코드 보내기', false], ['앱 회원에게 요청하기', true]].map(([t, v]) => ({ t, on: id === v ? 'true' : 'false', go: () => up({ byId: v }) })), ivById: iv && id, ivByCode: iv && !id, ivIdL: iv ? who.n + ' 님의 이메일' : '', ivIdNo: !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.aid || ''), ivSetId: (e) => up({ aid: e.target.value.trim().toLowerCase().slice(0, 254) }),
           ivAsk: () => { this.setState({ modal: null, studs: put(f.who, (x) => ({ ...x, app: 3 })) }); this.say(who.n + ' 님에게 연결을 요청했습니다.'); }, ivWho: iv ? who.n + ' 님의 연결 코드' : '', ivCode: code, ivText: text, ivCopy: () => copy('복사했습니다.'), ivKakao: () => { sent(f.who); this.say('실제 화면에서는 카카오톡이 열리고 받을 사람을 고릅니다.'); } };
       })(), suQ: s.sq || '', suSetQ: (e) => this.setState({ sq: e.target.value }), suNone: !rows.length, suNoneT: s.studs.length ? '찾는 수강생이 없습니다.' : '등록한 수강생이 없습니다.',
-      suRows: rows.map((x) => { const c = stuAt(x); return { n: x.n, sub: [x.tel, x.memo].filter(Boolean).join(' · '), cT: c, cBg: CO[c][0], cCo: CO[c][1], editL: x.n + ' 수정하기', giveL: x.n + ' 수강권 지급하기', edit: () => this.setState({ modal: 'stu', err: '', f: { id: x.id, n: x.n, tel: x.tel, memo: x.memo } }), give: () => give(x), apT: ['앱 미연결', '코드 보냄', '앱 연결', '수락 대기 중'][x.app || 0], apBg: ['#F0EEF3', '#FFF1D6', '#EDE4FF', '#FFF1D6'][x.app || 0], apCo: ['#55525D', '#7A4B00', '#5323A8', '#7A4B00'][x.app || 0], inv: x.app !== 2, invL: x.n + ' 앱 연결하기', invGo: () => invite(x.id),
+      suRows: rows.map((x) => { const c = stuAt(x); return { n: x.n, sub: [x.tel, x.memo].filter(Boolean).join(' · '), cT: c, cBg: CO[c][0], cCo: CO[c][1], editL: x.n + ' 수정하기', giveL: x.n + ' 수강권 지급하기', edit: () => this.setState({ modal: 'stu', err: '', f: { id: x.id, n: x.n, tel: x.tel, memo: x.memo } }), give: () => give(x), apT: ['앱 미연결', '코드 보냄', '앱 연결', '수락 대기 중'][x.app || 0], apBg: ['#F0EEF3', '#FFF1D6', '#EDE4FF', '#FFF1D6'][x.app || 0], apCo: ['#55525D', '#7A4B00', '#5323A8', '#7A4B00'][x.app || 0], inv: false, app: x.app === 2, invL: x.n + ' 앱 연결하기', invGo: () => invite(x.id),
         ps: [...x.ps].sort((a, b) => a.s < b.s ? 1 : -1).map((k) => { const a = passAt(k), no = k.by === '미결제', end = a === '만료'; return { n: k.pn, tag: a === '이용 중' ? '' : a, d: md(k.s) + ' ~ ' + (k.e ? md(k.e) : '기한 없음'), left: k.counted ? k.left + '회 남음' : k.rule || '', pay: no ? won(k.price) + ' 미결제' : won(k.price) + ' · ' + k.by, pc: no ? '#B02A35' : '#55525D', pw: no ? 700 : 400, bg: end ? '#F5F4F7' : '#F6F1FE', bd: end ? '#BDB8C8' : '#B08CF0', l: x.n + ' ' + k.pn + ' 수정하기', go: () => this.setState({ modal: 'give', err: '', f: { who: x.id, dt: today, memo: '', ...k, ...(k.dt ? {} : { dt: today }) } }) }; }) }; }),
       suAdd: () => this.setState({ modal: 'stu', err: '', f: { n: '', tel: '', memo: '', pi: '', pn: '', s: today, e: '', by: '', dt: today, price: '' } }), suTel: (e) => up({ tel: telOf(e.target.value) }), suMemo: val('memo'),
       suSave: () => {
         const o = { n: f.n.trim(), tel: f.tel, memo: (f.memo || '').trim() }; if (f.id) { this.setState({ modal: null, studs: put(f.id, (x) => ({ ...x, ...o })) }); return this.say('저장되었습니다.'); }
-        const x = { id: 'u' + Date.now(), ...o, ps: f.pn ? [{ id: 'k' + Date.now(), pn: f.pn, rule: f.rule, counted: f.counted, cnt: f.counted ? f.left : '', left: f.left, days: f.days, du: f.du, s: f.s, e: f.e, by: f.by, price: String(n0(f.price)), dt: f.by === '미결제' ? '' : f.dt, memo: '' }] : [] };
-        this.setState({ studs: [x, ...s.studs], hS: {}, sq: '' }); invite(x.id); this.say('수강생을 등록했습니다.');
+        const x = { id: uid(), ...o, ps: f.pn ? [{ id: uid(), pn: f.pn, rule: f.rule, counted: f.counted, cnt: f.counted ? f.left : '', left: f.left, days: f.days, du: f.du, s: f.s, e: f.e, by: f.by, price: String(n0(f.price)), dt: f.by === '미결제' ? '' : f.dt, memo: '' }] : [] };
+        this.setState({ studs: [x, ...s.studs], hS: {}, sq: '', modal: null }); this.say('수강생을 등록했습니다.');
       },
       gvWho: who ? who.n : '', gvTel: who ? who.tel + (f.id ? ' · ' + f.pn : '') : '', gvNew: gv && !f.id, suP: st && !f.id && s.prices.length > 0, gvPi: gf ? String(f.pi === undefined ? '' : f.pi) : '', gvPs: gf ? s.prices.map((x, i) => ({ v: String(i), t: x.n + ' · ' + won(n0(x.price) - (x.de && x.de < today ? 0 : cutOf(x))) })) : [], gvNoP: gv && !f.id && !s.prices.length, gvToP: () => { this.setState({ view: 'price' }); this.renderVals().addP(); }, gvOn: gf && !!f.pn,
       gvPick: (e) => { const x = s.prices[e.target.value]; if (!e.target.value || !x) return up({ pi: '', pn: '' }); const reg = x.kind === '월 정기 수강', counted = !reg && !x.free && +x.cnt > 0; up({ pi: e.target.value, pn: x.n, rule: reg ? (+x.cnt ? '주 ' + x.cnt + '회' : '') : x.free ? '횟수 무제한' : '', counted, cnt: counted ? String(x.cnt) : '', left: counted ? String(x.cnt) : '', days: x.days, du: x.du || '일', e: until(f.s, x.days, x.du || '일'), price: String(n0(x.price) - (x.de && x.de < today ? 0 : cutOf(x))) }); },
       gvS: (e) => up({ s: e.target.value, ...(f.id ? {} : { e: until(e.target.value, f.days, f.du) }) }), gvE: val('e'), gvCnt: gf && !!f.counted, gvCntL: f.id ? '남은 횟수' : '횟수', gvLeft: (e) => up({ left: e.target.value.replace(/\D/g, '').slice(0, 3) }), gvBy: val('by'), gvBys: BYS, gvPaid: gf && !!f.by && f.by !== '미결제', gvDt: val('dt'), gvSaveT: f.id ? '저장하기' : '지급하기',
       gvSave: () => {
-        const { who: w, rm: _r, pi: _p, ...k } = f; k.price = String(n0(k.price)); if (k.by === '미결제') k.dt = ''; if (!k.id) { k.id = 'k' + Date.now(); if (k.counted) k.cnt = k.left; }
+        const { who: w, rm: _r, pi: _p, ...k } = f; k.price = String(n0(k.price)); if (k.by === '미결제') k.dt = ''; if (!k.id) { k.id = uid(); if (k.counted) k.cnt = k.left; }
         this.setState({ modal: null, hS: {}, studs: put(w, (x) => ({ ...x, ps: f.id ? x.ps.map((y) => y.id === k.id ? k : y) : [...x.ps, k] })) }); this.say(f.id ? '저장되었습니다.' : who.n + ' 님에게 수강권을 지급했습니다.');
       },
       suCan: ed && !ask, suNot: !ask, suAsk: ask, suAskGo: () => up({ rm: true }), suAskNo: () => up({ rm: false }), suDelT: gv ? '지급 취소하기' : '삭제하기', suAskT: gv ? '수강권 지급을 취소하시겠습니까?' : '수강생을 삭제하시겠습니까?', suAskD: gv ? '결제한 금액은 결제받은 곳에서 따로 환불해야 합니다.' : '수강권과 결제 기록도 함께 삭제됩니다.',
@@ -606,7 +600,7 @@ export default class Admin extends Component {
   renderVals() {
     const s = this.state, f = s.f, go = (o) => () => this.setState(o);
     if (this.m0 !== s.modal) { this.m0 = s.modal; this.f0 = s.modal ? f.sig0 || sig(f) : ''; }
-    if (this.i0 === undefined || this.i0 === null || s.view === 'join') { this.i0 = s.info; this.l0 = s.info.links; this.r0 = s.rooms; this.p0 = s.pics; }
+    if (this.i0 === undefined || this.i0 === null) { this.i0 = s.info; this.l0 = s.info.links; this.r0 = s.rooms; this.p0 = s.pics; }
     const same = !!s.modal && !f.quick && !f.asIs && sig(f) === this.f0;
     const cp = s.modal === 'copy', cpGo = (i) => () => { if (i >= NOW && i <= MAX) this.setState({ f: { ...f, cm: i } }); };
     const cpCol = (i, d) => Array.from({ length: mi(i).weeks }, (_, w) => w).filter((w) => inM(i, w, d) && iso(i, dayOf(i, w, d).getDate()) >= today).map((w) => i + '|' + w + '|' + d);
@@ -618,28 +612,24 @@ export default class Admin extends Component {
     const inf = (k) => (e) => this.setState({ info: { ...this.state.info, [k]: e.target.value } });
         const live = (s.cls || []).filter((c) => !c.gone), m = s.modal, n = s.changes.length;
     const sc = {};
-    const studios = [{ n: '온화발레 (예시)', a: '서울 마포구' }, { n: '온화발레 2호점 (예시)', a: '서울 서대문구' }, { n: '하루발레 (예시)', a: '경기 고양시' }];
     return {
-      isJoin: s.view === 'join', isLogin: s.view === 'login', isApp: s.view !== 'join' && s.view !== 'login', logout: () => this.setState({ view: 'login', jErr: '', as: '', st: false, ...(s.as ? { hT: {}, hC: {}, hL: {} } : {}), ...(s.view === 'att' ? { mode: s.tmode || 'month' } : {}) }), login: () => s.own.some((x) => x.id === s.cur) ? this.setState({ view: 'time' }) : this.toStudio(s.own[0].id, { view: 'time' }),
-      stOpen: !!s.st, stOn: s.st ? 'true' : 'false', stL: s.info.name + ', 학원 바꾸기', stGo: () => this.setState({ st: !s.st }), stRows: s.own.filter((x) => !s.as || x.id === s.cur).map((x) => { const on = x.id === s.cur; return { t: on ? (this.i0 || s.info).name : x.n, on, cur: on ? 'true' : 'false', bg: on ? '#F6F1FE' : 'transparent', fw: on ? 700 : 400, go: () => on ? this.setState({ st: false }) : this.toStudio(x.id) }; }), stAdd: () => this.toStudio('s' + Date.now(), { view: 'join', step: 1, role: 'own', q: '', jErr: '' }),
-      shotOn: !!s.shot, shotH: s.shotS ? '공유할 이미지' : '저장될 이미지', shotN: '시안에서는 미리보기만 됩니다. 실제 화면에서는 ' + (s.shotS ? '보낼 곳을' : '저장 위치를') + ' 고르는 창이 열립니다.', shot: s.shot || '', shotT: s.shotT || '', shotX: go({ shot: '' }),
+      isJoin: s.view === 'join', isLogin: s.view === 'login', isApp: s.view !== 'join' && s.view !== 'login', logout: async () => { if (await this.flush()) this.props.onOut(); }, login: () => this.props.onLogin(null), inUser: !!this.props.user, outUser: !this.props.user, down: !!s.down,
+      stOpen: !!s.st, stOn: s.st ? 'true' : 'false', stL: s.info.name + ', 학원 바꾸기', stGo: () => this.setState({ st: !s.st }), stRows: s.own.map((x) => { const on = x.id === s.cur; return { t: on ? (this.i0 || s.info).name : x.n, on, cur: on ? 'true' : 'false', bg: on ? '#F6F1FE' : 'transparent', fw: on ? 700 : 400, go: () => on ? this.setState({ st: false }) : this.toStudio(x.id) }; }), stAdd: () => this.setState({ view: 'join', step: 0, role: 'own', q: '', hits: [], jErr: '', st: false }),
+      shotOn: !!s.shot, shotH: s.shotS ? '공유할 이미지' : '저장될 이미지', shotN: '이미지를 길게 누르거나 마우스 오른쪽 버튼으로 저장해 주세요.', shot: s.shot || '', shotT: s.shotT || '', shotX: go({ shot: '' }),
       boss: !s.as, ...(() => { const pic = (k) => () => { const v = this.renderVals(), a = (this.i0 || s.info).name + ' ' + ym(s.m) + ' 시간표'; return this[k](this.drawMonth(v.cells, a), a + '.png'); }; return { saveImg: pic('file'), shareImg: pic('share') }; })(),
-      qrB: qrPath(QRS[0]), qrAsk: !!s.qrAsk, qrIdle: !!s.qr && !s.qrAsk, qrSub: s.qrAsk ? '새로 발급하면 지금 QR은 쓸 수 없습니다.' : '1인당 1회 인증 가능합니다.', qrSubC: s.qrAsk ? '#B02A35' : '#66636E', qrSubW: s.qrAsk ? 700 : 400, qrRe: () => this.setState({ qrAsk: !s.qrAsk }), qrEvOn: false, qrEv: !!(s.qr && s.qr.ev), qrEvGo: (e) => this.setState({ qr: { ...s.qr, ev: e.target.checked } }), qrNo: !s.qr, qrYes: !!s.qr, qrCode: s.qr ? s.qr.c : '', qrEnd: s.qr ? s.qr.e : '', qrMake: () => { this.setState({ qr: { ...s.qr, c: '3FA9-C21B-7D04', e: stamp(new Date()) }, qrAsk: false }); this.say('수강 인증 코드를 발급했습니다. (시안)'); },
-      ...(() => { const go1 = (k) => () => this[k](this.drawQr(QRS[0], (this.i0 || s.info).name + ' 수강 인증', s.qr.c), '수강 인증 QR.png'); return { qrBSave: go1('file'), qrShare: go1('share') }; })(), vTime: s.view === 'time', vAct: s.view === 'time' && !s.as, vTeach: s.view === 'teach', vEvent: s.view === 'event', vInfo: s.view === 'info', vPrice: s.view === 'price', vStu: s.view === 'stu', vAtt: s.view === 'att', ...this.attend(), ...this.students(f, m),
-      nav: NAV.filter((x) => !s.as || ['time', 'att'].includes(x[0])).map(([v, t, p]) => ({ t, p, cur: s.view === v ? 'page' : 'false', go: () => { const s = this.state; if (v === 'att') { if (s.view === v) return; this.go(NOW); return this.setState({ view: v, tm: null, mode: 'day', tmode: s.mode, aq: null, ...spot(NOW) }); } this.setState({ view: v, tm: null, ...(s.view === 'att' ? { mode: s.tmode || 'month' } : {}) }); } })), notTime: s.view !== 'time', viewT: (NAV.find((x) => x[0] === s.view) || [])[1] || '', wait: s.wait, tSide: s.view !== 'time' || s.side, pnC: s.view === 'time' || s.view === 'event' ? '' : 'wide',
-      badge: s.wait ? '승인 대기 중, 나에게만 보여요' : '앱에 공개 중', join: go({ view: 'join', step: 0, jErr: '', q: '' }), leave: go({ view: 'time' }),
-      steps: (s.role !== 'own' ? ['계정 만들기', '학원과 연결하기'] : ['계정 만들기', '내 학원 찾기', '학원 대표 인증하기', '필수 정보 입력']).map((t, i) => { const z = Math.min(s.step, s.role !== 'own' ? 1 : 3), on = i === z, dn = i < z; return { t, go: go({ step: i, jErr: '' }), no: !dn, cur: on ? 'step' : 'false', cu: dn ? 'pointer' : 'default', n: dn ? '✓' : String(i + 1), rb: on ? '#E6E4EA' : 'transparent', nb: dn ? '#1E7F4B' : on ? '#7A3FE0' : '#E1DFE6', nc: dn || on ? '#FFFFFF' : '#55525D', fw: on ? 700 : 400 }; }),
+      vTime: s.view === 'time', vAct: s.view === 'time' && !s.as, vTeach: s.view === 'teach', vEvent: s.view === 'event', vInfo: s.view === 'info', vPrice: s.view === 'price', vStu: s.view === 'stu', vAtt: s.view === 'att', ...this.attend(), ...this.students(f, m),
+      nav: NAV.filter((x) => (!s.as || ['time', 'att'].includes(x[0])) && (this.props.be.students || !['stu', 'att'].includes(x[0]))).map(([v, t, p]) => ({ t, p, cur: s.view === v ? 'page' : 'false', go: () => { const s = this.state; if (v === 'att') { if (s.view === v) return; this.go(NOW); return this.setState({ view: v, tm: null, mode: 'day', tmode: s.mode, aq: null, ...spot(NOW) }); } this.setState({ view: v, tm: null, ...(s.view === 'att' ? { mode: s.tmode || 'month' } : {}) }); } })), notTime: s.view !== 'time', viewT: (NAV.find((x) => x[0] === s.view) || [])[1] || '', tSide: s.view !== 'time' || s.side, pnC: s.view === 'time' || s.view === 'event' ? '' : 'wide',
+      join: go({ view: 'join', step: 0, jErr: '', q: '' }), leave: go({ view: 'time' }), canLeave: !!this.props.data,
+      steps: (s.role !== 'own' ? ['계정 만들기', '학원과 연결하기'] : ['계정 만들기', '학원 대표 인증하기']).map((t, i) => { const z = Math.min(s.step, 1), on = i === z, dn = i < z; return { t, go: go({ step: i, jErr: '' }), no: !dn, cur: on ? 'step' : 'false', cu: dn ? 'pointer' : 'default', n: dn ? '✓' : String(i + 1), rb: on ? '#E6E4EA' : 'transparent', nb: dn ? '#1E7F4B' : on ? '#7A3FE0' : '#E1DFE6', nc: dn || on ? '#FFFFFF' : '#55525D', fw: on ? 700 : 400 }; }),
       j9: s.step === 9, roles: [['own', '원장', '학원 대표'], ['mgr', '관리자', '대표가 초대한 직원'], ['ins', '강사', '초대 또는 승인']].map(([v, t, h]) => ({ t, h, on: s.role === v ? 'true' : 'false', go: go({ role: v, jErr: '' }) })),
       unm: s.unm, unmNo: !s.unm.trim(), setUnm: (e) => this.setState({ unm: e.target.value.slice(0, 20), jErr: '' }), jErr: s.jErr,
-      mkAcc: () => { if (!s.unm.trim()) return this.setState({ jErr: '이름을 입력해 주세요.' }); this.setState({ jErr: '', step: s.role === 'own' ? 1 : 9 }); },
-      joinT: s.role === 'mgr' ? '관리자 계정은 두 단계면 끝나요' : s.role === 'ins' ? '강사 계정은 두 단계면 끝나요' : '학원 등록은 네 단계면 끝나요', joinD: s.role === 'mgr' ? '' : s.role === 'ins' ? '' : '사진, 소개, 가격은 나중에 넣어도 됩니다.',
-      code: s.code, setCode: (e) => this.setState({ code: e.target.value.toUpperCase().slice(0, 6) }), codeNo: s.code.length !== 6, useCode: () => { if (s.code.length !== 6) return this.say('초대 코드 여섯 자리를 입력해 주세요.'); this.setState({ view: 'time', as: s.role === 'ins' ? '김서연' : '', code: '', hT: s.role === 'ins' ? Object.fromEntries([...s.teachers.map((x) => x.n).filter((n) => n !== '김서연'), NOT].map((n) => [n, true])) : {}, hC: {}, hL: {} }); this.say('학원과 연결되었습니다.'); },
-      j0: s.step === 0, j1: s.step === 1, j2: s.step === 2, j3: s.step === 3, next: go({ step: Math.min(3, s.step + 1) }),
-      q: s.q, setQ: (e) => this.setState({ q: e.target.value }), hasQ: !!s.q.trim(), found: studios.filter((x) => s.q.trim() && x.n.includes(s.q.trim())).map((x) => ({ ...x, sent: !!(s.sent || {})[x.n], askT: (s.sent || {})[x.n] ? '승인 대기 중' : '연결 요청하기', ask: () => { this.setState({ sent: { ...s.sent, [x.n]: true } }); this.say('원장님께 연결을 요청했습니다.'); }, pick: go({ fresh: false, doc: '', step: 2, info: { ...s.info, name: x.n } }) })),
-      doc: s.doc || '', docNo: !s.doc, docAdd: go({ doc: '사업자등록증명 (예시).pdf' }), docDel: go({ doc: '' }), finNo: !s.info.name.trim() || !s.info.addr.trim() || !s.info.tel.trim(), reqOff: !s.reqTo,
-      revT: s.fresh ? '새로 등록하는 학원입니다. 발레메이트가 학원 정보와 서류를 검토한 뒤 앱에 공개합니다.' : '발레메이트가 서류를 검토한 뒤 학원 관리 권한을 드립니다.',
-      newStudio: () => { const o = { view: 'join', step: 2, fresh: true, doc: '' }; if (s.own.some((x) => x.id === s.cur)) this.toStudio('s' + Date.now(), { ...o, info: { ...this.blankS().info, name: s.q.trim() } }); else this.setState({ ...o, info: { ...s.info, name: s.q.trim() } }); },
-      finish: () => { if (!s.info.name.trim() || !s.info.addr.trim() || !s.info.tel.trim()) return this.say('학원 이름, 주소, 전화번호를 입력해 주세요.'); this.setState({ view: 'time', wait: true, own: s.own.some((x) => x.id === s.cur) ? s.own : [...s.own, { id: s.cur, n: s.info.name }] }); this.say('검토를 요청했습니다. 기다리는 동안 시간표를 만들 수 있습니다.'); },
+      mkAcc: () => { if (!s.unm.trim()) return this.setState({ jErr: '이름을 입력해 주세요.' }); const o = { unm: s.unm.trim(), role: s.role, step: s.role === 'own' ? 1 : 9 }; if (!this.props.user) return this.props.onLogin(o); this.setState({ jErr: '', ...o }); },
+      joinT: { mgr: '관리자', ins: '강사' }[s.role] ? { mgr: '관리자', ins: '강사' }[s.role] + ' 계정은 두 단계면 끝나요' : '원장 계정은 두 단계면 끝나요', joinD: '',
+      code: s.code, setCode: (e) => this.setState({ code: e.target.value.toUpperCase().slice(0, 6) }), codeNo: s.code.length !== 6, useCode: async () => { const z = await this.call('web_accept_invite', { p_code: s.code, p_name: s.unm.trim() }); if (!z) return; if (z.error) return this.setState({ jErr: z.error }); this.props.onOpen(z.studio, true); },
+      j0: s.step === 0, j1: s.step === 1, recheck: () => this.props.onOpen('', true),
+      q: s.q, setQ: (e) => { const q = e.target.value; this.setState({ q }); clearTimeout(this.qt); this.qt = setTimeout(async () => { const hits = q.trim().length < 2 ? [] : await this.call('web_find_studios', { p_q: q }); if (this.state.q === q) this.setState({ hits: hits || [] }); }, 300); }, qNone: s.q.trim().length > 1 && !s.hits.length,
+      found: s.hits.map((x) => ({ n: x.name, a: x.addr, sent: x.sent, askT: x.sent ? '승인 대기 중' : '연결 요청하기', ask: async () => { if (await this.call('web_request_link', { p_studio: x.id, p_role: s.role === 'mgr' ? 'manager' : 'instructor', p_name: s.unm.trim() }) === undefined) return; this.setState({ hits: this.state.hits.map((y) => y.id === x.id ? { ...y, sent: true } : y) }); this.toast('원장님께 연결을 요청했습니다.'); } })),
+      mbOn: s.role1 === 'owner', mbs: s.members.map((x) => ({ n: x.name, l: x.name + ' 내보내기', ask: s.mOut === x.id, go: go({ mOut: s.mOut === x.id ? '' : x.id }), ok: async () => { if (await this.call('web_remove_member', { p_studio: s.cur, p_user: x.id }) === undefined) return; this.setState({ mOut: '', members: this.state.members.filter((y) => y.id !== x.id) }); this.toast('관리자를 내보냈습니다.'); } })), mbNone: !s.members.length, mbCode: s.mCode, mbMake: async () => { const c = await this.call('web_invite', { p_studio: s.cur, p_instructor: null }); if (c) this.setState({ mCode: c }); },
       info: s.info, setName: inf('name'), setAddr: inf('addr'), setTel: inf('tel'), setAud: inf('aud'), setIntro: inf('intro'), ...(() => { const o = this.i0, n = s.info, K = ['name', 'addr', 'tel', 'aud'], lk = (L) => sig(L.filter((x) => x.u.trim()).map((x) => [x.k, x.u.trim()])), ps = (L) => sig(L.map((x) => x.id)), hs = (L) => sig(L.filter((x) => !x.end).map((x) => [x.id, x.t.trim()])); return { reqSame: K.every((k) => o[k] === n[k]) || K.some((k) => !n[k].trim()), optSame: o.intro === n.intro && lk(this.l0) === lk(n.links) && ps(this.p0) === ps(s.pics), rmSame: hs(this.r0) === hs(s.rooms) || s.rooms.some((x) => !x.end && !x.t.trim()),
         reqSave: () => { const no = [['name', '학원 이름을'], ['addr', '주소를'], ['tel', '전화번호를']].find(([k]) => !n[k].trim()); if (no) return this.say(no[1] + ' 입력해 주세요.'); this.i0 = { ...this.i0, ...Object.fromEntries(K.map((k) => [k, n[k]])) }; this.setState({ own: s.own.map((x) => x.id === s.cur ? { ...x, n: n.name } : x) }); this.say('저장되었습니다.'); },
         optSave: () => { this.i0 = { ...this.i0, intro: n.intro }; this.l0 = n.links; this.p0 = s.pics; this.say('저장되었습니다.'); },
@@ -653,11 +643,11 @@ export default class Admin extends Component {
         const t = new Date(), k = t.getHours() * 60 + t.getMinutes(), at = (i) => inM(s.m, s.week, i) && dayOf(s.m, s.week, i).toDateString() === t.toDateString();
         return { nowOn: k >= T0 && k <= T0 + SPAN && (s.mode === 'day' ? at(s.day) : s.mode === 'week' && [0, 1, 2, 3, 4, 5, 6].some(at)), nowY: (k - T0) / 60 * 76, nowZ: s.mode === 'day' ? 2 : 0, nowT: hm(k), nowL: '현재 시각 ' + hm(k) };
       })(),
-      hours: Array.from({ length: 12 }, (_, i) => ({ t: 10 + i + '시', y: i * 76 - (i ? 8 : 0) })), gridRef: this.gridRef, rootRef: this.rootRef, blocks: s.view === 'time' && s.cls && (s.mode === 'week' || s.mode === 'day') ? this.blocks() : [],
+      hours: Array.from({ length: SPAN / 60 }, (_, i) => ({ t: T0 / 60 + i + '시', y: i * 76 - (i ? 8 : 0) })), gridRef: this.gridRef, rootRef: this.rootRef, blocks: s.view === 'time' && s.cls && (s.mode === 'week' || s.mode === 'day') ? this.blocks() : [],
       pm: () => this.go(s.m - 1), nm: () => this.go(s.m + 1), pmNo: s.m <= MIN, nmNo: s.m >= MAX, nowM: () => this.go(NOW), notNow: s.m !== NOW,
       yr: String(Math.floor(s.m / 12)), mon: String(s.m % 12), setYr: (e) => this.go(Math.max(MIN, Math.min(MAX, e.target.value * 12 + s.m % 12))), setMon: (e) => this.go(Math.floor(s.m / 12) * 12 + +e.target.value),
       years: [...new Set([MIN, MIN + 12, NOW, MAX].map((x) => Math.floor(x / 12)))].sort().map((y) => ({ v: String(y), t: y + '년' })), monthOpts: Array.from({ length: 12 }, (_, i) => i).filter((i) => { const x = Math.floor(s.m / 12) * 12 + i; return x >= MIN && x <= MAX; }).map((i) => ({ v: String(i), t: i + 1 + '월' })),
-      mStat: !s.cls ? '시간표 없음' : s.m < NOW ? '지난 시간표, 보기 전용' : !s.pub ? '작성 중, 미공개' : n ? '공개 중, 변경 ' + n + '건' : s.wait ? '승인되면 공개' : '공개 중',
+      mStat: !s.cls ? '시간표 없음' : s.m < NOW ? '지난 시간표, 보기 전용' : !s.pub ? '작성 중, 미공개' : n ? '공개 중, 변경 ' + n + '건' : '공개 중',
       blank: !s.cls && s.mode !== 'year', made: !!s.cls, noAdd: !s.cls || s.m < NOW, canMake: s.m >= NOW, mName: ym(s.m), blankT: ym(s.m) + (s.m < NOW ? ' 시간표 기록이 없어요' : ' 시간표가 아직 없어요'), blankD: s.m < NOW ? '발레메이트에서 시간표를 만들기 전입니다.' : '',
       copyM: () => this.copyMonth(), emptyM: go({ cls: [] }), mPull: m === 'pull',
       openPull: () => { const a = [...this.months(), ...(s.cls ? [s.m] : [])].filter((i) => this.groups(i).length), p = this.prevM(); if (!a.length && !s.cls) return this.say('가져올 시간표가 아직 없습니다.'); this.setState({ modal: 'pull', err: '', f: { from: String(a.includes(p) ? p : a.length ? a[0] : ''), picks: [], keep: m === 'class' ? f : null } }); },
@@ -680,7 +670,7 @@ export default class Admin extends Component {
         if (s.view === 'price') return { sides: [box('종류', 'hP', PKIND, () => '#7A3FE0')] };
         if (s.view === 'stu') return { sides: [box('상태', 'hS', SKIND, () => '#7A3FE0')] };
         if (s.view === 'event') return { sides: [box('분류', 'hE', EKIND, () => '#7A3FE0')] };
-        if (s.view === 'info') return { sides: [{ t: '바로 가기', none: false, some: false, allT: '', all: () => {}, rows: [['필수 정보', 'i0'], ['선택 정보', 'i1'], ['홀 설정', 'i3'], ['수강 인증 QR', 'i4']].map(([t, k]) => ({ chk: false, jump: true, t, go: () => this.jump(k) })) }] };
+        if (s.view === 'info') return { sides: [{ t: '바로 가기', none: false, some: false, allT: '', all: () => {}, rows: [['필수 정보', 'i0'], ['선택 정보', 'i1'], ['홀 설정', 'i3'], ...(s.role1 === 'owner' ? [['관리자', 'i4']] : [])].map(([t, k]) => ({ chk: false, jump: true, t, go: () => this.jump(k) })) }] };
         const C = s.mode === 'year' ? this.yearOf().flatMap(({ g }) => g && g.cls || []) : s.cls || [], L = C.filter((c) => !c.gone && (!s.as || s.view !== 'att' || c.teacher === s.as)), titles = [...new Set(L.map((c) => c.title))].sort(), none = L.some((c) => [...c.rev, ...Object.values(c.ov)].some((t) => !t.v && !who(c, t)));
         const T = [...s.teachers.map((x) => x.n), ...(none ? [NOT] : [])], hid = (h, a) => a.filter((n) => h[n]).length, V = [...this.lvIds(), NOLV].filter((l) => L.some((c) => (c.lv || NOLV) === l));
         return { sides: [...(s.as && s.view === 'att' ? [] : [box('강사', 'hT', T, (i) => i < s.teachers.length ? DOT[s.teachers[i].k] : '#857C93')]), box('레벨', 'hL', V, () => '#7A3FE0', (l) => this.lvT(l)), box('수업', 'hC', titles, () => '#7A3FE0')] };
@@ -709,7 +699,7 @@ export default class Admin extends Component {
         this.setState({ modal: 'pub', f: { drafts, also: true } });
       },
       hasDraft: m === 'pub' && !!f.drafts.length, alsoPost: !!f.also, setAlso: set('also'), drafts: (f.drafts || []).map((d, i) => ({ ...d, kind: d.kind + ' 공지', set: (e) => this.setState({ f: { ...this.state.f, drafts: this.state.f.drafts.map((x, k) => k === i ? { ...x, bio: e.target.value } : x) } }) })),
-      publish: () => { const add = f.also && f.drafts ? f.drafts.filter((d) => d.bio.trim()).map((d) => ({ ...d, talk: !!f.talk, ok: true, at: stamp(new Date()) })) : []; this.setState({ modal: null, hist: [], changes: [], pub: true, pubAt: stamp(new Date()), posts: [...add, ...s.posts] }); this.say(s.wait ? '승인되면 바로 앱에 공개됩니다.' : '앱 시간표에 공개했습니다. (시안)'); },
+      publish: () => { const add = f.also && f.drafts ? f.drafts.filter((d) => d.bio.trim()).map((d) => ({ ...d, ok: true, at: stamp(new Date()) })) : []; this.setState({ modal: null, hist: [], changes: [], pub: true, pubAt: stamp(new Date()), posts: [...add, ...s.posts] }); this.say('앱 시간표에 공개했습니다.'); },
       modal: !!m, mTitle: { class: f.id ? '클래스 수정' : '수업 등록', pull: s.cls ? '수업 등록' : '수업 가져오기', copy: '어느 날짜에 복사할까요?', ask: '이후 클래스도 수정하시겠습니까?', del: '수업을 삭제하시겠습니까?', pub: '변경 내용 확인', teach: f.old ? '강사 정보 수정' : '강사 등록', event: f.i >= 0 ? '공지 수정' : '공지 등록', price: f.i >= 0 ? '수강권 수정' : '수강권 등록', stu: f.id ? '수강생 정보 수정' : '수강생 등록', give: f.id ? '지급한 수강권 수정' : '수강권 지급하기', inv: '앱 연결하기', day: m === 'day' ? mn(s.m) + '월 ' + f.n + '일 ' + DAY[f.d] + '요일' : '' }[m] || '',
       ...(() => { const x = () => this.setState((m === 'ask' || m === 'del') && f.back ? { modal: 'class', drag: null, err: '', f: f.back } : { modal: null, drag: null, err: '' }); return { close: x, esc: (e) => { if (e.key === 'Escape') x(); } }; })(),
       mClass: m === 'class', mPub: m === 'pub', mT: m === 'teach', mE: m === 'event', mP: m === 'price', isNew: !f.id, isEdit: !!f.id, sc, err: s.err, f,
@@ -743,10 +733,10 @@ export default class Admin extends Component {
       hasOff: offL.length > 0, offAllT: offOn.length === offL.length ? '전체 해제' : '전체 선택', offAll: () => { const v = offL.map((x) => x.key), rest = (f.picks || []).filter((k) => !v.includes(k)); this.pick(f, { picks: offOn.length === offL.length ? rest : [...rest, ...v] }); }, offQ: (e) => this.pick(f, { q: e.target.value }),
       offHead: '조회한 클래스',
       offList: [...offP.filter((x) => !offL.some((y) => y.key === x.key)), ...offL].map((x) => { const on = (f.picks || []).includes(x.key); return { t: x.title, d: x.when + ' · ' + x.who + (x.x ? ' · 휴강' : ''), on, bg: on ? '#F6F1FE' : '#FFFFFF', go: () => this.pick(f, { picks: on ? f.picks.filter((k) => k !== x.key) : [...(f.picks || []), x.key] }) }; }),
-      offSum: !f.day && !(f.q || '').trim() ? '강사 이름을 넣거나 날짜를 고르면 클래스가 나옵니다.' : !offL.length ? '조건에 맞는 수업이 없습니다. 공개된 시간표와 강사 이름을 확인해 주세요.' : offP.length ? '' : !f.day ? '오늘부터 30일 동안의 수업입니다.' : '', fDay: set('day'), fTalk: set('talk'), canTalk: m === 'pub' && s.pub,
+      offSum: !f.day && !(f.q || '').trim() ? '강사 이름을 넣거나 날짜를 고르면 클래스가 나옵니다.' : !offL.length ? '조건에 맞는 수업이 없습니다. 공개된 시간표와 강사 이름을 확인해 주세요.' : offP.length ? '' : !f.day ? '오늘부터 30일 동안의 수업입니다.' : '', fDay: set('day'), 
       ...(() => { const L = m === 'event' ? [...new Set(live.map((c) => c.title).concat(f.on || []))].sort((a, b) => { const o = (s.posts[f.i] || {}).on || []; return o.includes(b) - o.includes(a) || a.localeCompare(b, 'ko'); }) : [], on = f.on || [], all = L.length > 0 && L.every((t) => on.includes(t)), put = (v) => this.setState({ err: '', f: { ...f, on: v } });
         return { onHas: L.length > 0, onAllT: all ? '전체 해제' : '전체 선택', onAll: () => put(all ? [] : L), onList: L.map((t) => { const k = on.includes(t); return { t, d: [...new Set(live.filter((c) => c.title === t).map((c) => c.teacher || '강사 미정'))].join(', '), on: k, bg: k ? '#F6F1FE' : '#FFFFFF', go: () => put(k ? on.filter((x) => x !== t) : [...on, t]) }; }) }; })(),
-      talkT: !(f.on || []).length ? '2차에서 열립니다.' : f.on.join(', ') + ' 수강생에게만 보냅니다. 2차에서 열립니다.', fPin: set('pin'), toTime: go({ modal: null, view: 'time' }), titles: [...new Set(live.map((c) => c.title))],
+      fPin: set('pin'), toTime: go({ modal: null, view: 'time' }), titles: [...new Set(live.map((c) => c.title))],
       dayPick: DAY.map((t, i) => { const on = (f.days || []).includes(i); return { t, on: on ? 'true' : 'false', bg: on ? '#7A3FE0' : '#FFFFFF', co: on ? '#FFFFFF' : '#201E26', pick: () => this.setState({ err: '', f: { ...f, days: f.solo ? [i] : on ? f.days.filter((d) => d !== i) : [...f.days, i].sort() } }) }; }),
       same, lock: same || (() => { // 꼭 필요한 칸이 비어 있으면 저장하기를 끈다
         const no = (...L) => L.some((v) => !String(v || '').trim()), num = (v) => +String(v || '').replace(/\D/g, '');
@@ -771,14 +761,14 @@ eKinds: m === 'event' ? ['안내', '이벤트', '휴강', '보강', '강사 변�
       hues: m === 'teach' ? HUE.map((t, i) => ({ t, c: DOT[i], on: f.k === i ? 'true' : 'false', ring: f.k === i ? '0 0 0 2px #FFFFFF, 0 0 0 4px ' + DOT[i] : 'none', sel: f.k === i, go: () => this.setState({ err: '', f: { ...f, k: i } }) })) : [],
       hueBg: m === 'teach' ? TINT[f.k][1] : '#EDE4FF',
       ac0: !f.acc, ac1: f.acc === 1, ac2: f.acc === 2, acText: ['연결 안 됨', '수락 기다리는 중', '연결됨'][f.acc || 0],
-      acHelp: ['강사가 회원가입 시 초대 코드를 넣으면 강사와 연결됩니다.\n연결하지 않아도 강사를 등록할 수 있어요.', '이 코드를 강사에게 전해 주세요. 7일 안에 한 번만 쓸 수 있습니다.', '자기 수업 시간표만 볼 수 있습니다.'][f.acc || 0],
-      invite: go({ f: { ...f, acc: 1, code: Array.from({ length: 6 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]).join('') } }), accept: go({ f: { ...f, acc: 2, code: '' } }), unlink: go({ f: { ...f, acc: 0, code: '' } }),
-      req: s.req, reqTo: s.reqTo, setReq: (e) => this.setState({ reqTo: e.target.value }), freeT: s.teachers.filter((t) => t.acc !== 2).map((t) => t.n), reqNo: () => { this.setState({ req: false }); this.say('연결 요청을 거절했습니다.'); },
-      reqOk: () => {
-        if (!s.reqTo) return this.say('연결할 강사를 선택해 주세요.');
-        if (s.reqTo === '+' && s.teachers.some((t) => t.n === '이하린')) return this.say('같은 이름의 강사가 있습니다. 목록에서 선택해 주세요.');
-        this.setState({ req: false, teachers: s.reqTo === '+' ? [...s.teachers, { n: '이하린', bio: '', ok: false, acc: 2 }] : s.teachers.map((t) => t.n === s.reqTo ? { ...t, acc: 2, code: '' } : t) }); this.say('강사 계정을 연결했습니다.');
-      },
+      acHelp: ['강사가 회원가입 시 초대 코드를 넣으면 강사와 연결됩니다.\n연결하지 않아도 강사를 등록할 수 있어요.', f.code ? '이 코드를 강사에게 전해 주세요. 7일 안에 한 번만 쓸 수 있습니다.' : '초대 코드를 보냈습니다. 코드를 잊었다면 새로 만들어 주세요.', '자기 수업 시간표만 볼 수 있습니다.'][f.acc || 0],
+      acNew: m === 'teach' && !f.old, acOld: !!f.old,
+      invite: async () => { if (!await this.flush()) return; const code = await this.call('web_invite', { p_studio: s.cur, p_instructor: s.teachers.find((x) => x.n === f.old).id }); if (!code) return; this.f0 = ''; this.setState({ f: { ...this.state.f, acc: 1, code, asIs: false }, teachers: this.state.teachers.map((x) => x.n === f.old ? { ...x, acc: 1, code } : x) }, () => { this.f0 = sig({ ...this.state.f, ...Object.fromEntries(['n', 'bio', 'k', 'ok', 'photo'].map((k) => [k, this.state.teachers.find((x) => x.n === f.old)[k]])) }); this.forceUpdate(); }); },
+      unlink: async () => { if (!await this.flush()) return; if (await this.call('web_unlink_instructor', { p_studio: s.cur, p_instructor: s.teachers.find((x) => x.n === f.old).id }) === undefined) return; this.reload(f.acc === 2 ? '계정 연결을 끊었습니다.' : '초대를 취소했습니다.'); },
+      req: s.reqs.length > 0, ...(() => { const q = s.reqs[0] || {}, mg = q.role === 'manager', end = (id) => async (ok, t) => { if (await this.call('web_decide_link', { p_request: q.id, p_ok: ok, p_instructor: id || null }) !== undefined) this.reload(t); };
+        return { reqT: (q.name || '') + ' 님이 ' + (mg ? '관리자' : '강사') + ' 계정 연결을 요청했습니다. 아는 분이 맞는지 확인해 주세요.', reqIns: !mg, reqOff: !mg && !s.reqTo, reqNo: () => end()(false, '연결 요청을 거절했습니다.'),
+          reqOk: async () => { if (mg) return end()(true, '관리자 계정을 연결했습니다.'); let t = s.teachers.find((x) => x.n === s.reqTo); if (s.reqTo === '+') { if (s.teachers.some((x) => x.n === q.name)) return this.toast('같은 이름의 강사가 있습니다. 목록에서 선택해 주세요.'); t = { id: uid(), n: q.name, bio: '', ok: false, acc: 0, k: freeK(s.teachers) }; await new Promise((ok) => this.setState({ teachers: [...s.teachers, t] }, ok)); } if (await this.flush()) end(t.id)(true, '강사 계정을 연결했습니다.'); } }; })(),
+      reqTo: s.reqTo, setReq: (e) => this.setState({ reqTo: e.target.value }), freeT: s.teachers.filter((t) => t.acc !== 2).map((t) => t.n),
       noPhoto: !f.photo, noPhotoText: '사진 없음', pAlt: '고른 강사 사진', pickPhoto: (e) => this.photo(e, (photo) => this.setState({ f: { ...this.state.f, photo } })), dropPhoto: go({ f: { ...f, photo: '' } }),
       ...(() => {
         const on = m === 'teach' && !!f.old && !!f.rm, W = on ? this.work(f.old) : { mine: [], all: [] }, L = W.mine, ti = [...new Set(L.map((x) => x.c.title))], to = f.rt || '';
@@ -788,14 +778,15 @@ eKinds: m === 'event' ? ['안내', '이벤트', '휴강', '보강', '강사 변�
       saveT: () => {
         const name = (f.n || '').trim(); if (!name) return this.setState({ err: '강사 이름을 입력해 주세요.' });
         if (name !== f.old && s.teachers.some((t) => t.n === name)) return this.setState({ err: '같은 이름의 강사가 있습니다. 구분할 수 있게 입력해 주세요.' });
-        const t = { n: name, k: f.k, bio: f.bio, ok: f.ok, photo: f.photo, acc: f.acc, code: f.code }, rh = (x) => f.old && x.h === f.old ? { ...x, h: name } : x, ren = (c) => ({ ...c, teacher: f.old && c.teacher === f.old ? name : c.teacher, rev: c.rev.map(rh), ov: Object.fromEntries(Object.entries(c.ov).map(([k, x]) => [k, rh(x)])) });
+        const t = { ...(f.old ? { id: s.teachers.find((x) => x.n === f.old).id } : {}), n: name, k: f.k, bio: f.bio, ok: f.ok, photo: f.photo, acc: f.acc, code: f.code }, rh = (x) => f.old && x.h === f.old ? { ...x, h: name } : x, ren = (c) => ({ ...c, teacher: f.old && c.teacher === f.old ? name : c.teacher, rev: c.rev.map(rh), ov: Object.fromEntries(Object.entries(c.ov).map(([k, x]) => [k, rh(x)])) });
+        if (f.old && f.old !== name) Object.keys(this.live).forEach((m) => { this.live[m] = { ...this.live[m], cls: this.live[m].cls.map((c) => ren(c)) }; });
         this.setState({ modal: null, hT: {}, hI: { ...s.hI, [name]: false }, teachers: f.old ? s.teachers.map((x) => x.n === f.old ? t : x) : [...s.teachers, t], cls: s.cls && s.cls.map(ren), hist: s.hist.map((h) => ({ ...h, cls: h.cls.map(ren) })), store: Object.fromEntries(Object.entries(s.store).map(([k, x]) => [k, { ...x, cls: x.cls && x.cls.map(ren), hist: x.hist.map((h) => ({ ...h, cls: h.cls.map(ren) })) }])) }); this.say('저장되었습니다.');
       },
       posts: s.posts.map((e, i) => ({ e, i })).filter(({ e }) => !s.hE[e.kind]).sort((a, b) => !!b.e.pin - !!a.e.pin).map(({ e, i }) => {
         return { n: e.n, cat: e.kind, pin: !!e.pin, ...CHIP(e.ok), body: e.bio, label: e.n + ' 수정', bg: { 안내: '#EEE8F8', 이벤트: '#FFE4DA', 휴강: '#FFE3E5', 보강: '#D9F0F2', '강사 변경': '#E3F1DC' }[e.kind],
-          meta: [e.at + ' 등록', (e.on || []).length > 0 && e.on.join(', '), e.day && e.day + ' 수업', e.talk && '알림톡 보냄 (시안)', e.kind === '이벤트' && e.s + ' ~ ' + e.e].filter(Boolean).join(' · '), edit: () => this.editE(i) };
+          meta: [e.at + ' 등록', (e.on || []).length > 0 && e.on.join(', '), e.day && e.day + ' 수업', e.kind === '이벤트' && e.s + ' ~ ' + e.e].filter(Boolean).join(' · '), edit: () => this.editE(i) };
       }), noPosts: !s.posts.some((e) => !s.hE[e.kind]),
-      addE: () => this.setState({ modal: 'event', err: '', f: { i: -1, n: '', kind: (EKIND.filter((k) => !s.hE[k]).length === 1 && EKIND.find((k) => !s.hE[k])) || '안내', s: iso(NOW, TODAY.getDate()), e: iso(NOW + 1, TODAY.getDate() > 28 ? 28 : TODAY.getDate()), bio: '', pin: false, on: [], picks: [], q: '', act: {}, tch: '', mk: '', mH: '', mDay: '', mS: '', mU: '', dayE: '', day: (this.lessons(today, iso(NOW + 1, 28))[0] || { day: today }).day, talk: false, ok: true, at: stamp(new Date()) } }),
+      addE: () => this.setState({ modal: 'event', err: '', f: { i: -1, n: '', kind: (EKIND.filter((k) => !s.hE[k]).length === 1 && EKIND.find((k) => !s.hE[k])) || '안내', s: iso(NOW, TODAY.getDate()), e: iso(NOW + 1, TODAY.getDate() > 28 ? 28 : TODAY.getDate()), bio: '', pin: false, on: [], picks: [], q: '', act: {}, tch: '', mk: '', mH: '', mDay: '', mS: '', mU: '', dayE: '', day: (this.lessons(today, iso(NOW + 1, 28))[0] || { day: today }).day, ok: true, at: stamp(new Date()) } }),
       saveE: () => {
         if (isSub && !f.tch) return this.setState({ err: '강사를 선택해 주세요.' });
         if (isSub && subBad.length) return this.setState({ err: '대신할 강사를 등록된 이름으로 선택해 주세요.' });
@@ -828,7 +819,6 @@ eKinds: m === 'event' ? ['안내', '이벤트', '휴강', '보강', '강사 변�
         if (badD(f)) return this.setState({ err: badD(f) });
         const { i, po, pq, po2, pby, rm: _r, ...x } = { ...f, n: f.n.trim(), price: num(f.price), cnt: f.kind === '1회 쿠폰' ? '1' : free ? '' : num(f.cnt), free, days: num(f.days), du: f.du || '일' }; this.setState({ modal: null, hP: { ...s.hP, [f.kind]: false }, prices: i >= 0 ? s.prices.map((y, k) => k === i ? x : y) : [...s.prices, x] }); this.say('저장되었습니다.');
       },
-      pImg: s.pImg, pickImg: (e) => this.photo(e, (pImg) => this.setState({ pImg })), dropImg: go({ pImg: '' }),
       toast: s.toast
     };
   }

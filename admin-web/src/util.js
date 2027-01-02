@@ -1,5 +1,5 @@
 export const DAY = ['월', '화', '수', '목', '금', '토', '일'];
-export const T0 = 600, SPAN = 720, PX = 912;
+export const T0 = 420, SPAN = 1020, PX = 1292;
 export const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 export const mm = (s) => { const p = String(s || '').split(':'); return p.length < 2 ? NaN : p[0] * 60 + +p[1]; };
 export const TODAY = new Date(), NOW = TODAY.getFullYear() * 12 + TODAY.getMonth(), MIN = NOW - 24, MAX = NOW + 12;
@@ -33,11 +33,6 @@ export const TINT = [['#FFD9E4', '#FF8FB1'], ['#FFE4CE', '#FFB070'], ['#FFF1C8',
 export const HUE = ['핑크', '살구', '노랑', '연두', '민트', '하늘', '파랑', '라벤더'];
 export const freeK = (T) => { const o = [7, 0, 5, 2, 4, 1, 6, 3], n = o.map((i) => T.filter((t) => t.k === i).length); return o[n.indexOf(Math.min(...n))]; }; // 새 강사에게는 서로 먼 색부터
 export const who = (c, t) => t && t.h !== undefined ? t.h : c.teacher;
-export const mk = (id, title, teacher, d, s, e, cap, lv, room) => ({ id, title, teacher, cap, lv, room, rev: [{ w: 0, d, s: mm(s), e: mm(e) }], ov: {} });
-// 시안용 QR 그림. 찍으면 예시 문구만 나온다
-export const QRS = ['1fc08e37f/104de3141/1753a655d/17525f95d/17552c55d/105337b41/1fd55557f/1baa000/17c7f477c/151f0b30d/d5406d43/2b0408ac/13f607137/62974278/1de903336/bb89e573/ef34a21c/172f6cfe6/1ed09a93d/af3c127/b7c105c9/1784ef97f/12d3f2bac/17392d1d1/17e364bf6/1212710/1fc247f5d/105af211c/175f671f7/175ab8593/1757c3f24/1046593d8/1fd51e422'].map((q) => q.split('/').map((h) => parseInt(h, 16).toString(2).padStart(33, '0')));
-export const qrPath = (q) => q.map((l, y) => [...l].map((b, x) => b === '1' ? 'M' + x + ' ' + y + 'h1v1h-1z' : '').join('')).join('');
-export const KEEP = ['info', 'teachers', 'cls', 'prices', 'posts', 'rooms', 'pics', 'studs', 'roll', 'marks', 'ask', 'askTo', 'pImg', 'store', 'hist', 'changes', 'm', 'week', 'day', 'pub', 'pubAt', 'off', 'wait', 'req', 'reqTo', 'qr'];
 export const BYS = ['카드', '현금', '계좌이체', '기타', '미결제'], SKIND = ['이용 중', '만료 예정', '만료', '수강권 없음'];
 export const plus = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
 export const until = (s, n, u) => { // 시작일을 포함해 센 마지막 날. 1개월이면 다음 달 같은 날의 하루 전

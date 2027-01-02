@@ -65,6 +65,11 @@ export default function View({ v }) {
               </div>
               <div style={{ flex: '999 1 480px', minWidth: '0', padding: '56px 24px' }}>
                 <div style={{ maxWidth: '560px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                  {v.canLeave && (
+                    <button className="b" style={{ alignSelf: 'flex-start' }} onClick={v.leave}>
+                        관리 화면으로 돌아가기
+                      </button>
+                  )}
                   {v.j0 && (<>
                     <h2 style={{ fontSize: '24px' }}>
                         계정 만들기
@@ -97,11 +102,11 @@ export default function View({ v }) {
                     <p role="alert" style={{ color: '#B02A35', fontWeight: '700' }}>
                         {v.jErr}
                       </p>
-                    <button className="b kk" onClick={v.mkAcc} disabled={!!v.unmNo}>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="#191919" aria-hidden="true">
+                    <button className={v.outUser ? 'b kk' : 'b p'} onClick={v.mkAcc} disabled={!!v.unmNo}>
+{v.outUser && (<svg width="18" height="18" viewBox="0 0 24 24" fill="#191919" aria-hidden="true">
                           <path d="M12 3C6.5 3 2 6.5 2 10.8c0 2.8 1.9 5.2 4.700 6.600l-1 3.600c-.1.4.3.700.6.5l4.300-2.800c.5 0 .9.1 1.400.1 5.500 0 10-3.500 10-7.900S17.500 3 12 3z" />
-                        </svg>
-                        카카오로 계정 만들기
+                        </svg>)}
+                        {v.outUser ? '카카오로 계정 만들기' : '다음'}
                       </button>
                   </>)}
                   {v.j9 && (<>
@@ -112,6 +117,11 @@ export default function View({ v }) {
                         초대 코드
                         <input value={v.code} onChange={v.setCode} placeholder="예: HR7K2M" />
                       </label>
+                    {v.jErr && (
+                      <p role="alert" style={{ color: '#B02A35', fontWeight: '700' }}>
+                          {v.jErr}
+                        </p>
+                    )}
                     <button className="b p" onClick={v.useCode} disabled={!!v.codeNo}>
                         연결하기
                       </button>
@@ -142,131 +152,29 @@ export default function View({ v }) {
                             </button>
                           </div>
                       </Fragment>))}
+                    {v.qNone && (
+                      <p style={{ color: '#66636E' }}>
+                          찾는 학원이 없습니다.
+                        </p>
+                    )}
                   </>)}
                   {v.j1 && (<>
                     <h2 style={{ fontSize: '24px' }}>
-                        내 학원을 찾아 주세요
+                        학원 대표 인증은 앱에서 합니다
                       </h2>
-                    <label className="f">
-                        학원 이름
-                        <input value={v.q} onChange={v.setQ} placeholder="예: 온화" />
-                      </label>
-                    {(v.found || []).map((r, rI) => (<Fragment key={rI}>
-                        <div className="card" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-                            <div>
-                              <strong>
-                                {r.n}
-                              </strong>
-                              <p style={{ color: '#66636E' }}>
-                                {r.a}
-                              </p>
-                            </div>
-                            <button className="b p" onClick={r.pick}>
-                              학원 대표 인증하기
-                            </button>
-                          </div>
-                      </Fragment>))}
-                    {v.hasQ && (
-                        <button className="b" onClick={v.newStudio}>
-                            찾는 학원이 없어요. 새로 등록할게요
-                          </button>
-                      )}
-                  </>)}
-                  {v.j2 && (<>
-                    <h2 style={{ fontSize: '24px' }}>
-                        학원 대표인지 확인할게요
-                      </h2>
-                    <p>
-                        {"홈택스에서 새로 발급한 "}
-                        <strong>
-                          사업자등록증명
-                        </strong>
-                        을 올려 주세요. 대표 본인이 로그인해 무료로 발급할 수 있습니다.
-                      </p>
-                    <div className="card" style={{ background: '#F6F1FE' }}>
-                        <strong>
-                          홈택스에서 발급하는 방법
-                        </strong>
-                        <ol style={{ margin: '8px 0 0', paddingLeft: '20px', lineHeight: '1.7' }}>
-                          <li>
-                            홈택스에 대표 본인으로 로그인합니다.
-                          </li>
-                          <li>
-                            증명·등록·신청에서 즉시발급 증명을 엽니다.
-                          </li>
-                          <li>
-                            사업자등록증명을 고르고 주민등록번호는 가려서 발급합니다.
-                          </li>
-                        </ol>
-                      </div>
-                    <div style={{ border: '1px dashed #9B86C4', borderRadius: '10px', padding: '22px', background: '#FFFFFF' }}>
-                        <strong>
-                          사업자등록증명 올리기
-                        </strong>
-                        <p style={{ color: '#66636E' }}>
-                          벽에 거는 사업자등록증 사진은 받지 않습니다. 확인이 끝나면 파일은 지우고 승인 결과만 남깁니다.
-                        </p>
-                        {v.docNo && (
-                          <button className="b" style={{ marginTop: '12px' }} onClick={v.docAdd}>
-                              파일 선택하기
-                            </button>
-                        )}
-                        {v.doc && (
-                          <div style={{ marginTop: '12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
-                              <strong>
-                                {v.doc}
-                              </strong>
-                              <button className="b" onClick={v.docDel}>
-                                삭제하기
-                              </button>
-                            </div>
-                        )}
-                      </div>
-                    <p>
-                        증명에 적힌 대표자 이름이 가입할 때 적은 이름과 같아야 합니다. 상호나 주소가 학원과 다르면 공개된 학원 번호로 전화드립니다.
-                      </p>
-                    <p style={{ fontSize: '14px', color: '#66636E' }}>
-                        대표가 아닌 직원이나 강사는 서류 없이 대표의 초대로 들어올 수 있습니다.
-                      </p>
-                    <button className="b p" onClick={v.next} disabled={!!v.docNo}>
-                        다음
-                      </button>
-                  </>)}
-                  {v.j3 && (<>
-                    <h2 style={{ fontSize: '24px' }}>
-                        꼭 필요한 정보만 입력해 주세요
-                      </h2>
-                    <label className="f">
-                        학원 이름
-                        <input value={v.info.name} onChange={v.setName} />
-                      </label>
-                    <label className="f">
-                        주소
-                        <input value={v.info.addr} onChange={v.setAddr} />
-                      </label>
-                    <label className="f">
-                        전화번호
-                        <input value={v.info.tel} onChange={v.setTel} />
-                      </label>
-                    <label className="f">
-                        수업 대상
-                        <select value={v.info.aud} onChange={v.setAud}>
-                          <option>
-                            전체
-                          </option>
-                          <option>
-                            성인
-                          </option>
-                          <option>
-                            키즈
-                          </option>
-                        </select>
-                      </label>
-                    <p style={{ color: '#55525D' }}>
-                        {v.revT}
-                      </p>
-                    <button className="b p" onClick={v.finish} disabled={!!v.finNo}>
-                        검토 요청하기
+                    <ol style={{ margin: '0', paddingLeft: '20px', lineHeight: '1.9' }}>
+                        <li>
+                          발레메이트 앱에 지금과 같은 카카오 계정으로 로그인합니다.
+                        </li>
+                        <li>
+                          “학원 관리자 인증 신청하기”를 누르고 학원을 찾은 뒤 사업자등록증 사진을 올립니다.
+                        </li>
+                        <li>
+                          승인되면 이 화면에서 바로 학원을 관리할 수 있습니다.
+                        </li>
+                      </ol>
+                    <button className="b p" onClick={v.recheck}>
+                        승인 확인하기
                       </button>
                   </>)}
                 </div>
@@ -411,11 +319,6 @@ export default function View({ v }) {
                               </button>
                           </Fragment>))}
                         </div>
-                    )}
-                    {v.wait && (
-                      <span className="tag">
-                          검토 중
-                        </span>
                     )}
                   </div>
                   <div className="act">
@@ -613,7 +516,7 @@ export default function View({ v }) {
                                         </Fragment>))}
                                       </div>
                                       <div style={{ display: 'flex' }}>
-                                        <div style={{ width: '52px', flex: 'none', position: 'relative', height: '912px' }}>
+                                        <div style={{ width: '52px', flex: 'none', position: 'relative', height: '1292px' }}>
                                           {(v.hours || []).map((h, hI) => (<Fragment key={hI}>
                                             <span style={{ position: 'absolute', top: `${h.y ?? ''}px`, right: '10px', fontSize: '13px', color: '#66636E', lineHeight: '16px' }}>
                                                 {h.t}
@@ -625,7 +528,7 @@ export default function View({ v }) {
                                               </span>
                                           )}
                                         </div>
-                                        <div ref={v.gridRef} onClick={v.gridAdd} style={{ cursor: v.gridCur, flex: '1 1 0', position: 'relative', height: '912px', backgroundImage: 'linear-gradient(#EAE9EE 1px, transparent 1px), linear-gradient(90deg, #EAE9EE 1px, transparent 1px)', backgroundSize: `100% 76px, ${v.gridCol ?? ''} 100%` }}>
+                                        <div ref={v.gridRef} onClick={v.gridAdd} style={{ cursor: v.gridCur, flex: '1 1 0', position: 'relative', height: '1292px', backgroundImage: 'linear-gradient(#EAE9EE 1px, transparent 1px), linear-gradient(90deg, #EAE9EE 1px, transparent 1px)', backgroundSize: `100% 76px, ${v.gridCol ?? ''} 100%` }}>
                                           {v.nowOn && (
                                             <span className="nowl" aria-hidden="true" style={{ top: `${v.nowY ?? ''}px`, zIndex: v.nowZ }} />
                                           )}
@@ -651,9 +554,6 @@ export default function View({ v }) {
                             </div>
                           </div>
                       )}
-                    <p style={{ fontSize: '14px', color: '#66636E' }}>
-                        화면의 학원, 강사, 수업은 모두 시안용 예시입니다.
-                      </p>
                   </>)}
                   {v.vTeach && (<>
                     {v.req && (
@@ -663,11 +563,11 @@ export default function View({ v }) {
                                 계정 연결 요청이 있어요
                               </h2>
                               <p>
-                                이하린 님이 강사 계정으로 가입해 연결을 요청했습니다. 아는 분이 맞는지 확인해 주세요.
+                                {v.reqT}
                               </p>
                             </div>
                             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-                              <select aria-label="연결할 강사" value={v.reqTo} onChange={v.setReq} style={{ minHeight: '44px', border: '1px solid #CBC8D3', borderRadius: '9px', padding: '0 10px', background: '#FFFFFF', fontSize: '16px' }}>
+                              {v.reqIns && (<select aria-label="연결할 강사" value={v.reqTo} onChange={v.setReq} style={{ minHeight: '44px', border: '1px solid #CBC8D3', borderRadius: '9px', padding: '0 10px', background: '#FFFFFF', fontSize: '16px' }}>
                                 <option value="">
                                   연결할 강사 고르기
                                 </option>
@@ -679,7 +579,7 @@ export default function View({ v }) {
                                 <option value="+">
                                   새 강사로 등록
                                 </option>
-                              </select>
+                              </select>)}
                               <button className="b p" onClick={v.reqOk} disabled={!!v.reqOff}>
                                 연결하기
                               </button>
@@ -873,21 +773,6 @@ export default function View({ v }) {
                               </p>
                           )}
                         </section>
-                        <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                          <h2>
-                            가격표 사진
-                          </h2>
-                          {v.pImg && (<>
-                            <img src={v.pImg} alt="등록한 가격표 사진" style={{ width: '100%', maxHeight: '420px', objectFit: 'contain', background: '#F6F1FE', borderRadius: '12px' }} />
-                            <button className="b" onClick={v.dropImg}>
-                                사진 지우기
-                              </button>
-                          </>)}
-                          <label className="f">
-                            사진 선택
-                            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={v.pickImg} />
-                          </label>
-                        </section>
                       </div>
                   )}
                   {v.vStu && (<>
@@ -934,9 +819,9 @@ export default function View({ v }) {
                                     <span className="chip" style={{ background: x.cBg, color: x.cCo }}>
                                       {x.cT}
                                     </span>
-                                    <span className="chip" style={{ background: x.apBg, color: x.apCo }}>
+                                    {x.app && (<span className="chip" style={{ background: x.apBg, color: x.apCo }}>
                                       {x.apT}
-                                    </span>
+                                    </span>)}
                                   </div>
                                   <p style={{ fontSize: '14px', color: '#66636E' }}>
                                     {x.sub}
@@ -1271,7 +1156,7 @@ export default function View({ v }) {
                                   <span>
                                     사진 올리기 (최대 10장)
                                   </span>
-                                  <input type="file" multiple="" accept="image/png,image/jpeg,image/webp" onChange={v.pickPics} />
+                                  <input type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={v.pickPics} />
                                 </label>
                             )}
                             {v.hasPic && (
@@ -1347,83 +1232,48 @@ export default function View({ v }) {
                             홀 추가
                           </button>
                         </section>
-                        <section data-j="i4" className="card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', minHeight: '44px' }}>
-                            <div>
-                              <h2 style={{ lineHeight: '1.35' }}>
-                                수강 인증 QR
-                              </h2>
-                              <p aria-live="polite" style={{ fontSize: '14px', color: v.qrSubC, fontWeight: v.qrSubW, margin: '2px 0 0' }}>
-                                {v.qrSub}
-                              </p>
-                            </div>
-                            {v.qrIdle && (
-                              <button className="b" onClick={v.qrRe} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                    <path d="M20 5V10H15M4 19V14H9M5.600 9A7 7 0 0 1 17.500 6.800L20 10M4 14L6.500 17.200A7 7 0 0 0 18.400 15" />
-                                  </svg>
-                                  새로 발급하기
+                        {v.mbOn && (
+                          <section data-j="i4" className="card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                                <h2>
+                                  관리자
+                                </h2>
+                                <button className="b" onClick={v.mbMake}>
+                                  초대 코드 만들기
                                 </button>
-                            )}
-                            {v.qrAsk && (
-                              <div style={{ flex: 'none', display: 'flex', gap: '8px' }}>
-                                  <button className="b" onClick={v.qrRe}>
-                                    취소
-                                  </button>
-                                  <button className="b p" onClick={v.qrMake}>
-                                    발급하기
-                                  </button>
-                                </div>
-                            )}
-                          </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                            {v.qrNo && (
-                              <button className="b p" style={{ marginTop: 'auto' }} onClick={v.qrMake}>
-                                  코드 발급하기
-                                </button>
-                            )}
-                            {v.qrYes && (<>
-                              <svg width="148" height="148" viewBox="-4 -4 41 41" role="img" aria-label="수강 인증 QR 예시" shapeRendering="crispEdges" style={{ alignSelf: 'center', background: '#FFFFFF' }}>
-                                  <path fill="#201E26" d={v.qrB} />
-                                </svg>
-                              <div style={{ textAlign: 'center' }}>
-                                  <strong style={{ fontSize: '20px', letterSpacing: '.04em' }}>
-                                    {v.qrCode}
-                                  </strong>
-                                  <p style={{ fontSize: '14px', color: '#66636E' }}>
-                                    {v.qrEnd}{" 발급"}
+                              </div>
+                              {v.mbCode && (<>
+                                <p style={{ background: '#F6F1FE', borderRadius: '10px', padding: '12px', textAlign: 'center', fontSize: '22px', fontWeight: '700', letterSpacing: '.08em' }}>
+                                    {v.mbCode}
                                   </p>
-                                </div>
-                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px', marginTop: 'auto' }}>
-                                  <button className="b" aria-label="수강 인증 QR 이미지 저장하기" onClick={v.qrBSave}>
-                                    이미지 저장하기
-                                  </button>
-                                  <button className="b" aria-label="수강 인증 QR 공유하기" onClick={v.qrShare}>
-                                    공유하기
-                                  </button>
-                                </div>
-                              {v.qrEvOn && (
-                                  <div className="sg2">
-                                      <label className="sr">
-                                        <span>
-                                          <strong>
-                                            리뷰 이벤트 진행 중
-                                          </strong>
-                                          <br />
-                                          <span className="sd">
-                                            리뷰를 쓴 회원에게 할인이나 선물을 줄 때 켜 주세요. 리뷰에 “이벤트 참여”라고 표시됩니다.
-                                          </span>
-                                        </span>
-                                        <input type="checkbox" role="switch" className="sw" checked={!!v.qrEv} onChange={v.qrEvGo} />
-                                      </label>
+                                <p style={{ fontSize: '14px', color: '#55525D' }}>
+                                    이 코드를 직원에게 전해 주세요. 7일 안에 한 번만 쓸 수 있습니다.
+                                  </p>
+                              </>)}
+                              {v.mbs.map((x, i) => (
+                                <div key={i} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                                    <strong>
+                                      {x.n}
+                                    </strong>
+                                    <div style={{ display: 'flex', gap: '8px' }}>
+                                      <button className="b" aria-label={x.l} onClick={x.go}>
+                                        {x.ask ? '취소' : '내보내기'}
+                                      </button>
+                                      {x.ask && (
+                                        <button className="b" onClick={x.ok} style={{ background: '#B02A35', borderColor: '#B02A35', color: '#FFFFFF' }}>
+                                            내보내기
+                                          </button>
+                                      )}
                                     </div>
-                                )}
-                            </>)}
-                          </div>
-                          <p style={{ fontSize: '14px', color: '#66636E' }}>
-                            시안의 QR은 예시라서 찍어도 앱이 열리지 않습니다.
-                          </p>
-                        </section>
+                                  </div>
+                              ))}
+                              {v.mbNone && (
+                                <p style={{ color: '#66636E' }}>
+                                    연결된 관리자가 없습니다.
+                                  </p>
+                              )}
+                            </section>
+                        )}
                       </div>
                     <p style={{ fontSize: '12px', color: '#66636E' }}>
                         아이콘: Stratis UI Icons, CC BY 4.0
@@ -1877,20 +1727,6 @@ export default function View({ v }) {
                               <input type="checkbox" role="switch" className="sw" checked={!!v.alsoPost} onChange={v.setAlso} />
                             </label>
                             {v.alsoPost && (<>
-                              {v.canTalk && (
-                                  <label className="sr">
-                                      <span>
-                                        <strong>
-                                          바뀐 클래스 수강생에게 알림톡 보내기
-                                        </strong>
-                                        <br />
-                                        <span className="sd">
-                                          2차에서 열립니다.
-                                        </span>
-                                      </span>
-                                      <input type="checkbox" role="switch" className="sw" checked={!!v.f.talk} onChange={v.fTalk} />
-                                    </label>
-                                )}
                               {(v.drafts || []).map((d, dI) => (<Fragment key={dI}>
                                   <label className="f">
                                       {d.kind}
@@ -1983,18 +1819,18 @@ export default function View({ v }) {
                               {v.acHelp}
                             </p>
                         )}
-                        {v.ac0 && (
+                        {v.ac0 && v.acOld && (
                           <button className="b" onClick={v.invite}>
                               초대 코드 만들기
                             </button>
                         )}
                         {v.ac1 && (<>
-                          <p style={{ background: '#F6F1FE', borderRadius: '10px', padding: '12px', textAlign: 'center', fontSize: '22px', fontWeight: '700', letterSpacing: '.08em' }}>
+                          {v.f.code && (<p style={{ background: '#F6F1FE', borderRadius: '10px', padding: '12px', textAlign: 'center', fontSize: '22px', fontWeight: '700', letterSpacing: '.08em' }}>
                               {v.f.code}
-                            </p>
+                            </p>)}
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                              <button className="b" onClick={v.accept}>
-                                강사가 수락한 모습 보기 (시안용)
+                              <button className="b" onClick={v.invite}>
+                                새 코드 만들기
                               </button>
                               <button className="b" onClick={v.unlink}>
                                 초대 취소
@@ -2946,20 +2782,6 @@ export default function View({ v }) {
                           </span>
                           <input type="checkbox" role="switch" className="sw" checked={!!v.f.ok} onChange={v.fOk} />
                         </label>
-                        {v.isSch && (
-                          <label className="sr">
-                              <span>
-                                <strong>
-                                  이 클래스 수강생에게 알림톡 보내기
-                                </strong>
-                                <br />
-                                <span className="sd">
-                                  {v.talkT}
-                                </span>
-                              </span>
-                              <input type="checkbox" role="switch" className="sw" checked={!!v.f.talk} onChange={v.fTalk} />
-                            </label>
-                        )}
                       </div>
                     <div className="ft">
                         <p role="alert" style={{ color: '#B02A35', fontWeight: '700' }}>
@@ -3023,8 +2845,13 @@ export default function View({ v }) {
               </div>
             </div>
         )}
+        {v.down && (
+          <div role="alert" style={{ position: 'fixed', left: '0', right: '0', top: '0', background: '#B02A35', color: '#FFFFFF', padding: '12px 20px', fontWeight: '700', textAlign: 'center', zIndex: '31' }}>
+              인터넷 연결이 끊겨 아직 저장되지 않았습니다. 이 창을 닫지 마세요. 연결되면 자동으로 저장합니다.
+            </div>
+        )}
         {v.toast && (
-          <div role="status" style={{ position: 'fixed', left: '50%', bottom: '28px', transform: 'translateX(-50%)', background: '#201E26', color: '#FFFFFF', borderRadius: '12px', padding: '14px 20px', fontWeight: '700', zIndex: '30', maxWidth: '90%', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '8px 14px' }}>
+          <div role="status" style={{ pointerEvents: 'none', position: 'fixed', left: '50%', bottom: '28px', transform: 'translateX(-50%)', background: '#201E26', color: '#FFFFFF', borderRadius: '12px', padding: '14px 20px', fontWeight: '700', zIndex: '30', maxWidth: '90%', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '8px 14px' }}>
               <span>
                 {v.toast}
               </span>

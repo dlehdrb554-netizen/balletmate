@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "demo": "vite --mode demo",
     "test": "vitest run"
   },
   "dependencies": {
