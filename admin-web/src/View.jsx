@@ -34,7 +34,7 @@ function Picks({ L, l }) {
     </div>
   );
 }
-const Sel = ({ l, v, set, opts, no }) => <label className="f" style={{ flex: '1 1 260px', minWidth: '0' }}><select aria-label={l} value={v} onChange={set}><option value="">{no || '옮길 수업 고르기'}</option>{opts.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select></label>;
+const Sel = ({ l, v, set, opts, no }) => <label className="f" style={{ flex: '1 1 260px', minWidth: '0' }}><select aria-label={l} value={v} onChange={set}><option value="">{no || '이동할 수업 고르기'}</option>{opts.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select></label>;
 const gray = { fontSize: '14px', color: '#66636E' }, row = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' };
 const Box = ({ on }) => <span className="bx" aria-hidden="true" style={{ background: on ? '#7A3FE0' : '#FFFFFF', borderColor: on ? '#7A3FE0' : '#B9B5C4' }}>{on && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5.5 12.5L10 17L18.5 7.5" /></svg>}</span>;
 function Find({ l, v, set }) { // 돋보기가 있는 검색 칸
@@ -57,7 +57,7 @@ function Roster({ v }) { // 수업 하나의 정기 수강생
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: '44px' }}><strong>{v.rsN}</strong>{!v.rsNone && <button role="checkbox" aria-checked={v.rsAllX} onClick={v.rsAll} style={{ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '44px', padding: '0 14px 0 0', border: '0', background: 'none', fontSize: '14px', fontWeight: '500' }}>전체 선택<Box on={v.rsAllX === 'true'} /></button>}</div>
         {v.rsNone ? <p style={{ padding: '24px 0', borderTop: '1px solid #E5E4E9', textAlign: 'center', color: '#66636E' }}>정기 수강생이 없습니다.</p> : <div className="rl" role="group" aria-label="정기 수강생">{v.rsList.map((x, i) => <button key={i} role="checkbox" aria-checked={x.on} onClick={x.go} style={{ background: x.bg }}><strong>{x.t}</strong><span style={{ marginLeft: 'auto', fontSize: '14px', color: x.co }}>{x.h}</span><Box on={x.on} /></button>)}</div>}
       </div>
-      {v.rsSome && <div className="ft" style={{ flexDirection: 'column', alignItems: 'stretch' }}><p style={gray}>{v.rsWhen}</p><div style={row}><Sel l="옮길 수업" v={v.rsTo} set={v.rsSet} opts={v.rsOpts} /><button className="b" style={{ color: '#B02A35' }} onClick={v.rsOut}>{v.rsOutT}</button><button className="b p" disabled={v.rsNo} onClick={v.rsGo}>{v.rsMvT}</button></div></div>}
+      {v.rsSome && <div className="ft" style={{ flexDirection: 'column', alignItems: 'stretch' }}><p style={gray}>{v.rsWhen}</p><div style={row}><Sel l="이동할 수업" v={v.rsTo} set={v.rsSet} opts={v.rsOpts} /><button className="b" style={{ color: '#B02A35' }} onClick={v.rsOut}>{v.rsOutT}</button><button className="b p" disabled={v.rsNo} onClick={v.rsGo}>{v.rsMvT}</button></div></div>}
     </>
   );
 }
