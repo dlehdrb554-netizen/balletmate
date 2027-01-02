@@ -45,7 +45,7 @@ function Find({ l, v, set }) { // 돋보기가 있는 검색 칸
     </div>
   );
 }
-function Roster({ v }) { // 수업 하나의 정기 수강생
+function Roster({ v }) { // 하루 수업의 수강생 전체
   return (
     <>
       {!v.rsFull && <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -54,7 +54,7 @@ function Roster({ v }) { // 수업 하나의 정기 수강생
       </div>}
       <div>
         {!v.rsNone && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><button role="checkbox" aria-checked={v.rsAllX} onClick={v.rsAll} style={{ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '44px', padding: '0 15px', border: '0', background: 'none', fontWeight: '700' }}><Box on={v.rsAllX === 'true'} />{v.rsN}</button>{v.rsSome && <button onClick={v.rsClr} style={{ minHeight: '44px', padding: '0 15px', border: '0', background: 'none', color: '#6530C4', fontSize: '14px', fontWeight: '700' }}>전체 해제</button>}</div>}
-        {v.rsNone ? <p style={{ padding: '24px 0', borderTop: '1px solid #E5E4E9', textAlign: 'center', color: '#66636E' }}>정기 수강생이 없습니다.</p> : <div className="rl" role="group" aria-label="정기 수강생">{v.rsList.map((x, i) => <button key={i} role="checkbox" aria-checked={x.on} onClick={x.go} style={{ background: x.bg }}><Box on={x.on} /><strong>{x.t}</strong><span style={{ marginLeft: 'auto', fontSize: '14px', color: x.co }}>{x.h}</span></button>)}</div>}
+        {v.rsNone ? <p style={{ padding: '24px 0', borderTop: '1px solid #E5E4E9', textAlign: 'center', color: '#66636E' }}>수강생이 없습니다.</p> : <div className="rl" role="group" aria-label="수강생">{v.rsList.map((x, i) => <button key={i} role="checkbox" aria-checked={x.on} onClick={x.go} style={{ background: x.bg, flexWrap: 'wrap', whiteSpace: 'nowrap' }}><Box on={x.on} /><strong>{x.t}</strong>{x.reg && <span className="chip" style={{ background: '#F1EAFD', color: '#5323A8' }}>정기 수강생</span>}<span style={{ marginLeft: 'auto', textAlign: 'right', fontSize: '14px', color: x.co }}>{x.h}</span></button>)}</div>}
       </div>
       {v.rsSome && <div className="ft" style={{ flexDirection: 'column', alignItems: 'stretch' }}><div style={row}><Sel l="이동할 수업" v={v.rsTo} set={v.rsSet} opts={v.rsOpts} /><button className="b" style={{ color: '#B02A35' }} onClick={v.rsOut}>{v.rsOutT}</button><button className="b p" disabled={v.rsNo} onClick={v.rsGo}>{v.rsMvT}</button></div></div>}
     </>
@@ -1521,13 +1521,9 @@ export default function View({ v }) {
                           </label>
                       )}
                     {v.rcOn && (
-                      <button className="b" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }} onClick={v.rcGo}>
-                          <span>
-                            {v.rcT}
-                          </span>
-                          <span style={{ color: '#5323A8' }}>
-                            보기
-                          </span>
+                      <button className="b" aria-label="수강생 리스트 보기" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '16px', height: 'auto', padding: '12px 15px', textAlign: 'left' }} onClick={v.rcGo}>
+                          <span style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>수강생<span style={{ fontSize: '14px', fontWeight: '400', lineHeight: '1.5', whiteSpace: 'normal', color: '#55525D' }}>{v.rcN}</span></span>
+                          <span style={{ flex: 'none', color: '#5323A8' }}>보기</span>
                         </button>
                     )}
                     <div className="ft">
