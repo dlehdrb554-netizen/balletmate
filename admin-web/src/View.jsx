@@ -865,16 +865,6 @@ export default function View({ v }) {
                       </div>
                   )}
                   {v.vStu && (<>
-                    {v.mvN > 0 && (
-                      <section className="card" style={{ background: '#F6F1FE', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '14px' }}>
-                          <h2 style={{ flex: '1 1 280px' }}>
-                            {v.mvT}
-                          </h2>
-                          <button className="b p" onClick={v.mvOpen}>
-                            수업 옮기기
-                          </button>
-                        </section>
-                    )}
                     {v.lkOn && (
                         <section className="card" style={{ background: '#F6F1FE', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '14px' }}>
                             <div style={{ flex: '1 1 280px' }}>
