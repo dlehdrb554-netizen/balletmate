@@ -151,3 +151,4 @@ a{color:#6530C4}a:hover{color:#5323A8}
 .bm .rl{border:1px solid #E5E4E9;border-radius:10px;overflow:hidden}
 .bm .rl button{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:8px 14px;border:0;background:#FFFFFF;text-align:left}
 .bm .rl button+button{border-top:1px solid #EDECF0}
+.bm .rl .rw{display:flex}.bm .rl .rw+.rw{border-top:1px solid #EDECF0}.bm .rl .rw button{background:none;border:0}.bm .rl .rw .dl{flex:none;width:auto;font-size:14px;font-weight:700;color:#B02A35}
