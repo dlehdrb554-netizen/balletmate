@@ -2536,13 +2536,7 @@ export default function Home() {
     &&(!detailDescriptionText||detailDescriptionText==="등록된 소개가 없습니다.")&&!detailStudio.websiteUrl;
   const callStudio=(phone?:string)=>{if(phone)Linking.openURL("tel:"+phone).catch(()=>Alert.alert("전화 연결","전화 앱을 열 수 없습니다."));};
   const startNewStudioReview=()=>{setEditingReviewId(null);setReviewRating(5);setReviewPros("");setReviewCons("");setReviewAgeGroup(null);setReviewLevel(null);setReviewWeekdays([]);setReviewTimeBand(null);setReviewDuration(null);setReviewHandsOn(null);void openReviewComposer();};
-  const openStudioOwnerRegistration=()=>{if(detailStudio)router.push({pathname:"/studio-manager",params:{studioId:detailStudio.id,studioName:detailStudio.name}});};
   const detailSourceTag=(text:string)=><View style={{alignSelf:"flex-start",paddingHorizontal:6,paddingVertical:2,borderRadius:4,backgroundColor:isDark?"#3A2D50":"#EFEAFB"}}><Text style={{fontSize:9,fontWeight:"700",color:isDark?"#D8C6FF":COLORS.purple}}>{text}</Text></View>;
-  const detailOwnerRow=<Pressable onPress={openStudioOwnerRegistration} accessibilityRole="button" style={{flexDirection:"row",alignItems:"center",gap:10,paddingVertical:16}}>
-    <Ionicons name="storefront-outline" size={20} color={dMuted}/>
-    <View style={{flex:1,minWidth:0,gap:1}}><Text style={{fontSize:13,fontWeight:"700",color:dInk}}>이 학원 관리자이신가요?</Text><Text style={{fontSize:11,color:dMuted}}>시간표 이미지만 올려도 수강생에게 바로 보여요</Text></View>
-    <View style={{flexDirection:"row",alignItems:"center",gap:2}}><Text style={{fontSize:12,fontWeight:"700",color:isDark?"#D8C6FF":COLORS.purple}}>등록하기</Text><Ionicons name="chevron-forward" size={12} color={isDark?"#D8C6FF":COLORS.purple}/></View>
-  </Pressable>;
   const detailSectionHead=(title:string,more?:{label:string;onPress:()=>void})=><View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}>
     <Text style={{fontSize:17,fontWeight:"700",color:dInk}}>{title}</Text>
     {more&&<Pressable onPress={more.onPress} hitSlop={8} accessibilityRole="button" style={{flexDirection:"row",alignItems:"center",gap:1}}><Text style={{fontSize:12,fontWeight:"500",color:dSub}}>{more.label}</Text><Ionicons name="chevron-forward" size={13} color={dSub}/></Pressable>}
@@ -2626,11 +2620,6 @@ export default function Home() {
        <Ionicons name="create-outline" size={20} color={isDark?"#D8C6FF":COLORS.purple}/>
        <View style={{flex:1,minWidth:0,gap:2}}><Text style={{fontSize:13,fontWeight:"700",color:dInk}}>다녀보셨다면 첫 리뷰를</Text><Text style={{fontSize:12,lineHeight:18,color:dMuted}}>요일·시간대·핸즈온을 남겨주시면 다른 분들께 큰 도움이 돼요</Text></View>
        <Pressable onPress={startNewStudioReview} accessibilityRole="button" style={{paddingHorizontal:10,paddingVertical:7,borderRadius:8,backgroundColor:COLORS.purple}}><Text style={{fontSize:12,fontWeight:"700",color:"#FFFFFF"}}>리뷰 쓰기</Text></Pressable>
-     </View>
-     <View style={{flexDirection:"row",alignItems:"center",gap:10,padding:14,borderRadius:12,borderWidth:1,borderColor:dLine}}>
-       <Ionicons name="storefront-outline" size={20} color={dMuted}/>
-       <View style={{flex:1,minWidth:0,gap:2}}><Text style={{fontSize:13,fontWeight:"700",color:dInk}}>이 학원 관리자이신가요?</Text><Text style={{fontSize:12,lineHeight:18,color:dMuted}}>시간표 이미지만 올려도 바로 보여요</Text></View>
-       <Pressable onPress={openStudioOwnerRegistration} accessibilityRole="button" style={{paddingHorizontal:10,paddingVertical:7,borderRadius:8,backgroundColor:dChip}}><Text style={{fontSize:12,fontWeight:"700",color:dInk}}>등록하기</Text></Pressable>
      </View>
      <Pressable onPress={()=>{void openStudioInfoReport();}} hitSlop={6} accessibilityRole="button" style={{flexDirection:"row",alignItems:"center",gap:2,alignSelf:"flex-start",paddingTop:4}}><Text style={{fontSize:12,fontWeight:"700",color:dMuted}}>주소·전화번호가 다르면 알려주세요</Text><Ionicons name="chevron-forward" size={14} color={dMuted}/></Pressable>
    </View>
@@ -2729,12 +2718,11 @@ export default function Home() {
  </View>
  </>}
  <View style={{height:8,backgroundColor:dGap}}/>
- <View style={{paddingHorizontal:16}}>{detailOwnerRow}</View>
 </View>}
 {detailTab==="price"&&!classesLoading&&(detailHasPrice||studioPublicPrices.length>0)&&<PriceTab c={detailTabColors} classes={studioClasses} publicPrices={studioPublicPrices} events={detailEvents} coupon={!!detailStudio.coupon} onOpenImage={(url,group)=>openPhotoViewer(url,group,"학원이 올린 가격표")} onReport={()=>{void openStudioInfoReport();}}/>}
 {detailTab==="schedule"&&!classesLoading&&detailHasSchedule&&<ScheduleTab key={detailStudio.id} c={detailTabColors} classes={studioClasses} publicSchedules={studioPublicSchedules} onOpenImage={(url,group)=>openPhotoViewer(url,group,"학원이 올린 시간표")} onReport={()=>{void openStudioInfoReport();}}/>}
 {detailTab==="reviews"&&<ReviewsTab key={detailStudio.id} c={detailTabColors} reviews={studioReviews} loading={reviewsLoading} failed={reviewsFailed} myUserId={reviewUserId} onWrite={startNewStudioReview} onEdit={beginStudioReviewEdit} onDelete={deleteStudioReview} onReport={id=>setReviewReportTarget(id)} cleanText={value=>cleanPublicText(value)||""}/>}
-{detailTab==="photos"&&<PhotosTab key={detailStudio.id} c={detailTabColors} images={studioGalleryImages} loading={studioGalleryLoading} failedIds={failedGalleryImageIds} onOpen={openPhotoViewer} onFail={id=>setFailedGalleryImageIds(current=>current.includes(id)?current:[...current,id])} onOwner={openStudioOwnerRegistration}/>}
+{detailTab==="photos"&&<PhotosTab key={detailStudio.id} c={detailTabColors} images={studioGalleryImages} loading={studioGalleryLoading} failedIds={failedGalleryImageIds} onOpen={openPhotoViewer} onFail={id=>setFailedGalleryImageIds(current=>current.includes(id)?current:[...current,id])}/>}
 {detailTab==="notices"&&<NoticesTab key={detailStudio.id} c={detailTabColors} notices={studioOwnerNotices} loading={studioOwnerNoticesLoading} hasMore={studioOwnerNoticesHasMore} events={detailEvents} description={detailDescriptionText} websiteUrl={detailStudio.websiteUrl} sourceUrl={detailStudio.sourceUrl} cleanText={value=>cleanPublicText(value)||""} onReport={()=>{void openStudioInfoReport();}}/>}</>}</>}
 </BottomSheetScrollView>
   ):null;

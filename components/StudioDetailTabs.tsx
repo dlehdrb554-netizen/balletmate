@@ -437,7 +437,7 @@ export function ReviewsTab(props: {
 
 export function PhotosTab(props: {
   c: DetailColors; images: any[]; loading: boolean; failedIds: string[];
-  onOpen: (url: string) => void; onFail: (id: string) => void; onOwner: () => void;
+  onOpen: (url: string) => void; onFail: (id: string) => void;
 }) {
   const { c } = props;
   const [limit, setLimit] = useState(12);
@@ -473,13 +473,6 @@ export function PhotosTab(props: {
         )}
         {list.length > limit && <MoreButton label={`사진 ${list.length - limit}장 더 보기`} onPress={() => setLimit(l => l + 24)} c={c} />}
       </Section>
-      <View style={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 32, gap: 8, backgroundColor: c.gap }}>
-        <Text style={{ fontSize: 12, lineHeight: 18, color: c.sub }}>학원이 올린 사진이에요. 학원 관리자라면 사진을 직접 올리고 대표 사진을 고를 수 있어요.</Text>
-        <Pressable onPress={props.onOwner} hitSlop={6} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 2, alignSelf: "flex-start" }}>
-          <Text style={{ fontSize: 12, fontWeight: "700", color: c.muted }}>학원 관리자 등록하기</Text>
-          <Ionicons name="chevron-forward" size={14} color={c.muted} />
-        </Pressable>
-      </View>
     </View>
   );
 }

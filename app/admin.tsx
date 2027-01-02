@@ -10,6 +10,7 @@ import { removePushTokenBeforeLogout } from "../lib/push-token";
 import AdminCommunityReports from "../components/AdminCommunityReports";
 import AdminStudioReviewReports from "../components/AdminStudioReviewReports";
 import AdminAppNotices from "../components/AdminAppNotices";
+import AdminOwnerReview from "../components/AdminOwnerReview";
 import { palette } from "../lib/tokens";
 
 
@@ -90,10 +91,8 @@ export default function Admin() {
   const [checking,setChecking]=useState(true);
   const [busy,setBusy]=useState(false);
   const [rows,setRows]=useState<StudioRow[]>([]);
-  const [ownerApplications,setOwnerApplications]=useState<any[]>([]);
   const [approvedOwners,setApprovedOwners]=useState<any[]>([]);
   const [approvedOwnersBusy,setApprovedOwnersBusy]=useState(false);
-  const [ownerReviewBusy,setOwnerReviewBusy]=useState(false);
     const [studioSearch,setStudioSearch]=useState("");
   const [studioAppliedSearch,setStudioAppliedSearch]=useState("");
   const [studioVisibleLimit,setStudioVisibleLimit]=useState(100);
@@ -293,22 +292,6 @@ export default function Admin() {
     return {data:all,error:null};
   };
 
-  const loadOwnerApplications=useCallback(async()=>{
-    if(!supabase||!authorized)return;
-    setOwnerReviewBusy(true);
-    const {data,error}=await supabase.from("studio_owner_applications")
-      .select("id,user_id,studio_id,verification_method,verification_url,verification_code,status,review_note,created_at")
-      .in("status",["pending","needs_info"]).order("created_at",{ascending:true}).limit(100);
-    if(error){Alert.alert("원장 신청 조회 실패",getUserErrorMessage(error));setOwnerApplications([]);}
-    else{
-      const applications=data||[];const ids=[...new Set(applications.map((item:any)=>item.studio_id))];
-      const studios=ids.length?await supabase.from("studios").select("id,name,phone").in("id",ids):{data:[],error:null};
-      const names=new Map((studios.data||[]).map((row:any)=>[row.id,row.name]));
-      const phones=new Map((studios.data||[]).map((row:any)=>[row.id,row.phone]));
-      setOwnerApplications(applications.map((item:any)=>({...item,studio_name:names.get(item.studio_id)||"학원 정보 없음",public_phone:phones.get(item.studio_id)||null})));
-    }
-    setOwnerReviewBusy(false);
-  },[authorized]);
   const loadApprovedOwners=useCallback(async()=>{
     if(!supabase||!authorized)return;
     setApprovedOwnersBusy(true);
@@ -334,22 +317,6 @@ export default function Admin() {
       await loadApprovedOwners();
     }}
   ]);
-
-  const openOwnerApplicationBlog=async(item:any)=>{if(!item.verification_url)return;Linking.openURL(item.verification_url).catch(()=>Alert.alert("공식 채널 열기 실패","채널을 열 수 없습니다."));};
-  const reviewOwnerApplication=(item:any,decision:"approved"|"rejected"|"needs_info")=>{
-    const label=decision==="approved"?"승인":decision==="rejected"?"반려":"추가 확인";
-    Alert.alert("원장님 신청 "+label,item.studio_name+" · "+label+" 처리할까요?"+(decision==="approved"?"\n이 계정에 학원 관리 권한을 추가합니다.":""),[
-      {text:"취소",style:"cancel"},
-      {text:label,style:decision==="rejected"?"destructive":"default",onPress:async()=>{
-        if(!supabase)return;setOwnerReviewBusy(true);
-        const method=item.verification_method==="blog"?"네이버 블로그 인증":item.verification_method==="instagram"?"인스타그램 인증":item.verification_method==="phone"?"공개 전화 확인":"운영자 직접 확인";
-        const note=decision==="approved"?method+" 확인 완료":decision==="rejected"?"운영 관계 확인 불가":"추가 확인 요청";
-        const {error}=await supabase.rpc("admin_review_studio_owner_application",{p_application_id:item.id,p_decision:decision,p_note:note});
-        if(error)Alert.alert("심사 처리 실패",getUserErrorMessage(error));else Alert.alert("심사 완료",label+" 처리했습니다.");
-        await loadOwnerApplications();setOwnerReviewBusy(false);
-      }}
-    ]);
-  };
 
   const login=async()=>{
     if(!supabase)return;
@@ -613,23 +580,7 @@ export default function Admin() {
             <Pressable onPress={()=>revokeApprovedOwner(item)} disabled={approvedOwnersBusy} style={{alignSelf:"flex-end",paddingHorizontal:12,paddingVertical:9,borderRadius:9,backgroundColor:"#FFF1F1",marginTop:8}}><Text style={{fontSize:11,fontWeight:"700",color:"#A33342"}}>관리자 권한 해제</Text></Pressable>
           </View>):<Text style={styles.hint}>승인된 학원 관리자가 없습니다.</Text>}
         </View>}
-        {adminTab==="owners"&&<View style={styles.panel}>
-          <View style={styles.listHead}><Text style={styles.heading}>학원 관리자 권한 신청</Text><Pressable onPress={loadOwnerApplications} disabled={ownerReviewBusy}><Text style={styles.refresh}>{ownerReviewBusy?"조회 중…":"새로고침"}</Text></Pressable></View>
-          <Text style={styles.hint}>공개 전화번호 확인, 대표 홈페이지·인스타그램 인증 코드 또는 직접 확인으로 운영 관계를 확인한 후 승인하세요. 사업자번호·대표자·주소·등록증은 수집하지 않습니다.</Text>
-          {ownerApplications.length?ownerApplications.map(item=><View key={item.id} style={{borderTopWidth:1,borderTopColor:palette.line,paddingTop:12,marginTop:12}}>
-            <Text style={{fontSize:14,fontWeight:"700",color:palette.ink}}>{item.studio_name}</Text>
-            <Text style={styles.hint}>확인 방법: {item.verification_method==="blog"?"네이버 블로그 인증":item.verification_method==="instagram"?"인스타그램 인증":item.verification_method==="phone"?"공개 전화 확인":"운영자 직접 확인"}</Text>
-            {item.verification_method==="phone"&&<Text style={styles.hint}>학원 공개 전화번호: {item.public_phone||"전화번호 미등록 — 다른 방법으로 확인"}</Text>}
-            {(item.verification_method==="blog"||item.verification_method==="instagram")&&<Text style={styles.hint}>인증 코드: {item.verification_code||"-"} · 공식 채널: {item.verification_url||"-"}</Text>}
-            <Text style={styles.hint}>신청 시각: {new Date(item.created_at).toLocaleString("ko-KR")}</Text>
-            <View style={{flexDirection:"row",flexWrap:"wrap",gap:7,marginTop:9}}>
-              {(item.verification_method==="blog"||item.verification_method==="instagram")&&<Pressable onPress={()=>openOwnerApplicationBlog(item)} style={{backgroundColor:palette.brandPale,padding:10,borderRadius:9}}><Text style={{fontSize:11,fontWeight:"700",color:palette.brand}}>공식 채널 열기</Text></Pressable>}
-              <Pressable disabled={ownerReviewBusy} onPress={()=>reviewOwnerApplication(item,"approved")} style={{backgroundColor:"#EAF6EF",padding:10,borderRadius:9}}><Text style={{fontSize:11,fontWeight:"700",color:"#18794E"}}>승인</Text></Pressable>
-              <Pressable disabled={ownerReviewBusy} onPress={()=>reviewOwnerApplication(item,"needs_info")} style={{backgroundColor:"#FFF7E8",padding:10,borderRadius:9}}><Text style={{fontSize:11,fontWeight:"700",color:"#8A641C"}}>추가 확인</Text></Pressable>
-              <Pressable disabled={ownerReviewBusy} onPress={()=>reviewOwnerApplication(item,"rejected")} style={{backgroundColor:"#FFF1F1",padding:10,borderRadius:9}}><Text style={{fontSize:11,fontWeight:"700",color:"#A33342"}}>반려</Text></Pressable>
-            </View>
-          </View>):<Text style={styles.hint}>현재 심사 대기 중인 원장님 신청이 없습니다.</Text>}
-        </View>}
+        {adminTab==="owners"&&<View style={styles.panel}><AdminOwnerReview/></View>}
         {adminTab==="overview"&&<>
 <View style={styles.panel}><View style={styles.listHead}><Text style={styles.heading}>학원 데이터 운영 현황</Text><Pressable onPress={loadDashboard} disabled={dashboardBusy}><Text style={styles.refresh}>{dashboardBusy?"조회 중…":"새로고침"}</Text></Pressable></View>{dashboardError?<Text style={styles.hint}>대시보드 SQL 적용 필요 또는 조회 오류: {dashboardError}</Text>:dashboard?<><View style={styles.statsGrid}>{[
       ["학원",dashboard.studios?.total??0,"공개 "+(dashboard.studios?.active??0)],

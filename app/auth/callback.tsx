@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../lib/supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { palette } from "../../lib/tokens";
+import { hasOwnerIntent } from "../../lib/owner-intent";
 import { clearPendingConsent, hasSignupConsent, recordSignupConsent, savePendingConsent, SIGNUP_TERMS_VERSION, SIGNUP_PRIVACY_VERSION } from "../../lib/pending-consent";
 
 export default function AuthCallback(){
@@ -73,7 +74,8 @@ export default function AuthCallback(){
       else{
        const destination=await AsyncStorage.getItem("balletmate.auth.returnTo");
        const returnPath=await AsyncStorage.getItem("balletmate.auth.returnToPath");
-       if(destination==="mypage")next="/mypage";
+       if(destination==="owner-apply")next="/owner-apply";
+       else if(destination==="mypage")next="/mypage";
        else if(destination==="mypage-settings")next="/mypage?open=settings";
        else if(destination==="studio-manager"){
         const studioId=await AsyncStorage.getItem("balletmate.auth.returnToStudioId");
@@ -81,6 +83,8 @@ export default function AuthCallback(){
         if(studioId)next="/studio-manager?studioId="+encodeURIComponent(studioId)+"&studioName="+encodeURIComponent(studioName||"선택한 학원");
        }else if(returnPath&&returnPath.startsWith("/")&&!returnPath.startsWith("//")&&!returnPath.startsWith("/auth/"))next=returnPath;
       }
+      // 원장 신청에서 시작한 이메일 가입은 returnTo가 없으므로 표시를 보고 되돌린다.
+      if(next==="/"&&await hasOwnerIntent())next="/owner-apply";
       await AsyncStorage.multiRemove(["balletmate.auth.returnTo","balletmate.auth.returnToPath","balletmate.auth.returnToStudioId","balletmate.auth.returnToStudioName"]);
       if(missingConsent){try{await savePendingConsent({userId:user.id,next});}catch(storageError){console.warn("Pending consent persistence failed:",storageError);}router.replace("/signup-consent?next=post-auth");return;}
       if(!missingConsent)await clearPendingConsent();

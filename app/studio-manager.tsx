@@ -10,7 +10,7 @@ import * as Sharing from "expo-sharing";
 import * as XLSX from "xlsx";
 import { parseClassExcel, type ParsedClass } from "../lib/excel-mapper";
 import { invalidateStudioPublicMaterials } from "../lib/studio-public-materials";
-import { searchStudiosByName, invalidateStudioDirectoryCache } from "../lib/studios";
+import { invalidateStudioDirectoryCache } from "../lib/studios";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
@@ -37,7 +37,6 @@ export default function StudioManager(){
  const [loading,setLoading]=useState(true);
  const [saving,setSaving]=useState(false);
 
- const [studioSearch,setStudioSearch]=useState("");
  const [studioListSearch,setStudioListSearch]=useState("");
  const [studioListHasMore,setStudioListHasMore]=useState(false);
  const [studioListLoadingMore,setStudioListLoadingMore]=useState(false);
@@ -45,15 +44,9 @@ export default function StudioManager(){
  const studioListOffset=useRef(0);
  const studioListRequestId=useRef(0);
  const STUDIO_ADMIN_PAGE_SIZE=50;
- const [studioSearchResults,setStudioSearchResults]=useState<any[]>([]);
- const [studioSearchBusy,setStudioSearchBusy]=useState(false);
  const [owner,setOwner]=useState(false);
  const [isAdmin,setIsAdmin]=useState(false);
  const [ownedStudios,setOwnedStudios]=useState<any[]>([]);
- const [application,setApplication]=useState<any>(null);
- const [verificationMethod,setVerificationMethod]=useState<"phone"|"blog"|"instagram"|"manual">("phone");
- const [blogUrl,setBlogUrl]=useState("");
- const [blogVerificationCode,setBlogVerificationCode]=useState("");
  const [profileName,setProfileName]=useState(studioName);
  const [profileDistrict,setProfileDistrict]=useState("");
  const [profileAddress,setProfileAddress]=useState("");
@@ -108,7 +101,7 @@ export default function StudioManager(){
   const current=auth.session;
   loadedUserId.current=current?.user.id||null;
   setSession(current);
-  if(!current){setOwner(false);setIsAdmin(false);setApplication(null);setOwnedStudios([]);setLoading(false);return;}
+  if(!current){setOwner(false);setIsAdmin(false);setOwnedStudios([]);setLoading(false);return;}
   const {data:adminData,error:adminError}=await supabase.rpc("is_balletmate_admin");
   if(requestId!==loadRequestId.current)return;
   const admin= !adminError && adminData===true;
@@ -143,9 +136,8 @@ export default function StudioManager(){
    }else setOwnedStudios([]);
    setLoading(false);return;
   }
-  const [ownerResult,appResult,studioResult]=await Promise.all([
+  const [ownerResult,studioResult]=await Promise.all([
    supabase.from("studio_owners").select("studio_id").eq("studio_id",studioId).eq("user_id",current.user.id).maybeSingle(),
-   supabase.from("studio_owner_applications").select("id,status,auto_match_status,auto_match_details,review_note,created_at,verification_url,verification_code,verification_method").eq("studio_id",studioId).eq("user_id",current.user.id).order("created_at",{ascending:false}).limit(1).maybeSingle(),
    supabase.from("studios").select("name,district,address,phone,website_url,description,representative_image_path,coupon_available,adult_classes,kids_classes").eq("id",studioId).maybeSingle()
   ]);
   let studioData:any=studioResult.data;
@@ -155,8 +147,6 @@ export default function StudioManager(){
   }
   if(requestId!==loadRequestId.current)return;
   setOwner(admin||!!ownerResult.data);
-  setApplication(admin?null:appResult.data||null);
-  if(appResult.data){setBlogUrl(appResult.data.verification_url||"");setBlogVerificationCode(appResult.data.verification_code||"");setVerificationMethod(appResult.data.verification_method||"phone");}
   if(studioData){setProfileName(studioData.name||studioName);setProfileDistrict(studioData.district||"");setProfileAddress(studioData.address||"");setProfilePhone(studioData.phone||"");setProfileWebsite(studioData.website_url||"");setProfileDescription(studioData.description||"");setProfileCouponAvailable(!!studioData.coupon_available);setProfileAdultClasses(studioData.adult_classes!==false);setProfileKidsClasses(!!studioData.kids_classes);setRepresentativeImagePath(studioData.representative_image_path||null);}
   if(admin||ownerResult.data){
    const [scheduleResult,priceResult,noticeResult,historyResult,classResult,couponResult,galleryResult]=await Promise.all([
@@ -182,32 +172,6 @@ export default function StudioManager(){
 
  useEffect(()=>{void load();if(!supabase)return;const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nextSession)=>{if((nextSession?.user?.id||null)===loadedUserId.current)return;setTimeout(()=>{void load();},0);});return()=>subscription.unsubscribe();},[load]);
  useEffect(()=>{if(!studioId&&ownedStudios.length===1&&!loading){const studio=ownedStudios[0];router.replace({pathname:"/studio-manager",params:{studioId:studio.id,studioName:studio.name}});}},[studioId,ownedStudios,loading,router]);
- // 심사 결과만 조용히 확인한다. 작성 중인 신청서는 건드리지 않고, 권한이 생겼을 때만 전체를 다시 불러온다.
- const userId=session?.user?.id;
- const hasOwnedStudios=ownedStudios.length>0;
- useEffect(()=>{
-  if(!supabase||!userId||owner||loading||(!studioId&&hasOwnedStudios))return;
-  const client=supabase;
-  let active=true,busy=false;
-  const checkStatus=async()=>{
-   if(busy)return;
-   busy=true;
-   try{
-    const ownerQuery=client.from("studio_owners").select("studio_id").eq("user_id",userId);
-    const [ownerResult,appResult]=await Promise.all([
-     (studioId?ownerQuery.eq("studio_id",studioId):ownerQuery).limit(1),
-     studioId?client.from("studio_owner_applications").select("id,status,auto_match_status,auto_match_details,review_note,created_at,verification_url,verification_code,verification_method").eq("studio_id",studioId).eq("user_id",userId).order("created_at",{ascending:false}).limit(1).maybeSingle():null
-    ]);
-    if(!active)return;
-    if(ownerResult.data?.length){void load();return;}
-    // '다시 신청하기'로 새 신청서를 연 뒤에는 이전 반려 결과로 되돌리지 않는다.
-    if(appResult&&!appResult.error)setApplication((current:any)=>!current&&appResult.data?.status==="rejected"?current:appResult.data);
-   }catch{}finally{busy=false;}
-  };
-  const timer=setInterval(()=>{void checkStatus();},15000);
-  return()=>{active=false;clearInterval(timer);};
- },[userId,owner,loading,studioId,hasOwnedStudios,load]);
-
  const searchAdminStudios=async()=>{
   if(!supabase||!isAdmin)return;
   const requestId=++studioListRequestId.current;
@@ -252,18 +216,6 @@ export default function StudioManager(){
   }
  };
 
- const searchStudiosForApplication=async()=>{
-  const query=studioSearch.trim();
-  if(!supabase||query.length<2){Alert.alert("학원 검색","학원명을 2자 이상 입력해 주세요.");return;}
-  setStudioSearchBusy(true);
-  try{
-   const rows=await searchStudiosByName(query);
-   setStudioSearchResults(rows);
-   if(!rows.length)Alert.alert("검색 결과","일치하는 학원을 찾지 못했습니다. 학원명을 다시 확인해 주세요.");
-  }catch(error:any){Alert.alert("학원 검색 실패",getUserErrorMessage(error,"학원 목록을 불러오지 못했습니다."));}
-  finally{setStudioSearchBusy(false);}
- };
-
  const saveProfile=async()=>{
   if(!supabase||!owner)return;
   const rawWebsite=profileWebsite.trim();
@@ -296,26 +248,6 @@ export default function StudioManager(){
   finally{setSaving(false);}
  };
 
- const submitApplication=async()=>{
-  if(!supabase||!session){Alert.alert("로그인 필요","로그인 후 신청해 주세요.");return;}
-  const isSocial=verificationMethod==="blog"||verificationMethod==="instagram";
-  if(verificationMethod==="phone"&&!profilePhone.trim()){Alert.alert("전화 확인 불가","학원 공개 전화번호가 등록되어 있지 않습니다. 블로그, 인스타그램 또는 직접 확인을 선택해 주세요.");return;}
-  if(isSocial&&(!blogUrl.trim()||!blogVerificationCode.trim())){
-   Alert.alert("인증 정보 확인","공식 채널 주소와 인증 코드를 입력해 주세요.");return;
-  }
-  setSaving(true);
-  try{
-   const {error}=await supabase.rpc("submit_studio_owner_application_light",{
-    p_studio_id:studioId,p_verification_method:verificationMethod,
-    p_verification_url:isSocial?blogUrl.trim():null,
-    p_verification_code:isSocial?blogVerificationCode.trim():null
-   });
-   if(error)throw error;
-   Alert.alert("관리 권한 신청 완료","개인 민감정보와 서류는 수집하지 않습니다. 운영자가 선택한 방법으로 운영 관계를 확인 후 승인합니다.");
-   await load();
-  }catch(e:any){Alert.alert("신청 실패",getUserErrorMessage(e)||"관리 권한 신청을 제출하지 못했습니다.");}
-  finally{setSaving(false);}
- };
  const issueReviewCode=async()=>{
   if(!supabase||!owner||reviewCodeBusy)return;
   setReviewCodeBusy(true);
@@ -713,21 +645,11 @@ export default function StudioManager(){
    {(isAdmin||owner)&&!!studioId&&!loading&&<View style={{flexDirection:"row",gap:5,paddingHorizontal:12,paddingVertical:8,backgroundColor:isDark?"#17151D":palette.bg,borderBottomWidth:1,borderBottomColor:isDark?"#393342":palette.line}}>{([{key:"profile",label:"기본정보"},{key:"photos",label:"사진"},{key:"classes",label:"수업정보"},{key:"notices",label:"공지사항"}] as const).map(tab=><Pressable key={tab.key} onPress={()=>{Keyboard.dismiss();setActiveTab(tab.key);}} accessibilityRole="tab" accessibilityState={{selected:activeTab===tab.key}} style={{flex:1,minHeight:44,borderRadius:10,alignItems:"center",justifyContent:"center",backgroundColor:activeTab===tab.key?(isDark?"#49366B":"#FFFFFF"):"transparent",borderWidth:activeTab===tab.key?1:0,borderColor:isDark?"#7255A0":"#E1D5F5"}}><Text style={{fontSize:11,fontWeight:"700",color:activeTab===tab.key?(isDark?"#E8DCFF":palette.brand):(isDark?"#C0B8CC":palette.muted)}}>{tab.label}</Text></Pressable>)}</View>}
    <ScrollView style={{flex:1}} contentContainerStyle={[s.content,{flexGrow:1,paddingBottom:Math.max(20,insets.bottom+16)}]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==="ios"?"interactive":"on-drag"} nestedScrollEnabled={Platform.OS==="android"} removeClippedSubviews={false}>
   {loading?<ActivityIndicator color={C.purple} style={{marginTop:28}}/>:!session?
-   <View style={s.card}><Text style={s.body}>학원 관리 권한을 신청하거나 관리 기능을 사용하려면 먼저 로그인해 주세요.</Text>{button("로그인하기",()=>router.push({pathname:"/account",params:{returnTo:"studio-manager",studioId,studioName}}))}</View>
+   <View style={s.card}><Text style={s.body}>학원 관리 기능을 사용하려면 먼저 로그인해 주세요.</Text>{button("로그인하기",()=>router.push({pathname:"/account",params:{returnTo:"studio-manager",studioId,studioName}}))}</View>
   :!studioId?
    (isAdmin||ownedStudios.length)?
     <View style={s.card}><Text style={s.cardTitle}>{isAdmin?"전체 학원 관리":"승인된 학원 관리"}</Text><Text style={s.body}>{isAdmin?"전체 학원을 DB에서 검색할 수 있습니다. 목록은 50개씩 나누어 표시합니다.":"승인된 학원 관리자 계정입니다. 관리할 학원을 선택하세요."}</Text>{isAdmin&&<View style={{marginTop:12}}><TextInput value={studioListSearch} onChangeText={setStudioListSearch} onSubmitEditing={()=>void searchAdminStudios()} placeholder="학원명, 지역 또는 주소 검색" placeholderTextColor={C.muted} style={s.input} returnKeyType="search" autoCorrect={false}/>{button(studioListLoadingMore?"조회 중…":"전체 학원 검색",searchAdminStudios,studioListLoadingMore)}</View>}<Text style={[s.body,{marginTop:8}]}>{isAdmin?(studioListAppliedSearch?'"'+studioListAppliedSearch+'" 검색 결과 · ':'')+ownedStudios.length+"개 표시":ownedStudios.length+"개 학원"}</Text>{ownedStudios.map(item=><View key={item.id} style={s.item}><Text style={s.itemTitle}>{item.name}</Text><Text style={s.body}>{[item.district,item.address].filter(Boolean).join(" · ")||"주소 정보 없음"}</Text>{button("학원 관리 열기",()=>router.push({pathname:"/studio-manager",params:{studioId:item.id,studioName:item.name}}))}</View>)}{isAdmin&&ownedStudios.length===0&&<Text style={s.body}>{studioListAppliedSearch?"검색 결과가 없습니다.":"등록된 학원이 없습니다."}</Text>}{isAdmin&&studioListHasMore&&button(studioListLoadingMore?"불러오는 중…":"더 불러오기",loadMoreAdminStudios,studioListLoadingMore)}</View>
-    :<View style={s.card}>
-     <Text style={s.cardTitle}>관리할 학원 검색</Text>
-     <Text style={s.body}>학원명을 검색한 뒤 해당 학원을 선택하면 관리자 권한 신청서를 작성할 수 있습니다.</Text>
-     {field("학원명",studioSearch,setStudioSearch,"학원 이름을 입력하세요")}
-     {button(studioSearchBusy?"검색 중…":"학원 검색",searchStudiosForApplication,studioSearchBusy)}
-     {studioSearchResults.map(item=><View key={item.id} style={s.item}>
-      <Text style={s.itemTitle}>{item.name}</Text>
-      <Text style={s.body}>{[item.district,item.address].filter(Boolean).join(" · ")||"주소 정보 없음"}</Text>
-      {button("이 학원 신청하기",()=>router.replace({pathname:"/studio-manager",params:{studioId:item.id,studioName:item.name}}))}
-     </View>)}
-    </View>
+    :<View style={s.card}><Text style={s.cardTitle}>학원 관리자 전용</Text><Text style={s.body}>학원 관리자 인증을 받은 계정만 사용할 수 있어요.</Text></View>
   :(isAdmin||owner)?
    <>
     
@@ -758,22 +680,8 @@ export default function StudioManager(){
      <View style={s.card}><Text style={s.cardTitle}>수강 인증 코드</Text><Text style={s.body}>실제 수강을 완료한 회원에게만 코드를 전달해 주세요. 코드는 72시간 후 만료되고 한 번만 사용할 수 있습니다.</Text>{!!reviewCode&&<Text selectable style={{fontSize:22,fontWeight:"700",letterSpacing:2,color:C.purple,marginTop:10}}>{reviewCode}</Text>}{button(reviewCodeBusy?"발급 중…":"수강 인증 코드 발급",issueReviewCode,reviewCodeBusy)}</View>
     </>}
     {activeTab==="notices"&&<View style={s.card}><View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><View><Text style={s.cardTitle}>공지사항</Text><Text style={s.body}>등록한 공지는 학원 상세 페이지에 표시됩니다.</Text></View><Pressable onPress={()=>openNoticeEditor()} style={{paddingHorizontal:13,paddingVertical:11,borderRadius:11,backgroundColor:isDark?"#7652B8":C.pale}}><Text style={{fontSize:12,fontWeight:"700",color:isDark?"#FFFFFF":C.purple}}>+ 새 공지</Text></Pressable></View>{notices.length?notices.map(item=><View key={item.id} style={s.item}><View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><Text style={s.itemTitle} numberOfLines={1}>{item.title}</Text><Text style={{fontSize:10,fontWeight:"700",color:item.is_active?"#24865A":C.muted}}>{item.is_active?"공개 중":"비공개"}</Text></View><Text style={s.body}>{item.body}</Text><Text style={[s.body,{fontSize:10}]}>{item.created_at?new Date(item.created_at).toLocaleDateString("ko-KR"):"날짜 미확인"}</Text><View style={{flexDirection:"row",gap:8,marginTop:8}}><Pressable onPress={()=>openNoticeEditor(item)} style={{paddingHorizontal:13,paddingVertical:9,borderRadius:9,backgroundColor:isDark?"#3A3048":C.pale}}><Text style={{fontSize:11,fontWeight:"700",color:isDark?"#E8DCFF":C.purple}}>수정</Text></Pressable><Pressable onPress={()=>toggleNotice(item)} disabled={saving} style={{paddingHorizontal:13,paddingVertical:9,borderRadius:9,backgroundColor:isDark?"#302C38":"#F2F0F6"}}><Text style={{fontSize:11,fontWeight:"700",color:isDark?"#E5E0EC":C.ink}}>{item.is_active?"숨기기":"다시 공개"}</Text></Pressable><Pressable onPress={()=>Alert.alert("공지 삭제","이 공지사항을 완전히 삭제할까요?",[{text:"취소",style:"cancel"},{text:"삭제",style:"destructive",onPress:()=>deleteNotice(item)}])} disabled={saving} style={{paddingHorizontal:13,paddingVertical:9,borderRadius:9,backgroundColor:isDark?"#44282E":"#FFF0F1"}}><Text style={{fontSize:11,fontWeight:"700",color:C.red}}>삭제</Text></Pressable></View></View>):<Text style={s.body}>등록된 공지사항이 없습니다. 새 공지를 작성해 보세요.</Text>}</View>}
-   </>:application&&application.status!=="needs_info"?
-   <View style={s.card}><Text style={s.cardTitle}>관리 권한 신청 상태</Text><Text style={s.status}>{application.status==="pending"?"운영자 심사 대기":application.status==="needs_info"?"추가 확인 요청":application.status==="approved"?"승인 완료":"반려"}</Text><Text style={s.body}>운영 관계 확인 후 운영자가 권한을 승인합니다.</Text>{application.review_note&&<Text style={s.body}>운영자 메모: {application.review_note}</Text>}{application.status==="rejected"&&button("다시 신청하기",()=>setApplication(null))}</View>
-  :<View style={s.card}>
-    <Text style={s.cardTitle}>{application?.status==="needs_info"?"추가 확인 정보 제출":"학원 관리자 권한 신청"}</Text>{application?.status==="needs_info"&&<Text style={s.body}>운영자가 확인을 요청했습니다. 다시 제출해 주세요. {application.review_note||""}</Text>}
-    <Text style={s.body}>이메일 또는 소셜 로그인 계정으로 신청하고 아래 방법 중 하나로 운영 관계를 확인합니다. 사업자번호·대표자·주소·등록증은 수집하지 않습니다. 확인 후 운영자 승인을 받습니다.</Text>
-    <View style={{flexDirection:"row",gap:7,marginTop:12,flexWrap:"wrap"}}>
-      {([{value:"phone",label:"공개 전화 확인"},{value:"blog",label:"네이버 블로그"},{value:"instagram",label:"인스타그램"},{value:"manual",label:"운영자 직접 확인"}] as const).map(option=><Pressable key={option.value} onPress={()=>setVerificationMethod(option.value)} style={{paddingHorizontal:11,paddingVertical:9,borderRadius:10,backgroundColor:verificationMethod===option.value?C.purple:(isDark?"#292929":"#F2F0F6")}}><Text style={{fontSize:11,fontWeight:"700",color:verificationMethod===option.value?"#fff":(isDark?"#FFFFFF":C.ink)}}>{option.label}</Text></Pressable>)}
-    </View>
-    {(verificationMethod==="blog"||verificationMethod==="instagram")&&<>
-      {field(verificationMethod==="blog"?"공식 네이버 블로그 URL *":"공식 인스타그램 URL *",blogUrl,setBlogUrl,verificationMethod==="blog"?"https://blog.naver.com/아이디":"https://www.instagram.com/아이디")}
-      <View style={{backgroundColor:isDark?"#242424":C.pale,borderRadius:10,padding:11,marginTop:10}}><Text style={s.body}>선택한 공식 채널의 새 게시물 또는 소개란에 인증 문구를 올려 주세요. 확인 후 삭제해도 됩니다.</Text><Text style={{fontSize:15,fontWeight:"700",color:C.purple,marginTop:6}}>{blogVerificationCode||"인증 코드를 생성하세요"}</Text><Pressable onPress={()=>setBlogVerificationCode("BALLET-"+Math.random().toString(36).slice(2,8).toUpperCase())} style={{marginTop:8}}><Text style={s.buttonText}>인증 코드 생성</Text></Pressable></View>
-    </>}
-    {verificationMethod==="phone"&&<View style={{padding:11,borderRadius:10,backgroundColor:isDark?"#242424":C.pale,marginTop:10}}><Text style={s.body}>학원에 공개된 전화번호로 운영자가 직접 확인합니다. 별도 서류나 개인 전화번호는 수집하지 않습니다.</Text><Text style={{fontSize:12,fontWeight:"700",color:isDark?"#FFFFFF":C.ink,marginTop:6}}>{profilePhone?"확인 대상 공개 번호: "+profilePhone:"공개 전화번호가 등록되어 있지 않습니다."}</Text></View>}
-    {verificationMethod==="manual"&&<Text style={s.body}>운영자가 공개 연락처, 공식 채널 또는 기타 자료로 운영 관계를 확인합니다. 필요 시 신청 계정으로 추가 안내합니다.</Text>}
-    <Text style={[s.body,{marginTop:12}]}>신청 정보는 선택한 인증 방식에 필요한 공식 채널 정보만 전달됩니다. 운영자 확인 후 승인되면 별도 신청 없이 학원 관리 기능을 사용할 수 있습니다.</Text>{button(application?.status==="needs_info"?"확인 정보 다시 제출":"관리자 권한 신청",submitApplication,saving||(verificationMethod==="phone"&&!profilePhone.trim())||((verificationMethod==="blog"||verificationMethod==="instagram")&&(!blogUrl.trim()||!blogVerificationCode.trim())))}
-   </View>}
+   </>:
+   <View style={s.card}><Text style={s.cardTitle}>학원 관리자 전용</Text><Text style={s.body}>학원 관리자 인증을 받은 계정만 사용할 수 있어요.</Text></View>}
  </ScrollView>
   </View>
  <Modal visible={classImportOpen} transparent animationType="none" statusBarTranslucent onRequestClose={()=>{if(!classImportBusy)setClassImportOpen(false);}}>

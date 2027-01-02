@@ -13,9 +13,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { palette } from "../lib/tokens";
 import ScreenHeader from "../components/ScreenHeader";
 import {hasSignupConsent,savePendingConsent} from "../lib/pending-consent";
+import {clearOwnerIntent} from "../lib/owner-intent";
 
 const C={bg:palette.bg,ink:palette.ink,muted:palette.muted,purple:palette.brand,pale:palette.brandPale,line:palette.line,green:"#18875B",yellow:"#FEE500"};
 const OAUTH_REDIRECT_URL="balletmate://auth/callback";
+const SAVED_ID_KEY="balletmate.saved_login_id";
+// 마이페이지의 "앱을 열 때마다 다시 로그인"과 같은 설정. "1"이면 자동 로그인을 쓰지 않는다.
+const RELOGIN_KEY="balletmate.screen_lock";
 
 function KakaoSymbol(){
  return <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M12 4C7 4 3 7.1 3 11c0 2.5 1.7 4.7 4.2 6l-.9 3.4c-.1.3.3.6.6.4l4-2.7c.4 0 .7.1 1.1.1 5 0 9-3.1 9-7S17 4 12 4z" fill="#000000" fillOpacity={0.85}/></Svg>;
@@ -44,6 +48,24 @@ export default function Account(){
  const [session,setSession]=useState<any>(null);
  const [display,setDisplay]=useState("");
  const [adminRole,setAdminRole]=useState<boolean|null>(null);
+ const [saveId,setSaveId]=useState(false);
+ const [autoLogin,setAutoLogin]=useState(true);
+
+ useEffect(()=>{
+  void AsyncStorage.multiGet([SAVED_ID_KEY,RELOGIN_KEY]).then(([[,savedId],[,relogin]])=>{
+   if(savedId){setName(current=>current||savedId);setSaveId(true);}
+   setAutoLogin(relogin!=="1");
+  }).catch(()=>{});
+ },[]);
+ const toggleSaveId=()=>{
+  const next=!saveId;setSaveId(next);
+  if(!next)void AsyncStorage.removeItem(SAVED_ID_KEY).catch(()=>{});
+ };
+ const toggleAutoLogin=()=>{
+  const next=!autoLogin;setAutoLogin(next);
+  void AsyncStorage.setItem(RELOGIN_KEY,next?"0":"1").catch(()=>setAutoLogin(!next));
+ };
+ const afterLogin=routeParams.returnTo==="owner-apply"?"/owner-apply":"/";
 
  useEffect(()=>{
   if(!supabase)return;
@@ -66,10 +88,11 @@ export default function Account(){
    }
    if(!active)return;
    if(!consented){
-    try{await savePendingConsent({userId:session.user.id,next:"/"});}catch(error){console.warn("Pending consent persistence failed:",error);}
+    try{await savePendingConsent({userId:session.user.id,next:afterLogin});}catch(error){console.warn("Pending consent persistence failed:",error);}
     router.replace("/signup-consent?next=post-auth");
     return;
    }
+   if(routeParams.returnTo==="owner-apply"){router.replace("/owner-apply");return;}
    if(routeParams.returnTo==="studio-manager"&&routeParams.studioId){
     router.replace({pathname:"/studio-manager",params:{studioId:routeParams.studioId,studioName:routeParams.studioName||"선택한 학원"}});
     return;
@@ -106,6 +129,7 @@ export default function Account(){
   setLoadingProvider(provider);
   try{
    if(routeParams.returnTo)await AsyncStorage.setItem("balletmate.auth.returnTo",routeParams.returnTo);
+   else{await AsyncStorage.removeItem("balletmate.auth.returnTo");await clearOwnerIntent();}
    if(routeParams.returnTo==="studio-manager"){
     if(routeParams.studioId)await AsyncStorage.setItem("balletmate.auth.returnToStudioId",routeParams.studioId);
     if(routeParams.studioName)await AsyncStorage.setItem("balletmate.auth.returnToStudioName",routeParams.studioName);
@@ -170,6 +194,9 @@ export default function Account(){
    }
    const {data:{user},error:userError}=await supabase.auth.getUser();
    if(userError||!user)throw userError||new Error("로그인 정보를 확인할 수 없습니다.");
+   // 아이디만 저장한다. 비밀번호는 저장하지 않는다.
+   if(saveId)await AsyncStorage.setItem(SAVED_ID_KEY,username).catch(()=>{});
+   if(!routeParams.returnTo)await clearOwnerIntent();
    let consented=false;
    try{consented=await hasSignupConsent(supabase,user.id);}
    catch(consentError){
@@ -178,7 +205,7 @@ export default function Account(){
     return;
    }
    if(!consented){
-    try{await savePendingConsent({userId:user.id,next:"/"});}catch(storageError){console.warn("Pending consent persistence failed:",storageError);}
+    try{await savePendingConsent({userId:user.id,next:afterLogin});}catch(storageError){console.warn("Pending consent persistence failed:",storageError);}
     router.replace("/signup-consent?next=post-auth");
    }
   }catch(error:any){
@@ -258,12 +285,19 @@ export default function Account(){
       <View style={s.separator}><View style={s.separatorLine}/><Text style={s.separatorText}>또는 아이디·이메일로 로그인</Text><View style={s.separatorLine}/></View>
       <TextInput style={s.input} value={name} onChangeText={setName} placeholder="아이디 또는 이메일" placeholderTextColor={palette.sub} autoCapitalize="none" autoCorrect={false} maxLength={254} returnKeyType="next" accessibilityLabel="아이디 또는 이메일"/>
       <View style={[s.input,{flexDirection:"row",alignItems:"center",marginTop:8,paddingRight:4}]}><TextInput style={{flex:1,height:"100%",padding:0,fontSize:15,color:C.ink}} value={pw} onChangeText={setPw} placeholder="비밀번호" placeholderTextColor={palette.sub} secureTextEntry={!showPassword} autoCapitalize="none" autoCorrect={false} onSubmitEditing={submitLegacyLogin} returnKeyType="go" accessibilityLabel="비밀번호"/><Pressable onPress={()=>setShowPassword(value=>!value)} hitSlop={8} accessibilityRole="button" accessibilityLabel={showPassword?"비밀번호 숨기기":"비밀번호 표시"} accessibilityState={{selected:showPassword}} style={{width:44,height:44,alignItems:"center",justifyContent:"center"}}><MaterialCommunityIcons name={showPassword?"eye-off-outline":"eye-outline"} size={22} color={palette.sub}/></Pressable></View>
-      <Pressable style={[s.primary,{marginTop:12},(loading||!name.trim()||!pw)&&{opacity:.4}]} disabled={loading} onPress={submitLegacyLogin} accessibilityRole="button"><Text style={s.primaryText}>{loading?"로그인 중…":"로그인"}</Text></Pressable>
+      <View style={{flexDirection:"row",gap:20,marginTop:4}}>
+       {([["아이디 저장",saveId,toggleSaveId],["자동 로그인",autoLogin,toggleAutoLogin]] as const).map(([label,checked,onPress])=><Pressable key={label} onPress={onPress} accessibilityRole="checkbox" accessibilityState={{checked}} style={{flexDirection:"row",alignItems:"center",gap:6,minHeight:44}}><MaterialCommunityIcons name={checked?"checkbox-marked":"checkbox-blank-outline"} size={20} color={checked?palette.brand:palette.sub}/><Text style={s.linkText}>{label}</Text></Pressable>)}
+      </View>
+      <Pressable style={[s.primary,{marginTop:4},(loading||!name.trim()||!pw)&&{opacity:.4}]} disabled={loading} onPress={submitLegacyLogin} accessibilityRole="button"><Text style={s.primaryText}>{loading?"로그인 중…":"로그인"}</Text></Pressable>
       <View style={s.linkRow}>
        <Pressable onPress={()=>router.push("/forgot-password")} accessibilityRole="button" hitSlop={6}><Text style={s.linkText}>비밀번호를 잊으셨나요?</Text></Pressable>
        <View style={s.linkDivider}/>
        <Pressable onPress={async()=>{const consent=await AsyncStorage.getItem("balletmate.signupConsent.v1");router.push(consent?"/signup":{pathname:"/signup-consent",params:{next:"email"}});}} accessibilityRole="button" hitSlop={6}><Text style={s.linkText}>이메일로 회원가입</Text></Pressable>
       </View>
+      <Pressable onPress={()=>router.push("/owner-apply")} accessibilityRole="button" style={{minHeight:56,borderWidth:1,borderColor:palette.brand,borderRadius:12,backgroundColor:palette.brandPale,paddingHorizontal:16,paddingVertical:10,marginBottom:12,justifyContent:"center"}}>
+       <Text style={{fontSize:14,fontWeight:"700",color:palette.ink}}>학원 원장이신가요?</Text>
+       <Text style={{fontSize:12,color:palette.muted,marginTop:2}}>학원 관리자 인증 신청하기</Text>
+      </Pressable>
      </View>
     }
     <View style={s.info}>

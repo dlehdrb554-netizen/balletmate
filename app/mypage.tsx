@@ -27,7 +27,7 @@ const decodeBase64=(input:string):Uint8Array=>{
  return output.subarray(0,index);
 };
 export default function MyPage(){
- const router=useRouter();const routeParams=useLocalSearchParams<{open?:string;returnTo?:string;noticeId?:string;from?:string}>();const [authChecked,setAuthChecked]=useState(false);const [studioManager,setStudioManager]=useState<boolean|null>(null);const [user,setUser]=useState<any>(null),[display,setDisplay]=useState("회원"),[username,setUsername]=useState(""),[providers,setProviders]=useState<string[]>([]);const [avatarUrl,setAvatarUrl]=useState<string|null>(null),[avatarUploading,setAvatarUploading]=useState(false),[profileOpen,setProfileOpen]=useState(false),[editDisplay,setEditDisplay]=useState(""),[profileSaving,setProfileSaving]=useState(false),[nicknameCheck,setNicknameCheck]=useState<"idle"|"checking"|"available"|"taken"|"error">("idle"),[checkedNickname,setCheckedNickname]=useState(""),[nicknameCheckMessage,setNicknameCheckMessage]=useState("");
+ const router=useRouter();const routeParams=useLocalSearchParams<{open?:string;returnTo?:string;noticeId?:string;from?:string}>();const [authChecked,setAuthChecked]=useState(false);const [studioManager,setStudioManager]=useState<boolean|null>(null);const [isOperator,setIsOperator]=useState(false);const [ownerApplying,setOwnerApplying]=useState(false);const [ownedStudio,setOwnedStudio]=useState<{id:string;name:string}|null>(null);const [user,setUser]=useState<any>(null),[display,setDisplay]=useState("회원"),[username,setUsername]=useState(""),[providers,setProviders]=useState<string[]>([]);const [avatarUrl,setAvatarUrl]=useState<string|null>(null),[avatarUploading,setAvatarUploading]=useState(false),[profileOpen,setProfileOpen]=useState(false),[editDisplay,setEditDisplay]=useState(""),[profileSaving,setProfileSaving]=useState(false),[nicknameCheck,setNicknameCheck]=useState<"idle"|"checking"|"available"|"taken"|"error">("idle"),[checkedNickname,setCheckedNickname]=useState(""),[nicknameCheckMessage,setNicknameCheckMessage]=useState("");
  const [menu,setMenu]=useState<"activity"|"bookmarks"|"account"|"notifications"|"notices"|"noticeDetail"|null>(routeParams.open==="notices"?(routeParams.noticeId?"noticeDetail":"notices"):routeParams.open==="settings"||routeParams.open==="notifications"?"notifications":routeParams.open==="account"?"account":null),[activity,setActivity]=useState<"posts"|"comments"|"reviews">("posts"),[items,setItems]=useState<any[]>([]);const [notificationFromSettings,setNotificationFromSettings]=useState(false);
  const [locked,setLocked]=useState(false);
  const isDark=useColorScheme()==="dark";
@@ -79,8 +79,17 @@ export default function MyPage(){
     // 프로필 조회를 기다리지 않고 학원 관리자 여부를 먼저 반영한다. 조회에 실패하면 지난 표시를 그대로 둔다.
     void (async()=>{
      try{
-      const [adminCheck,owner]=await Promise.all([adminPromise,client.from("studio_owners").select("studio_id").eq("user_id",currentUser.id).limit(1)]);
+      const [adminCheck,owner,application]=await Promise.all([adminPromise,client.from("studio_owners").select("studio_id").eq("user_id",currentUser.id).limit(2),client.from("studio_owner_applications").select("status").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(1)]);
       if(!alive)return;
+      const operator=!adminCheck.error&&adminCheck.data===true;
+      setIsOperator(operator);
+      const latest=application.error?null:application.data?.[0]?.status;
+      setOwnerApplying(latest==="pending"||latest==="needs_info"||latest==="rejected");
+      // 학원이 하나뿐인 원장은 누르면 바로 그 학원 관리 탭으로 간다.
+      if(!operator&&!owner.error&&owner.data?.length===1){
+       const {data:studio}=await client.from("studios").select("id,name").eq("id",owner.data[0].studio_id).maybeSingle();
+       if(alive&&studio)setOwnedStudio(studio);
+      }
       const manager=(!adminCheck.error&&adminCheck.data===true)||(!owner.error&&!!owner.data?.length);
       if(!manager&&(adminCheck.error||owner.error))return;
       setStudioManager(manager);
@@ -194,9 +203,17 @@ export default function MyPage(){
   </View>
   {band}
   {group("내 활동",row("북마크한 글",()=>setMenu("bookmarks")))}
-  {band}
-  {/* 확인 전에는 "등록"을 단정하지 않고, 어느 경우든 줄 높이를 같게 두어 아래 메뉴가 밀리지 않게 한다. */}
-  {group("학원",row(studioManager===false?"학원 관리자 등록":"학원 관리자",()=>router.push("/studio-manager"),{desc:studioManager===null?" ":studioManager?"학원 정보와 수업을 관리해요":"원장님이라면 학원 정보를 직접 관리할 수 있어요"}))}
+  {/* 일반 회원에게는 학원 관리자 메뉴를 아예 보이지 않는다. 승인 원장·운영자·신청 중인 계정만 보인다. */}
+  {(studioManager===true||ownerApplying)&&<>
+   {band}
+   {group("학원",studioManager
+    ?row("학원 관리자",()=>router.push(ownedStudio?{pathname:"/studio-manager",params:{studioId:ownedStudio.id,studioName:ownedStudio.name}}:"/studio-manager"),{desc:"학원 정보와 수업을 관리해요"})
+    :row("학원 관리자 신청 현황",()=>router.push("/owner-apply"),{desc:"심사 상태를 확인해요"}))}
+  </>}
+  {isOperator&&<>
+   {band}
+   {group("운영",row("관리자 페이지",()=>router.push("/admin"),{desc:"원장 심사와 서비스 관리"}))}
+  </>}
   {band}
   {group("설정",<>{row("알림 설정",()=>{setNotificationFromSettings(true);setMenu("notifications");})}{row("계정 · 보안",()=>setMenu("account"))}</>)}
   {band}

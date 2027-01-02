@@ -19,6 +19,9 @@ verify_jwt = false
 [functions.username-login]
 verify_jwt = false
 
+[functions.verify-business]
+verify_jwt = false
+
 [functions.delete-account]
 verify_jwt = false
 

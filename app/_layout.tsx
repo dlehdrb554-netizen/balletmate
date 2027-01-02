@@ -5,6 +5,7 @@ import { Stack, useGlobalSearchParams, usePathname, useRouter } from "expo-route
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
+import * as Linking from "expo-linking";
 import { View, Text, Pressable, StyleSheet, Appearance, Image, useColorScheme, DeviceEventEmitter, type ImageSourcePropType } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -273,10 +274,15 @@ export default function RootLayout() {
     return()=>{if(channel&&supabase)void supabase.removeChannel(channel);};
   },[]);
   useEffect(()=>{
-    AsyncStorage.getItem("balletmate.screen_lock").then(enabled=>{
-      if(enabled==="1"&&supabase)return supabase.auth.signOut({scope:"local"});
-      return undefined;
-    }).catch(()=>{});
+    // 자동 로그인을 끈 경우에만. 세션이 없을 때 signOut하면 진행 중인 소셜 로그인의 검증값까지 지워지고,
+    // 로그인 콜백으로 앱이 켜진 경우에는 방금 만든 세션을 지우면 안 된다.
+    (async()=>{
+      if(!supabase||await AsyncStorage.getItem("balletmate.screen_lock")!=="1")return;
+      const initialUrl=await Linking.getInitialURL();
+      if(initialUrl?.includes("auth/callback"))return;
+      const {data}=await supabase.auth.getSession();
+      if(data.session)await supabase.auth.signOut({scope:"local"});
+    })().catch(()=>{});
     // 2026-12-18: 다크모드 디자인 전까지 앱 전체를 밝은 화면으로 고정 (마이페이지 '화면 모드'도 숨김).
     // 다크모드를 다시 열 때는 아래 한 줄을 지우고 저장된 balletmate.theme.mode를 다시 읽으면 된다.
     try{Appearance.setColorScheme?.("light");}catch{}
