@@ -14,6 +14,10 @@ test('화면 → DB → 화면을 거쳐도 그대로이고, 출석하면 남은
     studs: [{ id: u, n: '김하늘', tel: '010-1', memo: '', ps: [{ id: k, kind: '횟수권', pn: '10회권', rule: '', counted: true, cnt: '10', left: '9', s: today, e: '', by: '카드', price: '1000', dt: today, memo: '' }] }], marks: { [today + '|c1']: { [u]: { v: 'o', k } } } };
   await save(s, z); [s, z] = await open(); expect(diff(z.base, docs(s, z), z.revs)).toEqual([]);
   expect(s.teachers[0]).toMatchObject({ ...t }); expect(s.cls[0]).toMatchObject({ teacher: '김서연', title: '기초' }); expect(s.prices[0]).toMatchObject({ kind: '횟수권', dk: '비율로 할인', dv: '10', lvs: ['초급'] }); expect(s.posts.map((x) => x.n)).toContain('예전 공지'); expect(s.studs[0].ps[0].left).toBe('9'); expect(s.roll.c1[u]).toEqual({ s: today, e: '' });
+  // 결석 보강: 횟수와, 생기고 쓴 기록이 그대로 돌아온다
+  { const r = uid(), keep = s; s = { ...s, prices: [...s.prices, { ...s.prices[0], id: uid(), n: '주 1회', kind: '정기 수강권', bk: '2' }], studs: [{ ...s.studs[0], ps: [...s.studs[0].ps, { ...s.studs[0].ps[0], id: r, kind: '정기 수강권', pn: '주 1회', rule: '주 1회', counted: false, cnt: '', left: '', bk: '2' }] }], marks: { [today + '|c1']: { [u]: { v: 'x', k: '', mu: r } } } };
+    await save(s, z); [s, z] = await open(); expect(diff(z.base, docs(s, z), z.revs)).toEqual([]); expect(s.prices.find((x) => x.n === '주 1회').bk).toBe('2'); expect(s.studs[0].ps.find((x) => x.id === r).bk).toBe('2'); expect(s.marks[today + '|c1'][u].mu).toBe(r);
+    s = { ...s, prices: keep.prices, studs: keep.studs, marks: keep.marks }; await save(s, z); [s, z] = await open(); }
   // 강사가 출석을 취소하면 원장 화면의 남은 횟수가 돌아온다
   await rpc(db, ID.ins, 'web_accept_invite', { p_code: await rpc(db, ID.own, 'web_invite', { p_studio: S, p_instructor: t.id }), p_name: '김' });
   let [a, y] = await open(ID.ins); expect(a.as).toBe('김서연'); a = { ...a, marks: { [today + '|c1']: { [u]: {} } } }; await save(a, y, ID.ins); [s, z] = await open(); expect(s.studs[0].ps[0].left).toBe('10');

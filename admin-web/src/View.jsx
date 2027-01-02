@@ -53,7 +53,7 @@ function Roster({ v }) { // 하루 수업의 수강생 전체
       </div>}
       {v.rsOnQ && <section aria-label="검색 결과">
         <p style={{ display: 'flex', alignItems: 'center', minHeight: '44px', fontWeight: '700' }}>검색 결과</p>
-        {v.rsFind.length ? <div className="rl">{v.rsFind.map((x, i) => <button key={i} disabled={x.have} onClick={x.go}><strong>{x.t}</strong><span style={gray}>{x.h}</span><span style={{ marginLeft: 'auto', color: x.have ? '#66636E' : '#6530C4', fontWeight: x.have ? '400' : '700' }}>{x.have ? '이미 있음' : '추가하기'}</span></button>)}</div> : <p style={{ padding: '24px 0', borderTop: '1px solid #E5E4E9', textAlign: 'center', color: '#66636E' }}>검색한 수강생이 없습니다.</p>}
+        {v.rsFind.length ? <div className="rl">{v.rsFind.map((x, i) => <button key={i} disabled={x.have} onClick={x.go}><strong>{x.t}</strong><span style={gray}>{x.h}</span><span style={{ marginLeft: 'auto', color: x.have ? '#66636E' : '#6530C4', fontWeight: x.have ? '400' : '700' }}>{x.have ? '이미 있음' : x.addT}</span></button>)}</div> : <p style={{ padding: '24px 0', borderTop: '1px solid #E5E4E9', textAlign: 'center', color: '#66636E' }}>검색한 수강생이 없습니다.</p>}
       </section>}
       {!v.rsOnQ && <div>
         {!v.rsNone && v.rsPick && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><button role="checkbox" aria-checked={v.rsAllX} onClick={v.rsAll} style={{ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '44px', padding: '0 15px', border: '0', background: 'none', fontWeight: '700' }}><Box on={v.rsAllX === 'true'} />{v.rsN}</button>{v.rsSome && <button onClick={v.rsClr} style={{ minHeight: '44px', padding: '0 15px', border: '0', background: 'none', color: '#66636E', fontSize: '14px', fontWeight: '700' }}>해제하기</button>}</div>}
@@ -1028,10 +1028,11 @@ export default function View({ v }) {
                                     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}><strong style={{ fontSize: '16px' }}>{k.n}</strong>{k.chip && <span className="chip" style={k.reg ? { background: '#EDE4FF', color: '#5323A8' } : { background: '#F0EEF3', color: '#55525D' }}>{k.chip}</span>}</div>
                                   </div>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                    {k.mu && <button className="ab mu" aria-label={k.muL} aria-pressed={k.muOn} onClick={k.muGo}>{k.muT}</button>}
                                     <button className="ab" aria-label={k.yL} aria-pressed={k.y} onClick={k.yGo} disabled={!!k.no}>
                                       출석
                                     </button>
-                                    <button className="ab no" aria-label={k.xL} aria-pressed={k.x} onClick={k.xGo} disabled={!!k.no}>
+                                    <button className="ab no" aria-label={k.xL} aria-pressed={k.x} onClick={k.xGo}>
                                       결석
                                     </button>
                                     {k.mg && (
@@ -2072,6 +2073,7 @@ export default function View({ v }) {
                           </div>
                         </div>
                       </div>
+                    {v.isReg && <label className="f">결석 보강 횟수<input inputMode="numeric" value={v.f.bk || ''} onChange={v.fBk} placeholder="수강권 기간 동안 몇 회까지. 보강이 없으면 비워 두세요" /></label>}
                     {v.passT && (
                         <p style={{ background: '#F6F1FE', borderRadius: '10px', padding: '12px', fontSize: '14px', fontWeight: '700' }}>
                             {v.passT}

@@ -56,6 +56,8 @@ test('수강생, 수강권, 출석: 온 횟수만큼 세고 삭제하면 함께 
   expect((await load()).students[0].passes[0]).toMatchObject({ total: 10, adjusted: 2, used: 1 });
   await save([{ k: 'attendance', id: `${T}|a|${u(20)}`, v: { status: 'absent', added: false, pass: u(30) } }]); expect((await load()).students[0].passes[0].used).toBe(0);
   await expect(save([{ k: 'attendance', id: `${day(1)}|a|${u(20)}`, v: { status: 'present' } }])).rejects.toThrow('앞으로');
+  // 앞으로의 결석은 미리 적을 수 있고, 생긴 보강이 함께 저장된다
+  await save([{ k: 'attendance', id: `${day(1)}|a|${u(20)}`, v: { status: 'absent', added: false, pass: null, makeup: u(30) } }]); expect((await load()).attendance.find((x) => x[1] === day(1))).toEqual(['a', day(1), u(20), 'absent', false, null, u(30)]);
 });
 test('강사 초대: 자기 수업 출석만, 전화번호와 금액은 보이지 않는다', async () => {
   const code = await rpc(db, ID.own, 'web_invite', { p_studio: S, p_instructor: u(1) }); expect(code).toMatch(/^[A-Z2-9]{6}$/);

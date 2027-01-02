@@ -72,6 +72,7 @@ create table if not exists public.studio_products (
   price_krw integer not null check (price_krw > 0),
   session_count integer check (session_count > 0),      -- monthly는 주당 횟수, 나머지는 전체 횟수. 비어 있으면 무제한 또는 정하지 않음
   unlimited boolean not null default false,
+  makeup_count integer not null default 0 check (makeup_count between 0 and 99), -- 정기 수강권 기간 동안 결석을 다른 수업으로 보강할 수 있는 횟수
   valid_count integer check (valid_count > 0),
   valid_unit text not null default 'day' check (valid_unit in ('day', 'month')),
   levels text[] not null default '{}',                  -- levels와 class_titles가 모두 비면 모든 클래스
@@ -156,6 +157,7 @@ create table if not exists public.studio_student_passes ( -- 지급할 때의 �
   kind text not null check (kind in ('single', 'monthly', 'pass', 'other')),
   name text not null check (char_length(trim(name)) between 1 and 100),
   rule text not null default '',
+  makeup_count integer not null default 0 check (makeup_count between 0 and 99),
   total integer check (total > 0),        -- 횟수권의 횟수. 비어 있으면 횟수를 세지 않는다
   adjusted integer not null default 0,    -- 출석 말고 손으로 줄이거나 늘린 횟수
   starts_on date not null,
@@ -189,11 +191,13 @@ create table if not exists public.studio_attendance (
   status text check (status in ('present', 'absent')), -- 비어 있으면 그날 명단에만 넣은 것
   added boolean not null default false,
   pass_id uuid,
+  makeup_pass_id uuid, -- 결석이면 보강이 생긴 수강권, added이면 보강을 쓴 수강권
   marked_by uuid references auth.users(id) on delete set null,
   updated_at timestamptz not null default now(),
   primary key (studio_id, slot_id, lesson_date, student_id),
   foreign key (studio_id, student_id) references public.studio_students(studio_id, id) on delete cascade,
-  foreign key (student_id, pass_id) references public.studio_student_passes(student_id, id) on delete set null (pass_id)
+  foreign key (student_id, pass_id) references public.studio_student_passes(student_id, id) on delete set null (pass_id),
+  foreign key (student_id, makeup_pass_id) references public.studio_student_passes(student_id, id) on delete set null (makeup_pass_id)
 );
 create index if not exists studio_attendance_pass on public.studio_attendance(pass_id) where status = 'present';
 
@@ -265,13 +269,13 @@ begin
     'months', (select coalesce(jsonb_agg(jsonb_build_object('month', to_char(month, 'YYYY-MM'), 'v', case when v_boss then draft else published end, 'pub', published, 'at', published_at, 'rev', rev)), '[]')
       from studio_timetables where studio_id = p_studio and (v_boss or published is not null)),
     'students', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'linked', t.user_id is not null, 'rev', t.rev) || case when v_boss then jsonb_build_object('phone', t.phone, 'memo', t.memo) else '{}' end
-        || jsonb_build_object('passes', (select coalesce(jsonb_agg(jsonb_build_object('id', k.id, 'kind', k.kind, 'name', k.name, 'rule', k.rule, 'total', k.total, 'adjusted', k.adjusted, 'from', k.starts_on, 'to', k.ends_on, 'rev', k.rev,
+        || jsonb_build_object('passes', (select coalesce(jsonb_agg(jsonb_build_object('id', k.id, 'kind', k.kind, 'name', k.name, 'rule', k.rule, 'makeup', k.makeup_count, 'total', k.total, 'adjusted', k.adjusted, 'from', k.starts_on, 'to', k.ends_on, 'rev', k.rev,
             'used', (select count(*) from studio_attendance a where a.pass_id = k.id and a.status = 'present'))
           || case when v_boss then jsonb_build_object('price', k.price_krw, 'by', k.paid_by, 'paid', k.paid_on, 'memo', k.memo) else '{}' end order by k.created_at), '[]') from studio_student_passes k where k.student_id = t.id))
         order by t.created_at desc, t.name), '[]')
       from studio_students t where t.studio_id = p_studio and (v_boss or t.id = any(v_ids))),
     'rosters', (select coalesce(jsonb_agg(jsonb_build_array(slot_id, student_id, starts_on, ends_on)), '[]') from studio_rosters where studio_id = p_studio and (v_boss or slot_id = any(v_slots))),
-    'attendance', (select coalesce(jsonb_agg(jsonb_build_array(a.slot_id, a.lesson_date, a.student_id, a.status, a.added, a.pass_id)), '[]') from studio_attendance a
+    'attendance', (select coalesce(jsonb_agg(jsonb_build_array(a.slot_id, a.lesson_date, a.student_id, a.status, a.added, a.pass_id, a.makeup_pass_id)), '[]') from studio_attendance a
       where a.studio_id = p_studio and (v_boss or exists (select 1 from studio_lessons l where l.studio_id = a.studio_id and l.slot_id = a.slot_id and l.lesson_date = a.lesson_date and l.instructor_id = v_me))),
     'requests', case when v_boss then (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'role', role) order by created_at), '[]') from studio_link_requests where studio_id = p_studio and status = 'pending' and (role = 'instructor' or v_role = 'owner')) else '[]' end);
 end $$;
@@ -348,7 +352,7 @@ begin
           r := 1;
         end if;
         update studio_products set kind = v->>'kind', name = trim(v->>'name'), price_krw = (v->>'price_krw')::integer, session_count = (v->>'session_count')::integer,
-          unlimited = coalesce((v->>'unlimited')::boolean, false), valid_count = (v->>'valid_count')::integer, valid_unit = coalesce(v->>'valid_unit', 'day'),
+          unlimited = coalesce((v->>'unlimited')::boolean, false), makeup_count = coalesce((v->>'makeup_count')::integer, 0), valid_count = (v->>'valid_count')::integer, valid_unit = coalesce(v->>'valid_unit', 'day'),
           levels = array(select jsonb_array_elements_text(coalesce(v->'levels', '[]'))), class_titles = array(select jsonb_array_elements_text(coalesce(v->'class_titles', '[]'))),
           note = coalesce(v->>'note', ''), discount_kind = v->>'discount_kind', discount_value = (v->>'discount_value')::integer, discount_name = nullif(v->>'discount_name', ''),
           discount_until = (v->>'discount_until')::date, is_public = coalesce((v->>'is_public')::boolean, false), sort = coalesce((v->>'sort')::integer, 0),
@@ -385,8 +389,8 @@ begin
         delete from studio_student_passes where id = i::uuid and studio_id = p_studio and rev = r returning rev into n;
         if n is null and not exists (select 1 from studio_student_passes where id = i::uuid) then n := r; end if; -- 수강생과 함께 이미 지워진 것
       elsif r = 0 then
-        insert into studio_student_passes(id, studio_id, student_id, kind, name, rule, total, adjusted, starts_on, ends_on, price_krw, paid_by, paid_on, memo, created_by)
-          values (i::uuid, p_studio, (v->>'student')::uuid, v->>'kind', trim(v->>'name'), coalesce(v->>'rule', ''), (v->>'total')::integer, coalesce((v->>'adjusted')::integer, 0), (v->>'from')::date, (v->>'to')::date,
+        insert into studio_student_passes(id, studio_id, student_id, kind, name, rule, makeup_count, total, adjusted, starts_on, ends_on, price_krw, paid_by, paid_on, memo, created_by)
+          values (i::uuid, p_studio, (v->>'student')::uuid, v->>'kind', trim(v->>'name'), coalesce(v->>'rule', ''), coalesce((v->>'makeup')::integer, 0), (v->>'total')::integer, coalesce((v->>'adjusted')::integer, 0), (v->>'from')::date, (v->>'to')::date,
             (v->>'price')::integer, v->>'by', (v->>'paid')::date, coalesce(v->>'memo', ''), auth.uid())
           on conflict (id) do nothing returning rev into n;
       else
@@ -429,7 +433,7 @@ begin
 
     elsif k = 'attendance' then -- id는 '날짜|수업|수강생'
       v_p := string_to_array(i, '|'); n := 1;
-      if v_p[1]::date > v_today and v->>'status' is not null then raise exception '앞으로의 수업은 출석을 체크할 수 없습니다.'; end if;
+      if v_p[1]::date > v_today and v->>'status' = 'present' then raise exception '앞으로의 수업은 출석을 체크할 수 없습니다.'; end if;
       if not v_boss then
         if not exists (select 1 from studio_lessons l join studio_instructors t on t.id = l.instructor_id and t.user_id = auth.uid() and t.ended_at is null
             where l.studio_id = p_studio and l.slot_id = v_p[2] and l.lesson_date = v_p[1]::date and l.status = 'scheduled')
@@ -441,9 +445,10 @@ begin
       if v is null then
         delete from studio_attendance where studio_id = p_studio and slot_id = v_p[2] and lesson_date = v_p[1]::date and student_id = v_p[3]::uuid;
       else
-        insert into studio_attendance(studio_id, slot_id, lesson_date, student_id, status, added, pass_id, marked_by)
-          values (p_studio, v_p[2], v_p[1]::date, v_p[3]::uuid, v->>'status', coalesce((v->>'added')::boolean, false), case when v->>'status' = 'present' then (v->>'pass')::uuid end, auth.uid())
-          on conflict (studio_id, slot_id, lesson_date, student_id) do update set status = excluded.status, added = excluded.added, pass_id = excluded.pass_id, marked_by = excluded.marked_by, updated_at = now();
+        insert into studio_attendance(studio_id, slot_id, lesson_date, student_id, status, added, pass_id, makeup_pass_id, marked_by)
+          values (p_studio, v_p[2], v_p[1]::date, v_p[3]::uuid, v->>'status', coalesce((v->>'added')::boolean, false), case when v->>'status' = 'present' then (v->>'pass')::uuid end,
+            case when v->>'status' = 'absent' or (v->>'added')::boolean then (v->>'makeup')::uuid end, auth.uid())
+          on conflict (studio_id, slot_id, lesson_date, student_id) do update set status = excluded.status, added = excluded.added, pass_id = excluded.pass_id, makeup_pass_id = excluded.makeup_pass_id, marked_by = excluded.marked_by, updated_at = now();
       end if;
     else
       raise exception '알 수 없는 저장 종류입니다: %', k;
