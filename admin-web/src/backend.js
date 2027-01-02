@@ -3,7 +3,7 @@ const env = import.meta.env;
 
 export async function connect() {
   if (env.MODE === 'try') { // 눌러 보는 체험판. 아무것도 저장하거나 보내지 않는다
-    const { sample } = await import('./sample.js'); return { media: '', students: true, sample, rpc: async (name) => name === 'web_invite' ? 'HR7K2M' : name === 'web_find_studios' ? [] : null, upload: async (path, blob) => URL.createObjectURL(blob), signOut: async () => {}, signIn: async () => {} };
+    const { sample } = await import('./sample.js'); return { media: '', students: true, sample, rpc: async (name) => name.startsWith('web_invite') ? 'HR7K2M' : name === 'web_find_studios' ? [] : null, upload: async (path, blob) => URL.createObjectURL(blob), signOut: async () => {}, signIn: async () => {} };
   }
   if (env.MODE === 'demo') {
     const go = async (path, init) => { const r = await fetch('/__demo/' + path, { ...init, headers: { 'x-user': localStorage.demo || '', ...(init || {}).headers } }), j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.message), { code: j.code }); return j.r; };
