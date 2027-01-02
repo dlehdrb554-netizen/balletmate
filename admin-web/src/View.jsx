@@ -7,7 +7,9 @@ function Slots({ v }) {
     <div className="f" style={{ gap: '8px' }}>
       <span style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}><span>{v.slT}</span><span style={{ fontWeight: '400', color: '#66636E' }}>{v.slM}</span></span>
       {v.slNone && <p style={{ fontWeight: '400', color: '#66636E' }}>고를 수 있는 수업이 없습니다. 시간표에 수업을 등록하면 나중에 정할 수 있습니다.</p>}
-      {(v.slDays || []).map((d) => <div key={d.w} style={{ display: 'flex', gap: '10px' }}><strong style={{ flex: 'none', width: '20px', paddingTop: '14px' }}>{d.w}</strong><div style={{ flex: '1', minWidth: '0' }}><Picks L={d.L} l={d.w + '요일 수업'} /></div></div>)}
+      {v.slPick && <p style={{ fontWeight: '400', color: '#5323A8' }}>{v.slPick}</p>}
+      {v.slDays.length > 0 && <div className="sg" role="group" aria-label="요일" style={{ display: 'flex' }}>{v.slDays.map((d, i) => <button key={i} type="button" style={{ flex: '1 1 0', minWidth: '0', padding: '0' }} aria-label={d.l} aria-pressed={d.on} onClick={d.go}>{d.t}</button>)}</div>}
+      <Picks L={v.slList} l="매주 들을 수업" />
     </div>
   );
 }
