@@ -1,7 +1,7 @@
 // 화면의 상태와 DB에 저장하는 문서를 서로 바꾼다. 문서는 '종류|번호' → 값이고, 바뀐 문서만 저장한다.
 import { MAX, NOW, dayOf, hm, inM, iso, mi, n0, stamp, who } from './util.js';
 
-const KIND = { '1회 쿠폰': 'single', '월 정기 수강': 'monthly', '횟수·기간권': 'pass', '기타': 'other' }, CAT = { '안내': 'info', '이벤트': 'event', '휴강': 'cancelled', '보강': 'makeup', '강사 변경': 'instructor_change' };
+const KIND = { '1회 쿠폰': 'single', '정기 수강권': 'monthly', '횟수권': 'pass', '기타': 'other' }, CAT = { '안내': 'info', '이벤트': 'event', '휴강': 'cancelled', '보강': 'makeup', '강사 변경': 'instructor_change' };
 const BY = { '카드': 'card', '현금': 'cash', '계좌이체': 'transfer', '기타': 'other', '미결제': 'unpaid' }, AUD = { '전체': 'all', '성인': 'adult', '키즈': 'kids' };
 const back = (o) => Object.fromEntries(Object.entries(o).map(([a, b]) => [b, a])), KIND1 = back(KIND), CAT1 = back(CAT), BY1 = back(BY), AUD1 = back(AUD);
 export const uid = () => crypto.randomUUID();
@@ -34,7 +34,7 @@ export function toDocs({ s, info, links, rooms, pics, live, gone, base }) {
   D['info|'] = { name: info.name.trim(), addr: info.addr.trim(), tel: info.tel.trim(), aud: AUD[info.aud], intro: info.intro, links: links.filter((x) => x.u.trim()).map((x) => ({ k: x.k, u: url(x.u.trim()) })), rooms: R };
   D['pics|'] = pics.map((x) => path(x.src)).filter(Boolean);
   s.teachers.forEach((t, i) => { if (t.id) D['instructor|' + t.id] = { name: t.n, bio: t.bio || '', photo: path(t.photo), color: t.k || 0, public: !!t.ok, sort: i }; });
-  s.prices.forEach((x, i) => { if (!x.id) return; const off = x.dk === '금액으로 할인' || x.dk === '비율로 할인', free = x.kind === '횟수·기간권' && !!x.free;
+  s.prices.forEach((x, i) => { if (!x.id) return; const off = x.dk === '금액으로 할인' || x.dk === '비율로 할인', free = x.kind === '횟수권' && !!x.free;
     D['product|' + x.id] = { kind: KIND[x.kind], name: x.n, price_krw: n0(x.price), session_count: free ? null : num(x.cnt), unlimited: free, valid_count: num(x.days), valid_unit: x.du === '개월' ? 'month' : 'day', levels: x.lvs || [], class_titles: x.cls || [], note: x.bio || '', discount_kind: off ? (x.dk === '비율로 할인' ? 'rate' : 'amount') : null, discount_value: off ? num(x.dv) : null, discount_name: off && x.dn || null, discount_until: off && x.de || null, is_public: !!x.ok, sort: i }; });
   s.posts.forEach((e) => { if (!e.id) return; const ev = e.kind === '이벤트', x = {}; ['on', 'day', 'offs', 'subs', 'tch'].forEach((k) => { if (e[k] && (typeof e[k] === 'string' || Object.keys(e[k]).length)) x[k] = e[k]; });
     D['notice|' + e.id] = { title: e.n, body: e.bio, public: !!e.ok, category: CAT[e.kind], pinned: !!e.pin, from: ev && e.s || null, to: ev && e.e || null, extra: x }; });

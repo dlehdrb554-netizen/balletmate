@@ -19,16 +19,16 @@ export function sample() {
         mk('f1', '중급 포인트', '김서연', 5, '11:00', '12:30', 8, '중급', 'A홀'), mk('g1', '토요 입문', '박지우', 5, '13:30', '14:50', 14, '입문', 'A홀')],
       prices: [
         { n: '1회 쿠폰', kind: '1회 쿠폰', price: '30000', cnt: '1', days: '30', du: '일', cls: [], bio: '', ok: true },
-        { n: '주 1회 정기 수강', kind: '월 정기 수강', price: '110000', cnt: '1', days: '1', du: '개월', cls: [], bio: '', ok: true },
-        { n: '주 2회 정기 수강', kind: '월 정기 수강', price: '180000', cnt: '2', days: '1', du: '개월', cls: [], bio: '', ok: true },
-        { n: '1개월 자유 수강', kind: '횟수·기간권', price: '280000', cnt: '', free: true, days: '1', du: '개월', cls: [], bio: '', ok: true },
-        { n: '10회 수강권', kind: '횟수·기간권', price: '250000', cnt: '10', days: '3', du: '개월', cls: [], bio: '', dk: '비율로 할인', dv: '10', de: '', dn: '신규 등록 할인', ok: true },
-        { n: '키즈 정기 수강', kind: '월 정기 수강', price: '150000', cnt: '2', days: '1', du: '개월', cls: ['키즈 발레'], bio: '', ok: false }],
+        { n: '주 1회 정기 수강', kind: '정기 수강권', price: '110000', cnt: '1', days: '1', du: '개월', cls: [], bio: '', ok: true },
+        { n: '주 2회 정기 수강', kind: '정기 수강권', price: '180000', cnt: '2', days: '1', du: '개월', cls: [], bio: '', ok: true },
+        { n: '1개월 자유 수강', kind: '횟수권', price: '280000', cnt: '', free: true, days: '1', du: '개월', cls: [], bio: '', ok: true },
+        { n: '10회 수강권', kind: '횟수권', price: '250000', cnt: '10', days: '3', du: '개월', cls: [], bio: '', dk: '비율로 할인', dv: '10', de: '', dn: '신규 등록 할인', ok: true },
+        { n: '키즈 정기 수강', kind: '정기 수강권', price: '150000', cnt: '2', days: '1', du: '개월', cls: ['키즈 발레'], bio: '', ok: false }],
       studs: [
-        { id: 'u1', app: 2, n: '김하늘 (예시)', tel: '010-0000-1201', memo: '', ps: [{ id: 'k1', pn: '주 2회 정기 수강', kind: '월 정기 수강', rule: '주 2회', s: plus(today, -12), e: until(plus(today, -12), 1, '개월'), price: '180000', by: '카드', dt: plus(today, -12) }, { id: 'k11', pn: '주 2회 정기 수강', kind: '월 정기 수강', rule: '주 2회', s: plus(today, -43), e: plus(today, -13), price: '180000', by: '카드', dt: plus(today, -43) }, { id: 'k12', pn: '1회 쿠폰', kind: '1회 쿠폰', rule: '', counted: true, cnt: '1', left: '0', s: plus(today, -60), e: plus(today, -30), price: '30000', by: '현금', dt: plus(today, -60) }] },
-        { id: 'u2', app: 2, n: '이도윤 (예시)', tel: '010-0000-3480', memo: '', ps: [{ id: 'k2', pn: '10회 수강권', kind: '횟수·기간권', rule: '', counted: true, cnt: '10', left: '4', s: plus(today, -40), e: until(plus(today, -40), 3, '개월'), price: '225000', by: '카드', dt: plus(today, -40) }] },
-        { id: 'u3', app: 1, n: '박서아 (예시)', tel: '010-0000-7755', memo: '오전 수업 선호', ps: [{ id: 'k3', pn: '1개월 자유 수강', kind: '횟수·기간권', rule: '횟수 무제한', s: plus(today, -26), e: plus(today, 4), price: '280000', by: '계좌이체', dt: plus(today, -26) }] },
-        { id: 'u4', n: '정유나 (예시)', tel: '010-0000-9024', memo: '', ps: [{ id: 'k4', pn: '주 1회 정기 수강', kind: '월 정기 수강', rule: '주 1회', s: today, e: until(today, 1, '개월'), price: '110000', by: '미결제', dt: '' }] },
+        { id: 'u1', app: 2, n: '김하늘 (예시)', tel: '010-0000-1201', memo: '', ps: [{ id: 'k1', pn: '주 2회 정기 수강', kind: '정기 수강권', rule: '주 2회', s: plus(today, -12), e: until(plus(today, -12), 1, '개월'), price: '180000', by: '카드', dt: plus(today, -12) }, { id: 'k11', pn: '주 2회 정기 수강', kind: '정기 수강권', rule: '주 2회', s: plus(today, -43), e: plus(today, -13), price: '180000', by: '카드', dt: plus(today, -43) }, { id: 'k12', pn: '1회 쿠폰', kind: '1회 쿠폰', rule: '', counted: true, cnt: '1', left: '0', s: plus(today, -60), e: plus(today, -30), price: '30000', by: '현금', dt: plus(today, -60) }] },
+        { id: 'u2', app: 2, n: '이도윤 (예시)', tel: '010-0000-3480', memo: '', ps: [{ id: 'k2', pn: '10회 수강권', kind: '횟수권', rule: '', counted: true, cnt: '10', left: '4', s: plus(today, -40), e: until(plus(today, -40), 3, '개월'), price: '225000', by: '카드', dt: plus(today, -40) }] },
+        { id: 'u3', app: 1, n: '박서아 (예시)', tel: '010-0000-7755', memo: '오전 수업 선호', ps: [{ id: 'k3', pn: '1개월 자유 수강', kind: '횟수권', rule: '횟수 무제한', s: plus(today, -26), e: plus(today, 4), price: '280000', by: '계좌이체', dt: plus(today, -26) }] },
+        { id: 'u4', n: '정유나 (예시)', tel: '010-0000-9024', memo: '', ps: [{ id: 'k4', pn: '주 1회 정기 수강', kind: '정기 수강권', rule: '주 1회', s: today, e: until(today, 1, '개월'), price: '110000', by: '미결제', dt: '' }] },
         { id: 'u5', n: '최민서 (예시)', tel: '010-0000-5512', memo: '', ps: [] },
         { id: 'u6', n: '노은서 (예시)', tel: '010-0000-6643', memo: '', ps: [{ id: 'k6', pn: '1회 쿠폰', kind: '1회 쿠폰', rule: '', counted: true, cnt: '1', left: '1', s: today, e: until(today, 1, '개월'), price: '30000', by: '현금', dt: today }] }],
       posts: [
@@ -40,7 +40,7 @@ export function sample() {
   z.rooms = ['A홀', 'B홀'].map((t) => ({ id: t, t }));
   const at1 = (b) => stamp(new Date(Math.floor((NOW - b) / 12), (NOW - b) % 12, 28, 14, 30)), grid = (cls, b) => ({ cls: cls.map((c) => ({ ...c })), hist: [], changes: [], pub: true, pubAt: at1(b), off: {} });
   // 퇴근 후 입문과 토요 입문을 듣는 수강생. 다음 달에는 이 두 수업의 번호가 바뀌어 옮길 수강생이 생긴다
-  ['강예린', '고은채', '문지호', '배수아', '서다인', '신유진', '오하늘', '윤가온', '임나은', '장도희', '조아라', '한소율'].forEach((n, i) => z.studs.push({ id: 'w' + i, n: n + ' (예시)', tel: '010-0000-' + (3100 + i * 7), memo: '', ps: [i < 8 ? { id: 'kw' + i, pn: '주 2회 정기 수강', kind: '월 정기 수강', rule: '주 2회', s: plus(today, -i), e: until(plus(today, -i), 2, '개월'), price: '360000', by: '카드', dt: plus(today, -i) } : { id: 'kw' + i, pn: '주 1회 정기 수강', kind: '월 정기 수강', rule: '주 1회', s: plus(today, -i), e: until(plus(today, -i), 2, '개월'), price: '220000', by: '계좌이체', dt: plus(today, -i) }] }));
+  ['강예린', '고은채', '문지호', '배수아', '서다인', '신유진', '오하늘', '윤가온', '임나은', '장도희', '조아라', '한소율'].forEach((n, i) => z.studs.push({ id: 'w' + i, n: n + ' (예시)', tel: '010-0000-' + (3100 + i * 7), memo: '', ps: [i < 8 ? { id: 'kw' + i, pn: '주 2회 정기 수강', kind: '정기 수강권', rule: '주 2회', s: plus(today, -i), e: until(plus(today, -i), 2, '개월'), price: '360000', by: '카드', dt: plus(today, -i) } : { id: 'kw' + i, pn: '주 1회 정기 수강', kind: '정기 수강권', rule: '주 1회', s: plus(today, -i), e: until(plus(today, -i), 2, '개월'), price: '220000', by: '계좌이체', dt: plus(today, -i) }] }));
   const W = (a, b) => Object.fromEntries(Array.from({ length: b - a }, (_, i) => ['w' + (a + i), { s: '', e: '' }])), r = { s: '', e: '' };
   z.roll = { a1: { u1: r }, a2: { u1: r }, c1: W(0, 8), c2: W(0, 8), g1: { u4: r, ...W(8, 12) } }; z.marks = {};
   const next = [...z.cls.filter((c) => !['c', 'g'].includes(c.id[0])), mk('x1', '퇴근 후 입문', '김서연', 1, '20:00', '21:20', 14, '입문', 'A홀'), mk('x2', '퇴근 후 입문', '김서연', 4, '20:00', '21:20', 14, '입문', 'A홀'), mk('x3', '토요 입문', '박지우', 5, '14:00', '15:20', 14, '입문', 'A홀')];
