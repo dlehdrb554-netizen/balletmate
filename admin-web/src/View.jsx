@@ -44,7 +44,7 @@ function Roster({ v }) { // 수업 하나의 정기 수강생
       {v.rsNone && <p style={{ padding: '12px 0', textAlign: 'center', color: '#66636E' }}>정기 수강생이 없습니다.</p>}
       <Picks L={v.rsList} l="정기 수강생" />
       {v.rsSome && <div style={{ border: '1px solid #DAD8E0', borderRadius: '10px', background: '#FAFAFC', padding: '14px', ...row }}><Sel l="옮길 수업" v={v.rsTo} set={v.rsSet} opts={v.rsOpts} /><button className="b p" disabled={v.rsNo} onClick={v.rsGo}>{v.rsMvT}</button><button className="b" style={{ color: '#B02A35' }} onClick={v.rsOut}>{v.rsOutT}</button></div>}
-      <label className="f">수강생 추가하기<input type="search" value={v.rsQ} onChange={v.rsSetQ} placeholder="이름이나 전화번호로 찾기" /></label>
+      {!v.rsFull && <label className="f">수강생 추가하기<input type="search" value={v.rsQ} onChange={v.rsSetQ} placeholder="이름이나 전화번호로 찾기" /></label>}
       {v.rsFind.map((x, i) => <button key={i} className="b" style={{ justifyContent: 'space-between', textAlign: 'left' }} onClick={x.go}>{x.t} · {x.h}</button>)}
     </>
   );
