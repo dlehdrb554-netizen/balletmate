@@ -41,3 +41,4 @@ export const until = (s, n, u) => { // 시작일을 포함해 센 마지막 날.
 export const telOf = (v) => { const d = String(v).replace(/\D/g, '').slice(0, 11), a = d.startsWith('02') ? 2 : 3; return d.length <= a ? d : d.length <= a + 4 ? d.slice(0, a) + '-' + d.slice(a) : d.slice(0, a) + '-' + d.slice(a, -4) + '-' + d.slice(-4); };
 export const passAt = (k) => k.e && k.e < today || k.counted && !+k.left ? '만료' : k.s > today ? '시작 전' : k.e && k.e <= plus(today, 7) || k.counted && +k.cnt > 1 && +k.left === 1 ? '만료 예정' : '이용 중';
 export const stuAt = (x) => { const a = x.ps.map(passAt); return !a.length ? '수강권 없음' : a.includes('이용 중') || a.includes('시작 전') ? '이용 중' : a.includes('만료 예정') ? '만료 예정' : '만료'; };
+export const CUTS = [[0, '수업 시작 전까지'], [30, '30분 전까지'], [60, '1시간 전까지'], [120, '2시간 전까지'], [180, '3시간 전까지'], [360, '6시간 전까지'], [720, '12시간 전까지'], [1440, '하루 전까지']]; // 취소 가능 마감(분)

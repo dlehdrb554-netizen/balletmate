@@ -14,6 +14,7 @@ create table if not exists public.studio_profiles ( -- studios에 없는 관리�
   studio_id uuid primary key references public.studios(id) on delete cascade,
   links jsonb not null default '[]' check (jsonb_typeof(links) = 'array'),
   rooms jsonb not null default '[]' check (jsonb_typeof(rooms) = 'array'),
+  cancel_minutes integer not null default 0 check (cancel_minutes between 0 and 10080), -- 수업 시작 몇 분 전까지 수강 신청을 취소할 수 있는지
   updated_at timestamptz not null default now()
 );
 create table if not exists public.studio_instructors (
@@ -250,7 +251,7 @@ begin
     'role', v_role, 'me', v_me,
     'info', (select jsonb_build_object('name', s.name, 'addr', coalesce(s.address, ''), 'tel', coalesce(s.phone, ''), 'intro', coalesce(s.description, ''),
         'aud', case when s.adult_classes = s.kids_classes then 'all' when s.adult_classes then 'adult' else 'kids' end, 'active', s.is_active,
-        'homepage', coalesce(s.website_url, ''), 'links', coalesce(p.links, '[]'), 'rooms', coalesce(p.rooms, '[]'))
+        'homepage', coalesce(s.website_url, ''), 'links', coalesce(p.links, '[]'), 'cut', coalesce(p.cancel_minutes, 0), 'rooms', coalesce(p.rooms, '[]'))
       from studios s left join studio_profiles p on p.studio_id = s.id where s.id = p_studio),
     'pics', case when v_boss then (select coalesce(jsonb_agg(image_path order by sort, created_at desc), '[]') from studio_gallery_images where studio_id = p_studio and is_active) else '[]' end,
     'members', case when v_role = 'owner' then (select coalesce(jsonb_agg(jsonb_build_object('id', user_id, 'name', name) order by created_at), '[]') from studio_members where studio_id = p_studio) else '[]' end,
@@ -309,8 +310,8 @@ begin
       update studios set name = trim(v->>'name'), address = nullif(trim(v->>'addr'), ''), phone = nullif(trim(v->>'tel'), ''), description = nullif(trim(v->>'intro'), ''),
         website_url = case when v_text ~* '^https://' then v_text when v_text is null then null else website_url end,
         adult_classes = v->>'aud' in ('all', 'adult'), kids_classes = v->>'aud' in ('all', 'kids'), updated_at = now() where id = p_studio;
-      insert into studio_profiles(studio_id, links, rooms) values (p_studio, coalesce(v->'links', '[]'), coalesce(v->'rooms', '[]'))
-        on conflict (studio_id) do update set links = excluded.links, rooms = excluded.rooms, updated_at = now();
+      insert into studio_profiles(studio_id, links, rooms, cancel_minutes) values (p_studio, coalesce(v->'links', '[]'), coalesce(v->'rooms', '[]'), coalesce((v->>'cut')::integer, 0))
+        on conflict (studio_id) do update set links = excluded.links, rooms = excluded.rooms, cancel_minutes = excluded.cancel_minutes, updated_at = now();
 
     elsif k = 'pics' then -- 순서대로 적은 사진 경로. 맨 앞이 대표 사진
       if jsonb_typeof(v) is distinct from 'array' or jsonb_array_length(v) > 60 or exists (select 1 from jsonb_array_elements_text(v) t where t !~ ('^' || p_studio || '/gallery/[A-Za-z0-9._-]+\.jpg$'))

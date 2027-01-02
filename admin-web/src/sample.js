@@ -5,7 +5,7 @@ import { at } from './sync.js';
 const mk = (id, title, teacher, d, s, e, cap, lv, room) => ({ id, title, teacher, cap, lv, room, rev: [{ w: 0, d, s: mm(s), e: mm(e) }], ov: {} });
 export function sample() {
   const z = {
-      info: { name: '온화발레 (예시)', addr: '서울 마포구 예시로 12, 3층', tel: '02-000-0000', aud: '전체', intro: '', links: [{ id: 'l1', k: '홈페이지', u: '' }, { id: 'l2', k: '인스타그램', u: '' }] },
+      info: { name: '온화발레 (예시)', addr: '서울 마포구 예시로 12, 3층', tel: '02-000-0000', aud: '전체', intro: '', cut: 180, links: [{ id: 'l1', k: '홈페이지', u: '' }, { id: 'l2', k: '인스타그램', u: '' }] },
       teachers: [
         { n: '김서연', bio: '발레단 활동 8년\n성인 취미 발레 지도 6년', ok: true, acc: 2, k: 7 },
         { n: '박지우', bio: '무용학과 졸업\n키즈 발레 지도 4년', ok: true, k: 0 },

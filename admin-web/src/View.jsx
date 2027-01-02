@@ -34,7 +34,7 @@ function Picks({ L, l }) {
     </div>
   );
 }
-const Sel = ({ l, v, set, opts, no }) => <label className="f" style={{ flex: '1 1 260px', minWidth: '0' }}><select aria-label={l} value={v} onChange={set}><option value="">{no || '이동할 수업 고르기'}</option>{opts.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select></label>;
+const Sel = ({ l, v, set, opts, no }) => <label className="f" style={{ flex: '1 1 260px', minWidth: '0' }}><select aria-label={l} value={v} onChange={set}><option value="">{no || '이동할 수업 선택하기'}</option>{opts.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select></label>;
 const gray = { fontSize: '14px', color: '#66636E' }, row = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' };
 const Box = ({ on }) => <span className="bx" aria-hidden="true" style={{ background: on ? '#7A3FE0' : '#FFFFFF', borderColor: on ? '#7A3FE0' : '#B9B5C4' }}>{on && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5.5 12.5L10 17L18.5 7.5" /></svg>}</span>;
 function Find({ l, v, set }) { // 돋보기가 있는 검색 칸
@@ -49,7 +49,7 @@ function Roster({ v }) { // 하루 수업의 수강생 전체
   return (
     <>
       {!v.rsFull && <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <Find l="추가할 수강생 찾기" v={v.rsQ} set={v.rsSetQ} />
+        <Find l="이름으로 검색하기" v={v.rsQ} set={v.rsSetQ} />
         {v.rsFind.length > 0 && <div className="rl">{v.rsFind.map((x, i) => <button key={i} onClick={x.go}><strong>{x.t}</strong><span style={gray}>{x.h}</span><span style={{ marginLeft: 'auto', color: '#6530C4', fontWeight: '700' }}>추가하기</span></button>)}</div>}
       </div>}
       <div>
@@ -905,7 +905,7 @@ export default function View({ v }) {
                             </div>
                           </section>
                       )}
-                    <Find l="이름이나 전화번호로 찾기" v={v.suQ} set={v.suSetQ} />
+                    <Find l="이름이나 전화번호로 검색하기" v={v.suQ} set={v.suSetQ} />
                     <section className="card" style={{ display: 'flex', flexDirection: 'column', paddingTop: '4px' }}>
                         {(v.suRows || []).map((x, xI) => (<Fragment key={xI}>
                           <div style={{ borderBottom: '1px solid #E5E4E9', padding: '18px 0', display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -1035,7 +1035,7 @@ export default function View({ v }) {
                             </div>
                             {c.open && (
                               <div className="pp">
-                                  <Find l="추가할 수강생 찾기" v={v.roQ} set={v.roSetQ} />
+                                  <Find l="이름으로 검색하기" v={v.roQ} set={v.roSetQ} />
                                   <div className="pl">
                                     {(c.find || []).map((k, kI) => (<Fragment key={kI}>
                                       <button className="pr" onClick={k.go}>
@@ -1059,7 +1059,6 @@ export default function View({ v }) {
                               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', borderTop: '1px solid #EDECF0', paddingTop: '12px' }}>
                                   <div style={{ flex: '1 1 180px', minWidth: '0' }}>
                                     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}><strong style={{ fontSize: '16px' }}>{k.n}</strong>{k.chip && <span className="chip" style={k.reg ? { background: '#EDE4FF', color: '#5323A8' } : { background: '#F0EEF3', color: '#55525D' }}>{k.chip}</span>}</div>
-                                    {k.p && <p style={{ fontSize: '14px', color: k.co }}>{k.p}</p>}
                                   </div>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                     <button className="ab" aria-label={k.yL} aria-pressed={k.y} onClick={k.yGo} disabled={!!k.no}>
@@ -1274,6 +1273,17 @@ export default function View({ v }) {
                                 </div>
                             )}
                           </div>
+                        </section>
+                        <section data-j="i4" className="card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                            <h2>수강 신청</h2>
+                            <button className="b p" aria-label="수강 신청 설정 저장하기" onClick={v.cutSave} disabled={!!v.cutSame}>저장하기</button>
+                          </div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '8px' }}>
+                            <label className="f" style={{ flex: '1 1 260px' }}>취소 가능 마감<select value={v.cutV} onChange={v.cutSet}>{v.cutOpts.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select></label>
+                            {v.cutMy && <label className="f" style={{ flex: '1 1 160px' }}>수업 시작 몇 분 전<input inputMode="numeric" value={v.cutN} onChange={v.cutNum} placeholder="예: 90" /></label>}
+                          </div>
+                          {v.cutEx && <p style={gray}>{v.cutEx}</p>}
                         </section>
                         <section data-j="i3" className="card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
@@ -1521,7 +1531,7 @@ export default function View({ v }) {
                           </label>
                       )}
                     {v.rcOn && (
-                      <button className="b" aria-label="수강생 리스트 보기" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }} onClick={v.rcGo}>
+                      <button className="b" aria-label="수강생 리스트 보기" style={{ minHeight: '47px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }} onClick={v.rcGo}>
                           <span>{v.rcT}</span>
                           <span style={{ color: '#5323A8' }}>보기</span>
                         </button>

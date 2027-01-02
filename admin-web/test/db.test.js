@@ -28,9 +28,9 @@ test('저장하고 불러오기, 동시에 고친 것은 덮어쓰지 않기, �
   await expect(save([{ k: 'instructor', id: u(1), rev: 2, v: teacher('훔치기') }], ID.other, ID.s2)).rejects.toMatchObject({ code: 'PT409' });
 });
 test('학원 정보와 사진', async () => {
-  await save([{ k: 'info', id: '', v: { name: '온화발레', addr: '서울', tel: '02-1', aud: 'adult', intro: '', links: [{ k: '홈페이지', u: 'https://a.kr' }], rooms: [{ id: 'r1', t: 'A홀' }] } }, { k: 'pics', id: '', v: [S + '/gallery/b.jpg', S + '/gallery/a.jpg'] }]);
+  await save([{ k: 'info', id: '', v: { name: '온화발레', addr: '서울', tel: '02-1', aud: 'adult', intro: '', cut: 180, links: [{ k: '홈페이지', u: 'https://a.kr' }], rooms: [{ id: 'r1', t: 'A홀' }] } }, { k: 'pics', id: '', v: [S + '/gallery/b.jpg', S + '/gallery/a.jpg'] }]);
   await save([{ k: 'pics', id: '', v: [S + '/gallery/a.jpg'] }]); const d = await load();
-  expect(d.info).toMatchObject({ name: '온화발레', aud: 'adult', homepage: 'https://a.kr', rooms: [{ id: 'r1', t: 'A홀' }] }); expect(d.pics).toEqual([S + '/gallery/a.jpg']);
+  expect(d.info).toMatchObject({ name: '온화발레', aud: 'adult', cut: 180, homepage: 'https://a.kr', rooms: [{ id: 'r1', t: 'A홀' }] }); expect(d.pics).toEqual([S + '/gallery/a.jpg']);
   await expect(save([{ k: 'pics', id: '', v: [ID.s2 + '/gallery/a.jpg'] }])).rejects.toThrow('사진');
   await expect(save([{ k: 'info', id: '', v: { name: '온화발레', aud: 'all', links: [{ k: '기타', u: 'javascript:alert(1)' }] } }])).rejects.toThrow('주소');
 });

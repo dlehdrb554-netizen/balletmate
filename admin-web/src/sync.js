@@ -31,7 +31,7 @@ export function toDocs({ s, info, links, rooms, pics, live, gone, base }) {
   if (s.as) return D; // 강사는 출석만 저장한다
   Object.entries(s.roll).forEach(([slot, L]) => Object.entries(L).forEach(([u, r]) => { if (ids.has(u)) D['roster|' + slot + '|' + u] = { from: r.s || null, to: r.e || null }; }));
   const tid = (n) => { const t = s.teachers.find((x) => x.n === n) || gone.find((x) => x.n === n); return t && t.id; }, pack = swap((n) => !n ? '' : tid(n) || '~' + n), R = [...rooms.filter((x) => !(s.rooms.find((y) => y.id === x.id) || {}).end), ...s.rooms.filter((x) => x.end)].filter((x) => x.t.trim()).map((x) => ({ id: x.id, t: x.t.trim(), ...(x.end ? { end: true } : {}) }));
-  D['info|'] = { name: info.name.trim(), addr: info.addr.trim(), tel: info.tel.trim(), aud: AUD[info.aud], intro: info.intro, links: links.filter((x) => x.u.trim()).map((x) => ({ k: x.k, u: url(x.u.trim()) })), rooms: R };
+  D['info|'] = { name: info.name.trim(), addr: info.addr.trim(), tel: info.tel.trim(), aud: AUD[info.aud], intro: info.intro, cut: info.cut || 0, links: links.filter((x) => x.u.trim()).map((x) => ({ k: x.k, u: url(x.u.trim()) })), rooms: R };
   D['pics|'] = pics.map((x) => path(x.src)).filter(Boolean);
   s.teachers.forEach((t, i) => { if (t.id) D['instructor|' + t.id] = { name: t.n, bio: t.bio || '', photo: path(t.photo), color: t.k || 0, public: !!t.ok, sort: i }; });
   s.prices.forEach((x, i) => { if (!x.id) return; const off = x.dk === '금액으로 할인' || x.dk === '비율로 할인', free = x.kind === '횟수권' && !!x.free;
@@ -64,7 +64,7 @@ export function fromData(d, m, base) {
   d.attendance.forEach(([slot, day, u, v, add, k]) => { (marks[day + '|' + slot] = marks[day + '|' + slot] || {})[u] = { ...(add ? { add: true } : {}), ...(v ? { v: v === 'present' ? 'o' : 'x', k: k || '' } : {}) }; }); d.rosters.forEach(([slot, u, a, z]) => { (roll[slot] = roll[slot] || {})[u] = { s: a || '', e: z || '' }; });
   const state = {
     as: d.role === 'instructor' ? name(d.me) : '', role1: d.role, ...(store[m] || { cls: null, hist: [], changes: [], pub: false, pubAt: '', off: {} }), store, marks, roll,
-    info: { name: d.info.name, addr: d.info.addr, tel: d.info.tel, aud: AUD1[d.info.aud], intro: d.info.intro, links: L.map((x, i) => ({ id: 'l' + i, ...x })) }, rooms: d.info.rooms, pics: d.pics.map((p) => ({ id: p, src: src(p) })), members: d.members, reqs: d.requests,
+    info: { name: d.info.name, addr: d.info.addr, tel: d.info.tel, aud: AUD1[d.info.aud], intro: d.info.intro, cut: d.info.cut || 0, links: L.map((x, i) => ({ id: 'l' + i, ...x })) }, rooms: d.info.rooms, pics: d.pics.map((p) => ({ id: p, src: src(p) })), members: d.members, reqs: d.requests,
     teachers: all.filter((x) => !x.ended).map((x) => ({ id: x.id, n: x.name, k: x.color, bio: x.bio || '', ok: !!x.public, photo: src(x.photo), acc: x.linked ? 2 : x.invited ? 1 : 0 })),
     prices: d.products.map((x) => ({ id: x.id, n: x.name, kind: KIND1[x.kind], price: String(x.price_krw), cnt: x.session_count ? String(x.session_count) : '', free: x.unlimited, days: x.valid_count ? String(x.valid_count) : '', du: x.valid_unit === 'month' ? '개월' : '일', lvs: x.levels, cls: x.class_titles, bio: x.note, ok: x.is_public, ...(x.discount_kind ? { dk: x.discount_kind === 'rate' ? '비율로 할인' : '금액으로 할인', dv: String(x.discount_value), dn: x.discount_name || '', de: x.discount_until || '' } : {}) })),
     posts: d.notices.map((x) => ({ ...x.extra, id: x.id, n: x.title, bio: x.body, ok: x.public, kind: CAT1[x.category], pin: x.pinned, s: x.from || '', e: x.to || '', at: stamp(new Date(x.at)) })),
